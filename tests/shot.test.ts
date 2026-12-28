@@ -221,7 +221,9 @@ describe('lies', () => {
     const deep = from('heavyRough', 135);
     expect(good.best.clubId).toBe('7i');
     expect(['4h', '5i']).toContain(deep.best.clubId);
-    expect(deep.playsLike!.lie).toBeGreaterThan(20);
+    // More than one club and no more than two: 15% in the deepest rough anyone has measured.
+    expect(deep.playsLike!.lie).toBeGreaterThan(14);
+    expect(deep.playsLike!.lie).toBeLessThan(26);
     expect(good.playsLike!.lie).toBe(0);
     expect(Math.abs(deep.playsLike!.total - CARRY[deep.best.clubId]!)).toBeLessThan(12);
     expect(deep.spread.side).toBeGreaterThan(good.spread.side * 1.4);

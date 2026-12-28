@@ -43,7 +43,7 @@ export interface PlannedShot {
   clubName: string;
   size: SwingSize;
   distanceM: number;
-  /** Such as "Short of the water, leaves 120 m" or "Leaves 95 m, your favourite". */
+  /** Such as "Short of the water, leaves 120 m" or "Leaves 95 m, your favourite". For the last one, only if it doesn't quite get there. */
   note: string | null;
 }
 export interface HolePlan {
@@ -58,6 +58,8 @@ export interface HolePlan {
 
 /** A ball this near the flag has got there, and the rest is putting or a chip. */
 const THERE = 18;
+/** And one that stops further short of the flag than this, and not on the green, doesn't really reach. */
+const SHORT = 6;
 /** Nearer than this with no swing for it, it is a chip or a pitch. */
 const CHIP = 65;
 /** A shot has to get somewhere to be worth planning. */
@@ -115,7 +117,8 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
     const left = distanceM(to, flag);
     if (!n) strokes = shot.strokes;
     if (left <= THERE || surfaceAt(scene, to) === 'green') {
-      shots.push({ from, to: flag, clubId, clubName, size, distanceM: toFlag, note: null });
+      const short = surfaceAt(scene, to) === 'green' ? 0 : toFlag - distanceM(from, to);
+      shots.push({ from, to: flag, clubId, clubName, size, distanceM: toFlag, note: short > SHORT ? `To the flag, usually about ${u.say(short)} short` : null });
       return done();
     }
     if (distanceM(from, to) < LEAST) return null;

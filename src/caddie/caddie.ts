@@ -8,6 +8,7 @@ import type { Bag } from '../bag/model.ts';
 import { roll, runOut } from '../flight/roll.ts';
 import { simulate, type Air, type Ground, type Launch } from '../flight/physics.ts';
 import { bearing, dist, localFrame, nearestOnLine, type LngLat, type XY } from '../geo/geo.ts';
+import type { Lie } from '../round/types.ts';
 import { airFor, type Option, type TunedBag } from './calculator.ts';
 import type { TunedSwing } from './calibrate.ts';
 import { canHit, effectOf } from './lies.ts';
@@ -119,7 +120,7 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
 
   // A first look at each club on every line, and then a proper one at the likeliest.
   const look = (xs: SwingHere[], lines: (x: SwingHere) => Line[], shots: number) => xs.flatMap((x) => bestOf(r.here, x, lines(x), shots) ?? []);
-  const suits = (x: SwingHere) => (reachM < flagM - NEAR ? x.usual > 0.55 * reachM || Math.abs(flagM - x.usual - (q.favouriteM ?? 0)) < 15 : x.usual > 0.5 * flagM && x.usual < 1.35 * flagM);
+  const suits = (x: SwingHere) => (reachM < flagM - NEAR ? x.goes > 0.55 * reachM || Math.abs(flagM - x.goes - (q.favouriteM ?? 0)) < 15 : x.goes > 0.5 * flagM && x.goes < 1.35 * flagM);
   const likely = swings.filter(suits);
   let tried = look(likely.length ? likely : swings, r.lines, FIRST);
   const best1 = tried.reduce<Tried | null>((a, b) => (a && a.score <= b.score ? a : b), null);
@@ -158,7 +159,7 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   return {
     best: r.choice(best),
     others: others.map(r.choice),
-    confidence: sureness(q, scene, best, others[0] ?? null),
+    confidence: sureness(q, scene, bag, best, others[0] ?? null),
     why: r.why(best, [...looked.values()]),
     missing: missing(q, scene),
   };
@@ -180,14 +181,20 @@ const NEAR = 15;
 /** Share of shots into trees that has it looking for another way out. */
 const STUCK = 0.3;
 
+/** Lies that cost a club or more, by an estimate. */
+const GUESSED = new Set<Lie>(['heavyRough', 'fairwayBunker', 'greensideBunker', 'trees']);
 /** Low, medium or high. How far ahead of the next club it is counts, and so does everything that isn't known. */
-function sureness(q: CaddieQuestion, scene: Scene, best: Tried, next: Tried | null): CaddieAnswer['confidence'] {
+function sureness(q: CaddieQuestion, scene: Scene, bag: Bag, best: Tried, next: Tried | null): CaddieAnswer['confidence'] {
   const { setup: s } = q;
   const poor = s.laserM === null ? (s.accuracyM ?? 0) : 0;
   const doubts =
     +(next !== null && next.score - best.score < 0.04) +
     +(poor > 12) + +(poor > 25) +
-    +(!scene.ground) + +!s.wind + +best.swing.t.carryIsEstimate + +!scene.known.greenOutline +
+    +(!scene.ground) + +!s.wind + +!scene.known.greenOutline + +(scene.known.trees === 'none') +
+    // No bunker and no water anywhere on the map is more likely a map with gaps than a course without either.
+    +(!scene.known.bunkers && !scene.known.water) +
+    // How far they hit it and how it scatters are guesses without these, and so is what a bad lie does until they say.
+    +(best.swing.t.carryIsEstimate || bag.handicap === null) + +(!s.effect && GUESSED.has(s.lie)) +
     +(best.counts[ON.trees]! > 0.25 * best.n);
   return doubts > 1 ? 'low' : doubts ? 'medium' : 'high';
 }
@@ -197,8 +204,9 @@ interface SwingHere {
   t: TunedSwing;
   pattern: Pattern;
   shots: Float32Array;
-  /** What it does on the level on a still day. */
+  /** What it does on the level on a still day, and about what it does in this wind and up or down this hole. */
   usual: number;
+  goes: number;
 }
 /** One swing sent one way. */
 interface Line {
@@ -259,7 +267,7 @@ interface Place {
   base: number;
   table: Strokes;
   flagM: number;
-  /** How far the longest swing goes. */
+  /** How far the longest swing goes here. */
   reachM: number;
   air: (deg: number) => Air;
   /** Strokes to finish the hole from here, for one that has to be hit again. */
@@ -600,7 +608,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   const swings: SwingHere[] = usable.map(({ club, t }) => {
     const carryM = t.carry * (t.lie ?? 1);
     const pattern = patternOf({ club, size: t.size, carryM, handicap: bag.handicap, lieSpread: wild, accuracyM });
-    return { club, t, pattern, shots: scatter(pattern, SHOTS), usual: carryM + t.roll };
+    return { club, t, pattern, shots: scatter(pattern, SHOTS), usual: carryM + t.roll, goes: carryM + t.roll };
   });
 
   const air = (deg: number): Air =>
@@ -613,23 +621,31 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       windGrowsWithHeight: s.windGrowsWithHeight,
     });
 
-  const reachM = Math.max(...swings.map((x) => x.usual));
-  const c = new Here({ q, scene, ball, flag, target, base, table, flagM, reachM, air, here: strokesAt(table, PLACE_OF[s.lie], flagM) });
+  const c = new Here({ q, scene, ball, flag, target, base, table, flagM, reachM: 0, air, here: strokesAt(table, PLACE_OF[s.lie], flagM) });
+  // A gale or a big drop puts the flag in reach or out of it. The longest few are flown, as a low one can meet a rise that the
+  // next goes over, and the others gain or lose about as much.
+  const byUsual = [...swings].sort((a, b) => b.usual - a.usual);
+  const gains = byUsual.slice(0, 3).map((x) => {
+    const f = fly(c, x, flagDeg);
+    return f ? (f.landingDeg < 0 ? f.carry : f.far) / x.pattern.carryM : 1;
+  });
+  byUsual.forEach((x, i) => (x.goes *= gains[i] ?? Math.max(...gains)));
+  const reachM = (c.reachM = Math.max(...swings.map((x) => x.goes)));
 
   /** The middle of the hole at a distance from the ball, or the flag for a shot that gets that far. */
   function wayFor(x: SwingHere): number {
     if (q.picked) return targetDeg;
-    if (x.usual > flagM - NEAR) return flagDeg;
+    if (x.goes > flagM - NEAR) return flagDeg;
     let walked = 0;
     for (let i = 1; i < scene.line.length; i++) {
       const [a, b] = [scene.line[i - 1]!, scene.line[i]!];
       const long = dist(a, b);
       walked += long;
-      if (walked < along || dist(ball, b) < x.usual) continue;
+      if (walked < along || dist(ball, b) < x.goes) continue;
       const from = Math.max(0, 1 - (walked - along) / long);
       for (let k = from; k <= 1; k += 2 / long) {
         const p: XY = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-        if (dist(ball, p) >= x.usual) return bearing(ball, p);
+        if (dist(ball, p) >= x.goes) return bearing(ball, p);
       }
       return bearing(ball, b);
     }
@@ -752,7 +768,9 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     }
     if (!inReach) return 'Gets you furthest up the hole';
     if (!scene.known.greenOutline) return 'Finishes nearest the flag';
-    return looked.every((x) => greens(x) <= greens(best)) ? 'Best chance of the green' : 'Fewest strokes on average';
+    if (greens(best) > 0.05 && looked.every((x) => greens(x) <= greens(best))) return 'Best chance of the green';
+    // Between clubs that are as good, the one that suits the distance is put first.
+    return looked.every((x) => x.strokes > best.strokes - 0.005) ? 'Fewest strokes on average' : 'Little between the clubs, and this one suits the distance';
   }
   return { here: c, swings, lines, anyWay, closer, choice, why, byDistance, air, ball, flagM, reachM };
 }
