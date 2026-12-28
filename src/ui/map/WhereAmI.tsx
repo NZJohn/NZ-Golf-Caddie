@@ -1,6 +1,51 @@
+import { useMemo, type ComponentProps } from 'react';
+import type { FeatureCollection } from 'geojson';
+import { isRough } from '../../course/fix.ts';
+import { localFrame, type LngLat } from '../../geo/geo.ts';
 import type { Gps } from '../gps.ts';
+import type { Units } from '../units.ts';
+import { Pin, Shapes } from './overlays.tsx';
+import './whereami.css';
 
-/** The player's dot and how far out it could be. A child of CourseMap: `<WhereAmI gps={gps} />` with the result of `useGps`. */
-export function WhereAmI(_props: { gps: Gps }) {
-  return null;
+const CORNERS = 48;
+function circle(at: LngLat, radiusM: number, old: boolean): FeatureCollection {
+  const f = localFrame(at);
+  const ring = Array.from({ length: CORNERS + 1 }, (_, i) => {
+    const a = (2 * Math.PI * (i % CORNERS)) / CORNERS;
+    return f.toLngLat([radiusM * Math.sin(a), radiusM * Math.cos(a)]);
+  });
+  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { old }, geometry: { type: 'Polygon', coordinates: [ring] } }] };
+}
+const colour = ['case', ['get', 'old'], '#4a4a50', '#0a5bd8'];
+const LAYERS = [
+  { type: 'fill', paint: { 'fill-color': colour, 'fill-opacity': 0.16 } },
+  { type: 'line', paint: { 'line-color': '#ffffff', 'line-width': 4, 'line-opacity': 0.8 } },
+  { type: 'line', paint: { 'line-color': colour, 'line-width': 2 } },
+] as unknown as ComponentProps<typeof Shapes>['layers'];
+
+interface Props {
+  /** From `useGps`. */
+  gps: Gps;
+  units?: Units;
+}
+/**
+ * The player's dot, with a circle for how far out it could be. A child of CourseMap. It draws only
+ * when `gps` changes, and there is no pulsing: that would keep the map redrawing and eat the battery.
+ */
+export function WhereAmI({ gps: { fix, old }, units }: Props) {
+  const at = fix?.at;
+  const accuracyM = fix?.accuracyM ?? 0;
+  const shape = useMemo(() => at && circle(at, accuracyM, old), [at, accuracyM, old]);
+  if (!fix || !at || !shape) return null;
+  const within = units ? units.say(accuracyM) : `${Math.round(accuracyM)} m`;
+  return (
+    <>
+      <Shapes id="me" data={shape} layers={LAYERS} />
+      <Pin at={at}>
+        <div className={old ? 'me old' : 'me'} role="img" aria-label={old ? 'Where you were. There’s no newer position.' : `You are here, to within ${within}`}>
+          {(old || isRough(fix)) && <span>{old ? 'Old position' : `±${within}`}</span>}
+        </div>
+      </Pin>
+    </>
+  );
 }
