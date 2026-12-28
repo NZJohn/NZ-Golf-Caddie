@@ -167,11 +167,13 @@ export function CardEditor({ course, card: saved }: { course: Course; card: Scor
     if (now.current.digits) return put({ digits: '' });
     const last = past.current.pop();
     if (!last) return;
-    // The card's name and who it is for aren't part of the typing, so they stay.
+    // The card's name and who it is for aren't part of the typing, so they stay. What came from the map goes with them.
     const { tee, colour, gender } = now.current.card;
-    store({ ...last.card, tee, colour, gender });
-    put({ at: last.at, ask: last.ask, moved: true });
-    if (last.at) announce(`Undone. ${place(last.at)} ${showCell(last.card, last.at) || 'is empty'}.`);
+    const was = { ...last.card, tee, colour, gender };
+    const next = colour === last.card.colour && gender === last.card.gender ? was : remap(course, was);
+    store(next);
+    put({ at: last.at, ask: last.ask && unconfirmed(next).includes(last.ask) ? last.ask : null, moved: true });
+    if (last.at) announce(`Undone. ${place(last.at)} ${showCell(next, last.at) || 'is empty'}.`);
   };
   const rub = () => {
     const { card: c, at: cell, digits: d, moved } = now.current;

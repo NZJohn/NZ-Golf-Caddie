@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Settings } from '../../bag/model.ts';
 import { TEE_COLOURS, type Course, type Gender, type TeeColour } from '../../course/mine.ts';
-import { cardName, cardShapes, mapHasIndex, mapTees, newCard, unconfirmed, type CardStart } from '../../course/scorecard.ts';
+import { cardName, cardShapes, mapHasIndex, mapTees, newCard, shapeOf, unconfirmed, type CardStart } from '../../course/scorecard.ts';
 import { saveCard } from '../../store/courses.ts';
 import { newId } from '../../store/db.ts';
 import { Choice, Select, Switch } from '../controls.tsx';
@@ -49,12 +49,15 @@ export function NewCard({ course, like: likeId, settings }: { course: Course; li
   const newest = [...course.cards].sort((a, b) => b.updatedAt - a.updatedAt);
   const last = copied ?? newest[0];
   const shapes = cardShapes(course);
+  const now = copied && shapeOf(copied, shapes);
+  // A card for holes the map no longer shows as a round can still be copied.
+  if (copied && !now) shapes.unshift({ id: copied.id, loopId: copied.loopId, name: `${copied.holes.length} holes`, short: String(copied.holes.length), numbers: copied.holes.map((h) => h.number) });
   const [d, setDraft] = useState<Draft>(() => ({
     pick: '',
     name: null,
     gender: last?.gender ?? '',
     unit: last?.unit ?? settings.units,
-    shape: shapes.find((s) => s.loopId === last?.loopId && s.numbers.length === last.holes.length)?.id ?? shapes[0]!.id,
+    shape: (last && shapeOf(last, shapes)?.id) ?? shapes[0]!.id,
     same: null,
     ...recall(place),
   }));
@@ -72,15 +75,15 @@ export function NewCard({ course, like: likeId, settings }: { course: Course; li
   const tee = (d.name ?? picked?.name ?? '').trim();
   const shape = shapes.find((s) => s.id === d.shape) ?? shapes[0]!;
 
-  const fits = newest.filter((c) => c.holes.length === shape.numbers.length && c.loopId === shape.loopId);
+  const fits = newest.filter((c) => shapeOf(c, shapes)?.id === shape.id);
   const like = copied && fits.includes(copied) ? copied : (fits.find((c) => c.gender === d.gender) ?? fits[0]);
   const start = (): CardStart => ({ id: newId(), shape, tee, colour: picked?.colour ?? null, gender: d.gender || 'men', unit: d.unit, now: Date.now() });
   const ready = tee !== '' && d.gender !== '';
   // This tee's own stroke index from the map beats another tee's, and women's aren't often the same as men's.
-  const same = !!like && (d.same ?? (!!copied || (like.gender === d.gender && !(ready && mapHasIndex(course, start())))));
+  const same = !!like && (d.same ?? (like.gender === d.gender && (!!copied || !(ready && mapHasIndex(course, start())))));
   const draft = ready ? newCard(course, { ...start(), like: same ? like : null }) : null;
   const known = draft && !same ? unconfirmed(draft).map((f) => (f === 'par' ? 'par' : 'stroke index')) : [];
-  const already = ready ? course.cards.find((c) => c.tee.toLowerCase() === tee.toLowerCase() && c.gender === d.gender && c.loopId === shape.loopId && c.holes.length === shape.numbers.length) : undefined;
+  const already = ready ? course.cards.find((c) => c.tee.toLowerCase() === tee.toLowerCase() && c.gender === d.gender && fits.includes(c)) : undefined;
 
   const go = async () => {
     if (!draft) return setAsked(true);

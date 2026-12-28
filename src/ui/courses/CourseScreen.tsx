@@ -100,8 +100,8 @@ function Lead({ about, course, units: u, at }: { about: CourseSummary; course: C
   const n = course ? holes.length : about.holes;
   const position = lastPosition();
   const par = course ? coursePar(course) : [];
-  const count = n ? (course || n % 9 === 0 ? holeCount(n) : `${holeCount(n)} mapped`) : 'No holes mapped';
-  const say = par.length > 1 ? `par ${par.map((p) => `${p.par} for ${p.label.replace('Par, ', '')}`).join(' and ')}` : par.map((p) => `par ${p.par}`).join('');
+  const count = n ? (n % 9 === 0 ? holeCount(n) : `${holeCount(n)} mapped`) : 'No holes mapped';
+  const say = par.length > 0 && `par ${par.map((p) => (p.label === 'Par' ? p.par : `${p.par} for ${p.label.replace('Par, ', '')}`)).join(' and ')}`;
   const length = holes.length > 0 && `About ${u.show(holes.reduce((s, h) => s + h.lineLengthM, 0)).toLocaleString('en-NZ')} ${u.short} on the map`;
   const km = position && sayKm(distanceM(position.at, about.centre));
   const away = km && `${length ? km.toLowerCase() : km} from you`;
@@ -322,8 +322,9 @@ function About({ about: a, course }: { about: CourseSummary; course: Course | nu
   // Only a plain web address, since it comes from a map anyone can edit.
   const host = site && /^https?:\/\//i.test(site) ? hostOf(site) : null;
   const surveys = course?.pack.terrain?.ground.source === 'lidar-1m' ? course.pack.terrain.ground.surveys.map((s) => /\(([^)]*)\)$/.exec(s)?.[1]).filter(Boolean) : [];
+  const bunkers = course ? course.pack.features.filter((f) => f.kind === 'bunker').length : a.bunkers;
   const facts: [string, string][] = [
-    ['Bunkers', a.bunkers ? `${a.bunkers} mapped` : 'Not mapped'],
+    ['Bunkers', bunkers ? `${bunkers} mapped` : 'Not mapped'],
     ['Heights', a.ground === 'lidar-1m' ? `Laser survey${surveys.length ? ` ${surveys.join(', ')}` : ''}` : a.ground ? 'Rough, no laser survey' : 'None'],
     ['Aerial photo', a.photo ? `Taken ${a.photo.year.replace('-', ' to ')}` : 'None yet'],
     ...(course ? ([['Map as of', day(course.pack.osmTimestamp)]] as [string, string][]) : []),

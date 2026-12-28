@@ -1,5 +1,5 @@
 import type { Course, Scorecard } from '../../course/mine.ts';
-import { cardIssues, cardName, totals } from '../../course/scorecard.ts';
+import { cardIssues, cardName, totals, unconfirmed } from '../../course/scorecard.ts';
 import { useCourse } from '../../store/courses.ts';
 import { Icon } from '../controls.tsx';
 import { BackButton, Screen } from '../layout.tsx';
@@ -45,7 +45,8 @@ function Cards({ course, units: u }: { course: Course; units: Units }) {
       {cards.length === 0 && <p className="lead">None for {course.pack.name} yet. Type one in off a paper card. It takes about two minutes.</p>}
       {cards.map((c) => {
         const issues = cardIssues(c, course);
-        const odd = issues.filter((i) => !i.missing).length;
+        const unsure = unconfirmed(c);
+        const odd = issues.filter((i) => !i.missing).length + unsure.length;
         const { par, lengthM, parDone, lengthDone } = totals(c).total;
         const name = cardName(c);
         return (
@@ -55,7 +56,7 @@ function Cards({ course, units: u }: { course: Course; units: Units }) {
               <span className="row-text">
                 <b>{name}</b>
                 <small>
-                  {[par !== null && parDone && `Par ${par}`, lengthM !== null && lengthDone && u.say(lengthM), c.holes.length !== 18 && `${c.holes.length} holes`].filter(Boolean).join(', ') || 'Not filled in yet'}
+                  {[par !== null && parDone && `Par ${par}${unsure.includes('par') ? ' from the map' : ''}`, lengthM !== null && lengthDone && u.say(lengthM), c.holes.length !== 18 && `${c.holes.length} holes`].filter(Boolean).join(', ') || 'Not filled in yet'}
                 </small>
                 {(c.rating !== null || c.slope !== null) && <small>{[c.rating !== null && `Rating ${c.rating.toFixed(1)}`, c.slope !== null && `slope ${c.slope}`].filter(Boolean).join(', ').replace(/^s/, 'S')}</small>}
                 {(issues.some((i) => i.missing) || odd > 0) && (

@@ -62,6 +62,12 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
 
   const near = useMemo(() => (at ? nearest(ALL, at) : []), [at]);
   const found = useMemo(() => (text.trim() ? search(ALL, text, at ? near.map((x) => x.course) : SORTED) : null), [text, near]);
+  const typed = useRef(text);
+  useLayoutEffect(() => {
+    // The best match is at the top, and the box can be typed in from anywhere down the list.
+    if (typed.current !== text) ((wide && box.current!.closest('.panes > div')) || document.scrollingElement!).scrollTo(0, 0);
+    typed.current = text;
+  }, [text]);
   const count = found && found.matches.length + (found.region?.courses.length ?? 0);
   useEffect(() => {
     if (count !== null) announce(count === 1 ? '1 course' : count ? `${count} courses` : 'No courses found');

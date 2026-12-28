@@ -108,7 +108,6 @@ export function completeness(course: Course): Completeness {
   const gaps: Gap[] = [];
   const parts: Part[] = [];
   const card = [...cards].sort((a, b) => cardPoints(b) - cardPoints(a))[0];
-  const cardFix = (lacking?: (c: Scorecard) => boolean): Fix => ({ screen: 'cards', sub: ((lacking && cards.find(lacking)) ?? card)?.id ?? 'new' });
 
   const part = (label: string, of: number, share: number) => parts.push({ label, of, points: of * Math.min(1, share || 0) });
   /** Scores something each hole should have, and lists the mapped holes without it. */
@@ -123,6 +122,12 @@ export function completeness(course: Course): Completeness {
     gaps.push({ id, label: missing, detail: all ? `All ${here.length} holes` : list.filter(Boolean).join(', and '), kind: 'missing', fix: fix(without[0]!.hole!) });
   };
   const edit = (h: Hole | null | undefined): Fix => ({ screen: 'edit', sub: h?.id ?? null });
+
+  /** A card with a gap in it, or a new one. When the card is full, a hole still without its par only needs its number. */
+  const cardFix = (lacking: (c: Scorecard) => boolean) => (h: Hole): Fix => {
+    const c = cards.find(lacking);
+    return !c && cards.length && h.number === null ? edit(h) : { screen: 'cards', sub: c?.id ?? 'new' };
+  };
 
   // Holes
   const playable = (s: Slot) => !!s.hole && s.hole.line.length > 1 && !!s.hole.green.centre;
@@ -156,14 +161,14 @@ export function completeness(course: Course): Completeness {
   const says = (field: 'par' | 'strokeIndex') => (s: Slot) =>
     s.hole ? known(info.get(s.hole.id)![field]) : cards.some((c) => c.holes.some((h) => h.number === s.number && h[field] !== null));
   const lacks = (field: 'par' | 'strokeIndex') => (c: Scorecard) => c.holes.some((h) => h[field] === null);
-  each('par', 'Par', 'Par', 12, says('par'), () => cardFix(lacks('par')));
+  each('par', 'Par', 'Par', 12, says('par'), cardFix(lacks('par')));
   each('greens', 'Green outlines', 'Green outlines', 12, (s) => !!s.hole?.green.featureId, edit);
-  each('strokeIndex', 'Stroke index', 'Stroke index', 8, says('strokeIndex'), () => cardFix(lacks('strokeIndex')));
+  each('strokeIndex', 'Stroke index', 'Stroke index', 8, says('strokeIndex'), cardFix(lacks('strokeIndex')));
   each('tees', 'Tees marked', 'Tees not marked', 8, (s) => !!s.hole && (s.hole.teeIds.length > 0 || !!course.teeSpots[s.hole.id]?.length), edit);
 
   // The club's card
   part('A scorecard with lengths, rating and slope', 10, (card ? cardPoints(card) : 0) / 10);
-  if (!card) gaps.push({ id: 'card', label: 'No scorecard yet', detail: 'Lengths from each tee, course rating and slope', kind: 'missing', fix: cardFix() });
+  if (!card) gaps.push({ id: 'card', label: 'No scorecard yet', detail: 'Lengths from each tee, course rating and slope', kind: 'missing', fix: { screen: 'cards', sub: 'new' } });
   else if (cardPoints(card) < 10) {
     const no = card.holes.filter((h) => h.lengthM === null).map((h) => h.number);
     const lacking = [

@@ -113,6 +113,14 @@ describe('one course at a time', () => {
     expect(c).toMatchObject({ holes: 18, mapped: 18, playable: false });
     expect(c.gaps[0]).toMatchObject({ label: 'Holes with no number', detail: '4 holes, and there is no 9 to 12' });
   });
+  it('sends a hole that only lacks its number to the editor, not to a card that is already full', () => {
+    const t = course('te-anau-golf-club');
+    const full = card(t, { loopId: 'all' });
+    expect(gap({ ...t, cards: [full] }, 'par')?.fix).toEqual({ screen: 'edit', sub: t.pack.holes.find((h) => h.number === null)!.id });
+    const partly = { ...full, id: 'c2', holes: full.holes.map((h) => ({ ...h, par: h.number === 3 ? null : 4 })) };
+    expect(gap({ ...t, cards: [full, partly] }, 'par')?.fix).toEqual({ screen: 'cards', sub: 'c2' });
+    expect(gap(t, 'par')?.fix).toEqual({ screen: 'cards', sub: 'new' });
+  });
   it('spare holes don’t count against a course', () => {
     expect(mainHoles(course('otago-golf-club')).map((h) => h.number)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
     expect(completeness(course('otago-golf-club')).gaps.map((g) => g.id)).toEqual(['strokeIndex', 'card']);
