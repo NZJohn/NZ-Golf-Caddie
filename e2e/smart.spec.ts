@@ -123,6 +123,9 @@ test('the club doesn’t flicker as the player walks', async ({ page, context, w
   await smartSays(page, { afterMs: 700 });
   let stop = await standAt(context, short(COURSE, 16, 131), 4);
   await open(page, COURSE, 16);
+  // From where they stand, and not from where they last hit, which is what there is until the GPS has found them.
+  await expect(board(page)).toContainText(/13\d m, plays/);
+  await expect(chance(page)).toBeVisible();
   await expect(club(page)).toHaveText('6-iron');
   await page.evaluate(() => {
     const seen: string[] = ((window as unknown as { clubs: string[] }).clubs = []);

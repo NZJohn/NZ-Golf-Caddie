@@ -37,6 +37,11 @@
   order: 1;
 }
 
+/* Two lines, as nearly always. The smart answer can have another word to say here, and the lies are right under it. */
+.round .sign.advice .sign-plays {
+  min-height: 2lh;
+}
+
 /* What is likely to happen. All of it is one button, to why. */
 .advice-chance {
   display: flex;
