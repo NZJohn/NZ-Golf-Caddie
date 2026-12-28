@@ -3,7 +3,7 @@ import { carryFromSpeed, estimateCarry, HALF, measuredAir, startingPartSwings, T
 import { CATALOGUE, newClub, usesPartSwings, type Bag, type BagKind, type CatalogueClub, type Club, type Distance } from '../bag/model.ts';
 import { tooFar } from '../caddie/calibrate.ts';
 import { naturalShot } from '../flight/clubs.ts';
-import { deleteClub, newId, saveClubs, undeleteClub } from '../store/db.ts';
+import { db, deleteClub, newId, saveClubs, undeleteClub } from '../store/db.ts';
 import { Choice, Estimate, Icon, NumberInput, Select, Stepper, Switch } from './controls.tsx';
 import { BackButton, Group, Screen } from './layout.tsx';
 import { back, go, swap } from './route.ts';
@@ -72,12 +72,14 @@ export function ClubEditor({ club, clubs, bag, units: u }: { club: Club; clubs: 
 
   // Leaving by the phone's Back, a swipe or another club offers the changes back instead of dropping them.
   const finished = useRef(false);
-  const latest = useRef({ c, changed, store, wrong });
-  latest.current = { c, changed, store, wrong };
+  const latest = useRef({ c, edits, changed, store, wrong });
+  latest.current = { c, edits, changed, store, wrong };
   useEffect(
     () => () => {
-      const { c: last, changed: unsaved, store: keep, wrong: bad } = latest.current;
-      if (unsaved && !finished.current && !bad) toast(`${last.name || 'Club'} wasn’t saved.`, { label: 'Save it', run: () => void keep(last) });
+      const { c: last, edits: mine, changed: unsaved, store: keep, wrong: bad } = latest.current;
+      // Saved over the club as it is by then: it may have been moved in the list since.
+      const saveIt = async () => keep({ ...last, ...(await db.clubs.get(last.id)), ...mine });
+      if (unsaved && !finished.current && !bad) toast(`${last.name || 'Club'} wasn’t saved.`, { label: 'Save it', run: () => void saveIt() });
     },
     [],
   );

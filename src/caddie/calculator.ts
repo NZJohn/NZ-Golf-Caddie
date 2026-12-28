@@ -117,9 +117,15 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions): Result {
     });
   }
   // A long club that only just climbs to a high target can land short of a shorter, higher one. Nobody
-  // should be told to hit it: a slightly thin strike never gets there. One that clears it is fine.
+  // should be told to hit it: a slightly thin strike never gets there. One that clears it easily and
+  // runs on further is fine.
   const outdone = (x: (typeof all)[number]) =>
-    c.height > 0 && x.o.apex - c.height < BARELY_CLEARS && x.o.size === 'full' && all.some((y) => y.o.size === 'full' && y.t.carry < x.t.carry && y.o.carry >= x.o.carry);
+    c.height > 0 &&
+    x.o.size === 'full' &&
+    all.some(
+      (y) =>
+        y.o.size === 'full' && y.t.carry < x.t.carry && (y.o.past >= x.o.past || (x.o.apex - c.height < BARELY_CLEARS && y.o.carry >= x.o.carry)),
+    );
   const options = all.filter((x) => !outdone(x));
   if (!options.length) return { problem: 'cannot-reach-height' };
 

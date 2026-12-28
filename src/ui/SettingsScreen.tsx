@@ -124,7 +124,10 @@ function Install() {
 }
 
 function BagSettings({ bag, bags }: { bag: Bag; bags: Bag[] }) {
-  const [name, setName] = useState(bag.name);
+  // What is in the name box while it's being typed in. Otherwise it shows the name as stored.
+  const [typed, setTyped] = useState<string | null>(null);
+  // The name to go back to if the box is left empty. Deleting letter by letter saves each shorter one.
+  const before = useRef(bag.name);
   const [asking, setAsking] = useState(false);
   const add = async () => {
     const b = newBag(`Bag ${bags.length + 1}`);
@@ -145,17 +148,20 @@ function BagSettings({ bag, bags }: { bag: Bag; bags: Bag[] }) {
           <span className="row-text">Name</span>
           <input
             className="text"
-            value={name}
+            value={typed ?? bag.name}
             maxLength={24}
             autoComplete="off"
             enterKeyHint="done"
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            onFocus={() => {
+              before.current = bag.name;
+            }}
             onChange={(e) => {
               // Saved as it's typed: folding the phone or going back gives no other chance.
-              setName(e.target.value);
-              if (e.target.value.trim()) void saveBag(bag.id, { name: e.target.value.trim() });
+              setTyped(e.target.value);
+              void saveBag(bag.id, { name: e.target.value.trim() || before.current });
             }}
-            onBlur={() => setName(bag.name)}
+            onBlur={() => setTyped(null)}
           />
         </label>
         <NumberRow id="hcp" label="Handicap" hint="Used to guess your scatter" unit="" decimals min={0} max={54} value={bag.handicap} onChange={(handicap) => void saveBag(bag.id, { handicap })} />

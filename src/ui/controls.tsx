@@ -141,6 +141,7 @@ export function NumberInput({ label, value, onChange, min, max, placeholder, dec
   if (value !== seen) {
     setSeen(value);
     if (value !== sent.current) setText(null);
+    sent.current = value; // so that stepping back to an earlier number counts as a change too
   }
   const send = (v: number | null) => {
     sent.current = v;

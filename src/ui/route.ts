@@ -5,16 +5,17 @@ export const go = (path: string): void => {
   location.hash = path;
 };
 let moved = false;
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', (e) => {
   // Side by side, moving between clubs or settings isn't going deeper. If the phone is then folded,
-  // Back should go to the list and not to whatever was open before.
-  moved = !matchMedia('(min-width: 700px)').matches && !replaced;
+  // Back should go to the list and not to whatever was open before. The same goes for coming here
+  // from another club or setting, such as with the phone's own Back.
+  if (!replaced) moved = !matchMedia('(min-width: 700px)').matches && !/#(bag|settings)\//.test(e.oldURL);
   replaced = false;
 });
 let replaced = false;
 /** Go somewhere without leaving this screen behind to come back to. */
 export const swap = (path: string): void => {
-  replaced = !moved;
+  replaced = true;
   location.replace(`#${path}`);
 };
 export const back = (fallback: string): void => {

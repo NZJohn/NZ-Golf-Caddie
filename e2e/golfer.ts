@@ -150,6 +150,8 @@ export const readout = (page: Page, name: string): Locator => page.getByRole('gr
 export const windRing = (page: Page): Locator => page.getByRole('slider', { name: 'Where the wind comes from' });
 
 export async function typeDistance(page: Page, n: number): Promise<void> {
+  // The controls move a little when the first answer comes up, so wait to see it, as a golfer would.
+  await expect(page.getByRole('main').first()).toContainText(/plays \d|reach|too close|no clubs/i);
   await distanceBox(page).tap();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type(String(n));

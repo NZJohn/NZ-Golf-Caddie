@@ -165,3 +165,31 @@ test('a long bag name and a long club name still fit', async ({ page }) => {
   await openSettings(page);
   await check(page, 'Settings');
 });
+
+for (const [width, height, what] of SIZES) {
+  test(`${width}x${height}, ${what}: the buttons don’t jump when the first answer arrives`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await setUp(page);
+    // Note where the Distance box is in every frame from the moment it appears.
+    await page.addInitScript(() => {
+      const seen = ((window as unknown as { seen: string[] }).seen = [] as string[]);
+      const look = () => {
+        const box = document.querySelector('input[aria-label="Distance"], [role="group"][aria-label="Distance"]');
+        if (box) {
+          const at = `${document.querySelector('.sign')?.getAttribute('aria-busy') ? 'waiting' : 'answered'} ${Math.round(box.getBoundingClientRect().top + scrollY)}`;
+          if (seen.at(-1) !== at) seen.push(at);
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    // Slowed down, so that the wait for the first answer is long enough to be seen.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    await page.goto('./?slow#shot');
+    await expect(bestClub(page)).toHaveText(/\w/);
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    expect(seen.some((s) => s.startsWith('waiting')), `the wait was seen: ${seen}`).toBe(true);
+    expect(new Set(seen.map((s) => s.split(' ')[1])).size, seen.join(', ')).toBe(1);
+  });
+}

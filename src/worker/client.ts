@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Ask, Replies } from './caddie.worker.ts';
 
 let worker: Worker | null = null;
@@ -29,20 +29,44 @@ export function ask<K extends Ask['kind']>(question: Extract<Ask, { kind: K }>):
   });
 }
 
-/** The latest reply. The previous one stays up until the next arrives, so nothing flashes. */
-export function useAsk<K extends Ask['kind']>(question: Extract<Ask, { kind: K }> | null): { reply: Replies[K] | null; failed: boolean } {
-  const [state, setState] = useState<{ reply: Replies[K] | null; failed: boolean }>({ reply: null, failed: false });
-  const key = question ? JSON.stringify(question) : '';
-  useEffect(() => {
-    if (!key) return;
-    let current = true;
-    ask<K>(JSON.parse(key) as Extract<Ask, { kind: K }>).then(
-      (reply) => current && setState({ reply, failed: false }),
-      () => current && setState({ reply: null, failed: true }),
-    );
-    return () => {
-      current = false;
+interface Asked<K extends Ask['kind']> {
+  reply: Replies[K] | null;
+  /** The question that reply answers. Show its numbers beside the reply, not newer ones. */
+  asked: Extract<Ask, { kind: K }> | null;
+  failed: boolean;
+}
+
+/**
+ * The latest reply. The previous one stays up until the next arrives, so nothing flashes. One question
+ * is asked at a time, then the newest: holding a button down must not leave a slow phone with a queue.
+ */
+export function useAsk<K extends Ask['kind']>(question: Extract<Ask, { kind: K }>): Asked<K> {
+  const [state, setState] = useState<Asked<K>>({ reply: null, asked: null, failed: false });
+  const key = JSON.stringify(question);
+  const latest = useRef(key);
+  const busy = useRef(false);
+  const here = useRef(true);
+  const next = () => {
+    const now = latest.current;
+    const asked = JSON.parse(now) as Extract<Ask, { kind: K }>;
+    const done = (reply: Replies[K] | null) => {
+      busy.current = false;
+      if (!here.current) return;
+      setState({ reply, asked, failed: !reply });
+      if (latest.current !== now) next();
     };
+    busy.current = true;
+    ask<K>(asked).then(done, () => done(null));
+  };
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    latest.current = key;
+    if (!busy.current) next();
   }, [key]);
   return state;
 }

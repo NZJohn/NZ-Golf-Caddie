@@ -121,3 +121,40 @@ test('opening the phone keeps the shot', async ({ page }) => {
   await page.setViewportSize(CLOSED);
   await expect(distanceBox(page)).toHaveValue('134');
 });
+
+test('after folding, the phone’s own Back and then Cancel ends at the list, not at a club opened before', async ({ page }) => {
+  await page.setViewportSize(OPEN);
+  await setUp(page);
+  for (const club of ['7-iron', '8-iron', '9-iron'] as const) {
+    await clubRow(page, club).click();
+    await expect(h1(page, 'right')).toHaveText(club);
+  }
+  await page.setViewportSize(CLOSED);
+  await expect(heading(page, '9-iron')).toBeVisible();
+  await page.goBack();
+  await expect(heading(page, '8-iron')).toBeVisible();
+  await button(page, 'Cancel').tap();
+  await expect(heading(page, 'My bag')).toBeVisible();
+});
+
+test('“Save it” keeps a club’s new place in the list', async ({ page }) => {
+  await page.setViewportSize(OPEN);
+  await setUp(page);
+  await clubRow(page, '7-iron').click();
+  await editorCarry(page).fill('137');
+  await clubRow(page, '9-iron').click();
+  await expect(page.getByText('7-iron wasn’t saved.')).toBeVisible();
+  await button(page, 'Edit').click();
+  await button(page, 'Move 7-iron up').click();
+  await button(page, 'Move 7-iron up').click();
+  const order = () => page.getByRole('button', { name: / up$/ }).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+  await expect.poll(async () => (await order()).indexOf('Move 7-iron up') < (await order()).indexOf('Move 5-iron up')).toBe(true);
+  const moved = await order();
+  await button(page, 'Save it').click();
+  await button(page, 'Done').click();
+  await expect(clubRow(page, '7-iron')).toContainText('137');
+  await page.reload();
+  await expect(clubRow(page, '7-iron')).toContainText('137');
+  await button(page, 'Edit').click();
+  expect(await order()).toEqual(moved);
+});

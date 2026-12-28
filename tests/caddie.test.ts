@@ -144,6 +144,16 @@ describe('recommendation', () => {
       expect([a.verdict, a.best.clubId]).toEqual(['ok', '3w']);
     }
   });
+  it('takes the shorter club up a bank when it lands as far, and says what that club plays', () => {
+    const known: Record<string, number> = { driver: 200, '7i': 130, pw: 95 };
+    const list = refreshEstimates(
+      CATALOGUE.filter((k) => k.common).map((k, i) => ({ ...newClub('b', k, i, k.key, 0), carry: known[k.key] ? { metres: known[k.key]!, estimate: false } : null })),
+    );
+    // The 5-iron would land closer by a metre and a half, but a slightly thin one never gets up there.
+    const a = ask({ distance: 110, height: 18, aimFor: 'land' }, list);
+    expect(a.best.clubId).toBe('6i');
+    expect(Math.abs(a.playsLike!.total - list.find((k) => k.id === '6i')!.carry!.metres)).toBeLessThan(6);
+  });
   it('forgets a part swing once the club no longer offers them', () => {
     const eight = { ...clubs.find((k) => k.id === '8i')!, threeQuarter: { metres: 104, estimate: true } };
     expect(tuneClub(eight, bag).length).toBe(2);

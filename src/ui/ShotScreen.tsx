@@ -58,7 +58,9 @@ export function ShotScreen({ bag, clubs, settings, units: u, wide }: Props) {
   const set = (change: Partial<Conditions>) => setC((old) => ({ ...old, ...change }));
   useEffect(() => keepShot(c), [c]);
   const conditions = { ...c, windGrowsWithHeight: settings.windGrowsWithHeight };
-  const { reply, failed } = useAsk<'answer'>({ kind: 'answer', bag, clubs, conditions });
+  const { reply, asked, failed } = useAsk<'answer'>({ kind: 'answer', bag, clubs, conditions });
+  // An answer is shown with the numbers it was worked out from, never with newer ones.
+  const answered = asked?.conditions ?? conditions;
   const height = u.show(c.height);
 
   const [sheet, setSheet] = useState<'none' | 'air' | 'working'>('none');
@@ -75,10 +77,10 @@ export function ShotScreen({ bag, clubs, settings, units: u, wide }: Props) {
         Shot
       </h1>
       <div className="answer">
-        <Sign result={reply} failed={failed} c={conditions} u={u} />
+        <Sign result={reply} failed={failed} c={answered} u={u} />
         {wide && answer && (
           <Group>
-            <SideView a={answer} c={conditions} u={u} />
+            <SideView a={answer} c={answered} u={u} />
           </Group>
         )}
       </div>
@@ -150,7 +152,7 @@ export function ShotScreen({ bag, clubs, settings, units: u, wide }: Props) {
         </Group>
       </Sheet>
       <Sheet title="Show the working" open={sheet === 'working' && !!answer} onClose={close}>
-        {answer && <Working a={answer} c={conditions} u={u} />}
+        {answer && <Working a={answer} c={answered} u={u} />}
       </Sheet>
     </main>
   );
@@ -162,7 +164,7 @@ const summary = (c: Conditions): string =>
 
 function Sign({ result, failed, c, u }: { result: Result | null; failed: boolean; c: Conditions; u: Units }) {
   if (failed) return <Notice title="No answer" text="The calculator stopped. Change any number to try again." />;
-  if (!result) return <section className="sign" aria-busy="true" />;
+  if (!result) return <Waiting />;
   if (result.problem !== null) {
     return result.problem === 'no-clubs' ? (
       <Notice title="No clubs to pick from" text="Turn on some clubs with a distance in My bag." link="#bag" linkText="Open My bag" />
@@ -172,6 +174,28 @@ function Sign({ result, failed, c, u }: { result: Result | null; failed: boolean
   }
   return <AnswerSign a={result} c={c} u={u} />;
 }
+
+/** The board before the first answer: laid out like one but blank, so nothing below it jumps when the answer lands. */
+const Waiting = () => (
+  <section className="sign waiting" aria-busy="true">
+    <div aria-hidden="true">
+      <p className="sign-club" style={{ '--chars': 6 } as React.CSSProperties}>
+        &nbsp;
+      </p>
+      <p className="sign-swing">&nbsp;</p>
+      <p className="sign-plays">
+        <b>&nbsp;</b> <span>&nbsp;</span>
+      </p>
+      <ul className="sign-rows">
+        {[1, 2, 3].map((row) => (
+          <li key={row}>
+            <b>&nbsp;</b>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+);
 
 /** A notice stands as tall as the last answer, so the buttons don't move from under a thumb holding one. */
 let answerHeight = 0;

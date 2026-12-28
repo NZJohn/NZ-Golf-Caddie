@@ -105,7 +105,11 @@ test('a better handicap means less scatter, here and in the working', async ({ p
   const scatter = async () => Number(/±(\d+)/.exec(await fact(page, 'Usual scatter, sideways').innerText())![1]);
   const before = await scatter();
   await openSettings(page, 'Player and bag');
-  await page.getByRole('textbox', { name: /^Handicap/ }).fill('4.5');
+  const handicap = page.getByRole('textbox', { name: /^Handicap/ });
+  await handicap.fill('4.5');
+  // Once you leave the box it shows what is saved. A test can reload quicker than any thumb.
+  await handicap.blur();
+  await expect(handicap).toHaveValue('4.5');
   await page.reload();
   await expect(page.getByRole('textbox', { name: /^Handicap/ })).toHaveValue('4.5');
   await openTab(page, 'My bag');

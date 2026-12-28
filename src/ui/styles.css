@@ -508,8 +508,8 @@ details[open] > summary .icon {
   overflow-anchor: none; /* a row coming or going must not scroll the page under a thumb */
 }
 
-.sign:empty {
-  min-height: 330px;
+.sign.waiting > div {
+  visibility: hidden;
 }
 .sign-club,
 .sign-title {
@@ -532,6 +532,12 @@ details[open] > summary .icon {
   font-size: 22px;
   line-height: 1.2;
   letter-spacing: -0.018em;
+}
+/* On the smallest phones the aim runs onto a second line. Keep room for it, so the buttons below stay put. */
+@container (max-width: 260px) {
+  .sign-swing {
+    min-height: 2lh;
+  }
 }
 .sign-plays {
   margin-top: 12px;

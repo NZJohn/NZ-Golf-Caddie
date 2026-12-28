@@ -88,3 +88,33 @@ test('a bag can be renamed, and a change made straight after is kept too', async
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Sunday bag');
   await expect(page.getByRole('group', { name: 'Temperature' }).getByRole('status')).toHaveText(/^16\s*°C$/);
 });
+
+test('a bag name deleted letter by letter goes back to what it was', async ({ page }) => {
+  await setUp(page);
+  await openSettings(page, 'Player and bag');
+  const name = page.getByRole('textbox', { name: 'Name' });
+  const empty = async () => {
+    await name.press('End');
+    for (const _ of 'My bag') await name.press('Backspace');
+    await expect(name).toHaveValue('');
+  };
+  await empty();
+  await name.blur();
+  await expect(name).toHaveValue('My bag');
+  // The same when the phone's own Back leaves the screen with the box still empty.
+  await empty();
+  await page.goBack();
+  await openSettings(page, 'Player and bag');
+  await expect(name).toHaveValue('My bag');
+});
+
+test('a bag name typed just before leaving the screen is kept', async ({ page }) => {
+  await setUp(page);
+  await openSettings(page, 'Player and bag');
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await name.fill('');
+  await name.pressSequentially('Wet days ');
+  await page.goBack();
+  await openSettings(page, 'Player and bag');
+  await expect(name).toHaveValue('Wet days');
+});

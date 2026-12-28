@@ -307,3 +307,15 @@ test('the working adds up to the plays-like distance', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await plays(page)).toBe(total);
 });
+
+test('the distance box follows plus and minus while the cursor is still in it, as on an iPhone', async ({ page }) => {
+  await typeDistance(page, 135);
+  // Safari doesn't move the cursor out of the box when a button is tapped. A click from code does the same.
+  const click = (name: string) => button(page, name).evaluate((b: HTMLElement) => b.click());
+  await click('More distance');
+  await distanceBox(page).focus();
+  await expect(distanceBox(page)).toHaveValue('136');
+  await click('Less distance');
+  await expect(distanceBox(page)).toHaveValue('135');
+  await expect(playsLine(page)).toContainText('135 m, plays 135');
+});
