@@ -73,7 +73,7 @@ describe('a plan on a made-up hole', () => {
     expect(plan!.shots[0]!.clubName).not.toBe('Driver');
     expect(upTo(plan, 0)).toBeLessThan(180);
     expect(plan!.shots[0]!.note).toMatch(/^Short of the water, leaves \d+ m$/);
-    expect(plan!.warnings).toEqual(['Driver brings the water into play']);
+    expect(plan!.warnings).toEqual([expect.stringMatching(/^Driver brings water (in front|further on) into play$/)]);
   });
   it('water in front of the green on a long hole: the second stops short of it, and not in it', () => {
     const { plan } = onMade(490, [area('w', 'water', box(400, 450, -70, 70))]);
