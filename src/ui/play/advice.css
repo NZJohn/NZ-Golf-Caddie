@@ -54,6 +54,12 @@ p.advice-chance {
 .advice-chance + .advice-near {
   margin-top: 0;
 }
+.advice-past {
+  padding: 4px 0;
+  border-top: var(--hair) solid var(--board-line);
+  font-size: 16px;
+  line-height: 1.25;
+}
 
 /* The club and the ones either side, shortest first. On one line where there is no more to say about them, to save height. */
 .advice-near {
@@ -135,6 +141,7 @@ p.advice-chance {
     flex-direction: column;
   }
   .advice-near,
+  .advice-past,
   .advice-chance {
     order: 1;
   }
@@ -176,5 +183,9 @@ p.advice-chance {
   .round .sign.advice .sign-plays b,
   .round .sign.advice .sign-plays span {
     display: inline;
+  }
+  /* And the strip gives up its place when it only has something nice to know. */
+  .hole-panel:has(.advice-chance) .round-strip[data-quiet] {
+    display: none;
   }
 }

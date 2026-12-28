@@ -13,6 +13,7 @@ import { Pin, Shapes } from '../map/overlays.tsx';
 import { WhereAmI } from '../map/WhereAmI.tsx';
 import type { Units } from '../units.ts';
 import type { Practice } from './Practice.tsx';
+import { LandingSpot } from './ShortMark.tsx';
 
 /** Something being put on the map: the ball (and then marked, or not), the flag, where a shot was hit from, or one nobody marked. */
 export type Placing = { what: 'ball'; at: LngLat; mark: boolean } | { what: 'flag'; at: LngLat } | { what: 'shot'; id: string; at: LngLat } | { what: 'forgotten'; at: LngLat };
@@ -27,6 +28,8 @@ interface Props extends Pick<CourseMapProps, 'course' | 'photo' | 'look' | 'shar
   flag: LngLat | null;
   /** The smart caddie's club: where it says to aim, and where those shots finish. Null in a competition, and until there is one. */
   smart: Choice | null;
+  /** Where to land a chip or a pitch. */
+  land: LngLat | null;
   /** Null while the GPS is off. */
   gps: Gps | null;
   /** A ball put on the map by hand, and a spot being measured to. */
@@ -38,7 +41,7 @@ interface Props extends Pick<CourseMapProps, 'course' | 'photo' | 'look' | 'shar
   onTarget: (at: LngLat) => void;
   onDrag: (at: LngLat) => void;
 }
-export default function RoundMap({ state, shots, placing, from, aim, flag, smart, gps, ball, spot, practice, units, onTap, onTarget, onDrag, ...map }: Props) {
+export default function RoundMap({ state, shots, placing, from, aim, flag, smart, land, gps, ball, spot, practice, units, onTap, onTarget, onDrag, ...map }: Props) {
   const left = aim && flag ? distanceM(aim.at, flag) : 0;
   return (
     <CourseMap {...map} brief onTap={onTap}>
@@ -48,6 +51,7 @@ export default function RoundMap({ state, shots, placing, from, aim, flag, smart
         <AimLine from={from} target={aim.at} towards={smart?.aim ?? null} flag={flag} onTheWay={aim.onTheWay} then={left > distanceM(from, aim.at) * 0.3 ? units.say(left) : null} onMove={onTarget} onDrag={onDrag} />
       )}
       {flag && <FlagPin at={flag} onMove={placing?.what === 'flag' ? onTap : undefined} />}
+      {land && from && !placing && <LandingSpot at={land} />}
       {gps?.fix && <WhereAmI gps={gps} units={units} />}
       {placing && placing.what !== 'flag' ? <BallPin at={placing.at} onMove={onTap} /> : ball && <BallPin at={ball} />}
       {spot && <BallPin at={spot} />}

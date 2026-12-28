@@ -130,9 +130,9 @@ test('on the green, beside it and in the sand there is no full swing', async ({ 
   await shot(page, `advice-green-${test.info().project.name}`);
   await stop();
   stop = await standAt(context, short(COURSE, 7, 30), 3);
-  await expect(board(page)).toContainText('Chip or pitch, shorter than any swing in your bag.', { timeout: 20_000 });
+  await expect(board(page)).toContainText(/(Chip|Pitch|Bump and run)\. Land it /, { timeout: 20_000 });
   await button(page, 'Bunker').tap();
-  await expect(board(page)).toContainText('Bunker shot, shorter than any swing in your bag.');
+  await expect(board(page)).toContainText('Bunker shot. Land it ');
   await stop();
 });
 
