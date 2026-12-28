@@ -704,7 +704,7 @@ const [OWN, ELSEWHERE, ASTRAY] = [30, 50, 0.35];
 /** Six metres each way: with trees on every side a ball is often lost. */
 const ROUND: XY[] = [[6, 0], [-6, 0], [0, 6], [0, -6]];
 /** What leaving the distance the player asked for is worth, in strokes. Enough for a lay-up to go there, and not into trouble. */
-const LIKED = 0.8;
+export const LIKED = 0.8;
 /** And for each metre away from a target they put down themselves. */
 const OFF_TARGET = 0.02;
 
