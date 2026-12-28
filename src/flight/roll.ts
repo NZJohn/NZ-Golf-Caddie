@@ -51,11 +51,11 @@ const LEAST = 0.35;
 /** And long grass or sand stops it in this share of the distance. */
 const GRIPS = 0.25;
 
-/** How far a ball that would run `run` metres on the level goes over real ground, from where it lands. `grips` is where it isn't mown. */
-export function runOut(ground: Ground, x: number, y: number, run: number, grips?: (x: number) => boolean): number {
+/** How far a ball that would run `run` metres on the level goes over real ground, from where it lands. `grips` is where it isn't mown, and `stops` where it ends whatever is left. */
+export function runOut(ground: Ground, x: number, y: number, run: number, grips?: (x: number) => boolean, stops?: (x: number) => boolean): number {
   let left = run;
   let gone = 0;
-  while (left > 0) {
+  while (left > 0 && !stops?.(x + gone)) {
     const slope = ground(x + gone + 1, y) - ground(x + gone, y);
     const cost = Math.max(LEAST, 1 + slope / HOLDS) / (grips?.(x + gone) ? GRIPS : 1);
     if (left < cost) return gone + left / cost;
