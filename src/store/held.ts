@@ -27,12 +27,14 @@ export function asEvent(t: Tap, round: Round, n: number): RoundEvent {
 /** Two taps this close together on the same thing are one tap that bounced. Nobody hits twice from one spot in the longer time. */
 const DOUBLE_MS = 700;
 const DOUBLE_SHOT_MS = 2500;
-export function sameTap(last: RoundEvent, t: Tap): boolean {
+/** In practice a ball that went nowhere is hit again straight away. The screen lets a second tap through after this long. */
+const PRACTICE_SHOT_MS = 300;
+export function sameTap(last: RoundEvent, t: Tap, practice: boolean): boolean {
   const { body } = t;
   const apart = Math.abs(t.at - last.at);
   if (last.kind === 'shot' && body.kind === 'shot') {
     const [a, b] = [last.shot, body.shot];
-    return apart < DOUBLE_SHOT_MS && a.hole === b.hole && a.provisional === b.provisional && distanceM(a.from, b.from) < 3;
+    return apart < (practice ? PRACTICE_SHOT_MS : DOUBLE_SHOT_MS) && a.hole === b.hole && a.provisional === b.provisional && distanceM(a.from, b.from) < 3;
   }
   if (apart > DOUBLE_MS) return false;
   if (last.kind === 'penalty' && body.kind === 'penalty') return last.hole === body.hole && last.why === body.why;
@@ -107,7 +109,7 @@ export function withStuck(round: Round, events: RoundEvent[]): RoundEvent[] {
   const all = [...events];
   for (const t of held(round.id)) {
     const last = all.at(-1);
-    if (stuck.has(t.id) && !have.has(t.id) && !(last && sameTap(last, t))) all.push(asEvent(t, round, (last?.n ?? 0) + 1));
+    if (stuck.has(t.id) && !have.has(t.id) && !(last && sameTap(last, t, round.practice))) all.push(asEvent(t, round, (last?.n ?? 0) + 1));
   }
   return all;
 }

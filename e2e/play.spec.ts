@@ -4,6 +4,7 @@ import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import { forecast } from './forecast.ts';
 import { button, expect, settled, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
+import { smartSays } from './made-up.ts';
 import { drawn, holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
@@ -39,6 +40,7 @@ test.beforeEach(({ watch }) => void watch.expected.push(GPU));
 
 test('on the tee: how far, which club, then a shot marked, measured and taken back', async ({ page, context, watch }) => {
   await forecast(context, watch);
+  await smartSays(page, { does: 'real', smartMs: 1500 }); // or the plain club can be gone before it has settled
   let stop = await standAt(context, along(1, 0));
   await putRounds(page, [roundOf('now')]);
   await page.addInitScript(() => {

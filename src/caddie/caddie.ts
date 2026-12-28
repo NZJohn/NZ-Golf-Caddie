@@ -320,7 +320,7 @@ function fly(c: Here, x: SwingHere, deg: number): Flown | null {
  * comes down itself, and where this one meets the ground.
  */
 function follow(c: Here, launch: Launch, w: Air, ground: Ground): Down | null {
-  const p = simulate(launch, w, { targetHeight: c.bottom, pathStep: 0.12 }).path;
+  const p = simulate(launch, w, { targetHeight: c.bottom, pathStep: 0.12, step: 0.02 }).path;
   for (let i = 3, over = 0; i < p.length; i += 3) {
     const gap = p[i + 2]! - ground(p[i]!, p[i + 1]!);
     const fell = p[i - 1]! - p[i + 2]!;
@@ -355,7 +355,7 @@ function scaled(x: SwingHere, w: Air, d: Down, startDeg: number): Flown {
   }
   // A softer swing, to see how much a poor strike costs in this wind and down this hill.
   const slow = softer(x.t);
-  const soft = slow && simulate({ ...slow.launch, startDeg }, w, { targetHeight: level, targetDistance: far }).landing;
+  const soft = slow && simulate({ ...slow.launch, startDeg }, w, { targetHeight: level, targetDistance: far, step: 0.02 }).landing;
   const share = soft ? soft.carry / far : 0;
   const good = share > 0.6 && share < 0.98;
   return {

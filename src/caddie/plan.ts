@@ -91,8 +91,16 @@ export const planHolds = (was: PlanQuestion, now: PlanQuestion): boolean =>
   was.units === now.units &&
   (was.first && now.first ? was.first.clubId === now.first.clubId && was.first.size === now.first.size && distanceM(was.first.to, now.first.to) < SAME_SPOT : was.first === now.first);
 
-/** Runs in the worker. Null when there is no getting to the green from here with what is in the bag. */
-export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBag): HolePlan | null {
+/** Null when there is no getting to the green from here with what is in the bag. */
+export function planHole(...of: Parameters<typeof planSteps>): HolePlan | null {
+  const steps = planSteps(...of);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+/** The same, a shot at a time. The worker looks for something more pressing in between: a plan can wait, and a player who has just said they are in the rough can't. */
+export function* planSteps(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBag): Generator<undefined, HolePlan | null, undefined> {
   const { setup, flag } = q;
   if (setup.competition || setup.lie === 'green') return null;
   const u = UNITS[q.units ?? 'metres'];
@@ -105,6 +113,7 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
   for (let n = 0; n < MOST_SHOTS; n++) {
     const toFlag = distanceM(from, flag);
     if (n && (toFlag <= THERE || surfaceAt(scene, from) === 'green')) return done(shots.at(-1)!);
+    if (n) yield;
     const shot = (!n && q.first) || ask(n);
     if (!shot) {
       if (!n || toFlag > CHIP) return null;

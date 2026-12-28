@@ -176,3 +176,13 @@ it('a bank rising from the player’s feet stops the ball at once', () => {
   // A touch of rounding in the ground height under the ball is not a bank.
   expect(simulate({ ballSpeedMph: 150, launchDeg: 10, spinRpm: 2700 }, STILL_AIR, { ground: () => 0.02 }).landing!.carry).toBeGreaterThan(150);
 });
+
+it('steps twice as long, as the smart caddie takes them, land within a hand’s width', () => {
+  for (const l of [DRIVER, SEVEN, WEDGE, { ...DRIVER, axisDeg: 8, startDeg: -6 }])
+    for (const air of [STILL_AIR, wind(-40), wind(35, 25), { ...wind(0, 40), windGrowsWithHeight: true }])
+      for (const targetHeight of [0, 15, -40]) {
+        const [fine, coarse] = [simulate(l, air, { targetHeight }).landing, simulate(l, air, { targetHeight, step: 0.02 }).landing];
+        expect(!coarse).toBe(!fine);
+        if (fine) expect(Math.hypot(coarse!.carry - fine.carry, coarse!.side - fine.side)).toBeLessThan(0.1);
+      }
+});

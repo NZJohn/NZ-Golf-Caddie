@@ -4,7 +4,7 @@ import { shortName, type Bag, type Club, type Settings } from '../../bag/model.t
 import type { Option } from '../../caddie/calculator.ts';
 import type { CaddieAnswer, CaddieQuestion, Choice } from '../../caddie/caddie.ts';
 import type { SwingSize } from '../../caddie/calibrate.ts';
-import { eitherSide, goesTo, withSmart } from '../../caddie/joined.ts';
+import { eitherSide, goesTo, sameSetup, stillHolds, withSmart } from '../../caddie/joined.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
 import type { Scene } from '../../caddie/scene.ts';
 import { lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
@@ -145,9 +145,13 @@ export function Advice(p: AdviceProps) {
   // With the flag out of reach there is nothing to aim at but where the club goes, so how far and "plays like" are for there.
   const goes = smart && smartAsked ? goesTo(smart, smartAsked, !!p.onTheWay) : null;
   const there = useMemo(() => (goes ? shotQuestion(course, terrain ?? null, { ...question.setup, target: goes, laserM: null }) : null), [question, goes?.[0], goes?.[1]]);
-  const { reply: thereReply } = useAsk<'shot'>(there && bag ? { kind: 'shot', bag, clubs, question: there } : null);
-  const base: Advised | null = !plain || !goes ? plain : there && thereReply && Math.abs(thereReply.distanceM - there.distanceM) < 15 ? to(plain, thereReply) : null;
+  const { reply: thereReply, asked: thereAsked } = useAsk<'shot'>(there && bag ? { kind: 'shot', bag, clubs, question: there } : null);
+  /** The smart club was up a moment ago. Then it stays while the way there is measured again, or the plain one would come back for that moment. */
+  const up = useRef(false);
+  const measured = there && thereReply && thereAsked && Math.abs(thereReply.distanceM - there.distanceM) < 15 && sameSetup(thereAsked.question.setup, there.setup) ? thereReply : null;
+  const base: Advised | null = !plain || !goes ? plain : measured || (up.current && there) ? to(plain, measured ?? { kind: 'distance', distanceM: there!.distanceM }) : null;
   const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked, goes) : null;
+  up.current = !!joined;
   const shown = joined ?? (short ? null : advice);
   const coming = thinking || (!!smart && !joined);
   // Changing how to play it asks again, and the sheet it is changed on stays up with the last answer until the next.
@@ -157,7 +161,7 @@ export function Advice(p: AdviceProps) {
   // With trees in the way there is often something better to do than to hit a full shot at them.
   const stuck = !!joined && !!smartAsked && (smart!.best.chances.trees >= STUCK || lie === 'trees');
   const { reply: trees, asked: treesAsked } = useAsk<'trees'>(stuck && bag ? { kind: 'trees', bag, clubs, question: smartAsked } : null);
-  const way = stuck && treesAsked && distanceM(treesAsked.question.setup.from, from) < 15 ? trees?.ways.find((w) => w.clubId !== smart!.best.option.clubId || Math.abs(w.aimDeg - smart!.best.aimDeg) > 8) : null;
+  const way = stuck && treesAsked && stillHolds(treesAsked.question, smartAsked) ? trees?.ways.find((w) => w.clubId !== smart!.best.option.clubId || Math.abs(w.aimDeg - smart!.best.aimDeg) > 8) : null;
   const past = way ? wayWords(way, u) : null;
 
   const slope = useMemo(() => {
@@ -168,10 +172,12 @@ export function Advice(p: AdviceProps) {
   }, [!joined, smartAsked, p.scene]);
 
   const [open, setOpen] = useState<'shot' | 'why' | null>(null);
-  const s = asked?.question.setup ?? question.setup;
+  const setup = asked?.question.setup ?? question.setup;
+  // A laser gives how far the flag is, and not the spot the shot is going to instead. That can be another way to the wind as well.
+  const s = joined && goes ? { ...setup, target: goes, laserM: null } : setup;
   const best = shown?.kind === 'advice' ? shown.answer.best : null;
   const playsLikeM = shown?.kind === 'advice' && shown.answer.verdict === 'ok' ? (shown.answer.playsLike?.total ?? null) : null;
-  useEffect(() => p.onShown?.(best && { best, playsLikeM, smart: joined && smart, asked: joined && smartAsked, goes: joined && goes }), [best?.clubId, best?.size, playsLikeM, joined && smart]);
+  useEffect(() => p.onShown?.(best && { best, playsLikeM, smart: joined && smart, asked: joined && smartAsked, goes: joined && goes }), [best?.clubId, best?.size, playsLikeM, joined && smart, joined && goes]);
   const said = useRef(best?.name);
   useEffect(() => {
     // Only a new club, and only once it is the last word on it. The distance changes at every step, and nobody wants that read out.
@@ -189,7 +195,7 @@ export function Advice(p: AdviceProps) {
         </button>
       </div>
       {short && <ShortGame now={short} distanceM={question.distanceM} units={u} />}
-      {shown && <Body {...p} onTheWay={p.onTheWay || !!(joined && goes)} advice={shown} s={joined && goes ? { ...s, laserM: null } : s} forecast={wind} smart={joined && smart} past={past} slope={slope} coming={coming} onWhy={() => setOpen('why')} />}
+      {shown && <Body {...p} onTheWay={p.onTheWay || !!(joined && goes)} advice={shown} s={s} forecast={wind} smart={joined && smart} past={past} slope={slope} coming={coming} onWhy={() => setOpen('why')} />}
       {!competition && advice && lie !== 'tee' && <Lies {...p} />}
       {/* Out of the board, or its white letters would come along. */}
       {createPortal(
