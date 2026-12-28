@@ -1,0 +1,5 @@
+e2e/short-game.spec.ts
+e2e/recovery.spec.ts
+e2e/practice.spec.ts
+e2e/plan.spec.ts
+e2e/play.spec.ts

@@ -11,18 +11,17 @@ import { distanceM, type LngLat } from '../../geo/geo.ts';
 import { flagAt } from '../../round/aim.ts';
 import { myId } from '../../round/holes.ts';
 import { practiceBall, puttOut, teeAt, type PracticeBall as Ball } from '../../round/practice.ts';
-import { sceneFor, walk, type PracticeSetup } from '../../round/simulate.ts';
+import { keepScene, walk, type PracticeSetup } from '../../round/simulate.ts';
 import type { RoundState } from '../../round/types.ts';
 import { record } from '../../store/rounds.ts';
 import { announce } from '../announce.tsx';
 import { pretend } from '../gps.ts';
 import type { Units } from '../units.ts';
+import type { SceneNow } from './smart.ts';
 import './practice.css';
 
 const STEP_MS = 90;
 const PREVIEW_STEP_M = 6;
-/** The ground round a hole takes a moment to lay out, so it is done while they look at the shot and not when they tap Hit it. */
-const AHEAD_MS = 1200;
 const noMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const put = (at: LngLat, still = true) => pretend({ at, accuracyM: 3, time: Date.now() }, still);
 
@@ -36,6 +35,8 @@ export interface PracticeArgs {
   bag: Bag | null;
   clubs: Club[];
   settings: Settings;
+  /** The ground round this hole, once the caddie has it. */
+  scene: SceneNow;
 }
 export interface Practice extends Ball {
   flag: LngLat;
@@ -53,7 +54,7 @@ export interface Practice extends Ball {
 }
 
 /** Null in a real round, which it does nothing to. */
-export function usePractice({ state, course, terrain, hole, bag, clubs, settings: { firmness = 'normal', windGrowsWithHeight, lies } }: PracticeArgs): Practice | null {
+export function usePractice({ state, course, terrain, hole, bag, clubs, settings: { firmness = 'normal', windGrowsWithHeight, lies }, scene }: PracticeArgs): Practice | null {
   const on = state.round.practice;
   const flag = useMemo(() => course && hole && flagAt(course, hole, state.pins[state.hole]), [course, hole, state.pins, state.hole]);
   const ball = useMemo(() => {
@@ -62,10 +63,8 @@ export function usePractice({ state, course, terrain, hole, bag, clubs, settings
     return practiceBall(state, hole, flag, setup);
   }, [on, state, course, terrain, hole, flag, bag, clubs, firmness, windGrowsWithHeight, lies]);
   useEffect(() => {
-    if (!on || !course || !hole || terrain === undefined) return;
-    const t = window.setTimeout(sceneFor, AHEAD_MS, course, terrain, hole.id);
-    return () => window.clearTimeout(t);
-  }, [on, course, terrain, hole?.id]);
+    if (on && course && hole && terrain !== undefined && scene) keepScene(course, terrain, hole.id, scene);
+  }, [on, course, terrain, hole?.id, scene]);
 
   const [me, setMe] = useState<LngLat | null>(null);
   const [walking, setWalking] = useState<Practice['walking']>(null);

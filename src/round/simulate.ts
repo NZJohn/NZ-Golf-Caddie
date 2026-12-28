@@ -151,6 +151,8 @@ function tuned(club: Club, bag: Bag): TunedSwing[] {
 }
 
 let made: { course: Course; terrain: Terrain | null; hole: string; scene: Scene | null } | null = null;
+/** The caddie's background worker has usually made it already, and that is the very same one. */
+export const keepScene = (course: Course, terrain: Terrain | null, hole: string, scene: Scene | null): void => void (made = { course, terrain, hole, scene });
 /** What is round the hole being played, from the same map the caddie judges by. The making of it is the slow part, so the last one is kept. */
 export function sceneFor(course: Course, terrain: Terrain | null, hole: string): Scene | null {
   if (made?.course !== course || made.terrain !== terrain || made.hole !== hole) made = { course, terrain, hole, scene: buildScene(course, terrain, hole) };
