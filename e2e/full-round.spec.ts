@@ -87,8 +87,8 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
     await expect(g.scoreSheet, `the score for hole ${n} is offered by itself`).toBeVisible();
     await expect(g.scoreSheet).toContainText(`Hole ${n}`);
     if (n === 1 || n === 5) await shot(page, `full-score-${n}`);
-    if (now.putts !== 2) await g.scoreSheet.getByRole('group', { name: 'Putts for Me' }).getByRole('button', { name: String(now.putts), exact: true }).tap();
-    await expect(g.scoreSheet.getByRole('group', { name: 'Score for Me' }).locator('[aria-pressed="true"]')).toHaveText(new RegExp(`^${g.strokes(now)}`));
+    if (now.putts !== 2) await g.scoreSheet.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: String(now.putts), exact: true }).tap();
+    await expect(g.scoreSheet.getByRole('group', { name: 'Score for You' }).locator('[aria-pressed="true"]')).toHaveText(new RegExp(`^${g.strokes(now)}`));
     await button(page, next ? 'Save, next hole' : 'Save').tap();
     if (next) await g.showing(next);
   }
@@ -188,13 +188,13 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
     await g.leaveGreen(next ? near(tee(next), -1, 1) : near(outing.at, 50, 50));
     await expect(g.scoreSheet, `the score for hole ${h.number} is offered by itself`).toBeVisible();
     const keys = (name: string) => g.scoreSheet.getByRole('group', { name: `Score for ${name}` });
-    if (now.putts !== 2) await g.scoreSheet.getByRole('group', { name: 'Putts for Me' }).getByRole('button', { name: String(now.putts), exact: true }).tap();
+    if (now.putts !== 2) await g.scoreSheet.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: String(now.putts), exact: true }).tap();
     scores.Me!.push(g.strokes(now));
     for (const { name, women } of group.slice(1)) {
       const { par } = cards[women ? 1 : 0]!.holes[i]!;
       const pickedUp = name === 'Kiri' && i % 7 === 3;
       const strokes = par! - 1 + Math.floor(theirs() * 5);
-      const key = keys(name).getByRole('button', { name: new RegExp(`^${strokes}(par)?$`) });
+      const key = keys(name).getByRole('button', { name: new RegExp(`^${strokes}(\\s*par)?$`) });
       if (pickedUp || !(await key.isVisible())) await keys(name).getByRole('button', { name: `More scores for ${name}` }).tap();
       if (pickedUp) await g.scoreSheet.getByRole('button', { name: 'Picked up' }).tap();
       else await key.tap();
@@ -208,6 +208,7 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
 
   await button(page, 'Finish the round').tap();
   await expect(page).toHaveURL(/\/summary$/);
+  await expect(page.getByRole('main')).toContainText('Kiri');
   await shot(page, 'twice-summary');
   // Points worked out here by hand and not by the app: 2 for a net par, one more for each stroke better.
   const points = (who: (typeof group)[number]): number =>

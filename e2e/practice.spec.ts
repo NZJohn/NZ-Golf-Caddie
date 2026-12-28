@@ -77,6 +77,7 @@ test('nine holes from a chair, by tapping the big button', async ({ page, contex
   await button(page, 'Finish').tap();
   await button(page, 'Finish the round').tap();
   await expect(page).toHaveURL(/\/summary$/);
+  await expect(page.getByRole('main')).toContainText('Practice');
   await shot(page, `practice-summary-${phone}`);
 
   const { rounds: [round], events } = await savedRounds(page);
