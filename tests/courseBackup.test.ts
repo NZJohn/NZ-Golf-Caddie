@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CATALOGUE, DEFAULT_SETTINGS, newClub, type Bag, type Club } from '../src/bag/model.ts';
+import { usualStrokes } from '../src/caddie/strokes.ts';
 import { editId, type Change, type CourseEdit, type MyCourse, type Scorecard } from '../src/course/mine.ts';
 import { BACKUP_APP, parseBackup, type Backup } from '../src/store/backup.ts';
 import { deleteCard, dropEdits, saveCard, saveEdits, saveMyCourse } from '../src/store/courses.ts';
@@ -37,6 +38,16 @@ beforeEach(wipe);
 
 describe('reading a backup with course work in it', () => {
   it('gives back exactly what was written', () => expect(read(good)).toEqual(good));
+  it('keeps how the player wants the caddie to decide, and drops what makes no sense', () => {
+    const strokes = usualStrokes(12);
+    const mine = { strategy: 'safe', strokes, favouriteM: 85 } as const;
+    expect(read({ ...good, settings: { ...DEFAULT_SETTINGS, ...mine } }).settings).toMatchObject(mine);
+    const { green: _, ...short } = strokes;
+    for (const bad of [short, { ...strokes, sand: [[10, 'two'], [20, 3]] }, { ...strokes, tee: [] }, 7]) {
+      const got = read({ ...good, settings: { ...DEFAULT_SETTINGS, strategy: 'wild', strokes: bad, favouriteM: -3 } }).settings;
+      expect([got.strategy, got.strokes, got.favouriteM]).toEqual([undefined, undefined, undefined]);
+    }
+  });
   it('keeps what the player said about lies and the ground, and drops what makes no sense', () => {
     const lies = { heavyRough: { carry: 0.7, spin: 0.5, spread: 2 } };
     expect(read({ ...good, settings: { ...DEFAULT_SETTINGS, lies, firmness: 'firm' } }).settings).toMatchObject({ lies, firmness: 'firm' });
