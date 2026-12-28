@@ -103,7 +103,7 @@ export function App() {
     full = true;
   } else if (tab === 'settings') {
     const root = <SettingsScreen settings={settings} bag={bag} page={wide ? (sub ?? 'bag') : undefined} />;
-    const page = (name: string) => <SettingsPage key={name} page={name} settings={settings} bag={bag} bags={bags} />;
+    const page = (name: string) => <SettingsPage key={name} page={name} settings={settings} bag={bag} bags={bags} units={units} />;
     const right = sub ?? (wide ? 'bag' : null);
     screen = <Panes wide={wide} left={wide || !sub ? root : null} right={right && page(right)} />;
   } else if (tab === 'bag') {
