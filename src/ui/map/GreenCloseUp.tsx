@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react';
 import type { Course } from '../../course/mine.ts';
-import { approach, arrows, NO_SLOPE_WORDS, slopeOfHole, slopeWords, summary } from '../../course/slope.ts';
+import { approach, arrows, hasSlopes, NO_SLOPE_WORDS, slopeOfHole, slopeWords, summary } from '../../course/slope.ts';
 import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
 import { boxOf, chordThrough, dist, distanceM, type XY } from '../../geo/geo.ts';
@@ -25,7 +25,8 @@ export function GreenCloseUp({ course, terrain, hole: id, units, noKey }: Props)
   const view = useMemo(() => (hole && terrain ? look(course, terrain, hole) : null), [course.pack, terrain, id]);
   const clip = useId();
   if (!hole) return null;
-  if (typeof view === 'string') return <p className="note">{view}</p>;
+  if (!hasSlopes(course)) return <p className="row prose">{NO_SLOPE_WORDS['no-survey']}</p>;
+  if (typeof view === 'string') return <p className="row prose">{view}</p>;
   if (!view) return <div className="green-close" aria-busy="true" />;
   const { picture, words, depthM, widthM } = view;
   const [x, y, w, h] = picture.box;

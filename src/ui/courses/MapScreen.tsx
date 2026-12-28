@@ -12,8 +12,9 @@ import { saveSettings } from '../../store/db.ts';
 import { announce } from '../announce.tsx';
 import { Estimate, Icon, type IconName } from '../controls.tsx';
 import { useGps } from '../gps.ts';
-import { BackButton, Sheet } from '../layout.tsx';
+import { BackButton, Group, Sheet } from '../layout.tsx';
 import CourseMap, { useMap, type Edges } from '../map/CourseMap.tsx';
+import { GreenCloseUp } from '../map/GreenCloseUp.tsx';
 import { GreenSlopes, hasSlopes, SlopeKey } from '../map/GreenSlopes.tsx';
 import { HoleDetails, sayClimb, Sources } from '../map/HoleDetails.tsx';
 import { Pin, Shapes } from '../map/overlays.tsx';
@@ -85,7 +86,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
   const to = hole && spot?.hole === hole.id ? spot.at : null;
   const sloping = slopes && !!hole && hasSlopes(course);
-  const terrain = useHeights(course, !!to || slopes || (!!hole && (hole.teeElevationM === null || hole.greenElevationM === null)));
+  const terrain = useHeights(course, !!to || slopes || side || open === 'details' || (!!hole && (hole.teeElevationM === null || hole.greenElevationM === null)));
 
   // Distances start from the player if they are out there, or else from the tee.
   const place = useMemo(() => (gps.fix ? whereOnCourse(gps.fix.at, pack) : null), [gps.fix, pack]);
@@ -151,7 +152,9 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
   const details = hole && info && (
     <HoleDetails course={course} hole={hole} info={info} climbM={rise} photo={photo} units={units}>
-      {null}
+      <Group title="Slopes on this green">
+        <GreenCloseUp course={course} terrain={terrain} hole={hole.id} units={units} />
+      </Group>
     </HoleDetails>
   );
   const origin = here ? `From ${gps.old ? 'where you were' : 'you'}, within ${units.say(gps.fix!.accuracyM)}` : 'From the tee, in a straight line';
@@ -254,7 +257,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
                   <Greens course={course} hole={hole} from={from!} units={units} title={origin} />
                 )}
               </div>
-              {sloping && <SlopeKey />}
+              {sloping && <SlopeKey course={course} />}
               {side && <div className="hole-more">{details}</div>}
             </div>
             <nav className="hole-nav" aria-label="Holes">

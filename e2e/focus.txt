@@ -1,2 +1,2 @@
-e2e/map.spec.ts
+e2e/slopes.spec.ts
 --project=pixel
