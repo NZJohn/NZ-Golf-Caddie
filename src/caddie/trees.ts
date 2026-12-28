@@ -250,9 +250,9 @@ function closest(sky: Skyline, track: Track, aimDeg: number): Thing | null {
 const NEAR_M = 25;
 /** "About 1 in 5." Never surer than the survey is. */
 const oneIn = (share: number): string => {
-  if (share >= 0.45) return share > 0.7 ? 'Most' : 'About half';
+  if (share > 0.7) return 'Most';
   const n = Math.round(1 / share);
-  return `About 1 in ${n}`;
+  return n < 3 ? 'About half' : `About 1 in ${n}`;
 };
 /** How a shot gets on with the trees, as a sentence. Null when there is nothing over there to speak of. */
 export function treeWords(l: TreeLook, u: Units): string | null {
@@ -271,8 +271,9 @@ export function treeWords(l: TreeLook, u: Units): string | null {
     if (l.over && spare! >= 0 && Math.abs(l.over.alongM - at.alongM) < NEAR_M) return `Clears ${them} ${u.say(l.over.alongM)} away by only about ${u.say(Math.max(1, spare!))}. ${catches}`;
     return `${thing} close to the line, ${away}. ${catches}`;
   }
-  const high = at.ballM < 1 ? 'hardly off the ground' : `only about ${u.say(at.ballM)} up`;
-  return at.ballM < at.heightM ? `${thing} in the way ${away}, about ${u.say(at.heightM)} tall. The ball is ${high} there.` : `${thing} on both sides, ${away}. ${catches}`;
+  if (at.ballM > at.heightM) return `${thing} on both sides, ${away}. ${catches}`;
+  const high = at.heightM - at.ballM < 1.5 ? 'about level with the top' : at.ballM < 1 ? 'hardly off the ground' : `only about ${u.say(at.ballM)} up`;
+  return `${thing} in the way ${away}, about ${u.say(at.heightM)} tall. The ball is ${high} there.`;
 }
 /** Where the trees come from, and how far to trust that. */
 export function treeSource({ trees, treesFrom }: Scene['known']): string {
