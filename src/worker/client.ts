@@ -13,9 +13,11 @@ function helper(first: () => Ask | null = () => null) {
   const waiting = new Map<number, { resolve: (v: never) => void; reject: (e: Error) => void }>();
   const start = (): Worker => {
     const w = new Worker(new URL('./caddie.worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<{ id: number; reply: never }>) => {
-      waiting.get(e.data.id)?.resolve(e.data.reply);
-      waiting.delete(e.data.id);
+    w.onmessage = ({ data }: MessageEvent<{ id: number; reply: never; failed?: string }>) => {
+      const p = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.failed === undefined) p?.resolve(data.reply);
+      else p?.reject(new Error(data.failed));
     };
     w.onerror = (e) => stop(e.message);
     return w;

@@ -58,5 +58,11 @@ function answer(ask: Ask): Replies[Ask['kind']] {
 
 self.onmessage = (e: MessageEvent<{ id: number; ask: Ask }>) => {
   const { id, ask } = e.data;
-  self.postMessage({ id, reply: answer(ask) });
+  try {
+    self.postMessage({ id, reply: answer(ask) });
+  } catch (why) {
+    // One question it can't do mustn't cost the hole it has made, or the questions behind it.
+    console.error(why);
+    self.postMessage({ id, failed: String(why) });
+  }
 };
