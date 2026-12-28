@@ -15,7 +15,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const KEPT = join(ROOT, '.live');
 
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): string {
-  const r = spawnSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...env } });
+  const r = spawnSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env } });
   if (r.error || r.status !== 0) {
     throw new Error(`Can't get the version that is live now, so updating from it can't be tested.\n${command} ${args.join(' ')}\n${r.error?.message ?? r.stdout + r.stderr}`);
   }

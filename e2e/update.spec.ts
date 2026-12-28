@@ -248,6 +248,7 @@ const test = base.extend<{ site: Site }, { versions: Versions; server: Site; pho
     async ({ browser, versions: { live }, server }, use, info) => {
       server.publish(live);
       const context = await browser.newContext({ ...(info.project.use as BrowserContextOptions), baseURL: server.url });
+      context.setDefaultTimeout(15_000);
       const page = await context.newPage();
       const backup = await useTheApp(page, live.steps);
       const seen = await look(page, live.steps);
@@ -268,6 +269,8 @@ const test = base.extend<{ site: Site }, { versions: Versions; server: Site; pho
   baseURL: async ({ server }, use) => use(server.url),
 });
 
+// These tests may take minutes, so say which step is stuck and don't wait for the end.
+test.use({ actionTimeout: 15_000, navigationTimeout: 30_000 });
 /** Storing a whole version can take a while on a slow machine. */
 const SLOW = { timeout: 30_000 };
 const ready = (page: Page): Locator => page.getByText('A new version is ready.');
