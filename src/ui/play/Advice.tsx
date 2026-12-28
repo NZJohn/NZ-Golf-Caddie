@@ -192,26 +192,25 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
           {onTheWay && !laser && `${to}. `}
           {verdict === 'too-far' ? `Out of reach, leaves about ${u.say(-best.past)}. ` : ''}
           {why(answer)}
-          {verdict === 'ok' && u.show(Math.abs(best.past)) >= 3 && ` Finishes ${finishWords(best.past, u)}.`}
         </span>
       </p>
-      {(longer ?? shorter) && (
-        <ul className="advice-near">
-          {[longer, shorter].map((o, i) => o && <Neighbour key={i} o={o} units={u} />)}
-        </ul>
-      )}
       {notes.length > 0 && (
         <p className="advice-missing">
           <Icon name="warn" />
           <span>{notes.join('. ')}.</span>
         </p>
       )}
+      {verdict === 'ok' && (
+        <ul className="advice-near">
+          {[shorter, best, longer].map((o) => o && <Finish key={o === best ? 'best' : o.clubId} o={o} on={o === best} units={u} />)}
+        </ul>
+      )}
     </>
   );
 }
-/** Its short name, as on the charts in My bag, so that both fit on one line. */
-const Neighbour = ({ o, units }: { o: Option; units: Units }) => (
-  <li>
+/** Where a club would finish. Short names, as on the charts in My bag, so that all three fit on one line. */
+const Finish = ({ o, on, units }: { o: Option; on: boolean; units: Units }) => (
+  <li className={on ? 'on' : ''}>
     <span className="sr">{o.name} </span>
     <span aria-hidden>{shortName(o)}</span> <b>{finishWords(o.past, units)}</b>
   </li>

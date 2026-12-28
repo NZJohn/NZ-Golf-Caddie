@@ -25,29 +25,32 @@
   margin-top: 2px;
 }
 
-/* One club more and one less, side by side to save height. */
+/* The club and the ones either side, shortest first, on one line to save height. */
 .advice-near {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 10px;
-  margin-top: 5px;
-  padding: 5px 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin-top: 4px;
+  padding: 4px 0;
   border-top: var(--hair) solid var(--board-line);
-  line-height: 1.2;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.advice-near li {
+  white-space: nowrap;
 }
 .advice-near b {
   font-variant-numeric: tabular-nums;
 }
-.advice-near li {
-  font-size: 18px;
-  white-space: nowrap;
+.advice-near .on {
+  color: var(--letter);
 }
 .advice-missing {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  padding: 5px 0 6px;
-  border-top: var(--hair) solid var(--board-line);
+  padding: 2px 0;
   font-size: 16px;
   line-height: 1.25;
 }
@@ -60,8 +63,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  padding: 6px 0;
-  border-top: var(--hair) solid var(--board-line);
+  padding: 4px 0 5px;
 }
 .advice-lies button {
   min-height: 46px;
@@ -86,7 +88,11 @@
   border-color: var(--letter);
 }
 
-@container (max-width: 290px) {
+@container (max-width: 310px) {
+  /* Three don't fit. The club itself is on the board already. */
+  .advice-near .on {
+    display: none;
+  }
   .advice-lies button {
     font-size: 14px;
   }
@@ -99,7 +105,7 @@
     width: 46px;
     height: 46px;
   }
-  .advice-near li {
-    font-size: 16px;
+  .advice-near {
+    font-size: 15px;
   }
 }
