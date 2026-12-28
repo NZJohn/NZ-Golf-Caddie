@@ -180,6 +180,19 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   await stopAgain();
 });
 
+test('on a nine played twice, the 10th isn’t taken for the 1st', async ({ page, context }) => {
+  const [first, tenth] = [holeOf('tokarahi-golf-club', 1), holeOf('tokarahi-golf-club', 10)];
+  const stop = await standAt(context, tenth.line[0]!, 5);
+  await openMap(page, 'tokarahi-golf-club', 10);
+  await button(page, 'Show where I am').tap();
+  await expect(reading(page)).toContainText('From you (±5 m)', { timeout: 15_000 });
+  await expect(page.getByRole('button', { name: /^You look to be on/ })).toHaveCount(0);
+  expect(distanceM(first.line[0]!, tenth.line[0]!)).toBeLessThan(15);
+  await button(page, 'Next hole').tap();
+  await expect(page.getByRole('button', { name: /^You look to be on hole (1|10)\. Go there/ })).toBeVisible();
+  await stop();
+});
+
 test('changing look, theme and hole never builds a second map', async ({ page }) => {
   await openMap(page, WANAKA, 2);
   await canvas(page).evaluate((c) => c.setAttribute('data-first', ''));
@@ -391,6 +404,15 @@ test('details in words, everything the map shows', async ({ page }) => {
   await expect(sheet).toContainText('© OpenStreetMap contributors, ODbL');
   await expect(sheet.getByRole('link', { name: 'Fix this hole' })).toHaveAttribute('href', new RegExp('/edit/'));
   await shot(page, 'details');
+});
+
+test('water is only across the hole where you have to hit over it', async ({ page }) => {
+  await openMap(page, 'clearwater-golf-club', 13);
+  await button(page, 'More about this hole').tap();
+  const water = page.getByRole('dialog').locator('.fact', { hasText: /^Water/ });
+  // The lake comes over the hole after the tee, and a creek runs all down the right and round behind.
+  await expect(water).toContainText('Across the hole, 41 to 124 m from the tee');
+  await expect(water).toContainText('Right, 0 to 395 m from the tee');
 });
 
 test('how smoothly it moves on a slow phone', async ({ page }, info) => {

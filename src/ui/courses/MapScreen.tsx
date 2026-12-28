@@ -89,7 +89,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
   const terrain = useHeights(course, !!to || slopes || following || (hasSlopes(course) && (side || open === 'details')) || (!!hole && (hole.teeElevationM === null || hole.greenElevationM === null)));
 
   // Distances start from the player if they are out there, or else from the tee.
-  const place = useMemo(() => (gps.fix ? whereOnCourse(gps.fix.at, pack) : null), [gps.fix, pack]);
+  const place = useMemo(() => (gps.fix ? whereOnCourse(gps.fix.at, pack, hole?.id) : null), [gps.fix, pack, hole?.id]);
   const here = gps.fix && place && place.distanceM <= 100 ? gps.fix : null;
   const from = here?.at ?? hole?.line[0] ?? null;
   const elsewhere = here && place?.hole && place.hole !== hole?.id ? (order.find((h) => h.id === place.hole) ?? null) : null;

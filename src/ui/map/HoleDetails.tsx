@@ -14,11 +14,14 @@ const SHAPES = { straight: 'Straight', left: 'Bends left', right: 'Bends right',
 /** "6 m up", from where someone stands to where they are going. */
 export const sayClimb = (m: number, units: Units): string => (units.show(Math.abs(m)) === 0 ? 'level' : `${units.say(Math.abs(m))} ${m > 0 ? 'up' : 'down'}`);
 
-const where = (t: Trouble, units: Units): string => {
-  const side = t.side === 'across' ? 'across the hole' : t.side;
-  if (t.atGreen) return t.side === 'across' ? 'By the green' : `By the green, ${side}`;
-  const [a, b] = [units.show(t.from), units.show(t.to)];
-  return `${side[0]!.toUpperCase()}${side.slice(1)}, ${b - a < 3 ? b : `${a} to ${b}`} ${units.short} from the tee`;
+const SIDES = { left: 'Left', right: 'Right', both: 'Both sides', across: 'Across the hole' } as const;
+const where = (t: Trouble, hole: Hole, units: Units): string => {
+  const { from, to } = t.over ?? t;
+  const [a, b] = [units.show(from), units.show(to)];
+  // Water all down one side is more than "by the green".
+  const spot = b === 0 ? 'By the tee' : t.atGreen && to - from < 60 ? 'By the green' : from > hole.lineLengthM - 1 ? 'Past the green' : null;
+  if (spot) return t.side === 'left' || t.side === 'right' ? `${spot}, ${t.side}` : spot;
+  return `${SIDES[t.side]}, ${b - a < 3 ? b : `${a} to ${b}`} ${units.short} from the tee`;
 };
 
 interface Props {
@@ -67,7 +70,7 @@ export function HoleDetails({ course, hole, info, climbM, photo, units, children
           {name}
           <small>
             {some.map((t) => (
-              <span key={t.id}>{where(t, units)}</span>
+              <span key={t.id}>{where(t, hole, units)}</span>
             ))}
           </small>
         </span>
