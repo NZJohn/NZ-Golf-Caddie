@@ -21,7 +21,8 @@ export interface Backup {
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const oneOf = <T>(v: unknown, list: readonly T[]): v is T => list.includes(v as T);
-const isDistance = (v: unknown): boolean => v === null || (isObject(v) && isNumber(v.metres, 0, 500) && typeof v.estimate === 'boolean');
+/** Wide, because one mistyped ball speed can send the guesses for other clubs past 600 m, and the backup must still load. */
+const isDistance = (v: unknown): boolean => v === null || (isObject(v) && isNumber(v.metres, 0, 5000) && typeof v.estimate === 'boolean');
 
 const isBag = (v: unknown): v is Bag =>
   isObject(v) && isText(v.id) && isText(v.name) && (v.handicap === null || isNumber(v.handicap, -20, 60)) &&
@@ -89,6 +90,12 @@ const every = <T>(v: unknown, ok: (x: unknown) => x is T): v is T[] => Array.isA
 export function newerOnly<T extends { id: string; updatedAt: number }>(here: T[], incoming: T[]): T[] {
   const have = new Map(here.map((r) => [r.id, r.updatedAt]));
   return incoming.filter((r) => (have.get(r.id) ?? -Infinity) < r.updatedAt);
+}
+
+/** The newer star, and the last time it was opened on either phone. */
+export function mergeMyCourse(a: MyCourse, b: MyCourse): MyCourse {
+  const openedAt = a.openedAt === null || b.openedAt === null ? (a.openedAt ?? b.openedAt) : Math.max(a.openedAt, b.openedAt);
+  return { ...(b.updatedAt > a.updatedAt ? b : a), openedAt };
 }
 
 /** The newer record wins, except that a guess never replaces a distance the player confirmed. */

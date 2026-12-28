@@ -116,6 +116,36 @@ describe('saving and loading', () => {
     expect((await db.myCourses.get(W))!.favourite).toBe(false);
     expect((await db.courseEdits.toArray()).map((e) => e.value)).toEqual([6]);
   });
+  it('a star in the backup comes back even if the course has been opened on the new phone first', async () => {
+    await saveMyCourse(W, { favourite: true });
+    const file = JSON.stringify(await makeBackup(new Date()));
+    await wipe();
+    await new Promise((r) => setTimeout(r, 5));
+    await saveMyCourse(W, { openedAt: Date.now() });
+    const { openedAt } = (await db.myCourses.get(W))!;
+    expect(await loadBackup(parseBackup(file))).toBe(1);
+    expect(await db.myCourses.get(W)).toMatchObject({ favourite: true, openedAt });
+    expect(await loadBackup(parseBackup(file))).toBe(0);
+    // One taken off since stays off, however often it has been opened.
+    await new Promise((r) => setTimeout(r, 5));
+    await saveMyCourse(W, { favourite: false });
+    await saveMyCourse(W, { openedAt: Date.now() });
+    expect(await loadBackup(parseBackup(file))).toBe(0);
+    expect((await db.myCourses.get(W))!.favourite).toBe(false);
+  });
+  it('two phones that load each other’s backup end up the same', async () => {
+    const one = { ...good, scorecards: [card('a', 5), { ...card('b', 9), tee: 'Blue' }], myCourses: [{ ...star, favourite: false, openedAt: 90, updatedAt: 3 }], courseEdits: [edit(CHANGES[2]!, 7)] };
+    const two = { ...good, scorecards: [{ ...card('a', 6), tee: 'Red' }, card('b', 2), card('c', 4)], myCourses: [{ ...star, openedAt: 20, updatedAt: 8 }, { ...star, id: 'other' }], courseEdits: [edit({ ...CHANGES[2]!, value: 11 } as Change, 8), edit(CHANGES[5]!, 1)], clubs: [{ ...club, name: 'Seven', carry: { metres: 120, estimate: true }, updatedAt: 9 }] };
+    await loadBackup(one);
+    await loadBackup(two);
+    const first = await everything();
+    await wipe();
+    await loadBackup(two);
+    await loadBackup(one);
+    expect(await everything()).toEqual(first);
+    expect(first.clubs[0]).toMatchObject({ name: 'Seven', carry: { metres: 130, estimate: false } });
+    expect(first.stars[1]).toMatchObject({ favourite: true, openedAt: 90 });
+  });
   it('course work alone leaves the clubs here alone, and an empty phone still asks for a bag', async () => {
     const work = { ...good, bags: [], clubs: [] };
     await loadBackup(work);

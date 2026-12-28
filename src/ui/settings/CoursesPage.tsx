@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import { downloadMany, needsUpdate, photoMissing, provider, removeDownload, sayBytes, useDownload, useRunning, useSavedCourses } from '../../store/courses.ts';
+import { downloadMany, needsUpdate, photoMissing, provider, removeDownload, sayBytes, useDownload, useFailed, useRunning, useSavedCourses } from '../../store/courses.ts';
 import type { SavedCourse } from '../../store/db.ts';
 import { announce } from '../announce.tsx';
 import { Icon } from '../controls.tsx';
 import { Alert, Group } from '../layout.tsx';
 import { toast } from '../toast.tsx';
+import { nameOf } from './names.ts';
 import './settings.css';
 import { SubPage } from './SubPage.tsx';
 
 const about = new Map(provider.list().map((c) => [c.id, c]));
-const nameOf = (id: string): string => about.get(id)?.name ?? id;
 const day = (at: number): string => new Date(at).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
 const courses = (n: number): string => (n === 1 ? '1 course' : `${n} courses`);
 
@@ -17,17 +17,18 @@ const courses = (n: number): string => (n === 1 ? '1 course' : `${n} courses`);
 export function CoursesPage() {
   const saved = useSavedCourses();
   const running = useRunning();
+  const failed = useFailed();
   const [asking, setAsking] = useState<SavedCourse | null>(null);
   if (!saved) return <SubPage title="Courses on this phone">{null}</SubPage>;
 
-  const ids = [...new Set([...saved.map((s) => s.id), ...running])].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'en-NZ'));
+  const ids = [...new Set([...saved.map((s) => s.id), ...running, ...failed])].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'en-NZ'));
   const behind = saved.filter((s) => {
     const now = about.get(s.id);
     return now && !running.includes(s.id) && (needsUpdate(s, now) || photoMissing(s, now));
   });
   const update = async () => {
-    const { failed } = await downloadMany(behind.map((s) => s.id));
-    if (!failed.length) toast('Everything is up to date.');
+    const { failed, cancelled } = await downloadMany(behind.map((s) => s.id));
+    if (!failed.length && !cancelled.length) toast('Everything is up to date.');
   };
   const remove = async (s: SavedCourse) => {
     setAsking(null);
@@ -107,10 +108,14 @@ function Kept({ id, onRemove }: { id: string; onRemove: (s: SavedCourse) => void
         <button className="btn grey small" aria-label={`Cancel ${name}`} onClick={d.cancel}>
           Cancel
         </button>
+      ) : d.saved ? (
+        <button className="icon-btn" aria-label={`Remove ${name}`} onClick={() => onRemove(d.saved!)}>
+          <Icon name="bin" />
+        </button>
       ) : (
-        d.saved && (
-          <button className="icon-btn" aria-label={`Remove ${name}`} onClick={() => onRemove(d.saved!)}>
-            <Icon name="bin" />
+        d.error && (
+          <button className="btn grey small" aria-label={`Try ${name} again`} onClick={d.start}>
+            Try again
           </button>
         )
       )}

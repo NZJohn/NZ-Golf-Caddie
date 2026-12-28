@@ -225,7 +225,8 @@ function BackupSettings({ settings }: { settings: Settings }) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
-    await saveSettings({ lastBackupAt: now.getTime() });
+    // The backup is made. If only its date can't be kept, saying "that didn't save" would be wrong.
+    await saveSettings({ lastBackupAt: now.getTime() }).catch(() => undefined);
   };
 
   return (

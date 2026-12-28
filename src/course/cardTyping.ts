@@ -88,7 +88,8 @@ export function paste(card: Scorecard, from: Cell, text: string): { card: Scorec
   const lines = text.trim().split(/\r?\n/).map((l) => l.trim().split(/[\t,; ]+/).filter(Boolean));
   if (from.number === null) {
     const n = Number(lines[0]?.[0]);
-    return n > 0 ? { card: setCell(card, from, from.field === 'slope' ? Math.round(n) : Math.round(n * 10) / 10), filled: 1 } : null;
+    // Anything longer than could be typed isn't a rating, and would make a backup with it in unreadable.
+    return n >= least[from.field] && n < (from.field === 'slope' ? 1000 : 100) ? { card: setCell(card, from, from.field === 'slope' ? Math.round(n) : Math.round(n * 10) / 10), filled: 1 } : null;
   }
   // One row of more numbers than there are columns is a row off a card printed sideways.
   const rows = lines.length === 1 && lines[0]!.length > COLUMNS.length - COLUMNS.indexOf(from.field as HoleField) ? lines[0]!.map((x) => [x]) : lines;

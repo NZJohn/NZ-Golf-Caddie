@@ -5,6 +5,7 @@ import { askAboutKey, provider, useLinz, useSavedCourses } from '../../store/cou
 import { saveSettings } from '../../store/db.ts';
 import { Alert, Group } from '../layout.tsx';
 import { toast } from '../toast.tsx';
+import { nameOf } from './names.ts';
 import './settings.css';
 import { SubPage } from './SubPage.tsx';
 
@@ -50,9 +51,10 @@ export function PhotosPage({ settings }: { settings: Settings }) {
     : age?.state === 'over' && settings.linzKeyState !== 'ok' ? 'LINZ keys last 90 days, so yours has probably run out. Get a new one with the steps below.'
     : null;
   const years = photoYears(list.flatMap((c) => c.photo?.year ?? []));
-  const here = saved?.flatMap((s) => {
-    const c = list.find((x) => x.id === s.id);
-    return c ? [[c.name, s.photoVersion !== null && c.photo ? c.photo.year.replace('-', ' to ') : 'No photo'] as const] : [];
+  const here = saved?.map((s) => {
+    const now = list.find((x) => x.id === s.id)?.photo;
+    // The year on the list is the newest photo's, which may not be the one here.
+    return { id: s.id, year: s.photoVersion === null ? 'No photo' : now?.version === s.photoVersion ? now.year.replace('-', ' to ') : 'Older photo' };
   });
 
   const check = async (of: 'typed' | 'saved') => {
@@ -91,9 +93,9 @@ export function PhotosPage({ settings }: { settings: Settings }) {
       </Group>
       {!!here?.length && (
         <Group title="On this phone">
-          {here.map(([name, year]) => (
-            <div key={name} className="row">
-              <span className="row-text">{name}</span>
+          {here.map(({ id, year }) => (
+            <div key={id} className="row">
+              <span className="row-text">{nameOf(id)}</span>
               <span className="row-value">{year}</span>
             </div>
           ))}

@@ -36,8 +36,8 @@ async function checkRoom(needed: number): Promise<void> {
     throw new CourseError('space', `Not enough room on this phone. This needs ${sayBytes(needed * 1.1)} and there is ${sayBytes(free)} free.`);
   }
 }
-/** The database wraps the browser's error in its own, sometimes twice. */
-const full = (e: unknown): boolean => {
+/** Whether a save failed because the phone is full. The database wraps the browser's error in its own, sometimes twice. */
+export const outOfRoom = (e: unknown): boolean => {
   for (let x = e as { name?: string; inner?: unknown } | null | undefined, i = 0; x && i < 5; x = x.inner as typeof x, i++) if (x.name === 'QuotaExceededError') return true;
   return false;
 };
@@ -45,7 +45,7 @@ async function keep(save: () => Promise<unknown>): Promise<void> {
   try {
     await save();
   } catch (e) {
-    throw full(e) ? new CourseError('space', 'This phone has run out of room. Remove a course you don’t need, then try again.') : e;
+    throw outOfRoom(e) ? new CourseError('space', 'This phone has run out of room. Remove a course you don’t need, then try again.') : e;
   }
 }
 
@@ -61,7 +61,8 @@ export function checkPack(id: string, p: CoursePack): void {
  * kept, so an old copy stays usable whatever happens. The course is kept before its photo comes,
  * and if only the photo fails, that is what this returns.
  *
- * Stopping the first download of a course leaves nothing behind.
+ * Stopping the first download of a course leaves nothing behind. The app can be open in another tab,
+ * so what is on the phone is looked at again whenever something is about to be kept or taken off.
  */
 export async function downloadCourse(id: string, { onProgress, signal }: FetchOptions = {}): Promise<CourseError | null> {
   const now = find(id);
@@ -75,6 +76,7 @@ export async function downloadCourse(id: string, { onProgress, signal }: FetchOp
   await checkRoom(total);
   const tell = (done: number) => onProgress?.(Math.min(done, total), total);
   const stopped = () => signal?.throwIfAborted();
+  let first = false;
   try {
     if (wantCourse) {
       const old = before && (await db.packs.get(id));
@@ -88,10 +90,14 @@ export async function downloadCourse(id: string, { onProgress, signal }: FetchOp
       stopped();
       await keep(() =>
         db.transaction('rw', db.downloads, db.packs, db.packFiles, async () => {
+          const here = await db.downloads.get(id);
+          // Heights that hadn't changed weren't fetched, so without the old copy there would be none.
+          if (before && !here) throw new CourseError('gone', 'This course has been taken off the phone, so it wasn’t updated.');
           await db.packs.put({ id, pack: files.pack });
           if (files.terrain) await db.packFiles.put({ id: `${id}/terrain`, courseId: id, bytes: files.terrain });
           else if (!files.sameTerrain) await db.packFiles.delete(`${id}/terrain`);
-          await db.downloads.put({ id, version: now.version, photoVersion: before?.photoVersion ?? null, bytes: now.bytes, photoBytes: before?.photoBytes ?? 0, downloadedAt: Date.now() });
+          await db.downloads.put({ id, version: now.version, photoVersion: here?.photoVersion ?? null, bytes: now.bytes, photoBytes: here?.photoBytes ?? 0, downloadedAt: Date.now() });
+          first = !here;
         }),
       );
     }
@@ -118,13 +124,16 @@ export async function downloadCourse(id: string, { onProgress, signal }: FetchOp
       throw e;
     }
   } catch (e) {
-    if (signal?.aborted && !before) await erase(id);
+    // With a photo there too, another tab has finished what was stopped here.
+    if (signal?.aborted && first) await erase(id, (here) => here.photoVersion === null);
     throw e;
   }
 }
 
-const erase = (id: string): Promise<void> =>
+const erase = (id: string, only: (here: SavedCourse) => boolean = () => true): Promise<void> =>
   db.transaction('rw', db.downloads, db.packs, db.packFiles, async () => {
+    const here = await db.downloads.get(id);
+    if (here && !only(here)) return;
     await db.downloads.delete(id);
     await db.packs.delete(id);
     await db.packFiles.where('courseId').equals(id).delete();
@@ -204,9 +213,11 @@ export function cancelDownload(id: string): void {
   if (jobs.has(id)) change(id, null);
 }
 /** For "download all favourites". Skips the ones that are here and up to date. */
-export async function downloadMany(ids: string[]): Promise<{ failed: string[] }> {
+export async function downloadMany(ids: string[]): Promise<{ failed: string[]; cancelled: string[] }> {
   const results = await Promise.all(ids.map(async (id) => [id, await startDownload(id)] as const));
-  return { failed: results.filter(([, ok]) => !ok).map(([id]) => id) };
+  const not = results.filter(([, ok]) => !ok).map(([id]) => id);
+  const failed = not.filter((id) => jobs.get(id)?.state === 'failed');
+  return { failed, cancelled: not.filter((id) => !failed.includes(id)) };
 }
 
 /** Ask once that the browser doesn't clear the courses, and everything else, when space runs short. */
@@ -248,11 +259,18 @@ export function useDownload(id: string): Download {
     cancel: () => cancelDownload(id),
   };
 }
-let running: string[] = [];
+/** The same list again until it changes, or React would never stop drawing. */
+const listOf = (which: (j: Job) => boolean): (() => string[]) => {
+  let last: string[] = [];
+  return () => {
+    const now = [...jobs].filter(([, j]) => which(j)).map(([id]) => id);
+    if (now.join() !== last.join()) last = now;
+    return last;
+  };
+};
+const running = listOf(isRunning);
+const failed = listOf((j) => j.state === 'failed');
 /** The courses downloading or waiting to, in order. */
-export const useRunning = (): string[] =>
-  useSyncExternalStore(subscribe, () => {
-    const now = [...jobs].filter(([, j]) => isRunning(j)).map(([id]) => id);
-    if (now.join() !== running.join()) running = now;
-    return running;
-  });
+export const useRunning = (): string[] => useSyncExternalStore(subscribe, running);
+/** The courses whose last try failed, until they are tried again. */
+export const useFailed = (): string[] => useSyncExternalStore(subscribe, failed);
