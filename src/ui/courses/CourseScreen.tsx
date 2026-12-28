@@ -25,7 +25,9 @@ export function CourseScreen({ courseId, wide, units, resting }: CourseProps & {
   const download = useDownload(courseId);
   const mine = useMyCourses();
   const favourite = !!mine?.find((m) => m.id === courseId)?.favourite;
-  const ready = download.saved !== undefined && (!download.saved || !!course);
+  // Once shown it stays: when a download ends, there is a moment with a course saved and not yet read.
+  const shown = useRef(false);
+  const ready = (shown.current ||= download.saved !== undefined && (!download.saved || !!course));
   const top = usePlace<HTMLDivElement>(`courses/${courseId}`, ready, wide, (from) => from.startsWith(`${coursePath(courseId)}/`));
   useEffect(() => {
     if (about && !resting) void saveMyCourse(courseId, { openedAt: Date.now() });
@@ -101,7 +103,8 @@ function Lead({ about, course, units: u, at }: { about: CourseSummary; course: C
   const count = n ? (course || n % 9 === 0 ? holeCount(n) : `${holeCount(n)} mapped`) : 'No holes mapped';
   const say = par.length > 1 ? `par ${par.map((p) => `${p.par} for ${p.label.replace('Par, ', '')}`).join(' and ')}` : par.map((p) => `par ${p.par}`).join('');
   const length = holes.length > 0 && `About ${u.show(holes.reduce((s, h) => s + h.lineLengthM, 0)).toLocaleString('en-NZ')} ${u.short} on the map`;
-  const away = position && `${sayKm(distanceM(position.at, about.centre))} from you`;
+  const km = position && sayKm(distanceM(position.at, about.centre));
+  const away = km && `${length ? km.toLowerCase() : km} from you`;
   return (
     <div className="lead" ref={at}>
       {isUnnamed(about) && <p>{whereabouts(about, provider.list())}. The map has no name for it.</p>}

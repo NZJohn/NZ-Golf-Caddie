@@ -138,6 +138,7 @@ test.describe('the list', () => {
     await expect(heading(page, 'Courses')).toBeAttached();
     await expect(row).toBeInViewport();
     expect(Math.abs((await scrollY(page)) - y)).toBeLessThan(3);
+    await expect(row).toBeFocused();
     // The phone's own Back does the same.
     await row.tap();
     await expect(heading(page, 'Reefton Golf Club')).toBeVisible();

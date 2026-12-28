@@ -11,7 +11,7 @@ import { announce } from '../announce.tsx';
 import { Icon } from '../controls.tsx';
 import { useGps, useLocationAllowed, type Fix } from '../gps.ts';
 import { Group, Screen } from '../layout.tsx';
-import { coursePath } from '../route.ts';
+import { cameFrom, coursePath } from '../route.ts';
 import './list.css';
 import { usePlace } from './place.ts';
 import type { AreaProps } from './props.ts';
@@ -52,6 +52,13 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
   const { at, finding, problem, ask } = useWhere();
   const ready = !!saved && !!mine;
   const box = usePlace<HTMLInputElement>('courses', ready, wide, () => true);
+  useLayoutEffect(() => {
+    // Back from a course, a screen reader or keyboard carries on from that course and not from the title.
+    const id = /^courses\/([^/]+)/.exec(cameFrom())?.[1];
+    if (!ready || wide || !id || document.activeElement !== document.body) return;
+    const same = box.current!.closest('main')!.querySelectorAll<HTMLElement>(`[data-row$="/${CSS.escape(decodeURIComponent(id))}"] > a`);
+    [...same].find((a) => a.getBoundingClientRect().top > 0 && a.getBoundingClientRect().bottom < innerHeight)?.focus({ preventScroll: true });
+  }, [ready]);
 
   const near = useMemo(() => (at ? nearest(ALL, at) : []), [at]);
   const found = useMemo(() => (text.trim() ? search(ALL, text, at ? near.map((x) => x.course) : SORTED) : null), [text, near]);
