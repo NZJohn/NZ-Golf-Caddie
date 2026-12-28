@@ -105,11 +105,14 @@ export type PinPlace = { where: 'front' | 'middle' | 'back' } | { where: 'placed
 
 /** Each tap adds one of these and changes none that are there. That is what makes a flat battery harmless. */
 export type EventBody =
-  | { kind: 'shot'; shot: Shot }
+  /** `after` puts a forgotten shot in its place: the shot it follows, or null for the first on the hole. Left out, it is the newest. */
+  | { kind: 'shot'; shot: Shot; after?: string | null }
   | { kind: 'shotChange'; shot: string; change: Partial<Omit<Shot, 'id'>> }
   | { kind: 'shotDelete'; shot: string }
-  | { kind: 'penalty'; hole: string; why: PenaltyKind; strokes: number; at: LngLat | null }
-  /** The provisional ball is in play now ('keep'), or the first was found ('leave'). */
+  /** 'lost' and 'outOfBounds' are for stroke and distance. With a provisional down, that ball is then in play, as in the Rules.
+      `shot` says which ball it was. Left out, it is the last one hit there. */
+  | { kind: 'penalty'; hole: string; why: PenaltyKind; strokes: number; at: LngLat | null; shot?: string }
+  /** The provisional ball is in play now ('keep', which brings its penalty stroke), or the first was found ('leave'). */
   | { kind: 'provisional'; hole: string; use: 'keep' | 'leave' }
   /** Null takes a score back off. */
   | { kind: 'score'; hole: string; player: string; score: HoleScore | null }
@@ -138,9 +141,10 @@ export interface RoundState {
   round: Round;
   /** Key of the hole being played. */
   hole: string;
-  /** In order. Deleted ones are gone, dead ones are here. */
+  /** In order. Deleted ones are gone, dead ones are here. A provisional that was kept is no longer marked as one. */
   shots: Shot[];
-  penalties: { hole: string; why: PenaltyKind; strokes: number; at: LngLat | null; event: string }[];
+  /** `event` is what to undo to take it off. `after` is the shot it followed. */
+  penalties: { hole: string; why: PenaltyKind; strokes: number; at: LngLat | null; event: string; after?: string | null }[];
   /** Player's id, then hole's key. */
   scores: Record<string, Record<string, HoleScore>>;
   skipped: string[];
@@ -152,6 +156,10 @@ export interface RoundState {
   finished: boolean;
   /** Milliseconds spent paused. */
   pausedMs: number;
+  /** Which hole was being played from when, for the pace of play. Starts with the start of the round. */
+  moves?: { hole: string; at: number }[];
+  /** `to` is null while still paused. */
+  pauses?: { from: number; to: number | null }[];
   /** What Undo would take back now. */
   lastEvent: RoundEvent | null;
 }
