@@ -202,6 +202,9 @@
   background: var(--letter);
   color: #000;
 }
+.hole-board {
+  container-type: inline-size;
+}
 .hole-board header {
   display: flex;
   align-items: center;
@@ -301,7 +304,7 @@
 .reading dd {
   margin: 0;
   color: var(--letter);
-  font-size: 38px;
+  font-size: clamp(27px, 10.4cqi, 54px);
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.03em;
@@ -309,13 +312,13 @@
   white-space: nowrap;
 }
 .reading dd small {
-  font-size: 18px;
+  font-size: 0.47em;
   font-weight: 600;
   letter-spacing: 0;
 }
 .reading dd span {
-  display: inline-block;
-  margin-left: 8px;
+  display: block;
+  min-height: 1.3em;
   color: var(--board-text);
   font-size: 16px;
   font-weight: 500;
@@ -436,6 +439,13 @@
 .row.each small span {
   display: block;
 }
+.row.each li {
+  text-align: right;
+}
+.row.each li b {
+  display: inline-block;
+  min-width: 1.7em;
+}
 
 /* Side by side: the map on the left half, the hole on the right, and nothing to tap near the fold. */
 @media (min-width: 700px), (min-width: 520px) and (orientation: landscape) {
@@ -510,8 +520,5 @@
     min-width: 50px;
     height: 50px;
     font-size: 30px;
-  }
-  .reading dd {
-    font-size: 34px;
   }
 }

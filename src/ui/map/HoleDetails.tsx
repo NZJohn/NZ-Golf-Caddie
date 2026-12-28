@@ -14,9 +14,6 @@ const SHAPES = { straight: 'Straight', left: 'Bends left', right: 'Bends right',
 /** "6 m up", from where someone stands to where they are going. */
 export const sayClimb = (m: number, units: Units): string => (units.show(Math.abs(m)) === 0 ? 'level' : `${units.say(Math.abs(m))} ${m > 0 ? 'up' : 'down'}`);
 
-/** "Men 4, women 5" where it depends who is playing. */
-const sayEach = (f: Fact): string => (f.varies ? f.varies.map((v, i) => `${i ? v.label.toLowerCase() : v.label} ${v.value}`).join(', ') : sayFact(f));
-
 const where = (t: Trouble, units: Units): string => {
   const side = t.side === 'across' ? 'across the hole' : t.side;
   if (t.atGreen) return t.side === 'across' ? 'By the green' : `By the green, ${side}`;
@@ -45,6 +42,22 @@ export function HoleDetails({ course, hole, info, climbM, photo, units, children
     </div>
   );
   const missing = <span className="missing">Not known</span>;
+  // One line for each set of tees where they differ.
+  const fact = (label: string, f: Fact) =>
+    f.varies ? (
+      <div className="row fact each">
+        <span className="row-text">{label}</span>
+        <ul>
+          {f.varies.map((v) => (
+            <li key={v.label}>
+              {v.label} <b>{v.value}</b>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : (
+      row(label, sayFact(f) || missing)
+    );
   const list = (kind: Trouble['kind'], name: string, none: string) => {
     const some = all.filter((t) => t.kind === kind);
     if (!some.length) return <div className="row fact">{none}</div>;
@@ -65,8 +78,8 @@ export function HoleDetails({ course, hole, info, climbM, photo, units, children
   return (
     <>
       <Group title={hole.name ? `${holeName(pack, hole)}, ${hole.name}` : 'This hole'}>
-        {row('Par', sayEach(info.par) || missing)}
-        {row('Stroke index', sayEach(info.strokeIndex) || missing)}
+        {fact('Par', info.par)}
+        {fact('Stroke index', info.strokeIndex)}
         {row(
           'Length',
           info.lengthM.value === null ? missing : (
