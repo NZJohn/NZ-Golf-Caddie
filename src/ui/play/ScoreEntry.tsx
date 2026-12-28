@@ -94,6 +94,8 @@ function OnePlayer({ state, hole, player, offered, onChange }: OneProps) {
   const score = r.score ?? offered?.score ?? null;
   const [more, setMore] = useState(false);
   const [extras, setExtras] = useState(player.me);
+  /** The strokes come from the marked shots, until a number is tapped. */
+  const [counted, setCounted] = useState(false);
   const name = sideName(state.round, player);
   const start = Math.max(1, (r.par ?? 4) - 1 + Math.max(0, (r.strokes ?? 0) - 1));
   const set = (change: Partial<HoleScore>) => {
@@ -103,14 +105,18 @@ function OnePlayer({ state, hole, player, offered, onChange }: OneProps) {
   };
   const pick = (strokes: number) => {
     setMore(false);
+    setCounted(false);
     // Two putts were only a guess to go with the score offered.
     const putts = offered?.puttsGuessed && strokes !== offered.score.strokes ? null : (score?.putts ?? null);
     set({ strokes, pickedUp: false, putts: putts !== null && putts > strokes ? null : putts });
   };
   /** With marked shots to go by, more putts or penalties make a higher score. */
-  const extra = (change: { putts?: number | null; penalties?: number }) => {
-    const add = offered ? (change.putts ?? offered.score.putts ?? 0) - (offered.score.putts ?? 0) + (change.penalties ?? offered.score.penalties) - offered.score.penalties : 0;
-    set({ ...change, ...(offered && { strokes: offered.score.strokes! + add }) });
+  const extra = (change: { putts?: number; penalties?: number }) => {
+    if (!score || !(offered || counted)) return set(change);
+    setCounted(true);
+    const was = { putts: score.putts ?? 0, penalties: score.penalties };
+    const now = { ...was, ...change };
+    set({ ...change, strokes: score.strokes! + now.putts - was.putts + now.penalties - was.penalties });
   };
   const near = [0, 1, 2, 3].map((i) => start + i);
   const shown = score?.strokes ?? null;
@@ -143,11 +149,11 @@ function OnePlayer({ state, hole, player, offered, onChange }: OneProps) {
       </div>
       {more && (
         <div className="keys words">
-          <button aria-pressed={!!score?.pickedUp} onClick={() => (setMore(false), set({ strokes: null, putts: null, pickedUp: true }))}>
+          <button aria-pressed={!!score?.pickedUp} onClick={() => (setMore(false), setCounted(false), set({ strokes: null, putts: null, pickedUp: true }))}>
             Picked up
           </button>
           {score && !offered && (
-            <button onClick={() => (setMore(false), onChange(null))}>No score</button>
+            <button onClick={() => (setMore(false), setCounted(false), onChange(null))}>No score</button>
           )}
         </div>
       )}
