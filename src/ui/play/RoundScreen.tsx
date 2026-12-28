@@ -449,14 +449,16 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     notes.push({ text: `Hole ${rh.number} has no score yet.`, actions: [['Score', () => setOpen('score')], ...(offer.kind === 'next' ? [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)] as [string, () => void]] : [])] });
   } else if (done && after) notes.push({ text: `You have a score for hole ${rh.number}.`, actions: [[`Go to hole ${after.number}`, () => void goTo(after.key, 'auto')]] });
   const saidShot = said && shots.find((s) => s.id === said.shot);
+  let saidNote: Note | null = null;
   if (saidShot) {
     const n = shots.indexOf(saidShot);
     const before = shots[n - 1];
     const went = before && shotLength(state, before);
-    notes.push({
+    saidNote = {
       text: `${saidShot.provisional ? 'Provisional' : `Shot ${n + 1}`} saved: ${sayShot(saidShot)}.${went ? ` The one before went ${units.say(went)}.` : ''}`,
       actions: [[saidShot.clubName ? 'Change' : 'Add club', () => setOpen({ shot: saidShot.id })]],
-    });
+    };
+    notes.push(saidNote);
   }
   if (spare) notes.push({ text: 'Is the first ball found?', actions: [['Found', () => void save({ kind: 'provisional', hole: rh.key, use: 'leave' })], ['Lost', () => void save({ kind: 'provisional', hole: rh.key, use: 'keep' })]] });
   if (!course) notes.push({ text: 'This course isn’t on this phone any more, so there are no distances. You can still mark shots and keep score.', actions: [['Get it', () => go(coursePath(round.courseId))]] });
@@ -478,6 +480,11 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.` });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   const note = notes[0];
+  // The figures in it change at every step, and nobody wants that read out. What it is about is worth a word.
+  const about = note && note !== saidNote && (note.warn || note.actions?.length) ? note.text.replace(/\d+/g, '') : '';
+  useEffect(() => {
+    if (about) announce(note!.text);
+  }, [about]);
 
   const facts = (
     <header>
@@ -604,7 +611,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             </button>
           </div>
         ) : (
-            <div className="round-strip" data-warn={note?.warn || undefined} role="status">
+            <div className="round-strip" data-warn={note?.warn || undefined}>
               <span>{note?.text ?? (shots.length || rh !== round.holes[0] ? sayRoundTime(time) : round.practice ? 'Tap Hit it, and see where the ball goes.' : 'Tap Mark shot at your ball, before you hit it.')}</span>
               {note?.actions?.map(([label, run]) => (
                 <button key={label} className="btn small on-board" onClick={run}>
