@@ -32,7 +32,7 @@ if (problems.length || !ids.length) {
 }
 
 const temp = await mkdtemp(path.join(tmpdir(), 'course-photos-'));
-// New objects go to the temporary folder. The project's own are still readable, and so are its sign-in settings.
+// Everything new goes to the temporary folder. The project's git settings, such as how you sign in, still apply.
 const env = {
   ...process.env,
   GIT_OBJECT_DIRECTORY: temp,

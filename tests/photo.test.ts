@@ -1,9 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readPhoto, writePhoto } from '../src/course/photo.ts';
 import type { CoursePack } from '../src/course/types.ts';
 import { distanceM, type LngLat } from '../src/geo/geo.ts';
 import { fromNZTM, toNZTM } from '../src/geo/nztm.ts';
-import { draw, evenOut, fromTile, half, photoArea, photoFile, pixelM, toTile, type Picture } from '../scripts/lib/photos.ts';
+import { photoVersion } from '../scripts/lib/photo-files.ts';
+import { draw, evenOut, fromTile, half, photoArea, photoFile, photoProblems, pixelM, toTile, type Picture } from '../scripts/lib/photos.ts';
 
 const WANAKA: LngLat = [169.127, -44.702];
 
@@ -188,4 +190,21 @@ describe('what to photograph', () => {
     expect(has(a.close, at(0, 0), 18)).toBe(true);
     expect(has(a.close, at(-450, 450), 18)).toBe(true);
   });
+});
+
+describe('the real photos kept for the browser tests', () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url));
+  const index = JSON.parse(read('data/courses/photos.json').toString()) as Record<string, { bytes: number; version: string }>;
+
+  it.each(readdirSync(new URL('../e2e/photos', import.meta.url)).map((f) => f.replace('.photo', '')))('%s is whole, covers every green and tee, and is the one the app expects', async (id) => {
+    const bytes = new Uint8Array(read(`e2e/photos/${id}.photo`));
+    expect({ bytes: bytes.length, version: photoVersion(bytes) }).toEqual({ bytes: index[id]!.bytes, version: index[id]!.version });
+    const pack = JSON.parse(read(`data/courses/${id}.json`).toString()) as CoursePack;
+    expect((await photoProblems(pack, bytes)).problems).toEqual([]);
+    // Take away the close-up level and one square of the course, and it says what is missing.
+    const whole = readPhoto(bytes);
+    const [x, y] = toTile(pack.holes[0]!.green.centre, 17).map(Math.floor);
+    const tiles = whole.meta.tiles.filter((t) => t[0] === 17 && !(t[1] === x && t[2] === y)).map((t) => ({ z: t[0], x: t[1], y: t[2], webp: whole.tile(t[0], t[1], t[2])! }));
+    expect((await photoProblems(pack, writePhoto(whole.meta, tiles))).problems.join()).toMatch(new RegExp(`no photo at .*hole ${pack.holes[0]!.number} green`));
+  }, 30_000);
 });
