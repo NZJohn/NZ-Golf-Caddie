@@ -80,10 +80,12 @@ export function settle(course: Course, d: Draft, people: Known[]): { list: Run[]
   const list = runs(course);
   const run = list.find((r) => r.id === d.run) ?? list[0]!;
   const all = tees(course, run);
+  let mine: Tee | undefined;
   const seats = d.players.map((player): Seat => {
     const who = people.find((k) => (player.me ? k.me : !k.me && k.name.trim().toLowerCase() === player.name.trim().toLowerCase()));
-    // Others start on the same tees as the person holding the phone.
-    const tee = all.find((t) => t.id === player.tee) ?? usualTee(all, player.tee ? parse(player.tee) : (who ?? people.find((k) => k.me)));
+    // Someone new starts on the same tees as the person holding the phone, who comes first.
+    const tee = all.find((t) => t.id === player.tee) ?? (player.tee || who || !mine ? usualTee(all, player.tee ? parse(player.tee) : who) : mine);
+    mine ??= tee;
     const exact = courseHandicap(player.index, tee.card).eighteen;
     const worked = exact === null ? null : roundHandicap(exact);
     // In Ambrose it is the team's handicap, as they typed it. Nobody's own counts.

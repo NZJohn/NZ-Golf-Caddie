@@ -90,5 +90,9 @@ describe('tees', () => {
     const people = known(rounds, wanaka.id);
     const seats = settle(wanaka, { ...d, players: [...d.players, { id: 'x', name: 'ana', me: false, tee: null, index: null, strokes: null }, { id: 'y', name: 'New', me: false, tee: null, index: null, strokes: null }] }, people).seats;
     expect(seats.map((s) => s.tee.label)).toEqual(['Yellow, men', 'Yellow, women', 'Yellow, men']);
+    // And they go along when the player picks other tees.
+    const blue = settle(wanaka, d, people).tees.find((t) => t.label === 'Blue, men')!.id;
+    const both = settle(wanaka, { ...d, players: [{ ...d.players[0]!, tee: blue }, { id: 'y', name: 'New', me: false, tee: null, index: null, strokes: null }] }, people).seats;
+    expect(both.map((s) => s.tee.label)).toEqual(['Blue, men', 'Blue, men']);
   });
 });

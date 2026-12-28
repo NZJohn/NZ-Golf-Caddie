@@ -82,25 +82,25 @@ export function PickCourse({ rounds, href }: { rounds: Round[]; href: (id: strin
           {found.near && <Group title={`Near ${found.near.name}`}>{rows(found.near.courses)}</Group>}
           {found.region && <Group title={`In or near ${found.region.name}`}>{rows(found.region.courses)}</Group>}
         </>
+      ) : close.length > 0 ? (
+        <Group title="Closest to you">{rows(close)}</Group>
+      ) : problem ? (
+        <p className="warn" role="alert">
+          {problem}
+        </p>
       ) : (
-        <>
-          {close.length > 0 ? (
-            <Group title="Closest to you">{rows(close)}</Group>
-          ) : problem ? (
-            <p className="warn" role="alert">
-              {problem}
-            </p>
-          ) : (
-            <button className="btn grey" disabled={finding} onClick={ask}>
-              <Icon name="here" />
-              {finding ? 'Finding where you are' : 'Find courses near me'}
-            </button>
-          )}
+        <button className="btn grey" disabled={finding} onClick={ask}>
+          <Icon name="here" />
+          {finding ? 'Finding where you are' : 'Find courses near me'}
+        </button>
+      )}
+      {!found && (
+        <div className="far">
           {played.length > 0 && <Group title="Recent">{rows(played)}</Group>}
           {stars.length > 0 && <Group title="Favourites">{rows(stars)}</Group>}
           {here.length > 0 && <Group title={close.length + played.length + stars.length ? 'Also on this phone' : 'On this phone'}>{rows(here)}</Group>}
-          <p className="note">Search for any other course above. There are {ALL.length} in the South Island.</p>
-        </>
+          <p className="note">Search for any other course. There are {ALL.length} in the South Island.</p>
+        </div>
       )}
     </>
   );

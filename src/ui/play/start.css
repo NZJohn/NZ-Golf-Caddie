@@ -34,9 +34,8 @@
   .start-bar {
     left: calc(50% + 20px);
     right: env(safe-area-inset-right);
-    padding-left: 0;
-    padding-right: 20px;
-    background: none;
+    padding: 26px 20px calc(env(safe-area-inset-bottom) + 14px) 0;
+    background: linear-gradient(transparent, var(--page) 26px);
     border: 0;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
