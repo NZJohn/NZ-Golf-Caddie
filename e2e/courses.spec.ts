@@ -19,8 +19,8 @@ test.describe('the list', () => {
       const w = window as unknown as { asked: number };
       w.asked = 0;
       for (const f of ['getCurrentPosition', 'watchPosition'] as const) {
-        const real = navigator.geolocation[f].bind(navigator.geolocation);
-        navigator.geolocation[f] = ((...a: Parameters<typeof real>) => {
+        const real = navigator.geolocation[f].bind(navigator.geolocation) as (...a: unknown[]) => unknown;
+        navigator.geolocation[f] = ((...a: unknown[]) => {
           w.asked++;
           return real(...a);
         }) as never;

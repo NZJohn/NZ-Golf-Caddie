@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { parseBackup } from '../store/backup.ts';
+import { parseBackup, type Backup } from '../store/backup.ts';
 import { loadBackup } from '../store/db.ts';
 import { toast } from './toast.tsx';
 
@@ -9,11 +9,18 @@ export function LoadBackup({ label = 'Load a backup' }: { label?: string }) {
   const [problem, setProblem] = useState('');
   const load = async (f: File) => {
     setProblem('');
+    let backup: Backup;
     try {
-      const count = await loadBackup(parseBackup(await f.text()));
-      toast(count ? 'Backup loaded.' : 'You already have everything in that backup.');
+      backup = parseBackup(await f.text());
     } catch (e) {
       setProblem((e as Error).message);
+      return;
+    }
+    try {
+      const count = await loadBackup(backup);
+      toast(count ? 'Backup loaded.' : 'You already have everything in that backup.');
+    } catch {
+      setProblem('The phone couldn’t save that backup, so nothing was imported. Free some space, then try again.');
     }
   };
   return (

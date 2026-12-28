@@ -5,6 +5,7 @@ import { readPhoto } from '../course/photo.ts';
 import { CourseError, type CourseSummary, type FetchOptions } from '../course/provider.ts';
 import { shippedCourses } from '../course/shipped.ts';
 import type { CoursePack } from '../course/types.ts';
+import { gunzip } from '../course/unzip.ts';
 import { db, type SavedCourse } from './db.ts';
 
 export const provider = shippedCourses(globalThis.document?.baseURI ?? 'http://localhost/');
@@ -23,7 +24,7 @@ export const useSavedCourses = (): SavedCourse[] | undefined => useLiveQuery(() 
 
 // ---- One download ----
 
-const mb = (bytes: number): string => (bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
+export const sayBytes = (bytes: number): string => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(bytes < 9.95e6 ? 1 : 0)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
 
 /** Refuses before starting if the phone says there isn't room. Some browsers don't say. */
 async function checkRoom(needed: number): Promise<void> {
@@ -32,12 +33,13 @@ async function checkRoom(needed: number): Promise<void> {
   const free = Math.max(0, quota - usage);
   // Storing takes a little more than the files themselves.
   if (free < needed * 1.1) {
-    throw new CourseError('space', `Not enough room on this phone. This needs ${mb(needed * 1.1)} and there is ${mb(free)} free.`);
+    throw new CourseError('space', `Not enough room on this phone. This needs ${sayBytes(needed * 1.1)} and there is ${sayBytes(free)} free.`);
   }
 }
+/** The database wraps the browser's error in its own, sometimes twice. */
 const full = (e: unknown): boolean => {
-  const x = e as { name?: string; inner?: { name?: string } } | null;
-  return x?.name === 'QuotaExceededError' || x?.inner?.name === 'QuotaExceededError';
+  for (let x = e as { name?: string; inner?: unknown } | null | undefined, i = 0; x && i < 5; x = x.inner as typeof x, i++) if (x.name === 'QuotaExceededError') return true;
+  return false;
 };
 async function keep(save: () => Promise<unknown>): Promise<void> {
   try {
@@ -52,13 +54,6 @@ export function checkPack(id: string, p: CoursePack): void {
   if (typeof p !== 'object' || p === null) throw damaged();
   if (typeof p.schema === 'number' && p.schema > 1) throw new CourseError('newer', 'That course needs a newer version of the app. Update the app, then try again.');
   if (p.schema !== 1 || p.id !== id || ![p.holes, p.features, p.loops, p.boundary, p.centre].every(Array.isArray)) throw damaged();
-}
-
-/** Some servers unzip a .gz file on the way, so look before unzipping it here. */
-export async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
-  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
-  const out = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
 /**

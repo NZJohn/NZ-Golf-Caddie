@@ -1,19 +1,32 @@
 import react from '@vitejs/plugin-react';
 import { cpSync, createReadStream, existsSync, statSync } from 'node:fs';
-import { join, normalize } from 'node:path';
+import { join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const DATA = fileURLToPath(new URL('./data', import.meta.url));
+const DIRS = ['courses', 'photos'];
 
-/** Puts the course files next to the app. SKIP_COURSES leaves them out of a build, for tests that serve them another way. */
+/**
+ * Puts the course files next to the app. `npm run dev` and `npm run preview` serve them from `data`.
+ * SKIP_COURSES leaves them out of a build, for tests that serve them another way.
+ */
 function courseFiles(): Plugin {
-  const serve = (dir: string): Connect.NextHandleFunction => (req, res, next) => {
+  const serve = (dir: string): Connect.NextHandleFunction => (req, res) => {
     const file = normalize(join(DATA, dir, decodeURIComponent((req.url ?? '').split('?')[0]!)));
-    if (!file.startsWith(join(DATA, dir)) || !existsSync(file) || !statSync(file).isFile()) return next();
+    // A real "not found", as on the web. Otherwise a missing photo would be answered with the app's own page.
+    if (!file.startsWith(join(DATA, dir) + sep) || !existsSync(file) || !statSync(file).isFile()) {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
     res.setHeader('content-type', file.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+    res.setHeader('content-length', statSync(file).size);
     createReadStream(file).pipe(res);
+  };
+  const serveAll = (server: { middlewares: Connect.Server }): void => {
+    for (const dir of DIRS) server.middlewares.use(`/${dir}`, serve(dir));
   };
   let out = 'dist';
   return {
@@ -21,12 +34,11 @@ function courseFiles(): Plugin {
     configResolved: (c) => {
       out = c.build.outDir;
     },
-    configureServer(server) {
-      for (const dir of ['courses', 'photos']) server.middlewares.use(`/${dir}`, serve(dir));
-    },
+    configureServer: serveAll,
+    configurePreviewServer: serveAll,
     closeBundle() {
       if (process.env.SKIP_COURSES) return;
-      for (const dir of ['courses', 'photos']) if (existsSync(join(DATA, dir))) cpSync(join(DATA, dir), join(out, dir), { recursive: true });
+      for (const dir of DIRS) if (existsSync(join(DATA, dir))) cpSync(join(DATA, dir), join(out, dir), { recursive: true });
     },
   };
 }

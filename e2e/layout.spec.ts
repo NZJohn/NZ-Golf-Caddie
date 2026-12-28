@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { courseLinks, download, groupOf, searchBox, standAt, star, startWithBag, WANAKA } from './course-steps.ts';
 import {
   addClubLink, bestClub, button, cancelEdit, choose, closeSheet, distanceBox, editClub, expect, fact, fillSetup, heading, KNOWN, more, openGroundAndAir,
   openSettings, openTab, openTable, openWorking, playsLine, press, setUp, showView, startMoving, stopMoving, swingLine, tapRing, test, typeDistance,
@@ -141,6 +142,44 @@ for (const [width, height, what] of SIZES) {
         await addClubLink(page).tap();
         await expect(heading(page, 'Add a club')).toBeVisible();
         await check(page, 'Add a club');
+      });
+
+      test(`${screen}, courses: nothing runs off the side, is too small, or is covered`, async ({ page, context, watch }) => {
+        test.setTimeout(90_000);
+        // Most courses' photos aren't in the tests. They still download, and say so.
+        watch.expected.push(/404.*\/photos\//, /Failed to load resource.*404/);
+        const theme = { Light: 'light', Dark: 'dark', 'Bright sun': 'outdoor' }[screen];
+        await startWithBag(page, 'courses', { theme });
+        await expect(courseLinks(page)).toHaveCount(164);
+        await check(page, 'Courses, nothing picked');
+        await star(page, 'Millbrook - Remarkables 18 Course').tap();
+        await standAt(context, WANAKA);
+        await button(page, 'Find courses near me').tap();
+        await expect(courseLinks(groupOf(page, 'Closest to you'))).toHaveCount(5);
+        await check(page, 'Courses');
+        for (const typed of ['queenstown', 'otago', 'nowhere at all']) {
+          await searchBox(page).fill(typed);
+          await check(page, `Courses, searching for ${typed}`);
+        }
+        await searchBox(page).fill('');
+        // The longest name, one with a split round and split pars, and one with nothing but an outline.
+        for (const name of ['JTee’s', 'Te Anau', 'Wanaka', 'Castle Hill']) {
+          await searchBox(page).fill(name);
+          await courseLinks(page).first().tap();
+          await expect(page.getByRole('main').last().getByRole('button', { name: /^Download/ })).toBeVisible();
+          await check(page, `${name}, not downloaded`);
+          await download(page);
+          const missing = page.locator('details').last();
+          if (!(await missing.evaluate((el: HTMLDetailsElement) => el.open))) await missing.locator('summary').tap();
+          await check(page, `${name}, downloaded`);
+          if (width < WIDE) await button(page, 'Courses').tap();
+        }
+        if (width < WIDE) await courseLinks(page).first().tap();
+        await button(page, 'How the score works').tap();
+        await check(page, 'How the score works');
+        await closeSheet(page);
+        await page.getByRole('button', { name: /^Remove from this phone/ }).tap();
+        await check(page, 'Remove from this phone');
       });
     }
   });

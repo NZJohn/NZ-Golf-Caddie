@@ -1,1 +1,1 @@
-e2e/gps.spec.ts
+e2e/courses.spec.ts
