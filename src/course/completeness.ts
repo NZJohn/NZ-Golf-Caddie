@@ -204,8 +204,9 @@ const sentence = (list: string[]): string => {
 
 /** Par for the whole course, with men and women apart where they differ. Empty unless every hole has one. */
 export function coursePar(course: Course): { label: string; par: number }[] {
-  const facts = mainHoles(course).map((h) => holeInfo(course, h.id).par);
-  if (!facts.length || !facts.every(known)) return [];
+  const { slots } = plan(course);
+  const facts = slots.flatMap((s) => (s.hole ? holeInfo(course, s.hole.id).par : []));
+  if (!facts.length || facts.length < slots.length || !facts.every(known)) return [];
   const sum = (pick: (f: Fact) => number | null | undefined): number | null =>
     facts.reduce<number | null>((s, f) => {
       const v = f.value ?? pick(f);

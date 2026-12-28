@@ -86,6 +86,13 @@ describe('one course at a time', () => {
     expect(coursePar(course('christchurch-golf-club'))).toEqual([{ label: 'Par', par: 72 }]);
     expect(coursePar(course('the-hills'))).toEqual([]);
   });
+  it('gives no par for the course while some of its holes aren’t on the map', () => {
+    const c = read('christchurch-golf-club');
+    const gone = { field: 'hole', target: c.holes[4]!.id, value: null } as const;
+    const less = buildCourse(c, [{ ...gone, id: editId(c.id, gone), courseId: c.id, updatedAt: 1 }], []);
+    expect(completeness(less)).toMatchObject({ holes: 18, mapped: 17 });
+    expect(coursePar(less)).toEqual([]);
+  });
   it('Christchurch needs a stroke index, and says for which holes', () => {
     expect(said(course('christchurch-golf-club'))).toContain('Stroke index: All 18 holes');
     expect(gap(course('christchurch-golf-club'), 'strokeIndex')?.fix).toEqual({ screen: 'cards', sub: 'new' });

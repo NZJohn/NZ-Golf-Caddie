@@ -105,6 +105,16 @@ test.describe('the list', () => {
     await expect(box).toBeFocused();
   });
 
+  test('searching from halfway down the list shows the best match, not the end of what was found', async ({ page }) => {
+    await startWithBag(page, 'courses');
+    await courseLinks(page).filter({ hasText: /^Reefton/ }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await searchBox(page).tap();
+    await searchBox(page).pressSequentially('wai');
+    await expect(groupOf(page, '10 courses')).toBeVisible();
+    await expect(courseLinks(page).first()).toBeInViewport({ ratio: 1 });
+    expect(await scrollY(page)).toBe(0);
+  });
+
   test('a starred course goes to the top, without moving the list under the thumb', async ({ page }) => {
     await startWithBag(page, 'courses');
     await expect(courseLinks(page)).toHaveCount(COUNT);
@@ -256,6 +266,37 @@ test.describe('one course', () => {
     await expect(page.getByRole('main')).not.toContainText(/no bunkers/i);
     await settled(page);
     await shot(page, 'course-outline-after');
+  });
+
+  test('with holes missing from the map never says that is all of them, and counts bunkers the player drew', async ({ page }) => {
+    await startWithBag(page, 'courses/barley-station-golf-course');
+    await expect(page.locator('.lead')).toContainText('8 holes mapped');
+    await download(page);
+    await expect(page.locator('.lead')).toContainText('8 holes mapped');
+    const bunkers = page.locator('.fact', { hasText: 'Bunkers' });
+    await expect(bunkers).toContainText('Not mapped');
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((done, fail) => {
+        const r = indexedDB.open('golf-caddie');
+        r.onsuccess = () => done(r.result);
+        r.onerror = () => fail(r.error);
+      });
+      const pack = await new Promise<{ pack: { centre: [number, number] } }>((done) => {
+        const q = db.transaction('packs').objectStore('packs').get('barley-station-golf-course');
+        q.onsuccess = () => done(q.result as never);
+      });
+      const [x, y] = pack.pack.centre;
+      const ring = [[x, y], [x + 1e-4, y], [x + 1e-4, y + 1e-4], [x, y]];
+      const t = db.transaction('courseEdits', 'readwrite');
+      t.objectStore('courseEdits').put({
+        id: 'barley-station-golf-course|shape|user:1', courseId: 'barley-station-golf-course', field: 'shape', target: 'user:1', updatedAt: 1,
+        value: { kind: 'bunker', geometry: { type: 'Polygon', coordinates: [ring] } },
+      });
+      await new Promise((done) => (t.oncomplete = done));
+      db.close();
+    });
+    await page.reload();
+    await expect(bunkers).toContainText('1 mapped');
   });
 
   test('can be starred, removed, and keeps the star', async ({ page }) => {

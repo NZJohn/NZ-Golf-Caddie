@@ -1,0 +1,2 @@
+e2e/scorecard.spec.ts
+e2e/courses.spec.ts

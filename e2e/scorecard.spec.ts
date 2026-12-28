@@ -268,6 +268,65 @@ test('a second tee asks only for the lengths, and a card can be deleted and brou
   await expect(page.getByRole('link', { name: /^Yellow, men/ })).toBeVisible();
 });
 
+test('undoing after a change from men to women never brings back the men’s numbers', async ({ page }) => {
+  await open(page, WANAKA, 'new');
+  await button(page, 'Yellow').tap();
+  await choose(page, 'For', 'Men');
+  await button(page, 'Start typing').tap();
+  await button(page, 'Check later').tap();
+  await button(page, 'Check later').tap();
+  await expect(cell(page, 'Hole 1 par')).toHaveAccessibleName('Hole 1 par 4, from the map');
+  await typeLengths(page, [401]);
+  await button(page, 'Card details').tap();
+  await choose(page, 'For', 'Women');
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
+  await expect(cell(page, 'Hole 1 par')).toHaveAccessibleName('Hole 1 par 5, from the map');
+  await button(page, 'Undo').tap();
+  await expect(cell(page, 'Hole 1 length')).toHaveText('');
+  await expect(heading(page, 'Yellow, women')).toBeVisible();
+  await expect(cell(page, 'Hole 1 par')).toHaveAccessibleName('Hole 1 par 5, from the map');
+  await expect(total(page, 'Total')).toContainText('72');
+  await expect.poll(async () => (await stored(page))[0]).toMatchObject({ gender: 'women', holes: [{ par: 5, strokeIndex: 15, lengthM: null, fromMap: ['par', 'strokeIndex'] }, ...Array.from({ length: 17 }, () => ({}))] });
+  // The list says where that par is from, and that it still wants checking.
+  await button(page, 'Done').tap();
+  const row = page.getByRole('link', { name: /^Yellow, women/ });
+  await expect(row).toContainText('Par 72 from the map');
+  await expect(row).toContainText('2 things to check');
+});
+
+test('a men’s card copied for women doesn’t give them the men’s par', async ({ page }) => {
+  await open(page, WANAKA, '', { cards: [made({ loopId: 'loop-1' })] });
+  await page.getByRole('link', { name: 'Copy White, men for another tee' }).tap();
+  await button(page, 'Yellow').tap();
+  const same = page.getByRole('switch', { name: 'Same par and stroke index' });
+  await expect(same).toBeChecked();
+  await choose(page, 'For', 'Women');
+  await expect(same).not.toBeChecked();
+  await button(page, 'Start typing').tap();
+  await expect(heading(page, 'Yellow, women')).toBeVisible();
+  await expect(cell(page, 'Hole 1 par')).toHaveAccessibleName('Hole 1 par 5, from the map');
+  await expect(total(page, 'Total')).toContainText('72');
+});
+
+test('a phone call halfway through, and the app shut before coming back', async ({ page, context }) => {
+  await open(page, BARE, 'k', { cards: [made({ id: 'k', rating: null, slope: null, holes: made().holes.map((h) => ({ ...h, lengthM: null })) })] });
+  await typeLengths(page, [352, 471]);
+  await key(page, '1').tap();
+  await key(page, '4').tap();
+  await page.close();
+  // Opened from its icon, at its first screen.
+  const again = await context.newPage();
+  await again.goto('./');
+  await again.getByRole('navigation').getByRole('link', { name: 'Courses' }).tap();
+  await again.goto(`./#courses/${BARE}/cards`);
+  await again.getByRole('link', { name: /^White, men/ }).tap();
+  await expect(cell(again, 'Hole 2 length')).toHaveText('471');
+  await expect(cell(again, 'Hole 3 length')).toHaveText('14');
+  await key(again, '8').tap();
+  await expect(cell(again, 'Hole 4 length')).toHaveAttribute('aria-current', 'true');
+  await expect.poll(async () => (await stored(again))[0]!.holes.slice(0, 4).map((h) => h.lengthM)).toEqual([352, 471, 148, null]);
+});
+
 test('a nine can have a card for once or twice round', async ({ page }) => {
   await open(page, NINE, 'new');
   await button(page, 'Red').tap();

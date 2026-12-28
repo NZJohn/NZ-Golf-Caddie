@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { addDigit, cells, finished, firstEmpty, getCell, paste, readTyped, setCell, showCell, showTyped, step, type Cell, type CellField } from '../src/course/cardTyping.ts';
-import type { Course, Scorecard, ScorecardHole } from '../src/course/mine.ts';
+import { buildCourse } from '../src/course/edits.ts';
+import { editId, type Change, type Course, type CourseEdit, type Scorecard, type ScorecardHole } from '../src/course/mine.ts';
 import {
-  cardHole, cardIssues, cardShapes, confirmMap, holeInfo, mapHasIndex, mapHole, mapTees, newCard, printed, remap, sayFact, setHole, setUnit, totals, unconfirmed, type CardStart,
+  cardHole, cardIssues, cardShapes, confirmMap, holeInfo, mapHasIndex, mapHole, mapTees, newCard, printed, remap, sayFact, setHole, shapeOf, setUnit, totals, unconfirmed, type CardStart,
 } from '../src/course/scorecard.ts';
 import type { CoursePack, Hole } from '../src/course/types.ts';
 
@@ -130,6 +131,51 @@ describe('which holes a card is for', () => {
   });
 });
 
+describe('a card after the player changes the map', () => {
+  const pack = (id: string) => JSON.parse(readFileSync(`data/courses/${id}.json`, 'utf8')) as CoursePack;
+  const change = (courseId: string, c: Change): CourseEdit => ({ ...c, id: editId(courseId, c), courseId, updatedAt: 1 });
+  const w = pack('wanaka-golf-club');
+  const full = card({ courseId: w.id, holes: card().holes.map((h) => ({ ...h, lengthM: Math.round(w.holes[h.number - 1]!.lineLengthM) })) });
+
+  it.each([1, 5, 9, 10, 14, 18])('hole %i losing its number leaves the other holes with what was typed', (n) => {
+    const c = buildCourse(w, [change(w.id, { field: 'number', target: w.holes[n - 1]!.id, value: null })], [full]);
+    for (let i = 1; i <= 18; i++) expect(mapHole(c, full, i)?.number ?? null, `hole ${i}`).toBe(i === n ? null : i);
+    for (const h of c.pack.holes) {
+      if (h.number === null) continue;
+      expect(holeInfo(c, h.id)).toMatchObject({ par: { value: PARS[h.number - 1], source: 'user' }, strokeIndex: { value: INDEX[h.number - 1], source: 'user' }, lengthM: { source: 'user' } });
+    }
+    expect(texts(full, c).filter((t) => /map measures/.test(t))).toEqual([]);
+    expect(cardShapes(c).map((s) => s.name)).toEqual(['18 holes', '9 holes']);
+  });
+  it('an 18 with its back nine half mapped is not a nine played twice', () => {
+    const t = pack('te-anau-golf-club');
+    const spare = t.holes.find((h) => h.number === null)!;
+    const c = buildCourse(t, [change(t.id, { field: 'number', target: spare.id, value: 9 })], []);
+    expect(c.pack.loops.map((l) => l.name)).toEqual(['9 holes', '6 mapped holes']);
+    expect(cardShapes(c).map((s) => [s.loopId, s.name])).toEqual([['all', '18 holes'], ['all', '9 holes']]);
+    const k = newCard(c, start(c));
+    expect([mapHole(c, k, 9)?.id, mapHole(c, k, 10), mapHole(c, k, 13)?.number]).toEqual([spare.id, null, 13]);
+  });
+  it('a card typed before the map was mended still counts as one for that round', () => {
+    const t = pack('te-anau-golf-club');
+    const early = newCard({ ...course([]), pack: t }, start({ ...course([]), pack: t }));
+    expect(early.loopId).toBe('all');
+    const edits = t.holes.filter((h) => h.number === null).map((h, i) => change(t.id, { field: 'number', target: h.id, value: 9 + i }));
+    const c = buildCourse(t, edits, [early]);
+    expect(cardShapes(c).map((s) => [s.loopId, s.name])).toEqual([['loop-1', '18 holes']]);
+    expect(shapeOf(early, cardShapes(c))?.loopId).toBe('loop-1');
+    expect(shapeOf({ ...early, holes: early.holes.slice(0, 9) }, cardShapes(c))).toBeUndefined();
+  });
+  it('a nine beside a full 18 can still be played twice', () => {
+    const long = eighteen();
+    const short = eighteen().slice(0, 9).map((h) => ({ ...h, id: `short${h.number}` }));
+    const stray = hole(15, { id: 'stray' });
+    const c = course([...long, ...short, stray], [['18 holes A', long], ['9 holes B', short], ['1 mapped hole', [stray]]]);
+    expect(cardShapes(c).map((s) => s.name)).toEqual(['18 holes A', '9 holes B', '9 holes B, going round twice']);
+    expect(mapHole(c, card({ loopId: 'loop-2' }), 12)?.id).toBe('short3');
+  });
+});
+
 describe('starting a card', () => {
   const all = eighteen((i) => ({ par: PARS[i]! }));
   const c = course(all, [['18 holes', all]]);
@@ -151,6 +197,16 @@ describe('starting a card', () => {
     expect(k.holes.every((h) => h.lengthM === null)).toBe(true);
     expect(firstEmpty(k, 'down')).toEqual({ field: 'lengthM', number: 1 });
     expect(k).toMatchObject({ tee: 'Yellow', id: 'n', rating: null });
+  });
+  it('a copy never takes the other tee’s numbers that only came from the map', () => {
+    const t = [1, 2, 3].map((n) => hole(n, { byTee: { 'men:white': { par: 4, strokeIndex: n }, 'men:yellow': { par: 4, strokeIndex: n + 10 }, 'women:yellow': { par: 5 } } }));
+    const m = course(t);
+    const shape = { loopId: 'all', numbers: [1, 2, 3] };
+    const white = setHole(newCard(m, start(m, { shape })), 2, 'strokeIndex', 7); // hole 2 is off the paper card
+    const copy = (over: Partial<CardStart>) => newCard(m, start(m, { shape, like: white, ...over })).holes;
+    expect(copy({ tee: 'Yellow', colour: 'yellow' }).map((h) => [h.strokeIndex, h.fromMap])).toEqual([[11, ['par', 'strokeIndex']], [7, ['par']], [13, ['par', 'strokeIndex']]]);
+    expect(copy({ tee: 'Black', colour: 'black' }).map((h) => [h.par, h.strokeIndex])).toEqual([[4, null], [4, 7], [4, null]]);
+    expect(copy({ tee: 'Yellow', colour: 'yellow', gender: 'women' }).map((h) => [h.par, h.strokeIndex])).toEqual([[5, null], [5, 7], [5, null]]);
   });
   it('asks the map again when the card turns out to be for women, but keeps what was typed', () => {
     const t = [1, 2].map((n) => hole(n, { byTee: { 'men:white': { par: 4, strokeIndex: n }, 'women:white': { par: 5 } } }));
@@ -344,6 +400,16 @@ describe('typing a card in', () => {
     expect(block.filled).toBe(6);
     expect(block.card.holes[2]).toEqual({ number: 3, par: 3, strokeIndex: 17, lengthM: 148 });
     expect(paste(empty, { field: 'lengthM', number: 1 }, METRES.join(' '))!.card.holes.map((h) => h.lengthM)).toEqual(METRES);
+    // Off a sheet with headings and the out, in and total, which aren't holes.
+    const totalled = (v: number[], sum: (x: number[]) => number) => [...v.slice(0, 9), sum(v.slice(0, 9)), ...v.slice(9), sum(v.slice(9)), sum(v)];
+    const add = (v: number[]) => v.reduce((a, b) => a + b, 0);
+    expect(paste(empty, { field: 'par', number: 1 }, `Par\n${totalled(PARS, add).join('\n')}`)!.card.holes.map((h) => h.par)).toEqual(PARS);
+    expect(paste(empty, { field: 'lengthM', number: 1 }, totalled(METRES, add).join('\t'))!.card.holes.map((h) => h.lengthM)).toEqual(METRES);
+    const rows = PARS.map((p, i) => [p, INDEX[i], METRES[i]].join('\t'));
+    const sheet = paste(empty, { field: 'par', number: 1 }, ['Par\tIndex\tMetres', ...rows.slice(0, 9), 'Out\t36\t\t3046', ...rows.slice(9)].join('\n'))!;
+    expect(sheet.card.holes).toEqual(card().holes);
+    // A hole with nothing in it keeps its place.
+    expect(paste(empty, { field: 'par', number: 1 }, '4\n-\n3\n\n5\n0\n4')!.card.holes.slice(0, 7).map((h) => h.par)).toEqual([4, null, 3, null, 5, null, 4]);
     expect(paste(empty, { field: 'par', number: 1 }, 'hello')).toBeNull();
     expect(paste(empty, { field: 'rating', number: null }, '69.8')!.card.rating).toBe(69.8);
     expect(paste(empty, { field: 'par', number: 17 }, '4\n5\n3')!.filled).toBe(2);
