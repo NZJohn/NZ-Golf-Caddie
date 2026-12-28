@@ -175,6 +175,9 @@ button.hole-sign {
     radial-gradient(circle, #000 0 3px, transparent 3.5px),
     radial-gradient(circle, transparent 11px, #000 11.5px 13px, #ffe600 13.5px 17px, #000 17.5px 19px, transparent 19.5px);
 }
+.aim-pin.bare {
+  background: none;
+}
 .flag-pin {
   display: block;
   width: 30px;

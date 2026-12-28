@@ -255,7 +255,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
 
   const tapped = useRef(0);
   const markAt = async (at: LngLat, accuracyM: number | null) => {
-    if (Date.now() - tapped.current < (round.practice ? 300 : AGAIN_MS) || !course) return;
+    if (!course) return;
     tapped.current = Date.now();
     const shot: Shot = {
       ...plain(rh.key, at, accuracyM), lie, clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
@@ -272,9 +272,9 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   /** Where a tap on Mark shot would put it. Null when only the player can say. */
   const ball = next.ball ? { at: next.ball, accuracyM: null } : here && !gps.old ? { at: here.at, accuracyM: here.accuracyM } : !here && !shots.length && tee ? { at: tee, accuracyM: null } : null;
   const mark = async () => {
+    if (Date.now() - tapped.current < (round.practice ? 300 : AGAIN_MS)) return;
     // Teeing off on the next hole with the last one's score still to come. The shot belongs to the hole they are on.
     if (offer?.kind === 'next' && ball) {
-      if (Date.now() - tapped.current < AGAIN_MS) return;
       tapped.current = Date.now();
       await goTo(offer.hole, 'auto');
       const shot: Shot = { ...plain(offer.hole, ball.at, ball.accuracyM), lie: 'tee' };
@@ -366,7 +366,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const edges = useEdges(area, panel, side, credit(photo, !!sharper).length);
 
   // The credits are up beside Back here, so the hole can start just over the board.
-  const room = useMemo(() => (side ? edges : { ...edges, top: 58, bottom: edges.panel + 26 }), [edges, side]);
+  const room = useMemo(() => (side ? edges : { ...edges, top: 68, bottom: edges.panel + 26 }), [edges, side]);
 
   // The map shows what is left of the hole. It only moves when that has changed a good deal, which also saves the battery.
   const stage = useRef({ key: '', d: 0, n: 0 });
@@ -484,6 +484,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
             hole={hole?.id ?? null}
             padding={room}
             fit={fit}
+            brief
             label={placing ? 'Map. Enter puts it at the cross in the middle.' : `Map of hole ${rh.number}. Enter measures to the cross in the middle.`}
             onTap={put}
           >
