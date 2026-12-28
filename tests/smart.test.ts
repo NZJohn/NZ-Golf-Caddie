@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measuredAir } from '../src/bag/estimate.ts';
-import { chooseShot, range, STRATEGIES, type CaddieAnswer, type CaddieQuestion } from '../src/caddie/caddie.ts';
+import { after, chooseShot, hit, range, STRATEGIES, type CaddieAnswer, type CaddieQuestion } from '../src/caddie/caddie.ts';
 import { cellAt, groundAlong, ON, type Scene } from '../src/caddie/scene.ts';
 import { bell, curveAt, spaced } from '../src/caddie/spread.ts';
 import { treesOf } from '../src/caddie/trees.ts';
@@ -207,10 +207,10 @@ describe('it keeps still', () => {
 
 const RAD = Math.PI / 180;
 /** Every one of the shots through the whole flight simulation, over the real ground, and what becomes of each. */
-function flyThemAll(q: CaddieQuestion, scene: Scene, who: Golfer, r: NonNullable<ReturnType<typeof range>>, x: Parameters<typeof r.hit>[0], line: Parameters<typeof r.hit>[1], n: number) {
+function flyThemAll(q: CaddieQuestion, scene: Scene, who: Golfer, r: NonNullable<ReturnType<typeof range>>, x: Parameters<typeof hit>[1], line: Parameters<typeof hit>[2], n: number) {
   const ground = groundAlong(scene, r.ball, line.deg);
   const air = r.air(line.deg);
-  const { startDeg } = r.hit(x, line, 1)!.flown;
+  const { startDeg } = hit(r.here, x, line, 1)!.flown;
   const [ux, uy] = [Math.sin(line.deg * RAD), Math.cos(line.deg * RAD)];
   const trees = treesOf(scene);
   const base = ground(0, 0);
@@ -244,7 +244,7 @@ function flyThemAll(q: CaddieQuestion, scene: Scene, who: Golfer, r: NonNullable
     }
     const k = caught ? ON.trees : kind(end, side);
     counts[k]!++;
-    strokes += r.after(r.ball[0] + ux * end + uy * side, r.ball[1] + uy * end - ux * side, k, ux, uy, end) / n;
+    strokes += after(r.here, r.ball[0] + ux * end + uy * side, r.ball[1] + uy * end - ux * side, k, ux, uy, end) / n;
   }
   return { strokes, shares: counts.map((c) => c / n) };
 }
@@ -266,7 +266,7 @@ describe('against flying every shot', () => {
     let tried = 0;
     for (const x of r.swings.filter((s) => s.t.size === 'full').filter((_, i) => i % 3 === 1))
       for (const line of [r.lines(x)[3]!, r.lines(x)[5]!]) {
-        const quick = r.hit(x, line, N)!;
+        const quick = hit(r.here, x, line, N)!;
         const slow = flyThemAll(q, h.scene, mid, r, x, line, N);
         const off = Math.max(...slow.shares.map((v, i) => Math.abs(v - quick.counts[i]! / N)));
         expect(off, `${x.club.name} ${line.off}: ${slow.shares.join(' ')} | ${[...quick.counts].map((c) => c / N).join(' ')}`).toBeLessThan(0.13);

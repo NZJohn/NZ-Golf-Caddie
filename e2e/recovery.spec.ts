@@ -96,9 +96,8 @@ test('a tap on Undo that bounces takes back one shot, and one right after Mark s
       return [box.x + box.width / 2, box.y + box.height / 2] as const;
     };
     const [a, b] = [await middle(new RegExp(`^${first}`)), await middle(/^Undo/)];
-    await page.touchscreen.tap(...a);
-    await page.waitForTimeout(first === 'Undo' ? 200 : 0);
-    await page.touchscreen.tap(...b);
+    // By the clock, because a thumb doesn't wait for a busy phone to answer the first one.
+    await Promise.all([page.touchscreen.tap(...a), page.waitForTimeout(first === 'Undo' ? 200 : 0).then(() => page.touchscreen.tap(...b))]);
     await page.waitForTimeout(1000);
   };
   await bounce('Undo');

@@ -71,11 +71,14 @@ function strike(p: Pattern, a: number, b: number, c: number, d: number): [long: 
   return [Math.max(5 - p.carryM, long), wide * p.sideM * (bad ? 1.3 : 0.94)];
 }
 
+/** The same numbers do for every club, so they are only worked out once. */
+const drawn: [number, number, number, number][] = [];
 /** `count` shots as long, right, long, right and so on. Any share of them from the front is a fair sample as well. */
 export function scatter(p: Pattern, count: number): Float32Array {
   const out = new Float32Array(count * 2);
+  for (let i = drawn.length; i < count; i++) drawn.push([spaced(i, 2), spaced(i, 3), spaced(i, 5), spaced(i, 7)]);
   for (let i = 0; i < count; i++) {
-    const [long, right] = strike(p, spaced(i, 2), spaced(i, 3), spaced(i, 5), spaced(i, 7));
+    const [long, right] = strike(p, ...drawn[i]!);
     out[2 * i] = long;
     out[2 * i + 1] = right;
   }

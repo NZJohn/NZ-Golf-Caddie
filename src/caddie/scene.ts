@@ -12,8 +12,11 @@ import { toNZTM } from '../geo/nztm.ts';
 /** Where a ball can finish. The order is the number kept in the grid. */
 export const SURFACES = ['rough', 'fairway', 'green', 'tee', 'bunker', 'water', 'trees', 'out', 'path', 'building'] as const;
 export type Surface = (typeof SURFACES)[number];
-/** The same as numbers, for reading the grid. */
-export const ON = Object.fromEntries(SURFACES.map((s, i) => [s, i])) as Record<Surface, number>;
+/**
+ * The same as numbers, for reading the grid. Written out, because an object made from `SURFACES` is the same kind to a browser as
+ * the chances made from it later, and the numbers in those made it throw away everything it had tuned to this one.
+ */
+export const ON: Record<Surface, number> = { rough: 0, fairway: 1, green: 2, tee: 3, bunker: 4, water: 5, trees: 6, out: 7, path: 8, building: 9 };
 
 export interface Scene {
   /** Changes when the hole, the course or the player's changes to it do. */
@@ -357,8 +360,13 @@ export function heightAt(s: Scene, x: number, y: number): number {
   if (!h) return 0;
   const u = Math.max(0, Math.min(s.columns - 1.001, (x - s.west) / s.stepM - 0.5));
   const v = Math.max(0, Math.min(s.rows - 1.001, (y - s.south) / s.stepM - 0.5));
-  const [i, j] = [Math.floor(u), Math.floor(v)];
-  const [fu, fv, k, w] = [u - i, v - j, j * s.columns + i, s.columns];
+  // Asked hundreds of thousands of times for one shot, so nothing here makes a list.
+  const i = Math.floor(u);
+  const j = Math.floor(v);
+  const fu = u - i;
+  const fv = v - j;
+  const w = s.columns;
+  const k = j * w + i;
   return (h[k]! * (1 - fu) + h[k + 1]! * fu) * (1 - fv) + (h[k + w]! * (1 - fu) + h[k + w + 1]! * fu) * fv;
 }
 /** How high trees stand over the ground there. 0 is none known of. */

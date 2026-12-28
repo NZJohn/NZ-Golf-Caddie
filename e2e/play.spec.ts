@@ -154,6 +154,7 @@ test('the flag, the target and any spot on the map', async ({ page, context, wat
 });
 
 test('a lost ball: the clock survives a reload, then a provisional, penalties and the score', async ({ page, context, watch }) => {
+  test.setTimeout(60_000); // seven sheets, and a wait before each tap that could be a bounce
   await forecast(context, watch);
   const stop = await standAt(context, along(1, 0));
   await putRounds(page, [roundOf('now')]);

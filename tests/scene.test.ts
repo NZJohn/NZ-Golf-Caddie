@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildScene, canopyAt, cellAt, groundAlong, heightAt, surfaceAt, SURFACES } from '../src/caddie/scene.ts';
+import { buildScene, canopyAt, cellAt, groundAlong, heightAt, ON, surfaceAt, SURFACES } from '../src/caddie/scene.ts';
 import { sampleTerrain } from '../src/course/terrain.ts';
 import { bearing, localFrame } from '../src/geo/geo.ts';
 import { toNZTM } from '../src/geo/nztm.ts';
 import { box, madeUp, onCourse, realHole, spot, up } from './caddieHelp.ts';
 
 describe('what is on the ground', () => {
+  it('has one number for each kind, in the order the grid keeps them', () => {
+    expect(ON).toEqual(Object.fromEntries(SURFACES.map((s, i) => [s, i])));
+  });
   it('has every shape where the map has it, the smaller ones on top', () => {
     const { scene } = madeUp(300, [box('bunker', 180, 190, 5, 15), box('water', 200, 230, 30, 50), box('wood', 100, 160, -60, -30), box('scrub', 170, 180, -60, -30), box('out_of_bounds', 0, 300, 55, 70), box('building', 240, 250, -40, -30)]);
     const at = (m: number, right: number) => surfaceAt(scene, up(m, right));

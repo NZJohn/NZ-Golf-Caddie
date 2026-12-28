@@ -55,11 +55,13 @@ const GRIPS = 0.25;
 export function runOut(ground: Ground, x: number, y: number, run: number, grips?: (x: number) => boolean, stops?: (x: number) => boolean): number {
   let left = run;
   let gone = 0;
+  let here = left > 0 ? ground(x, y) : 0;
   while (left > 0 && !stops?.(x + gone)) {
-    const slope = ground(x + gone + 1, y) - ground(x + gone, y);
-    const cost = Math.max(LEAST, 1 + slope / HOLDS) / (grips?.(x + gone) ? GRIPS : 1);
+    const next = ground(x + gone + 1, y);
+    const cost = Math.max(LEAST, 1 + (next - here) / HOLDS) / (grips?.(x + gone) ? GRIPS : 1);
     if (left < cost) return gone + left / cost;
     left -= cost;
+    here = next;
     gone++;
   }
   return gone;

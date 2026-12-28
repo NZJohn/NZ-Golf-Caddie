@@ -100,7 +100,9 @@ The user wants every South Island course covered. Rebuild the region after chang
 - `useGps` gives only the positions worth drawing. Anything that adds up where the player has been listens to `onPosition`, or it misses some.
 - Until the phone has answered, `useCompetition()` says true, to be safe. `useCompetitionKnown()` says whether it has.
 - A browser remembers a file that failed to load and won't ask again, so a map that never arrived needs the app opened again (`missing` in `RoundScreen.tsx`).
-- Slowing the browser down in a test doesn't slow its workers. The speed test for the club multiplies by six instead.
+- Slowing the browser down in a test doesn't slow its workers. The speed tests for the club and the smart caddie multiply by six instead.
+- A worker's first answers are slow because the browser is still tuning the code, and it starts again if the functions or the kind of object change. So the hot part of `caddie.ts` stands outside `range` and takes a `Here`, and `ON` is written out. `node --trace-deopt` shows what is thrown away.
+- Tests tap faster than people. A second tap on one spot within half a second is a bounce to the app, so wait 600 ms where the last button was in the same place.
 - What changes when the smart answer arrives goes under the lies on the board. Anything above them that moves puts them out from under a thumb.
 - A test that wants the smart club has to wait for `button.advice-chance`. Before that the plain one is up. `e2e/made-up.ts` makes the smart caddie slow, silent or broken.
 - One sheet can open another. The first one's `onClose` comes a moment later, so it may only close itself: see `shut` in `RoundSheets.tsx`.

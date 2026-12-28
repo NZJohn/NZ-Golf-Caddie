@@ -430,6 +430,7 @@ test('turned on when the round is set up, it is written down with what was hidde
   const round = await theRound(page);
   expect(round).toMatchObject({ competition: true, practice: false });
   expect(round.hidden).toEqual(expect.arrayContaining(['Plays-like distances', 'Which club to hit and where to aim']));
+  await page.waitForTimeout(600); // Start round was in the same place, and sooner than this it's that tap bouncing
   await page.getByRole('button', { name: /^Mark shot/ }).tap();
   await expect.poll(async () => (await eventsOf(page, round.id)).filter((e) => e.kind === 'shot').length).toBe(1);
   await page.waitForTimeout(2500);
