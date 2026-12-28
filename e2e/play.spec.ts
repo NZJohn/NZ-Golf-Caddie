@@ -46,7 +46,8 @@ test('on the tee: how far, which club, then a shot marked, measured and taken ba
   });
   await openRound(page);
   // Nothing tapped yet, and the club is there.
-  await expect(big(page)).toHaveText(/\w/);
+  // Out of reach, so it is the longest club.
+  await expect(big(page)).toHaveText('Driver');
   expect(Math.abs((await middle(page)) - HOLE.lineLengthM)).toBeLessThan(25);
   await shot(page, `round-tee-${test.info().project.name}`);
   const club = (await big(page).innerText()).trim();

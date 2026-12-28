@@ -6,7 +6,7 @@ import { climb, goodHeights, holeBearing } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
 import { holeInfo, sayFact } from '../../course/scorecard.ts';
 import { distanceM, localFrame, nearestOnLine, type LngLat } from '../../geo/geo.ts';
-import { aimAt, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
+import { aimAt, type Aim, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
 import { holeWatcher, told, type HoleWatcher, type Offer } from '../../round/detect.ts';
 import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../../round/holes.ts';
 import { teeAt } from '../../round/practice.ts';
@@ -254,12 +254,25 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const lie = next.lie ?? guess;
   const flag = useMemo(() => (course && hole ? (placing?.what === 'flag' ? placing.at : flagAt(course, hole, state.pins[rh.key])) : null), [course, hole, state.pins, rh.key, placing]);
   // In a competition the app may not suggest a line, so it measures to the flag until the player picks something else.
-  const far = useMemo(() => (strict ? null : reach(clubs, lie, settings.lies)), [clubs, lie, settings.lies, strict]);
-  const aim = useMemo(() => {
+  const usual = useMemo(() => (strict ? null : reach(clubs, lie, settings.lies)), [clubs, lie, settings.lies, strict]);
+  /** How far the longest club goes from here in this wind and over this ground, once the caddie has worked it out. */
+  const [stretch, setStretch] = useState<{ on: string; m: number; tries: number } | null>(null);
+  const stretchOn = `${shotKey}/${lie}`;
+  const far = usual !== null && stretch?.on === stretchOn ? stretch.m : usual;
+  const aim: Aim | null = useMemo(() => {
     if (!hole || !from || !flag) return null;
     if (drag ?? next.target) return { at: (drag ?? next.target)!, onTheWay: true };
     return aimAt(hole, from.at, flag, far);
   }, [hole, from, flag, drag, next.target, far]);
+
+  useEffect(() => {
+    // A hole out of reach wants the longest club, so the target moves to where that one stops. With the usual reach it could suit a shorter one.
+    if (!aim?.far || !from || far === null || advice?.kind !== 'advice' || Math.abs(advice.distanceM - distanceM(from.at, aim.at)) > 3) return;
+    const { best, longer } = advice.answer;
+    const m = advice.distanceM + (longer ?? best).past;
+    const tries = stretch?.on === stretchOn ? stretch.tries : 0;
+    if (Math.abs(m - far) > 3 && tries < 12) setStretch({ on: stretchOn, m, tries: tries + 1 });
+  }, [advice]);
 
   const forecast = useWeather(course ? round.courseId : null);
   const wind: Wind | null = state.wind ?? (forecast.now && { kmh: forecast.now.windKmh, fromDeg: forecast.now.windFromDeg, source: 'forecast' });
