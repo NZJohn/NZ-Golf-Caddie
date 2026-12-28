@@ -66,6 +66,8 @@ const TOO_ROUGH_M = 50;
 const SEARCH_M = 110;
 const SEARCH_S = 360;
 const SILENCE_S = 60;
+/** Off the last green and this far from it, they are done, even back beside the hole they have just played. */
+const DONE_M = 40;
 /** Standing this near the next tee, for this long, is being on it. Two looks, because the first can be a rough one. */
 const TEED_M = 20;
 const TEED_S = 10;
@@ -259,7 +261,7 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
       if (i === here) [offGreen, offHole] = [green, Math.min(line, tee)];
       put(GREEN, 1 + off(green, 0, blur));
       // Straight to the next tee, or by way of the clubhouse.
-      fit[at(i, LEAVING)] = Math.max(-1.5, 0.2 - (still ? 0.7 : 0) + off(walk, 15, 25));
+      fit[at(i, LEAVING)] = i === here && holed && ahead < 0 && green > DONE_M ? 0.4 : Math.max(-1.5, 0.2 - (still ? 0.7 : 0) + off(walk, 15, 25));
     }
     // Where two tees are side by side, standing there doesn't say which hole is next. Nor does putting out beside one.
     const reached = toTee[ahead] ?? Infinity;
