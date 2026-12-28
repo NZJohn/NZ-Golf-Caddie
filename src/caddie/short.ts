@@ -128,7 +128,7 @@ function waysFor(clubs: Club[], lie: Lie, far: number): Stroke[] {
     const last = c.loft === most;
     if (sand) {
       if (c.loft >= 44 || last) out.push(strokeOf(c, 'splash', 1));
-      if (far > 30 && c.loft >= 40 && c.loft < 58) out.push({ ...strokeOf(c, 'soft', 1), least: 20, sand: true });
+      if (far > 30 && c.loft >= 40 && (c.loft < 58 || last)) out.push({ ...strokeOf(c, 'soft', 1), least: 20, sand: true });
       continue;
     }
     if (c.loft >= least || last) out.push(strokeOf(c, 'run', rough));
@@ -251,14 +251,16 @@ function settle(a: Aim, s: Stroke, carry: number): { line: number; rest: Rest; l
     const wide = Math.atan2(de * Math.cos(a.line) - dn * Math.sin(a.line), de * Math.sin(a.line) + dn * Math.cos(a.line));
     if (Math.abs(wide) * a.far < 0.4) break;
     // Slopes are only known roughly, so it never goes far off the straight way.
-    const next = clamp(turn - (i ? 0.6 : 1) * wide, -MOST_TURN, MOST_TURN);
+    const most = Math.min(MOST_TURN, MOST_ASIDE / carry);
+    const next = clamp(turn - (i ? 0.6 : 1) * wide, -most, most);
     if (Math.abs(next - turn) * a.far < 0.2) break;
     turn = next;
   }
   return best;
 }
-/** Radians. */
+/** Radians, and metres. */
 const MOST_TURN = 0.22;
+const MOST_ASIDE = 4;
 
 /** How far a bad one flies, and what its run is multiplied by. */
 const FAT = (carry: number): [carry: number, runs: number] => [Math.max(1, carry * 0.4), 0.5];
@@ -267,6 +269,13 @@ const THIN = (carry: number): [carry: number, runs: number] => [Math.min(carry *
 /** Strokes for landing it somewhere else than on the green. Short grass is nearly as good, and nobody means to land it in the rough. */
 const OFF_GREEN: Record<On, number> = [0.4, 0.2, 0.1, 0, 9, 9];
 
+/** And for each metre it has to run before it gets there. What the grass is like there is a guess, and more of one where the map doesn’t say. */
+const RUN_UP: Record<On, number> = [0.05, 0.05, 0.012, 0, 0, 0];
+const runUp = (g: Greenside, [e, n]: XY, line: number, on: On): number => {
+  let m = 0;
+  while (on !== GREEN && m < 40 && whatIsAt(g, e + m * Math.sin(line), n + m * Math.cos(line)) !== GREEN) m++;
+  return m * RUN_UP[on];
+};
 /** And for landing it less than this far in from the edge, metres. Nobody aims that fine. */
 const ROOM = 1.5;
 const TOO_CLOSE = 0.06;
@@ -279,8 +288,8 @@ const LOW_OVER = 0.15;
 function price(a: Aim, s: Stroke, carry: number, e: Errors, over: boolean): Tried | null {
   const mid = settle(a, s, carry);
   // It has to finish on the green, or on the short grass beside it. Leaving it short of trouble is for the longer clubs.
-  if (!mid || (mid.rest.on !== GREEN && (mid.rest.on !== MOWN || wayOff(a.flag, mid.rest) > 12))) return null;
-  if (wayOff(a.flag, mid.rest) > 4 + 0.15 * a.far) return null;
+  if (!mid || (mid.rest.on !== GREEN && (mid.rest.on !== MOWN || wayOff(a.flag, mid.rest) > 7))) return null;
+  if (wayOff(a.flag, mid.rest) > 4 + (along(a, mid.rest) < a.far ? 0.08 : 0.15) * a.far) return null;
   const lands = whatIsAt(a.g, ...mid.land);
   if (lands === SAND || lands === WET) return null;
   const from = (r: { rest: Rest } | null): number => (r ? after(a.t, r.rest.on, wayOff(a.flag, r.rest)) : after(a.t, ROUGH, a.far) + 0.2);
@@ -290,7 +299,7 @@ function price(a: Aim, s: Stroke, carry: number, e: Errors, over: boolean): Trie
   for (const [l, w, r] of LUCK) sum += from(hit(a, s, mid.line + w * e.wide, Math.max(1, carry + l * long), Math.max(0.3, 1 + r * e.run)));
   const [fat, thin] = [FAT(carry), THIN(carry)].map(([c, r]) => from(hit(a, s, mid.line, c, r))) as [number, number];
   const lip = stopped(a, s, mid.line, carry);
-  const cost = (1 - e.mis) * (sum / LUCK.length) + (e.mis * (fat + thin)) / 2 + s.dislike + (over && s.way === 'run' ? LOW_OVER : 0) + (lip > 0.1 ? 0.6 + 0.5 * Math.min(2, lip) : 0) + (lands === GREEN && whatIsAt(a.g, mid.land[0] - ROOM * Math.sin(mid.line), mid.land[1] - ROOM * Math.cos(mid.line)) !== GREEN ? TOO_CLOSE : OFF_GREEN[lands]) + NEAR_IT * wayOff(a.flag, mid.rest);
+  const cost = (1 - e.mis) * (sum / LUCK.length) + (e.mis * (fat + thin)) / 2 + s.dislike + (over && s.way === 'run' ? LOW_OVER : 0) + (lip > 0.1 ? 0.6 + 0.5 * Math.min(2, lip) : 0) + (lands === GREEN && whatIsAt(a.g, mid.land[0] - ROOM * Math.sin(mid.line), mid.land[1] - ROOM * Math.cos(mid.line)) !== GREEN ? TOO_CLOSE : OFF_GREEN[lands]) + runUp(a.g, mid.land, mid.line, lands) + NEAR_IT * wayOff(a.flag, mid.rest);
   return { s, carry, line: mid.line, land: mid.land, rest: mid.rest, early: lands !== GREEN, cost };
 }
 
@@ -470,7 +479,8 @@ function reason(a: Aim, t: Tried, b: Between, lie: Lie, side: number): string {
   else if (lie === 'trees') out.push('Keep it low, under the branches.');
   else if (b.wet) out.push('Water on the way, so carry it.');
   else if (b.sand) out.push('Sand on the way, so carry it.');
-  else if (b.room < 6 && past > 2.5) out.push('Little green before the flag, so it won’t stop beside it.');
+  else if (past > 4 && t.carry > a.far - 3) out.push('Long is better than short here.');
+  else if (past > (b.room < 6 ? 2.5 : 4)) out.push(b.room < 9 ? 'Little green before the flag, so it won’t stop beside it.' : 'It won’t stop beside the flag from here.');
   else if (kind === 'pitch' && t.carry < 1.25 * run) out.push('Carry the edge of the green, then let it run.');
   else if (kind === 'pitch') out.push(b.room < 9 ? 'Little green before the flag, so it has to stop.' : b.rough > 3 ? 'Too much rough on the way to run it.' : a.far > 25 ? 'Too far to run it.' : SOFTER);
   else if (t.early) out.push(a.far < 14 ? 'Just short of the green, then let it run on.' : 'Land it short, and let it run up.');

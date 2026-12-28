@@ -32,7 +32,7 @@ const BANNED: RegExp[] = [
   /\btight lie|\bsuggest|\brecommend/i,
   /\b(?:about|under|over) \d+%/i, // "About 60% hit the green"
   /\bconfidence\b|\bin play\b|\bleaves (?:about )?\d/i,
-  /\bland it\b|\balong the ground\b|\bpunched\b|\bstrokes on average\b|\bshot by shot\b/i, // around the green, past trees and the plan
+  /\bland it\b|\balong the ground\b|\bpunched\b|\b\d\.\d strokes\b|\bshot by shot\b/i, // around the green, past trees and the plan
 ];
 /** The words that name what is off are allowed, and so is the example in an empty note. */
 const NAMING = /Such as: aim left of the bunker|Plays-like distances|Heights, climbs and slopes|Which club to hit and where to aim|What was suggested in earlier rounds|Climbs, plays-like distances and club advice stay hidden[^.]*\./gi;
