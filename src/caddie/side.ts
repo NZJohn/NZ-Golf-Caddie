@@ -3,7 +3,7 @@ import { bearing, dist, localFrame, type LngLat, type XY } from '../geo/geo.ts';
 import type { Units } from '../ui/units.ts';
 import type { Option } from './calculator.ts';
 import type { Choice } from './caddie.ts';
-import { cellAt, heightAt, SURFACES, type Scene, type Surface } from './scene.ts';
+import { cellAt, heightAt, SURFACES, WAY_OUT, type Scene, type Surface } from './scene.ts';
 import { checkTrees, skyline, trackAlong, treesOf, type TreeLook } from './trees.ts';
 
 export interface SideView {
@@ -18,6 +18,8 @@ export interface SideView {
   flag: { alongM: number; heightM: number } | null;
   trees: TreeLook;
   known: Scene['known'];
+  /** The ball is where the survey's trees were taken out, close in front of a tee. Any that are really there aren't drawn or counted. */
+  leftOut: boolean;
   /** Null heights are drawn level, and that has to be said. */
   hills: boolean;
 }
@@ -55,8 +57,8 @@ export function sideView(scene: Scene, from: LngLat, choice: Pick<Choice, 'optio
   for (let m = -BEHIND; m <= Math.max(option.finish, shown ? flagM : 0, down[0]) + PAST; m += STEP) {
     const p = at(m);
     const c = cellAt(scene, ...p);
-    if (c < 0) break;
-    ground.push({ alongM: m, heightM: height(p), treeM: scene.canopy ? trees[c]! : 0, on: SURFACES[scene.surface[c]!]! });
+    // Past the edge of what is known the ground goes on level, with nothing on it.
+    ground.push({ alongM: m, heightM: height(p), treeM: scene.canopy && c >= 0 ? trees[c]! : 0, on: c < 0 ? 'rough' : SURFACES[scene.surface[c]!]! });
   }
   const far = Math.max(20, option.finish);
   return {
@@ -68,6 +70,7 @@ export function sideView(scene: Scene, from: LngLat, choice: Pick<Choice, 'optio
     flag: shown ? { alongM: flagM, heightM: height(pin) } : null,
     trees: checkTrees(skyline(scene, from, line, { underTrees }), trackAlong(flight), 0, { reach: Math.min(0.4, lands.alongM / far), sideDeg: Math.atan(lands.acrossM / far) / DEG }),
     known: scene.known,
+    leftOut: !!scene.known.treesLeftOut && dist(ball, scene.line[0]!) < WAY_OUT.long,
     hills: scene.ground !== null,
   };
 }

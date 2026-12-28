@@ -236,7 +236,8 @@ describe('lies', () => {
   });
   it('on and around the green there is no full swing', () => {
     expect(ask(9, { lie: 'green' })).toMatchObject({ kind: 'short', where: 'green' });
-    expect(ask(30, { lie: 'green' })).toMatchObject({ kind: 'short', where: 'green' });
+    // How far, and never how much it climbs: that would be help with a putt.
+    expect(ask(30, { lie: 'green' })).toMatchObject({ kind: 'short', where: 'green', climbM: null });
     expect(ask(22, { lie: 'lightRough' })).toMatchObject({ kind: 'short', where: 'near' });
     expect(ask(18, { lie: 'greensideBunker' })).toMatchObject({ kind: 'short', where: 'bunker' });
     expect(ask(0.3)).toMatchObject({ kind: 'short', where: 'near' });

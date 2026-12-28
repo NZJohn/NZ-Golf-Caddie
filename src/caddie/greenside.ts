@@ -164,6 +164,11 @@ export function whatIsAt(g: Greenside, e: number, n: number): On {
   const i = cell(g, e, n);
   return i < 0 ? ROUGH : (g.on[i] as On);
 }
+/** Whether any of the green is within so many metres. */
+export function nearGreen(g: Greenside, e: number, n: number, within: number): boolean {
+  for (let y = -within; y <= within; y++) for (let x = -within; x <= within; x++) if (x * x + y * y <= within * within && whatIsAt(g, e + x, n + y) === GREEN) return true;
+  return false;
+}
 export const heightAt = (g: Greenside, e: number, n: number): number => (g.terrain ? sampleTerrain(g.terrain, 'ground', e, n) : NaN);
 /** Metres of tree or building, 0 where there is none or no telling. */
 export const treeAt = (g: Greenside, e: number, n: number): number => (g.terrain ? sampleTerrain(g.terrain, 'canopy', e, n) || 0 : 0);

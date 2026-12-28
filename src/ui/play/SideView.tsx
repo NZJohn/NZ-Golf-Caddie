@@ -41,7 +41,7 @@ export function SideView({ scene, from, choice, flag, units: u, stance, advice, 
     <>
       <Group
         title="From the side"
-        note={[scale.stretch === 1 ? 'Drawn to scale.' : 'Heights are drawn twice as tall as they are.', v.hills ? '' : 'There are no laser heights here, so the ground is drawn level.', treeSource(v.known)].filter(Boolean).join(' ')}
+        note={[scale.stretch === 1 ? 'Drawn to scale.' : 'Heights are drawn twice as tall as they are.', v.hills ? '' : 'There are no laser heights here, so the ground is drawn level.', treeSource(v.known, v.leftOut)].filter(Boolean).join(' ')}
       >
         <Drawing v={v} name={option.name} u={u} stretch={scale.stretch} />
         {trees && <p className={`row prose side-trees ${v.trees.verdict}`}>{trees}</p>}

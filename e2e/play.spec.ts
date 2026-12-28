@@ -44,11 +44,18 @@ test('on the tee: how far, which club, then a shot marked, measured and taken ba
   await page.addInitScript(() => {
     (window as unknown as { shook: number }).shook = 0;
     navigator.vibrate = () => ((window as unknown as { shook: number }).shook++, true);
+    // Every club that is up, in turn. The smart one can follow the plain one too soon for a test to look in between.
+    const clubs: string[] = [];
+    Object.assign(window, { clubs });
+    new MutationObserver(() => {
+      const now = document.querySelector('.advice .sign-club')?.textContent;
+      if (now && clubs.at(-1) !== now) clubs.push(now);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   await openRound(page);
   // Nothing tapped yet, and the club is there.
   // Out of reach, so it is the longest club.
-  await expect(big(page)).toHaveText('Driver');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { clubs: string[] }).clubs)).toContain('Driver');
   expect(Math.abs((await middle(page)) - HOLE.lineLengthM)).toBeLessThan(25);
   // Then the hazards are checked, which can change the club. The one on the board by then is the one that is saved.
   await expect(page.locator('.advice button.advice-chance')).toBeVisible({ timeout: 10_000 });

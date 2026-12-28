@@ -272,7 +272,7 @@ export function treeWords(l: TreeLook, u: Units): string | null {
   return `${thing} in the way ${away}, about ${u.say(at.heightM)} tall. The ball is ${high} there.`;
 }
 /** Where the trees come from, and how far to trust that. */
-export function treeSource({ trees, treesFrom }: Scene['known']): string {
-  if (trees === 'laser') return `Trees are from a laser survey${treesFrom ? ` in ${treesFrom}` : ''}. They grow, and some get felled.`;
+export function treeSource({ trees, treesFrom }: Scene['known'], leftOut = false): string {
+  if (trees === 'laser') return `Trees are from a laser survey${treesFrom ? ` in ${treesFrom}` : ''}. They grow, and some get felled.${leftOut ? ' It shows some close in front of this tee, and they are left out, so look for yourself.' : ''}`;
   return trees === 'map' ? 'Trees are from the map, which doesn’t say how tall they are.' : 'Trees aren’t mapped here.';
 }

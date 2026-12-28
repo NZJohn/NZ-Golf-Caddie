@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildScene, canopyAt, cellAt, groundAlong, heightAt, ON, surfaceAt, SURFACES } from '../src/caddie/scene.ts';
+import { beyond, buildScene, canopyAt, cellAt, groundAlong, heightAt, ON, surfaceAt, SURFACES } from '../src/caddie/scene.ts';
 import { sampleTerrain } from '../src/course/terrain.ts';
 import { bearing, localFrame } from '../src/geo/geo.ts';
 import { toNZTM } from '../src/geo/nztm.ts';
@@ -50,6 +50,17 @@ describe('what is on the ground', () => {
     const tight = [[[up(-50, -10), up(-50, 10), up(350, 10), up(350, -10), up(-50, -10)]]];
     expect(surfaceAt(buildScene({ ...course, pack: { ...course.pack, boundary: tight as never } }, null, 'h')!, up(150, 38))).toBe('rough');
     expect(s.known.outOfBounds).toBe(false); // nobody has marked any
+  });
+  it('a wood, a path or a building past the edge of the course is off it too, with or without trees on it', () => {
+    const { course } = madeUp(300, [box('wood', 60, 260, 55, 110), box('building', 100, 120, -74, -66), { id: 'p', kind: 'path', geometry: { type: 'LineString', coordinates: [up(150, 0), up(150, -110)] } }]);
+    const pack = { ...course.pack, boundary: [[[up(-50, -60), up(-50, 45), up(350, 45), up(350, -60), up(-50, -60)]]] as never };
+    const s = buildScene({ ...course, pack }, null, 'h')!;
+    expect([surfaceAt(s, up(150, -30)), surfaceAt(s, up(150, -70)), surfaceAt(s, up(110, -70))]).toEqual(['path', 'out', 'out']);
+    // And so is what is past the corner of the grid. With no edge drawn it is grass nobody has looked at.
+    expect(beyond(s, s.west - 50, s.south - 50)).toBe(ON.out);
+    expect(beyond(buildScene(course, null, 'h')!, s.west - 50, s.south - 50)).toBe(ON.rough);
+    // With no laser the wood is all that says there are trees to get over.
+    expect(surfaceAt(s, up(160, 65))).toBe('trees');
   });
 });
 
