@@ -1,4 +1,0 @@
-e2e/competition.spec.ts
-e2e/practice.spec.ts
-e2e/smart.spec.ts
-e2e/advice.spec.ts
