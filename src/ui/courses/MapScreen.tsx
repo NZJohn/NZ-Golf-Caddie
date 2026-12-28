@@ -332,7 +332,7 @@ export const Tool = ({ icon, text, label, on, off, onClick }: { icon: IconName; 
 );
 
 /** "4 or 5", but not a string of numbers when every set of tees has its own. */
-const sayShort = (f: Fact): string => (new Set(f.varies?.map((v) => v.value)).size > 2 ? 'by tee' : sayFact(f));
+export const sayShort = (f: Fact): string => (new Set(f.varies?.map((v) => v.value)).size > 2 ? 'by tee' : sayFact(f));
 
 /** Large figures in a row, with a line above saying what they are measured from. */
 export function Reading({ title, figures, unit, action }: { title?: string; figures: [label: string, value: number | null, more: string][]; unit: string; action?: ReactNode }) {

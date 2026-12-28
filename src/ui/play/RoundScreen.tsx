@@ -18,7 +18,7 @@ import { oldNotes, record, useRound } from '../../store/rounds.ts';
 import { useWeather } from '../../store/weather.ts';
 import { announce } from '../announce.tsx';
 import { Estimate, Icon } from '../controls.tsx';
-import { Greens, Reading, SIDE, Tool, useEdges, useMedia, useOnline } from '../courses/MapScreen.tsx';
+import { Greens, Reading, sayShort, SIDE, Tool, useEdges, useMedia, useOnline } from '../courses/MapScreen.tsx';
 import { useGps, useLocationAllowed } from '../gps.ts';
 import { BackButton } from '../layout.tsx';
 import CourseMap, { credit } from '../map/CourseMap.tsx';
@@ -420,7 +420,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const card = playerHole(state, me.id, rh);
   const info = useMemo(() => (hole && course ? holeInfo(course, hole.id, cardOf(round, me.id), rh.lap) : null), [course, hole, round, me.id, rh.lap]);
   const par = card.par ?? (info && (sayFact(info.par) || null));
-  const index = card.strokeIndex ?? (info && (sayFact(info.strokeIndex) || null));
+  const index = card.strokeIndex ?? (info && (sayShort(info.strokeIndex) || null));
   const length = card.lengthM ?? info?.lengthM.value ?? null;
   const gets = strokesOn(state, me.id, rh);
   const spoken = `Hole ${rh.number}${par ? `, par ${par}` : ''}${length ? `, ${units.show(length)} ${units.long}` : ''}`;
