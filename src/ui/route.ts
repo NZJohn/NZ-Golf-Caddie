@@ -4,26 +4,33 @@ import { useSyncExternalStore } from 'react';
 export const go = (path: string): void => {
   location.hash = path;
 };
-let moved = false;
-window.addEventListener('hashchange', (e) => {
-  // Side by side, moving between clubs or settings isn't going deeper. If the phone is then folded,
-  // Back should go to the list and not to whatever was open before. The same goes for coming here
-  // from another club or setting, such as with the phone's own Back.
-  if (!replaced) moved = !matchMedia('(min-width: 700px)').matches && !/#(bag|settings|courses)\//.test(e.oldURL);
+const here = (): string => location.hash.replace(/^#\/?/, '');
+/** The addresses that led here, so that Back can tell whether the phone's own Back would show the right screen. */
+const trail = [here()];
+let from = '';
+let replaced = false;
+window.addEventListener('hashchange', () => {
+  const now = here();
+  from = trail.at(-1)!;
+  if (replaced) trail[trail.length - 1] = now;
+  else if (trail.at(-2) === now) trail.pop();
+  else trail.push(now);
   replaced = false;
 });
-let replaced = false;
+/** The screen before this one, whichever way the player was going. */
+export const cameFrom = (): string => from;
+
 /** Go somewhere without leaving this screen behind to come back to. */
 export const swap = (path: string): void => {
+  if (path === here()) return; // nothing would happen, and the next move would be taken for this one
   replaced = true;
   location.replace(`#${path}`);
 };
-export const back = (fallback: string): void => {
-  // Opened straight onto this screen: there is nothing in the app to go back to.
-  // Side by side, the list is still on screen, so close this half rather than retrace steps.
-  if (matchMedia('(min-width: 700px)').matches) swap(fallback);
-  else if (moved) history.back();
-  else go(fallback);
+/** `to` is the screen this one belongs to. */
+export const back = (to: string): void => {
+  if (trail.at(-2) === to) history.back();
+  // Opened straight onto this screen, or from one beside it, such as another club when the phone was unfolded.
+  else swap(to);
 };
 const subscribe = (f: () => void) => {
   window.addEventListener('hashchange', f);

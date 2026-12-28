@@ -12,3 +12,5 @@ createRoot(document.getElementById('root')!).render(
     </Safety>
   </StrictMode>,
 );
+import { downloadCourse, loadTerrain } from './store/courses.ts';
+Object.assign(window, { downloadCourse, loadTerrain });
