@@ -12,6 +12,8 @@ import { BASE, PORT } from './site.ts';
 
 const ROOT = fileURLToPath(new URL('./.dist', import.meta.url));
 const DATA = fileURLToPath(new URL('../data', import.meta.url));
+/** Real photos of three courses, kept in git for the tests. The rest are too big, see `publish-photos.ts`. */
+const FEW_PHOTOS = fileURLToPath(new URL('./photos', import.meta.url));
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -47,7 +49,8 @@ createServer((req, res) => {
   if (file && existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
   // Course files are served from where they are, so the tests don't copy them all.
   if (/^(courses|photos)\//.test(path.slice(BASE.length))) file = normalize(join(DATA, path.slice(BASE.length)));
-  if (![ROOT, join(DATA, 'courses'), join(DATA, 'photos')].some((d) => file.startsWith(d + sep)) || !existsSync(file)) {
+  if (path.slice(BASE.length).startsWith('photos/') && !existsSync(file)) file = normalize(join(FEW_PHOTOS, path.slice(BASE.length + 'photos/'.length)));
+  if (![ROOT, join(DATA, 'courses'), join(DATA, 'photos'), FEW_PHOTOS].some((d) => file.startsWith(d + sep)) || !existsSync(file)) {
     res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
     return;
   }
