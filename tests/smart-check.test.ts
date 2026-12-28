@@ -81,5 +81,6 @@ it('takes loft off a steep downhill lie, and not a club that would skim the grou
     const h = realHole(id, number);
     const a = chooseShot(question(h.course, h.terrain, h.hole, h.scene, spot(h.hole, m, right), { ...w, accuracyM: 4, pressureHpa: null }), h.scene, mid.bag, mid.tuned)!;
     for (const c of [a.best, ...a.others]) expect(mid.clubs.find((x) => x.id === c.option.clubId)!.loft, `${id} ${c.option.name}`).toBeGreaterThan(worst);
+    if (number === 6) expect(a.why).toBe('As much club as this downhill lie allows');
   }
 });

@@ -190,13 +190,12 @@ function sureness(q: CaddieQuestion, scene: Scene, bag: Bag, best: Tried, next: 
   const doubts =
     +(next !== null && next.score - best.score < 0.04) +
     +(poor > 12) + +(poor > 25) +
-    +(!scene.ground) + +!s.wind + +!scene.known.greenOutline + +(scene.known.trees === 'none') +
-    // No bunker and no water anywhere on the map is more likely a map with gaps than a course without either.
-    +(!scene.known.bunkers && !scene.known.water) +
-    // How far they hit it and how it scatters are guesses without these, and so is what a bad lie does until they say.
-    +(best.swing.t.carryIsEstimate || bag.handicap === null) + +(!s.effect && GUESSED.has(s.lie)) +
+    +(!scene.ground) + +!s.wind + +best.swing.t.carryIsEstimate + +!scene.known.greenOutline +
     +(best.counts[ON.trees]! > 0.25 * best.n);
-  return doubts > 1 ? 'low' : doubts ? 'medium' : 'high';
+  // Any of these keeps it from being high: how it scatters is a guess, or what a bad lie does, or there may be hazards that aren't
+  // on the map. No bunker or water anywhere is more likely a gap in the map than in the course.
+  const guess = bag.handicap === null || (!s.effect && GUESSED.has(s.lie)) || (!scene.known.bunkers && !scene.known.water) || scene.known.trees === 'none';
+  return doubts > 1 ? 'low' : doubts || guess ? 'medium' : 'high';
 }
 
 interface SwingHere {
@@ -605,6 +604,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   const tipped = usable.map(({ club, t }) => ({ club, t: fromSlope(t, slope), flat: t.launch.launchDeg }));
   const up = tipped.filter(({ t, flat }) => t.launch.launchDeg >= GETS_UP * flat);
   usable = up.length ? up : tipped;
+  const held = up.length > 0 && up.length < tipped.length;
   const wild = effect.spread * slopeSpread(slope);
 
   const swings: SwingHere[] = usable.map(({ club, t }) => {
@@ -766,7 +766,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       const w = straight && worst(straight);
       if (w && w.way !== 'long' && cost(best, w.kind) < 0.7 * cost(straight, w.kind)) return `Aimed to miss ${words(straight, w)}`;
     }
-    if (!inReach) return 'Gets you furthest up the hole';
+    if (!inReach) return held ? 'As much club as this downhill lie allows' : 'Gets you furthest up the hole';
     if (!scene.known.greenOutline) return 'Finishes nearest the flag';
     if (greens(best) > 0.05 && looked.every((x) => greens(x) <= greens(best))) return 'Best chance of the green';
     // Between clubs that are as good, the one that suits the distance is put first.
