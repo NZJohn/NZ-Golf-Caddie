@@ -9,7 +9,7 @@ import { distanceM, type LngLat } from '../src/geo/geo.ts';
 import { chance } from '../src/round/simulate.ts';
 import type { Round, RoundEvent, RoundHole } from '../src/round/types.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, test, turn } from './golfer.ts';
+import { button, choose, expect, test, turn } from './golfer.ts';
 import { CLUBS, courseOf, Golfer, nineInTheMorning, savedRounds, type Played } from './golf-round.ts';
 import { Outing } from './gps/outing.ts';
 import { putCourse } from './on-course.ts';
@@ -21,6 +21,7 @@ const near = (p: LngLat, east: number, north: number): LngLat => [p[0] + east / 
 test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th and a few mistakes', async ({ page, context, watch }) => {
   test.skip(test.info().project.name !== 'pixel', 'One phone is enough for a whole round');
   test.setTimeout(420_000);
+  page.setDefaultTimeout(10_000);
   watch.expected.push(/GPU stall due to ReadPixels/, /ERR_INTERNET_DISCONNECTED/);
   await forecast(context, watch, { kmh: 14, from: 300 });
   const course = courseOf('wanaka-golf-club');
@@ -37,7 +38,7 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
   const tees = page.getByRole('combobox', { name: 'Tees' });
   const white = await tees.locator('option').filter({ hasText: /^White/ }).first().getAttribute('value');
   await tees.selectOption(white!);
-  await button(page, 'Start round').tap();
+  await page.getByRole('button', { name: /^Start round/ }).tap();
   await expect(page).toHaveURL(/#play\/[0-9a-f-]{36}$/);
   const { rounds } = await savedRounds(page);
   const { holes } = rounds[0]!;
@@ -118,6 +119,7 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
 test('a nine played twice by four players, in Stableford', async ({ page, context, watch }) => {
   test.skip(test.info().project.name !== 'iphone-size', 'One phone is enough for a whole round');
   test.setTimeout(420_000);
+  page.setDefaultTimeout(10_000);
   watch.expected.push(/GPU stall due to ReadPixels/);
   await forecast(context, watch);
   const course = courseOf('frankton-golf-centre');
@@ -146,7 +148,7 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
 
   // ---- Setting it up ----
   const main = page.getByRole('main');
-  await main.getByText('18, twice round', { exact: true }).tap();
+  await choose(page, 'Holes', '18, twice round');
   await page.getByRole('combobox', { name: 'Format' }).selectOption({ label: 'Stableford' });
   await turn(page, 'Count handicaps', true);
   const group = [
@@ -169,7 +171,7 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   await shot(page, 'twice-setup');
-  await button(page, 'Start round').tap();
+  await page.getByRole('button', { name: /^Start round/ }).tap();
   await expect(page).toHaveURL(/#play\/[0-9a-f-]{36}$/);
   const round = (await savedRounds(page)).rounds[0]!;
   const { holes } = round;

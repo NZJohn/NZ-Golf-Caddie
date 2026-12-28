@@ -242,6 +242,12 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   // ---- What the buttons do ----
 
   const tapped = useRef(0);
+  /** The big button changes under the thumb in practice, so a tap that bounces must not press the next thing too. */
+  const once = (run: () => void) => {
+    if (Date.now() - tapped.current < 400) return;
+    tapped.current = Date.now();
+    run();
+  };
   const markAt = async (at: LngLat, accuracyM: number | null) => {
     if (Date.now() - tapped.current < (round.practice ? 300 : AGAIN_MS) || !course) return;
     tapped.current = Date.now();
@@ -568,11 +574,11 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
               Undo
             </button>
             {practice?.instead ? (
-              <button className="mark" onClick={practice.instead.run}>
+              <button className="mark" onClick={() => once(practice.instead!.run)}>
                 {practice.instead.label}
               </button>
             ) : practice?.holed ? (
-              <button className="mark" onClick={() => (after ? void goTo(after.key) : setOpen('finish'))}>
+              <button className="mark" onClick={() => once(() => (after ? void goTo(after.key) : setOpen('finish')))}>
                 {after ? `Hole ${after.number}` : 'Finish'}
               </button>
             ) : (
