@@ -29,6 +29,9 @@ jobs:
 
   browser:
     needs: plan
+    permissions:
+      contents: read
+      deployments: read
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -45,6 +48,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: TEMPORARY Find the version that is live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          live=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=1" --jq '.[0].sha')
+          echo "Live now: $live"
+          echo "LIVE_COMMIT=$live" >> "$GITHUB_ENV"
+      - name: TEMPORARY from phase 2
+        env:
+          LIVE_COMMIT: 32f4da5e9d698f099e1ba19a2b3f79ce01dcce3a
+        run: npx playwright test --reporter=list e2e/update.spec.ts --project=pixel --max-failures=6 --grep-invert=TEMPORARY || true
       - name: Browser tests
         env:
           SHOTS: '1'

@@ -8,7 +8,7 @@
  * what happens to the clubs of someone who already has the app?
  */
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -32,6 +32,8 @@ interface Seen {
   shot: string[];
   settings: Record<string, string[]>;
   colours: string | undefined;
+  /** The holes and scorecards of a course. Null in a version without courses. */
+  course: string[] | null;
 }
 
 // ---- The website ----
@@ -51,10 +53,9 @@ interface Site {
 async function open(): Promise<Site & { close: () => void }> {
   let now: Built | null = null;
   let stuck: RegExp | null = null;
-  let asked = 0;
+  const waiting: ServerResponse[] = [];
   let signal = true;
   const server = createServer((req, res) => {
-    if (process.env.LOG_SITE) console.log(`SITE ${Date.now() % 1e6} ${signal ? '' : 'offline '}${req.url}`);
     if (!signal) {
       req.socket.destroy();
       return;
@@ -62,11 +63,13 @@ async function open(): Promise<Site & { close: () => void }> {
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
     const name = path.startsWith(BASE) ? path.slice(BASE.length) || 'index.html' : '';
     if (stuck?.test(name)) {
-      asked++;
+      waiting.push(res);
       return;
     }
-    const file = now && name ? join(/^(courses|photos)\//.test(name) ? join(now.source, 'data') : now.dist, name) : '';
-    if (!file || !existsSync(file) || !statSync(file).isFile()) {
+    // The few photos kept for the tests are used where there are no others.
+    const folders = !now || !name ? [] : /^(courses|photos)\//.test(name) ? [join(now.source, 'data'), join(now.source, 'e2e')] : [now.dist];
+    const file = folders.map((f) => join(f, name)).find((f) => existsSync(f) && statSync(f).isFile());
+    if (!file) {
       res.writeHead(404).end();
       return;
     }
@@ -77,11 +80,14 @@ async function open(): Promise<Site & { close: () => void }> {
   return {
     url: `http://localhost:${(server.address() as AddressInfo).port}${BASE}`,
     publish: (v) => (now = v),
-    signal: (on) => (signal = on),
+    signal: (on) => {
+      signal = on;
+      if (!on) for (const res of waiting) res.destroy();
+    },
     stick: (files) => {
       stuck = files;
-      asked = 0;
-      return () => asked;
+      waiting.length = 0;
+      return () => waiting.length;
     },
     close: () => {
       server.closeAllConnections();
@@ -160,10 +166,47 @@ async function look(page: Page, s: Steps): Promise<Seen> {
   }
   await s.openSettings(page, 'Backup');
   settings.backup = [await page.getByText('Last saved').locator('xpath=..').innerText()];
-  return { bags, clubs, shot: lastShot, settings, colours: await page.evaluate(() => document.documentElement.dataset.theme) };
+  const colours = await page.evaluate(() => document.documentElement.dataset.theme);
+
+  if (!(await hasCourses(page))) return { bags, clubs, shot: lastShot, settings, colours, course: null };
+  await page.goto(`./#courses/${COURSE.id}`);
+  const holes = page.getByRole('link', { name: /^Hole \d+,/ });
+  await expect(holes.first()).toBeVisible();
+  const course = await holes.allInnerTexts();
+  await page.goto(`./#courses/${COURSE.id}/cards`);
+  course.push(await page.getByRole('link', { name: /^White, men/ }).innerText());
+  await page.goto('./#settings');
+  return { bags, clubs, shot: lastShot, settings, colours, course };
 }
 
 // ---- A golfer who has had the app for a while ----
+
+/** One with a photo kept for the tests. */
+const COURSE = { id: 'wanaka-golf-club', name: 'Wanaka Golf Club' };
+/** The first version had none. */
+const hasCourses = (page: Page): Promise<boolean> => page.getByRole('navigation').getByRole('link', { name: 'Courses' }).isVisible();
+/** Keeps a course on the phone, stars it, takes a hole off its map and starts a scorecard. */
+async function useCourses(page: Page, s: Steps): Promise<void> {
+  await page.goto(`./#courses/${COURSE.id}`);
+  await expect(s.heading(page, COURSE.name)).toBeVisible();
+  await page.getByRole('button', { name: /^Download/ }).tap();
+  await expect(page.getByRole('link', { name: /^Hole 18,/ })).toBeVisible(SLOW);
+  await expect(page.getByRole('progressbar')).toHaveCount(0, SLOW);
+  await s.button(page, 'Favourite').tap();
+  const pack = JSON.parse(readFileSync(join(PROJECT, `data/courses/${COURSE.id}.json`), 'utf8')) as { holes: { id: string; number: number }[] };
+  await page.goto(`./#courses/${COURSE.id}/edit/${encodeURIComponent(pack.holes.find((h) => h.number === 3)!.id)}`);
+  await s.button(page, 'Delete this hole').tap();
+  await expect(page.getByText('Hole 3 deleted.').first()).toBeVisible();
+  await page.goto(`./#courses/${COURSE.id}/cards`);
+  await page.getByRole('link', { name: 'Add a scorecard' }).tap();
+  await s.button(page, 'White').tap();
+  await s.choose(page, 'For', 'Men');
+  await s.button(page, 'Start typing').tap();
+  for (const par of [4, 5, 4]) await page.locator('.pad').getByRole('button', { name: `Par ${par}`, exact: true }).tap();
+  await page.getByRole('main').getByRole('button', { name: 'Done' }).tap();
+  await expect(page.getByRole('link', { name: /^White, men/ })).toBeVisible();
+  await page.goto('./#settings');
+}
 
 async function useTheApp(page: Page, s: Steps): Promise<Buffer> {
   const change = async (club: string, how: () => Promise<unknown>) => {
@@ -223,6 +266,7 @@ async function useTheApp(page: Page, s: Steps): Promise<Buffer> {
   await s.choose(page, 'Where it lands is', 'Firm');
   await s.press(s.less(page, 'temperature'), 4);
   await s.closeSheet(page);
+  if (await hasCourses(page)) await useCourses(page, s);
   const { path } = await s.saveBackup(page);
   await expect(page.getByText('Never', { exact: true })).toHaveCount(0);
   return readFileSync(path);
@@ -276,7 +320,7 @@ const test = base.extend<{ site: Site }, { versions: Versions; server: Site; pho
   ],
   site: async ({ server, versions, watch }, use) => {
     // Not the port the other tests use. Nothing else is allowed.
-    watch.expected.push(new RegExp(`^request to another host: ${new URL(server.url).host}$`));
+    watch.expected.push(new RegExp(`^request to another host: ${new URL(server.url).host}$`), /GPU stall due to ReadPixels/);
     server.publish(versions.live);
     server.signal(true);
     server.stick(null);
@@ -462,6 +506,7 @@ test('a phone that loses signal and shuts the app halfway through the download s
   await expect(ready(again)).toHaveCount(0);
   await expectAllKept(again, phone.kept);
   expect(await look(again, versions.live.steps)).toEqual(phone.seen);
+  const since = await kept(again); // looking at a course is noted too
 
   // With a signal it picks up the new version after all.
   await again.context().setOffline(false);
@@ -476,7 +521,7 @@ test('a phone that loses signal and shuts the app halfway through the download s
   await versions.live.steps.button(again, 'Update').tap();
   await expect.poll(() => running(again).catch(() => ''), SLOW).toBe(appFile(versions.next));
   await expectRunning(again, versions, 'next');
-  await expectAllKept(again, phone.kept);
+  await expectAllKept(again, since);
 });
 
 for (const ms of [0, 40, 150, 500]) {
@@ -553,11 +598,21 @@ test('a backup saved by the live version loads in this one, and all of it comes 
   await expect(s.clubRow(page, 'Wānaka special')).toBeVisible();
 
   const now = await kept(page);
-  for (const table of ['bags', 'clubs']) expect(now.tables[`golf-caddie/${table}`], table).toEqual(phone.kept.tables[`golf-caddie/${table}`]);
+  for (const table of ['bags', 'clubs', 'scorecards', 'courseEdits']) {
+    const before = phone.kept.tables[`golf-caddie/${table}`];
+    if (before) expect(now.tables[`golf-caddie/${table}`], table).toEqual(before);
+  }
   // This phone hasn't saved a backup itself yet.
   expect(now.tables['golf-caddie/settings']).toEqual([expect.objectContaining({ ...(phone.kept.tables['golf-caddie/settings']![0] as object), lastBackupAt: null })]);
-  const seen = await look(page, s);
-  expect({ ...seen, shot: null, settings: { ...seen.settings, backup: null } }).toEqual({ ...phone.seen, shot: null, settings: { ...phone.seen.settings, backup: null } });
+  if (phone.seen.course) {
+    // Courses aren't in backups, so this one is fetched again.
+    await page.goto(`./#courses/${COURSE.id}`);
+    await page.getByRole('button', { name: /^Download/ }).tap();
+    await expect(page.getByRole('progressbar')).toHaveCount(0, SLOW);
+  }
+  // Nor is the last shot, or when a backup was saved.
+  const inBackup = (seen: Seen) => ({ ...seen, shot: null, settings: { ...seen.settings, backup: null } });
+  expect(inBackup(await look(page, s))).toEqual(inBackup(phone.seen));
 
   // Loading it again finds nothing to add.
   await s.openSettings(page, 'Backup');
@@ -593,34 +648,24 @@ test('a backup saved by this version is taken by the live one, or turned away wi
   }
 });
 
-for (const how of ['kill', 'fail'] as const) {
-  test(`TEMPORARY how long until it tries again by itself after ${how}`, async ({ page, site, versions, phone, watch }) => {
-    test.setTimeout(200_000);
-    watch.expected.push(/./);
-    await hasLiveVersion(page, versions, phone);
-    const asked = site.stick(/overlays-.*js/);
-    site.publish(versions.next);
-    await comeBack(page);
-    await expect.poll(asked, SLOW).toBeGreaterThan(0);
-    await loseSignal(page, site);
-    if (how === 'kill') await kill(page);
-    else await page.close();
-    let again = await openAgain(page);
-    await again.waitForTimeout(3000);
-    await again.context().setOffline(false);
-    site.signal(true);
-    site.stick(null);
-    await again.close();
-    process.env.LOG_SITE = '1';
-    again = await openAgain(again);
-    const from = Date.now();
-    await expect(ready(again)).toBeVisible({ timeout: 100_000 }).catch(() => undefined);
-    console.log(`MEASURED ${how}: banner after ${Date.now() - from} ms, shown: ${await ready(again).isVisible()}`);
-    if (!(await ready(again).isVisible())) {
-      await again.reload();
-      await expect(ready(again)).toBeVisible({ timeout: 50_000 }).catch(() => undefined);
-      console.log(`MEASURED ${how}: after a reload ${Date.now() - from} ms, shown: ${await ready(again).isVisible()}`);
-    }
-    delete process.env.LOG_SITE;
-  });
-}
+test('TEMPORARY how long until it tries again by itself', async ({ page, site, versions, phone, watch }) => {
+  test.setTimeout(200_000);
+  watch.expected.push(/./);
+  await hasLiveVersion(page, versions, phone);
+  const asked = site.stick(/overlays-.*js/);
+  site.publish(versions.next);
+  await comeBack(page);
+  await expect.poll(asked, SLOW).toBeGreaterThan(0);
+  await loseSignal(page, site);
+  await page.close();
+  let again = await openAgain(page);
+  await again.waitForTimeout(3000);
+  await again.context().setOffline(false);
+  site.signal(true);
+  site.stick(null);
+  await again.close();
+  again = await openAgain(again);
+  const from = Date.now();
+  await expect(ready(again)).toBeVisible({ timeout: 100_000 }).catch(() => undefined);
+  console.log(`MEASURED banner after ${Date.now() - from} ms, shown: ${await ready(again).isVisible()}`);
+});
