@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useCompetition, useCompetitionKnown } from '../store/competition.ts';
-import { bagClubs, db, getSettings } from '../store/db.ts';
+import { bagClubs, db, getSettings, unfinished } from '../store/db.ts';
 import { saveHeld, useWaiting } from '../store/rounds.ts';
 import { activeBag, BagScreen, ChartsScreen } from './BagScreen.tsx';
 import { AddClub, ClubEditor } from './ClubEditor.tsx';
@@ -33,7 +33,7 @@ const FORGOTTEN_MS = 12 * 3_600_000;
 /** Opens on the round being played, with no taps, unless the address already leads somewhere. */
 async function openOnRound(): Promise<void> {
   if (!/^#?\/?(play\/?)?$/.test(location.hash)) return;
-  const going = (await db.rounds.orderBy('startedAt').reverse().toArray()).find((r) => r.finishedAt === null && !r.practice);
+  const going = (await unfinished()).sort((a, b) => b.startedAt - a.startedAt).find((r) => !r.practice);
   if (going) swap(Date.now() - going.updatedAt < FORGOTTEN_MS ? `play/${going.id}` : 'play');
 }
 

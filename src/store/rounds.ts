@@ -26,12 +26,17 @@ export const startRound = (round: Round): Promise<string> =>
     return round.id;
   });
 
-/** Two taps this close together on the same thing are one tap that bounced. */
+/** Two taps this close together on the same thing are one tap that bounced. Nobody hits twice from one spot in the longer time. */
 const DOUBLE_MS = 700;
+const DOUBLE_SHOT_MS = 2500;
 function sameTap(last: RoundEvent, t: Tap): boolean {
   const { body } = t;
-  if (Math.abs(t.at - last.at) > DOUBLE_MS) return false;
-  if (last.kind === 'shot' && body.kind === 'shot') return last.shot.hole === body.shot.hole && distanceM(last.shot.from, body.shot.from) < 3;
+  const apart = Math.abs(t.at - last.at);
+  if (last.kind === 'shot' && body.kind === 'shot') {
+    const [a, b] = [last.shot, body.shot];
+    return apart < DOUBLE_SHOT_MS && a.hole === b.hole && a.provisional === b.provisional && distanceM(a.from, b.from) < 3;
+  }
+  if (apart > DOUBLE_MS) return false;
   if (last.kind === 'penalty' && body.kind === 'penalty') return last.hole === body.hole && last.why === body.why;
   const { id: _i, roundId: _r, n: _n, at: _a, ...old } = last;
   return JSON.stringify(old) === JSON.stringify(body);
@@ -92,6 +97,7 @@ export async function record(roundId: string, body: EventBody): Promise<RoundEve
       // Safari can lose its link to the database while the app is in the background. Asking again brings it back.
       if (go < 4 && !outOfRoom(e)) {
         await wait(go * 100);
+        if (!db.isOpen()) await db.open().catch(() => undefined);
         continue;
       }
       if (!safe) throw e;
