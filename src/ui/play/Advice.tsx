@@ -135,7 +135,7 @@ export function Advice(p: AdviceProps) {
   useEffect(() => p.onAdvice?.(advice), [advice?.kind, reply]);
 
   // Close in, it is where to land it that matters, and the shorter swings have no say.
-  const short = useShortGame(p);
+  const short = useShortGame({ ...p, wind });
   useEffect(() => p.onShort?.(short?.shot ?? null), [short?.shot]);
 
   // The plain club is up first, and the smart caddie is only asked after it.

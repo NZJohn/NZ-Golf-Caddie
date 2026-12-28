@@ -13,12 +13,13 @@ import type { Hole } from '../course/types.ts';
 import type { Firmness } from '../flight/roll.ts';
 import type { LngLat, XY } from '../geo/geo.ts';
 import { fromNZTM, toNZTM } from '../geo/nztm.ts';
-import type { Lie } from '../round/types.ts';
+import type { Lie, Wind } from '../round/types.ts';
 import { GREEN, greenside, heightAt, letRoll, MOWN, PLAIN, riseAt, ROUGH, SAND, treeAt, WET, whatIsAt, type Greenside, type On, type Rest } from './greenside.ts';
 import type { StrokesTable } from './caddie.ts';
 import { effectOf, type LieChanges } from './lies.ts';
 import { spaced } from './spread.ts';
 import { strokesAt, strokesFor, usualStrokes, type Strokes } from './strokes.ts';
+import { relativeWind, windParts } from './wind.ts';
 
 export const SHORT_KINDS = ['chip', 'pitch', 'bump', 'sand', 'putt'] as const;
 export type ShortKind = (typeof SHORT_KINDS)[number];
@@ -57,8 +58,11 @@ export interface ShortQuestion {
   handicap: number | null;
   firmness: Firmness;
   competition: boolean;
-  /** Typed from a laser. The flag is moved along the line to suit. */
+  /** Typed from a laser. The ball is moved along the line to suit. */
   laserM?: number | null;
+  /** How far out the position could be. */
+  accuracyM?: number | null | undefined;
+  wind?: Wind | null;
   /** The player's own figures for lies. */
   lies?: LieChanges | undefined;
   /** The player's own table of strokes. Null or missing uses ours. */
@@ -72,9 +76,11 @@ export const SHORT_M = 50;
 /** Sand beside the green is always a short shot, and a big green can put its flag this far off. */
 const SAND_M = 60;
 
-/** Whether `shortGame` has anything to say from here. */
-export const isShort = (distanceM: number, lie: Lie): boolean =>
-  lie !== 'green' && lie !== 'tee' && distanceM >= 2 && distanceM <= (lie === 'greensideBunker' ? SAND_M : SHORT_M);
+/** Once it is a short shot it stays one for this many metres more, or the board would change back and forth on the edge of it. */
+const LET_GO = 3;
+/** Whether `shortGame` has anything to say from here. `already` is that it was saying it a moment ago. */
+export const isShort = (distanceM: number, lie: Lie, already = false): boolean =>
+  lie !== 'green' && lie !== 'tee' && distanceM >= 2 && distanceM <= (lie === 'greensideBunker' ? SAND_M : SHORT_M) + (already ? LET_GO : 0);
 
 /** Ways of hitting it. `run` is a low ball that lands early, `soft` a high one, `splash` one out of sand. */
 type Way = 'run' | 'soft' | 'splash';
@@ -307,7 +313,7 @@ function tryAll(course: Course, terrain: Terrain | null, hole: Hole, q: ShortQue
     from = [flag[0] + ((from[0] - flag[0]) * q.laserM) / far, flag[1] + ((from[1] - flag[1]) * q.laserM) / far];
     far = q.laserM;
   }
-  if (!isShort(far, q.lie)) return null;
+  if (!isShort(far, q.lie, !!q.last)) return null;
   const g = greenside(course, terrain, hole, q.firmness);
   const a: Aim = { g, t: tableFor(q.strokes, q.handicap), from, flag, far, base: heightAt(g, ...from), line: Math.atan2(flag[0] - from[0], flag[1] - from[1]) };
   const ground = between(a);
@@ -346,13 +352,14 @@ export function shortGame(course: Course, terrain: Terrain | null, hole: Hole, q
     ontoM: g.outline && ground.toEdge > 0 ? onto(a, t) : null,
     sideM: aside(t),
     pastM: along(a, t.rest) - far,
-    why: reason(a, t, ground, q.lie, aside(t)),
+    why: [reason(a, t, ground, q.lie, aside(t)), windy(a, t, q.wind)].filter(Boolean).join(' '),
   });
   const putt: ShortShot | null = putter && roll < Infinity ? { kind: 'putt', clubId: putter.id, clubName: putter.name, land: q.from, carryM: 0, runM: far, ontoM: null, sideM: 0, pastM: 0, why: 'If it’s short grass all the way, a putter goes wrong least.' } : null;
   const puttFirst = putt && roll - (q.last?.kind === 'putt' ? STICK : 0) < (best ? cost(best) : Infinity);
   const missing = [
     ...(g.noSlope === 'none' ? ['No laser heights here, so the green’s slope isn’t counted'] : g.noSlope === 'older' ? ['The laser survey is older than this green, so its slope isn’t counted'] : []),
     ...(g.outline ? [] : ['This green’s edge isn’t mapped, so check where it starts']),
+    ...(q.laserM == null && (q.accuracyM ?? 0) > Math.max(ROUGH_FIX.m, ROUGH_FIX.share * far) ? ['Your position is only rough, so judge how far by eye'] : []),
   ];
   const green: ShortAnswer['green'] = g.outline ? [ground.toEdge, far + ground.behind] : null;
   if (putt && puttFirst) return { best: putt, other: best && say(best), green, missing };
@@ -377,6 +384,16 @@ export function hitShort(course: Course, terrain: Terrain | null, hole: Hole, q:
   // One that can't get up a bank stops in it.
   const got = hit(all.a, best.s, line, carry, runs) ?? hit(all.a, best.s, line, 1, 0.3);
   return got && { land: fromNZTM(got.land), end: fromNZTM([got.rest.e, got.rest.n]) };
+}
+
+/** A position further out than this, and than this share of the shot, is no use for it. */
+const ROUGH_FIX = { m: 6, share: 0.3 };
+/** Metres a second along the line. Only a high ball that is up there a while is worth a word. */
+const WINDY = 5.5;
+function windy(a: Aim, t: Tried, wind: Wind | null | undefined): string | null {
+  if (!wind || t.s.way !== 'soft' || t.carry < 20) return null;
+  const { along } = windParts(wind.kmh, relativeWind(wind.fromDeg, (a.line * 180) / Math.PI));
+  return along < -WINDY ? 'Into the wind, so hit it harder.' : along > WINDY ? 'Downwind, so hit it softer.' : null;
 }
 
 const along = (a: Aim, r: { e: number; n: number }): number => (r.e - a.from[0]) * Math.sin(a.line) + (r.n - a.from[1]) * Math.cos(a.line);

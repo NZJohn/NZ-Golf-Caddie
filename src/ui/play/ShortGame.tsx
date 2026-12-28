@@ -7,7 +7,7 @@ import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
 import { distanceM, type LngLat } from '../../geo/geo.ts';
-import type { Lie } from '../../round/types.ts';
+import type { Lie, Wind } from '../../round/types.ts';
 import { announce } from '../announce.tsx';
 import { Estimate, Icon } from '../controls.tsx';
 import type { Units } from '../units.ts';
@@ -42,6 +42,9 @@ export interface ShortArgs {
   clubs: Club[];
   settings: Settings;
   laserM?: number | null;
+  accuracyM?: number | null | undefined;
+  /** The wind now, the forecast's or the player's own. */
+  wind: Wind | null;
   competition: boolean;
 }
 export interface ShortNow {
@@ -55,7 +58,7 @@ export interface ShortNow {
 const AHEAD_MS = 4000;
 
 /** Null when it isn't a short shot, in a competition, and when there is nothing sensible to say. Then the usual advice stands. */
-export function useShortGame({ course, terrain, hole, from, target, lie, bag, clubs, settings, laserM = null, competition }: ShortArgs): ShortNow | null {
+export function useShortGame({ course, terrain, hole, from, target, lie, bag, clubs, settings, laserM = null, accuracyM, wind, competition }: ShortArgs): ShortNow | null {
   const firmness = settings.firmness ?? 'normal';
   const last = useRef<{ hole: string; lie: Lie; shot: ShortShot } | null>(null);
   const [other, setOther] = useState<string | null>(null);
@@ -66,15 +69,16 @@ export function useShortGame({ course, terrain, hole, from, target, lie, bag, cl
   }, [course, terrain, hole, firmness, competition]);
 
   const answer = useMemo(() => {
-    if (competition || !hole || !bag || terrain === undefined || !isShort(laserM ?? distanceM(from, target), lie)) return null;
-    const was = last.current;
+    const was = last.current?.hole === hole?.id && last.current?.lie === lie ? last.current!.shot : null;
+    last.current = null;
+    if (competition || !hole || !bag || terrain === undefined || !isShort(laserM ?? distanceM(from, target), lie, !!was)) return null;
     const got = shortGame(course, terrain, hole, {
       from, flag: target, lie, clubs, handicap: bag.handicap, firmness, competition, laserM, lies: settings.lies, strokes: settings.strokes,
-      last: was?.hole === hole.id && was.lie === lie ? was.shot : null,
+      accuracyM, wind, last: was,
     });
     last.current = got && { hole: hole.id, lie, shot: got.best };
     return got;
-  }, [course, terrain, hole, from[0], from[1], target[0], target[1], lie, bag, clubs, firmness, settings.lies, settings.strokes, laserM, competition]);
+  }, [course, terrain, hole, from[0], from[1], target[0], target[1], lie, bag, clubs, firmness, settings.lies, settings.strokes, laserM, accuracyM, wind?.kmh, wind?.fromDeg, competition]);
 
   // The other way stays up while it is still the other way. A new club to choose from starts again with the best.
   const pair = answer && answer.other ? `${answer.best.kind}/${answer.best.clubId}/${answer.other.kind}/${answer.other.clubId}` : null;
