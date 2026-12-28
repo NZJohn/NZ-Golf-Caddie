@@ -10,6 +10,7 @@ import { decodeTerrain } from '../src/course/terrain.ts';
 import { simulate } from '../src/flight/physics.ts';
 import { bearing, distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
 import { scaleOf } from '../src/ui/play/SidePicture.tsx';
+import { treeSource } from '../src/caddie/trees.ts';
 import { UNITS } from '../src/ui/units.ts';
 import { BALL, block, made, spot } from './made-scene.ts';
 import { readPack } from './packs.ts';
@@ -78,6 +79,24 @@ describe('the shot from the side', () => {
     }
   });
   it('is nothing off the edge of the hole', () => expect(sideView(made(), spot(-500), choice(), spot(100))).toBeNull());
+});
+
+it('says so when the survey has trees in front of a tee that were left out, and only from there', () => {
+  const pack = readPack('blenheim-golf-club');
+  const t = decodeTerrain(gunzipSync(readFileSync(new URL(`../data/courses/${pack.terrain!.file}`, import.meta.url))), pack.terrain!);
+  const from = (number: number, m: number) => {
+    const h = pack.holes.find((x) => x.number === number)!;
+    const s = buildScene(buildCourse(pack, [], []), t, h.id)!;
+    const f = localFrame(h.line[0]!);
+    const next = f.toXY(h.line[1]!);
+    const at = f.toLngLat([(next[0] * m) / Math.hypot(...next), (next[1] * m) / Math.hypot(...next)]);
+    const v = sideView(s, at, choice(bearing([0, 0], next)), h.green.centre)!;
+    return treeSource(v.known, v.leftOut);
+  };
+  expect(from(3, 0)).toContain('left out');
+  expect(from(3, 100)).not.toContain('left out');
+  const bare = pack.holes.find((h) => !buildScene(buildCourse(pack, [], []), t, h.id)?.known.treesLeftOut)!;
+  expect(from(bare.number!, 0)).not.toContain('left out');
 });
 
 it('on a real hole: Queenstown 7 climbs to its green', () => {
