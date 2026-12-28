@@ -6,12 +6,14 @@
  */
 import type { Bag, Club } from '../bag/model.ts';
 import { measuredAir } from '../bag/estimate.ts';
-import { CLEAR_OF_BALL, LEAFY, MAPPED_TREE } from '../caddie/caddie.ts';
+import { LEAFY, MAPPED_TREE, OWN_TREE, UNDER } from '../caddie/caddie.ts';
 import { fromLie, tuneClub, type TunedSwing } from '../caddie/calibrate.ts';
 import { effectOf, type LieChanges } from '../caddie/lies.ts';
-import { buildScene, cellAt, ON, TREE_M, type Scene } from '../caddie/scene.ts';
+import { buildScene, cellAt, ON, type Scene } from '../caddie/scene.ts';
 import { hitShort, isShort } from '../caddie/short.ts';
 import { curveAt, oneShot, patternOf } from '../caddie/spread.ts';
+import { LEVEL, onSlope, slopeSpread, stanceAt } from '../caddie/stance.ts';
+import { treesOf } from '../caddie/trees.ts';
 import { relativeWind, windParts } from '../caddie/wind.ts';
 import { goodHeights } from '../course/measure.ts';
 import type { Course } from '../course/mine.ts';
@@ -159,8 +161,6 @@ export function sceneFor(course: Course, terrain: Terrain | null, hole: string):
 const TOUCH_M = 60;
 /** Estimates, for a shot played by feel: how far out it finishes, as a share of its length. */
 const TOUCH = { depth: 0.13, side: 0.07 };
-/** It drops out of a tree about this much further on. */
-const DROPS_M = 3;
 
 /**
  * Where a shot finishes: the club's own flight over the course's ground, with an error drawn from the same scatter the caddie
@@ -207,34 +207,34 @@ export function finish(shot: Pick<Shot, 'id' | 'hole' | 'from' | 'target' | 'clu
     end = [x, y];
   } else {
     const scene = hole ? sceneFor(s.course, s.terrain, hole.id) : null;
+    const line = bearing([0, 0], to);
     const { ground, seaLevelM } = groundFrom(s.course, s.terrain, shot.from, along);
-    const w = shot.wind ? windParts(shot.wind.kmh, relativeWind(shot.wind.fromDeg, bearing([0, 0], to))) : { along: 0, across: 0 };
+    const w = shot.wind ? windParts(shot.wind.kmh, relativeWind(shot.wind.fromDeg, line)) : { along: 0, across: 0 };
     const air: Air = {
       density: airDensity(shot.tempC ?? bag.measuredTempC, pressureAt(seaLevelM ?? bag.measuredAltitudeM)),
       windAlong: w.along,
       windAcross: w.across,
       windGrowsWithHeight: s.windGrowsWithHeight,
     };
-    const [long, side] = oneShot(patternOf({ club, size: t.size, carryM: reach, handicap: bag.handicap, lieSpread: lie.spread, accuracyM: null }), next);
+    // A ball on a slope comes out higher or lower, and off to one side.
+    const slopes = (scene && stanceAt(scene, shot.from, line, { lie: lying })) ?? LEVEL;
+    const [long, side] = oneShot(patternOf({ club, size: t.size, carryM: reach, handicap: bag.handicap, lieSpread: lie.spread * slopeSpread(slopes), accuracyM: null }), next);
     const carry = Math.max(5, reach + long);
     const swing = (v: number) => ({ ...t.launch, ballSpeedMph: v });
     const speed = speedForCarry(swing, carry, measuredAir(bag)) ?? (t.launch.ballSpeedMph * carry) / reach;
-    const straight = simulate(swing(speed), air, { ground }).landing;
+    const launch = onSlope(swing(speed), slopes);
+    const straight = simulate(launch, air, { ground }).landing;
     const aim = straight ? -Math.atan2(straight.side, straight.carry) : 0;
-    const startDeg = ((aim + Math.atan2(side, carry)) * 180) / Math.PI;
-    const { landing, path } = simulate({ ...swing(speed), startDeg }, air, { ground, pathStep: 0.1 });
+    const startDeg = (launch.startDeg ?? 0) + ((aim + Math.atan2(side, carry)) * 180) / Math.PI;
+    const { landing, path } = simulate({ ...launch, startDeg }, air, { ground, pathStep: 0.1 });
     down = landing ? [landing.carry, landing.side] : [carry, side];
     const at = (x: number, y: number) => {
       if (!scene) return -1;
       return cellAt(scene, ...localFrame(scene.origin).toXY(place(x, y)));
     };
     const kind = (x: number): number => (at(x, down[1]) < 0 ? ON.rough : scene!.surface[at(x, down[1])]!);
-    const caught = scene && treeHit(scene, at, path, club.shape, next());
-    if (caught !== null) {
-      const m = Math.min(1, (caught + DROPS_M) / (down[0] || 1));
-      down = [down[0] * m, down[1] * m];
-      tree = true;
-    }
+    const caught = scene && treeHit(scene, at, path, club.shape, lying === 'trees', next());
+    if (caught) [down, tree] = [caught, true];
     const slope = (ground(down[0] + 2, down[1]) - ground(down[0] - 2, down[1])) / 4;
     const run = landing && !landing.hitWhileRising && !tree ? roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg: landing.landingDeg, firmness: s.firmness, slope }) : 0;
     const ran = runOut(
@@ -266,19 +266,25 @@ export function finish(shot: Pick<Shot, 'id' | 'hole' | 'from' | 'target' | 'clu
     tree,
   };
 }
-/** How far along its flight a tree stops it, or null. Leaves let some balls through, as often as the caddie counts on. */
-function treeHit(scene: Scene, cell: (x: number, y: number) => number, path: number[], shape: Club['shape'], luck: number): number | null {
+/** Where a tree stops it, or null. Leaves let some balls through, as often as the caddie counts on. */
+function treeHit(scene: Scene, cell: (x: number, y: number) => number, path: number[], shape: Club['shape'], underTrees: boolean, luck: number): XY | null {
   const flew = path.at(-3) ?? 0;
+  const trees = treesOf(scene);
   const base = scene.ground?.[cell(0, 0)] ?? 0;
+  let own = !underTrees;
   let through = 1;
   for (let i = 3; i < path.length; i += 3) {
-    const [x, y, z] = [path[i]!, path[i + 1]!, path[i + 2]!];
-    if (x < CLEAR_OF_BALL) continue;
-    const c = cell(x, y + curveAt(shape, flew, x / flew));
-    const tree = c < 0 ? 0 : scene.canopy ? scene.canopy[c]! : scene.surface[c] === ON.trees ? MAPPED_TREE : 0;
-    if (tree < TREE_M || z > tree + (scene.ground ? scene.ground[c]! - base : 0)) continue;
-    through *= Math.exp(-(x - path[i - 3]!) / LEAFY);
-    if (through < luck) return x;
+    const [x, z] = [path[i]!, path[i + 2]!];
+    const y = path[i + 1]! + curveAt(shape, flew, x / flew);
+    const c = cell(x, y);
+    const tree = c < 0 ? 0 : trees[c] && !scene.canopy ? MAPPED_TREE : trees[c]!;
+    if (!tree) own = false;
+    else {
+      const up = z - (scene.ground ? scene.ground[c]! - base : 0);
+      if (up >= tree || (own && x <= OWN_TREE) || (tree > UNDER.tall && up < UNDER.gap)) continue;
+      through *= Math.exp((path[i - 3]! - x) / LEAFY);
+      if (through < luck) return [x, y];
+    }
   }
   return null;
 }
