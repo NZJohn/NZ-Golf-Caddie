@@ -282,6 +282,11 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
     <>
       <p className="sign-swing">
         {SWING_WORDS[best.size]}. <b>{aimWords(best.drift, u)}.</b> {guessed && <Estimate>est.</Estimate>}
+        {smart?.confidence === 'low' && (
+          <span className="not-sure" aria-hidden>
+            <Estimate>Not sure</Estimate>
+          </span>
+        )}
       </p>
       <p className="sign-plays">
         <b>

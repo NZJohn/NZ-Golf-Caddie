@@ -68,7 +68,8 @@ export function shotReason(a: Pick<Answer, 'playsLike'>, s: ShotWhy, u: Units): 
   if (lie) parts.push(lie);
   if (s.slope) parts.push(s.slope);
   const air = a.playsLike?.air ?? 0;
-  if (Math.abs(air) >= 1.5) parts.push(air > 0 ? 'in heavy, cold air' : 'in warm or thin air');
+  // The slope is news, and the air has been the same all day. It is in the working as well.
+  if (Math.abs(air) >= 1.5 && !(s.slope && parts.length > 2)) parts.push(air > 0 ? 'in heavy, cold air' : 'in warm or thin air');
   // Nothing is said about what isn't known: that has a line of its own.
   if (!parts.length) return s.climbM === null ? '' : 'Level.';
   const last = parts.pop()!;

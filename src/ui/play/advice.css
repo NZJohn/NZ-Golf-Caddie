@@ -24,6 +24,9 @@
 .advice-why {
   margin-top: 2px;
 }
+.not-sure {
+  display: none;
+}
 
 /* The lie has to be a tap away, and still be there when the smart answer comes a moment later with more or fewer lines. So
    what changes then goes under it, and on a small phone can wait for a scroll. */
@@ -161,6 +164,10 @@ p.advice-chance {
   }
   .advice-near {
     font-size: 15px;
+  }
+  /* What says so is down a scroll here, and a club nobody is sure of mustn't look like any other. */
+  .not-sure {
+    display: inline;
   }
 }
 
