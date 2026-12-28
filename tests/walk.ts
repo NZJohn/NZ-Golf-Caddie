@@ -16,6 +16,8 @@ export interface Moment {
   doing: Doing;
   /** The tee shot has just been hit. */
   hit?: boolean;
+  /** Any shot has just been hit, that one too. Putts aren't marked. */
+  shot?: boolean;
   /** The phone is out of the pocket: for 20 seconds before each shot, and on one green in three. Locked in a pocket, a phone gets no GPS. */
   out: boolean;
 }
@@ -100,7 +102,7 @@ export function walk(course: Course, holes: RoundHole[], seed: number, trouble: 
     hole = i;
     doing = 'tee';
     stand(between(35, 150));
-    out.at(-1)!.hit = true;
+    out.at(-1)!.hit = out.at(-1)!.shot = true;
     doing = 'play';
     const line = h.line.map(toXY);
     const length = lineLength(line);
@@ -113,7 +115,9 @@ export function walk(course: Course, holes: RoundHole[], seed: number, trouble: 
       const side = n() * (roll() < 0.12 ? 32 : 13);
       go([p[0] + dir[1] * side, p[1] - dir[0] * side]);
       stand(between(15, 60));
+      out.at(-1)!.shot = true;
       if (trouble[i] === 'search' && shot === 0) {
+        out.at(-1)!.shot = false; // it isn't there
         // The nearest bit of another fairway, 30 to 90 m away.
         const others = maps.flatMap((o) => (o && o.line !== h.line ? [nearestOnLine(me, o.line.map(toXY))] : [])).filter((o) => o.distance > 30 && o.distance < 90);
         const there = others.sort((a, b) => a.distance - b.distance)[0]?.point ?? [me[0] + 45, me[1]];
@@ -130,6 +134,7 @@ export function walk(course: Course, holes: RoundHole[], seed: number, trouble: 
       const r = between(12, 24);
       go([centre[0] + Math.cos(a) * r, centre[1] + Math.sin(a) * r]);
       stand(between(20, 60));
+      out.at(-1)!.shot = true;
     }
     doing = 'green';
     const box = boxOf(green?.[0] ?? [[centre[0] - 8, centre[1] - 8], [centre[0] + 8, centre[1] + 8]]);
@@ -226,7 +231,7 @@ export function follow(course: Course, holes: RoundHole[], moments: Moment[], se
         }
       } else {
         if (once(`${now} ${offer.hole}`)) out.wrong.push({ second: t, really: m.hole, offered: to });
-        if (offer.kind === 'next' && done.has(now)) {
+        if (offer.kind === 'next' && offer.sure && done.has(now)) {
           out.strayed++;
           now = to;
         } else touched = t;
@@ -251,4 +256,89 @@ export function follow(course: Course, holes: RoundHole[], moments: Moment[], se
   });
   if (owed) out.never++;
   return out;
+}
+
+export interface Marked {
+  shots: number;
+  /** Saved on another hole than it was hit on. */
+  wrong: number;
+  /** Asked which hole it was on, and it was on the one showing. */
+  needless: number;
+  asked: number;
+  /** Changed to a wrong hole without asking. */
+  strayed: number;
+}
+/**
+ * The round screen with someone who marks every shot and doesn't always finish with the score: three times in five they
+ * save it, once in four they tap the score and close the sheet with the cross, and otherwise they close it for later. They
+ * answer what they are asked, and never look at the hole's number by themselves.
+ */
+export function markAll(course: Course, holes: RoundHole[], moments: Moment[], seen: (Position | null)[], seed: number): Marked {
+  const watcher = holeWatcher(course, holes);
+  const roll = dice(seed);
+  const sum: Marked = { shots: 0, wrong: 0, needless: 0, asked: 0, strayed: 0 };
+  const index = (key: string): number => holes.findIndex((h) => h.key === key);
+  const done = new Set<number>();
+  const later = new Set<string>();
+  const marked: number[] = [];
+  const finished = new Set<number>();
+  let now = 0;
+  let touched = 0;
+  let sheet: { at: number; kind: string } | null = null;
+  let last: Position | null = null;
+  let said: ReturnType<typeof watcher.see> | null = null;
+  const look = (): void => void (said = last && watcher.see(last, { hole: holes[now]!.key, done: [...done].map((i) => holes[i]!.key), touched, marked: marked[now] ?? 0 }));
+  const after = (): number => holes.findIndex((_, i) => i > now && !done.has(i));
+  const go = (to: number, t: number, byHand: boolean): void => {
+    now = to;
+    if (byHand) touched = t;
+    look();
+  };
+  /** The hole of the next tee shot, once they have left a green. */
+  const heading = moments.map(() => -1);
+  for (let t = moments.length - 1, next = -1; t >= 0; t--) heading[t] = moments[t]!.doing === 'walk' ? next : (next = moments[t]!.hole);
+
+  moments.forEach((m, t) => {
+    if (m.doing === 'walk') finished.add(m.hole);
+    const p = seen[t];
+    if (p) {
+      last = p;
+      look();
+    }
+    const offer = said?.offer;
+    if (p && !sheet && offer && offer.kind !== 'other') {
+      if (!done.has(now) && !later.has(`${now}/${offer.kind}`)) sheet = { at: t + 8 + roll() * 25, kind: offer.kind };
+      else if (done.has(now) && offer.kind === 'next' && offer.sure) {
+        const to = index(offer.hole);
+        if (to !== m.hole && to !== heading[t]) sum.strayed++;
+        go(to, t, false);
+      }
+    }
+    // It covers the button, so nothing can be marked until it is answered.
+    if (sheet && (m.shot || (t >= sheet.at && p))) {
+      const choice = finished.has(now) ? roll() : 1; // too soon, so not now
+      if (choice < 0.85) done.add(now);
+      if (choice < 0.6 && after() >= 0) go(after(), t, false);
+      else {
+        later.add(`${now}/score`).add(`${now}/${sheet.kind}`);
+        look();
+      }
+      sheet = null;
+    }
+    if (!m.shot) return;
+    sum.shots++;
+    const o = said?.offer;
+    const looks = said?.hole ? index(said.hole) : now;
+    const elsewhere = o && o.kind !== 'score' ? index(o.hole) : looks !== now ? looks : done.has(now) ? after() : -1;
+    if (o?.kind === 'next' && o.sure && done.has(now)) go(index(o.hole), t, false);
+    else if (elsewhere >= 0) {
+      sum.asked++;
+      if (m.hole === now) sum.needless++;
+      go(m.hole, t, true);
+    }
+    if (now !== m.hole) sum.wrong++;
+    marked[now] = t;
+    look();
+  });
+  return sum;
 }

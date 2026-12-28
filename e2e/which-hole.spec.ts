@@ -29,6 +29,8 @@ test('closing the score with the cross doesn’t leave the round behind on the l
   await expect(page).toHaveURL(/#play\/[0-9a-f-]{36}$/);
   const { holes } = (await savedRounds(page)).rounds[0]!;
   const g = new Golfer(page, outing, course, holes, 'closes things');
+  await page.locator('.map[data-ready]').waitFor();
+  await outing.walkTo(near(tee(1), 2, 2));
   const cross = () => g.scoreSheet.getByRole('button', { name: 'Close', exact: true }).tap();
 
   // A score tapped, and then the cross. That is a finished hole, so the app is on the 2nd by the time they are on its tee.

@@ -123,6 +123,8 @@ export class Golfer {
     const now: Played = { key: h.key, number: h.number, balls: [], putts: 1 + Math.floor(this.#next() * 3), penalties: 0 };
     this.played.push(now);
     this.#log(h.number);
+    // The course's clock runs fast and a thumb's doesn't: any sooner, and the first Mark shot is the tap on Save bouncing.
+    await this.page.waitForTimeout(650);
     await this.outing.stand(12);
     await this.showing(h);
     const settle = this.pocket ? 1 : 12;

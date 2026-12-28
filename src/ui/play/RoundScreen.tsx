@@ -20,6 +20,7 @@ import { newId, saveSettings } from '../../store/db.ts';
 import { oldNotes, record, useRound, useWaiting } from '../../store/rounds.ts';
 import { useWeather } from '../../store/weather.ts';
 import { announce } from '../announce.tsx';
+import { bounced } from '../bounce.ts';
 import { Estimate, Icon } from '../controls.tsx';
 import { Greens, Reading, sayShort, SIDE, Tool, useEdges, useMedia, useOnline } from '../courses/board.tsx';
 import { onPosition, useGps, useLocationAllowed } from '../gps.ts';
@@ -28,7 +29,6 @@ import { sayClimb } from '../map/HoleDetails.tsx';
 import { coursePath, go, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
 import { Advice } from './Advice.tsx';
-import { bounced } from './bounce.ts';
 import { PracticeBar, usePractice } from './Practice.tsx';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
@@ -96,6 +96,8 @@ const SAID_MS = 40_000;
 const GOOD_M = 15;
 /** The first position after the phone comes out of a pocket can be a rough one, so give it this long to get better. */
 const SETTLE_MS = 6000;
+/** Someone can walk a club's worth in this long, so a position from before it won't do. */
+const STALE_MS = 10_000;
 /** After this long with no position, the player puts the ball on the map instead. */
 const WAIT_MS = 12_000;
 /** A mark waits this long for the club for where they are now. After that it goes in without one. */
@@ -235,7 +237,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (!was || !now || was.how !== now.how || Math.abs((was.accuracyM ?? 0) - (now.accuracyM ?? 0)) >= 1 || distanceM(was.at, now.at) >= (gps.still ? 0.5 : 1.5)) held.current = now;
   const from = held.current;
   /** Where they were before the phone went into the pocket says nothing about the shot in front of them, and its club would be read as this one's. */
-  const unsure = on && !round.practice && looking && !gps.problem && !next.ball && (!gps.fix || gps.old || gps.fix.time < back.current - 5000);
+  const unsure = on && !round.practice && looking && !gps.problem && !next.ball && (!gps.fix || gps.old || gps.fix.time < back.current - STALE_MS);
 
   const trail = useRef<LngLat[]>([]);
   if (gps.fix && trail.current.at(-1) !== gps.fix.at) trail.current = [...trail.current.slice(-11), gps.fix.at];
@@ -311,7 +313,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const lie = next.lie ?? guess;
   // Hit, not marked, and walked away from. What was set for that shot would give the wrong club for this one. Tees are long, so not on one.
   useEffect(() => {
-    if (round.practice || from?.how !== 'gps' || guess === 'tee' || !next.setAt || !(next.target || next.lie || next.club || next.provisional)) return;
+    if (round.practice || from?.how !== 'gps' || (guess === 'tee' && !strict) || !next.setAt || !(next.target || next.lie || next.club || next.provisional)) return;
     if (distanceM(next.setAt, from.at) > Math.max(MOVED_M, from.accuracyM ?? 0)) setNext({ target: null, lie: null, club: null, provisional: false });
   }, [from]);
   const flag = useMemo(() => (course && hole ? (placing?.what === 'flag' ? placing.at : flagAt(course, hole, state.pins[rh.key])) : null), [course, hole, state.pins, rh.key, placing]);
@@ -443,6 +445,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const undo = async (click: { timeStamp: number }) => {
     const e = state.lastEvent;
     if (!e || bounced(click, 350)) return;
+    tapped.current = 0; // marking it again straight away is meant
     const what = sayEvent(e, state);
     const took = await save({ kind: 'undo', event: e.id });
     setSaid(null);
@@ -823,11 +826,11 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
           <div className="finish">
             <p>{which.seen ? `You look to be on hole ${number(which.hole)}, and the app is on hole ${rh.number}.` : `Hole ${rh.number} has a score already.`}</p>
             {[which.hole, rh.key].map((key, i) => (
-              <button key={key} className={i ? 'btn grey' : 'btn'} onClick={(e) => !bounced(e) && answer(key)}>
+              <button key={key} className={i ? 'btn grey' : 'btn'} onClick={() => answer(key)}>
                 {holeLabel(round, roundHole(state, key)!)}
               </button>
             ))}
-            <button className="btn grey" onClick={(e) => !bounced(e) && answer(null)}>
+            <button className="btn grey" onClick={() => answer(null)}>
               Another hole
             </button>
           </div>

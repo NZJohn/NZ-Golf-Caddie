@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { bounced } from './bounce.ts';
 import { Estimate, Icon, type IconName } from './controls.tsx';
 import { back } from './route.ts';
 
@@ -121,6 +122,10 @@ function useDialog(open: boolean) {
 /** `close` is for a sheet with its own button to finish with, where Done at the top could be taken for it. */
 export function Sheet({ open, onClose, title, close, children }: { open: boolean; onClose: () => void; title: string; close?: string; children: ReactNode }) {
   const ref = useDialog(open);
+  const opened = useRef(0);
+  useEffect(() => {
+    if (open) opened.current = performance.now();
+  }, [open]);
   useEffect(() => {
     // On iPhone a drag on a sheet too short to scroll would move the page behind it.
     const d = ref.current!;
@@ -129,7 +134,19 @@ export function Sheet({ open, onClose, title, close, children }: { open: boolean
     return () => d.removeEventListener('touchmove', hold);
   }, [ref]);
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-label={title}
+      onClose={onClose}
+      onClickCapture={(e) => {
+        // The tap that opened it, bouncing. It would pick whatever has just come up there, or shut it again.
+        if (!bounced(e, 600, opened.current)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onClick={(e) => e.target === ref.current && onClose()}
+    >
       <div className="sheet-body">
         <header>
           <h2>{title}</h2>

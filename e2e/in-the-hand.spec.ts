@@ -184,6 +184,11 @@ for (const apart of [120, 260, 420]) {
       window.addEventListener('click', (e) => void taps.push(Math.round(e.timeStamp)), true);
     });
     const shots = async () => (await eventsOf(page)).filter((e) => e.kind === 'shot').length;
+    await bounce(page, 'More', apart);
+    await page.waitForTimeout(700);
+    await expect(page.getByRole('dialog', { name: 'Hole 1' })).toBeVisible();
+    await expect(page.getByRole('timer')).toHaveCount(0);
+    await button(page, 'Done').tap();
     // Opening the score saves nothing, though the big button comes up right under the thumb.
     await bounce(page, 'Score', apart);
     await page.waitForTimeout(700);
@@ -288,7 +293,7 @@ test('with location refused, it says how to allow it', async ({ page, context, w
   await strip(page).getByRole('button').tap();
   await settled(page);
   await shot(page, `hand-refused-why-${test.info().project.name}`);
-  await expect(page.getByText(/Location is turned off for this (app|page)\. (On your iPhone, open|Hold your finger|Tap the icon)/)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Location is off' }).getByText(/Location is turned off for this (app|page)\. (On your iPhone, open|Hold your finger|Tap the icon)/)).toBeVisible();
   // And the round goes on without it.
   await page.keyboard.press('Escape');
   await markButton(page).tap();

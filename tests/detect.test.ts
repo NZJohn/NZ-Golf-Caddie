@@ -8,7 +8,7 @@ import { replay } from '../src/round/replay.ts';
 import type { RoundHole } from '../src/round/types.ts';
 import { readPack } from './packs.ts';
 import { aRound, aShot, diary, START } from './round.ts';
-import { follow, phone, walk, type Followed, type Trouble } from './walk.ts';
+import { follow, markAll, phone, walk, type Followed, type Marked, type Trouble } from './walk.ts';
 
 /** Fairways side by side, shared greens, nines played twice, holes missing from the map, a links and a mountain course. */
 const COURSES = [
@@ -77,7 +77,40 @@ describe('walking sixteen real courses', { timeout: 60_000 }, () => {
   it('notices most of the time when two holes are missed out', () => {
     const r = rounds('Two holes missed out', COURSES.slice(0, 8), { trouble: 'cut' });
     expect(r.right / r.tees).toBeGreaterThan(0.8);
-    expect(r.strayed).toBeLessThanOrEqual(4);
+    expect(r.strayed).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('marking every shot on sixteen real courses', { timeout: 60_000 }, () => {
+  const marks = (name: string, how: { pocket?: boolean; trouble?: Trouble }): Marked => {
+    const sum: Marked = { shots: 0, wrong: 0, needless: 0, asked: 0, strayed: 0 };
+    COURSES.forEach((id, i) => {
+      const { course, holes } = open(id);
+      const moments = walk(course, holes, 300 + i, how.trouble ? Object.fromEntries([1, 6, 11, 16].map((h) => [h, how.trouble!])) : {});
+      const m = markAll(course, holes, moments, phone(course, moments, 70 + i, how), 5 + i);
+      for (const k of Object.keys(sum) as (keyof Marked)[]) sum[k] += m[k];
+    });
+    console.log(`${name}: ${sum.shots} shots, ${sum.wrong} on a wrong hole. Asked ${sum.asked} times, ${sum.needless} for nothing. Moved to a wrong hole without asking ${sum.strayed} times`);
+    return sum;
+  };
+  it('saves each one on the hole it was hit on, for people who often close the score without saving it', () => {
+    const r = marks('GPS on all the way', {});
+    expect(r.shots).toBeGreaterThan(1000);
+    expect(r.wrong).toBe(0);
+    expect(r.strayed).toBe(0);
+    expect(r.needless / r.shots).toBeLessThan(0.005);
+  });
+  it('does so with a phone that is only out of the pocket for each shot', () => {
+    const r = marks('Phone in a pocket', { pocket: true });
+    expect(r.wrong / r.shots).toBeLessThan(0.002);
+    expect(r.strayed).toBe(0);
+    expect(r.needless / r.shots).toBeLessThan(0.01);
+  });
+  it('asks when holes are missed out, and seldom gets one wrong', () => {
+    const r = marks('Two holes missed out, four times a round', { trouble: 'cut' });
+    expect(r.strayed).toBeLessThanOrEqual(1);
+    expect(r.wrong / r.shots).toBeLessThan(0.03);
+    expect(r.asked).toBeGreaterThan(5);
   });
 });
 
@@ -116,7 +149,7 @@ describe('one hole at a time', () => {
     }
     const there = go(t, 20, { hole: key(4) });
     expect([...off, there.offer].every((o) => o === null || o.hole === key(o.kind === 'score' ? 4 : 5))).toBe(true);
-    expect(there.offer).toEqual({ kind: 'next', hole: key(5) });
+    expect(there.offer).toEqual({ kind: 'next', hole: key(5), sure: true });
     expect(go(t, 5, { hole: key(5), done: [key(4)] })).toEqual({ hole: key(5), place: 'tee', offer: null });
   });
   it('drops an offer when told "Not yet", or when another shot is marked', () => {
@@ -125,6 +158,30 @@ describe('one hole at a time', () => {
     go(spot(4, 'green'), 90, { hole: key(4) });
     expect(go(spot(5, 'tee'), 40, { hole: key(4) }).offer).not.toBeNull();
     expect(go(spot(4, 0.9), 10, { hole: key(4), touched: 1 }).offer).toBeNull();
+  });
+  it('still notices the next tee when a shot has been marked there on the last hole', () => {
+    const go = player();
+    go(spot(4, 0.6), 30, { hole: key(4) });
+    go(spot(4, 'green'), 90, { hole: key(4) });
+    go(spot(5, 'tee'), 60, { hole: key(4) });
+    // Marked with the app on the 5th, and hit down the 6th.
+    go(spot(5, 'tee'), 2, { hole: key(4), marked: 1 });
+    expect(go(spot(5, 0.6), 40, { hole: key(4), marked: 1 }).offer).toMatchObject({ kind: 'next', hole: key(5) });
+  });
+  it('is sure of the next hole once they have stood on its tee, and not when they only walk up it', () => {
+    const done = [0, 1, 2, 3, 4, 5, 6].map(key);
+    const off = () => {
+      const go = player();
+      go(spot(6, 0.6), 30, { hole: key(6) });
+      go(spot(6, 'green'), 90, { hole: key(6) });
+      return go;
+    };
+    expect(off()(spot(7, 'tee'), 40, { hole: key(6), done }).offer).toEqual({ kind: 'next', hole: key(7), sure: true });
+    // Straight over the tee without stopping, as people do when they miss a hole out.
+    const past = off();
+    let last = null as Offer | null;
+    for (let x = 0; x <= 0.7; x += 0.01) last = past(spot(7, x), 3, { hole: key(6), done }, false).offer;
+    expect(last).toEqual({ kind: 'next', hole: key(7), sure: false });
   });
   it('goes along with a hole changed by hand', () => {
     const go = player();
@@ -136,7 +193,7 @@ describe('one hole at a time', () => {
     for (const from of ['green', 'tee'] as const) {
       const go = player();
       if (from === 'green') go(spot(4, 'green'), 30, { hole: key(4) });
-      expect(go(spot(5, 'tee'), 60, { hole: key(4) }).offer, from).toEqual({ kind: 'next', hole: key(5) });
+      expect(go(spot(5, 'tee'), 60, { hole: key(4) }).offer, from).toEqual({ kind: 'next', hole: key(5), sure: true });
     }
   });
   it('says nothing from the clubhouse, home, or with a hopeless signal', () => {
@@ -155,7 +212,7 @@ describe('one hole at a time', () => {
     const go = player(list);
     go(spot(17, 0.7), 60, { hole: key(17) });
     go(spot(17, 'green'), 90, { hole: key(17) });
-    expect(go(spot(0, 'tee'), 40, { hole: key(17) }).offer).toEqual({ kind: 'next', hole: key(0) });
+    expect(go(spot(0, 'tee'), 40, { hole: key(17) }).offer).toEqual({ kind: 'next', hole: key(0), sure: true });
     const last = player(list);
     last(spot(15, 0.7), 60, { hole: key(15) });
     last(spot(15, 'green'), 120, { hole: key(15) });
@@ -169,7 +226,7 @@ describe('one hole at a time', () => {
     go(spot(2, 'green'), 90, { hole: key(2), done });
     // Past the 4th tee, which is done, and on to the 6th.
     expect(go(spot(3, 'tee'), 60, { hole: key(2), done }).offer).not.toMatchObject({ hole: key(3) });
-    expect(go(spot(5, 'tee'), 60, { hole: key(2), done: [...done, key(2)] }).offer).toEqual({ kind: 'next', hole: key(5) });
+    expect(go(spot(5, 'tee'), 60, { hole: key(2), done: [...done, key(2)] }).offer).toEqual({ kind: 'next', hole: key(5), sure: true });
   });
   it('tells the two laps of a nine apart by the hole the round is on', () => {
     const nine = open('tokarahi-golf-club');
@@ -179,7 +236,7 @@ describe('one hole at a time', () => {
     const w = holeWatcher(nine.course, twice);
     let said: Offer | null = null;
     for (let t = 0; t < 180; t++) said = w.see({ at: t < 100 ? green : tee, accuracyM: 5, time: START + t * 1000, still: true }, { hole: twice[8]!.key, done: twice.slice(0, 8).map((h) => h.key), touched: 0 }).offer;
-    expect(said).toEqual({ kind: 'next', hole: twice[9]!.key });
+    expect(said).toEqual({ kind: 'next', hole: twice[9]!.key, sure: true });
   });
   it('knows a very short hole is over the second time round too', () => {
     const { course: nine, holes: twice } = open('frankton-golf-centre');
@@ -209,9 +266,9 @@ describe('one hole at a time', () => {
     const { events, add } = diary();
     add({ kind: 'score', hole: 'h1', player: 'me', score: { strokes: 4, putts: 2, penalties: 0, pickedUp: false } });
     add({ kind: 'goto', hole: 'h2', why: 'auto' });
-    expect(told(replay(aRound(), events))).toEqual({ hole: 'h2', done: ['h1'], touched: 0 });
+    expect(told(replay(aRound(), events))).toEqual({ hole: 'h2', done: ['h1'], touched: 0, marked: 0 });
     add({ kind: 'shot', shot: aShot('a', 'h2', { at: START + 5 }) });
-    expect(told(replay(aRound(), events)).touched).toBe(START + 5);
-    expect(told(replay(aRound(), events), START + 9).touched).toBe(START + 9);
+    // A shot is only a hint that they are on the hole showing. Picking a hole, or saying "No", settles it.
+    expect(told(replay(aRound(), events), START + 9)).toEqual({ hole: 'h2', done: ['h1'], touched: START + 9, marked: START + 5 });
   });
 });
