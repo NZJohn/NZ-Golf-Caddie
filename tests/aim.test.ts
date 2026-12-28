@@ -90,7 +90,8 @@ it('knows the longest club for the lie', () => {
   const bag = [club('driver', 200), club('3w', 180), club('5i', 150), club('putter', 0)];
   expect(reach(bag, 'tee')).toBeCloseTo(210);
   expect(reach(bag, 'fairway')).toBeCloseTo(189);
-  expect(reach(bag, 'heavyRough')).toBeCloseTo(157.5);
+  // 157.5 off the fairway, and deep grass takes a fifth of it.
+  expect(reach(bag, 'heavyRough')).toBeCloseTo(126);
   expect(reach([], 'tee')).toBeNull();
 });
 
