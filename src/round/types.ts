@@ -48,6 +48,8 @@ export interface Round {
   bagId: string | null;
   /** Rule 4.3a. Set at the start and can't be turned off until the round is over. */
   competition: boolean;
+  /** What competition mode took away, in words, written down as the round started. */
+  hidden?: string[];
   /** Played from a chair with a pretend position. Kept out of every statistic. */
   practice: boolean;
   startedAt: number;
