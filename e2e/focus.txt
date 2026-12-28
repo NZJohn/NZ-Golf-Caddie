@@ -1,4 +1,0 @@
-e2e/score.spec.ts
-e2e/play.spec.ts
-e2e/in-the-hand.spec.ts
-e2e/which-hole.spec.ts
