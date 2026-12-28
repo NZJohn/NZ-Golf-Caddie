@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
 export const go = (path: string): void => {
   location.hash = path;
 };
+// Each screen decides where it starts. The browser guessing as well puts it in the wrong place when a screen has changed.
+history.scrollRestoration = 'manual';
 const here = (): string => location.hash.replace(/^#\/?/, '');
 /** The addresses that led here, so that Back can tell whether the phone's own Back would show the right screen. */
 const trail = [here()];

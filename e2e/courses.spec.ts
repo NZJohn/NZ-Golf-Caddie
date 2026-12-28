@@ -230,13 +230,15 @@ test.describe('one course', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
     // To a hole and back, to where the list of holes was.
     await holeRow(page, 14).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const y = await scrollY(page);
+    const y = (await holeRow(page, 14).boundingBox())!.y;
     await shot(page, 'course-holes');
     await holeRow(page, 14).tap();
     await expect(page).toHaveURL(/#courses\/wanaka-golf-club\/map\/osm%3A/);
     await page.goBack();
     await expect(holeRow(page, 14)).toBeInViewport();
-    expect(Math.abs((await scrollY(page)) - y)).toBeLessThan(3);
+    await settled(page);
+    expect(Math.abs((await holeRow(page, 14).boundingBox())!.y - y)).toBeLessThan(3);
+    await expect(page.locator('details').last()).toHaveAttribute('open', '');
     // Then Back goes to the list, which knows it is on this phone.
     await button(page, 'Courses').tap();
     await expect(courseLinks(groupOf(page, 'On this phone'))).toHaveText(/Wanaka Golf Club/);

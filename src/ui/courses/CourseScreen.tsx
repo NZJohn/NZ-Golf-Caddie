@@ -78,7 +78,7 @@ export function CourseScreen({ courseId, wide, units, resting }: CourseProps & {
                 <LinkRow href={link('cards')} icon="card" colour="#b0561c" label="Scorecards" value={course.cards.length ? String(course.cards.length) : 'None yet'} />
                 <LinkRow href={link('edit')} icon="edit" colour="#5a5a60" label="Fix the map" value={changes(course)} />
               </Group>
-              <Missing c={c} link={link} />
+              <Missing id={courseId} c={c} link={link} />
               <Holes course={course} units={units} link={link} />
             </>
           )}
@@ -191,14 +191,17 @@ const WARNINGS: Record<string, string> = {
   'No heights': 'There are no heights for this course.',
 };
 
-function Missing({ c, link }: { c: Completeness; link: (...rest: string[]) => string }) {
+/** Kept while the app is open, so that it is as the player left it when they come back from putting something right. */
+const opened = new Map<string, boolean>();
+
+function Missing({ id, c, link }: { id: string; c: Completeness; link: (...rest: string[]) => string }) {
   const [how, setHow] = useState(false);
   const jobs = c.gaps.filter((g) => g.kind !== 'fact');
-  // Open to begin with only when it stops a round. After that it is the player's to open and close.
-  const [open] = useState(!c.playable);
+  // Open to begin with only when it stops a round.
+  const [open] = useState(opened.get(id) ?? !c.playable);
   return (
     <Group className="missing">
-      <details open={open}>
+      <details open={open} onToggle={(e) => opened.set(id, e.currentTarget.open)}>
         <summary className="row">
           <span className="row-text">
             What’s known
