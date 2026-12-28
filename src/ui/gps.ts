@@ -40,9 +40,6 @@ const turnedOff = (): string =>
 const cannot = (): string | null =>
   !isSecureContext ? 'Location only works when the web address starts with https.' : !navigator.geolocation ? 'This browser has no location service. Try Safari on an iPhone or Chrome on Android.' : null;
 
-/** Takes over from the real GPS everywhere, for practising from a chair. Null gives it back. */
-export function pretend(_fix: Fix | null): void {}
-
 // ---- One GPS watch for the whole app ----
 
 let gps: Gps = OFF;
@@ -156,9 +153,27 @@ const listen = (f: () => void) => {
 };
 const never = () => () => {};
 
-/** Where the phone is, while `on` is true. Turning it off stops the GPS and saves battery. The first time, the phone asks the player. */
-export function useGps(on: boolean): Gps {
-  return useSyncExternalStore(on ? listen : never, () => (on ? gps : OFF));
+/**
+ * Where the phone is, while `on` is true. Turning it off stops the GPS and saves battery. The first time, the phone asks the player.
+ * With `practice` it is where `pretend` last put the player, and the real GPS stays off. Pass `round.practice`: a real
+ * round then never reads a pretend position, even if one was left behind.
+ */
+export function useGps(on: boolean, practice = false): Gps {
+  return useSyncExternalStore(on ? (practice ? listenPretend : listen) : never, () => (on ? (practice ? pretended : gps) : OFF));
+}
+
+// ---- Practising from a chair ----
+
+let pretended: Gps = OFF;
+const chairs = new Set<() => void>();
+const listenPretend = (f: () => void) => {
+  chairs.add(f);
+  return () => void chairs.delete(f);
+};
+/** Puts the player somewhere in a practice round, `still` or on the way. Null takes them off the course. It isn't saved, so a reload clears it. */
+export function pretend(fix: Fix | null, still = true): void {
+  pretended = fix ? { ...OFF, fix, still } : OFF;
+  for (const f of chairs) f();
 }
 
 // ---- Standing on a spot to mark it ----

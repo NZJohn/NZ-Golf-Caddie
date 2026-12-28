@@ -1,1 +1,1 @@
-e2e/zz-real-weather.spec.ts
+e2e/start.spec.ts
