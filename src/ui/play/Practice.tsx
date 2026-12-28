@@ -9,6 +9,7 @@ import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
 import { distanceM, type LngLat } from '../../geo/geo.ts';
 import { flagAt } from '../../round/aim.ts';
+import { myId } from '../../round/holes.ts';
 import { practiceBall, puttOut, teeAt, type PracticeBall as Ball } from '../../round/practice.ts';
 import { walk, type PracticeSetup } from '../../round/simulate.ts';
 import type { RoundState } from '../../round/types.ts';
@@ -28,7 +29,8 @@ export interface PracticeArgs {
   state: RoundState;
   /** Without a course and a hole on the map there is nowhere to practise. */
   course: Course | null;
-  terrain: Terrain | null;
+  /** Undefined while the heights are being opened. Where a ball finishes depends on them, so it waits. */
+  terrain: Terrain | null | undefined;
   hole: Hole | null;
   bag: Bag | null;
   clubs: Club[];
@@ -36,6 +38,8 @@ export interface PracticeArgs {
 }
 export interface Practice extends Ball {
   flag: LngLat;
+  /** Once it's in the hole. */
+  result: { strokes: number | null; putts: number | null } | null;
   /** Where the player is standing now. */
   me: LngLat;
   /** On the way somewhere, or being shown the hole. */
@@ -43,9 +47,8 @@ export interface Practice extends Ball {
   goTo: (at: LngLat) => void;
   preview: () => void;
   stop: () => void;
-  /** The putts it takes are worked out and the score is saved. */
-  holeOut: () => Promise<void>;
-  takePenalty: () => Promise<void>;
+  /** What the big button does when it isn't time to hit: take the penalty, or putt out. */
+  instead: { label: string; run: () => void } | null;
 }
 
 /** Null in a real round, which it does nothing to. */
@@ -53,7 +56,7 @@ export function usePractice({ state, course, terrain, hole, bag, clubs, windGrow
   const on = state.round.practice;
   const flag = useMemo(() => course && hole && flagAt(course, hole, state.pins[state.hole]), [course, hole, state.pins, state.hole]);
   const ball = useMemo(() => {
-    if (!on || !course || !hole || !flag) return null;
+    if (!on || !course || !hole || !flag || terrain === undefined) return null;
     const setup: PracticeSetup = { course, terrain, bag, clubs, firmness: 'normal', windGrowsWithHeight };
     return practiceBall(state, hole, flag, setup);
   }, [on, state, course, terrain, hole, flag, bag, clubs, windGrowsWithHeight]);
@@ -98,13 +101,19 @@ export function usePractice({ state, course, terrain, hole, bag, clubs, windGrow
   }, [on]);
 
   if (!ball || !course || !hole || !flag) return null;
-  const marked = {
-    strokes: state.shots.filter((x) => x.hole === state.hole && !x.dead).length + state.penalties.filter((p) => p.hole === state.hole).reduce((n, p) => n + p.strokes, 0),
-    penalties: state.penalties.filter((p) => p.hole === state.hole).reduce((n, p) => n + p.strokes, 0),
+  const holeOut = async () => {
+    const player = myId(state);
+    if (player === undefined) return;
+    const score = puttOut(state, ball, flag, bag?.handicap ?? null);
+    await record(state.round.id, { kind: 'score', hole: state.hole, player, score });
   };
-  const player = state.round.players.find((p) => p.me) ?? state.round.players[0];
+  const takePenalty = async () => {
+    if (ball.penalty) await record(state.round.id, { kind: 'penalty', hole: state.hole, why: ball.penalty.why, strokes: 1, at: ball.penalty.drop, ...(ball.last && { shot: ball.last.shot.id }) });
+  };
+  const score = state.scores[myId(state) ?? '']?.[state.hole];
   return {
     ...ball,
+    result: ball.holed && score && !score.pickedUp ? { strokes: score.strokes, putts: score.putts } : null,
     flag,
     me: me ?? ball.at,
     walking,
@@ -117,27 +126,20 @@ export function usePractice({ state, course, terrain, hole, bag, clubs, windGrow
       halt();
       stand(ball.at);
     },
-    holeOut: async () => {
-      if (!player) return;
-      const score = puttOut(state, ball, flag, bag?.handicap ?? null, marked);
-      await record(state.round.id, { kind: 'score', hole: state.hole, player: player.id, score });
-      announce(`${score.putts} ${score.putts === 1 ? 'putt' : 'putts'}. ${score.strokes} on this hole.`);
-    },
-    takePenalty: async () => {
-      if (ball.penalty) await record(state.round.id, { kind: 'penalty', hole: state.hole, why: ball.penalty.why, strokes: 1, at: ball.penalty.drop });
-    },
+    instead: ball.penalty ? { label: ball.penalty.why === 'water' ? 'Take a drop' : 'Play it again', run: () => void takePenalty() } : ball.onGreen ? { label: 'Putt out', run: () => void holeOut() } : null,
   };
 }
 
 /** What happened to the last shot, in words. */
 export function practiceWords(p: Practice, units: Units): string {
   if (p.walking === 'preview') return 'Walking the hole';
-  if (p.holed) return 'In the hole';
+  if (p.result) return `${p.result.putts === null ? 'In the hole' : `${p.result.putts} ${p.result.putts === 1 ? 'putt' : 'putts'}`}. ${p.result.strokes ?? 'No score'} on this hole`;
+  if (p.holed) return 'Picked up';
   if (!p.last) return 'On the tee';
   const { distanceM: far, sideM } = p.last.finish;
   const off = Math.round(Math.abs(sideM));
   const went = `${p.last.shot.clubName ?? 'Ball'} went ${units.say(far)}${off >= 2 ? `, ${units.say(off)} ${sideM < 0 ? 'left' : 'right'}` : ''}`;
-  return p.penalty ? `${went}, ${p.penalty.why === 'water' ? 'into water' : 'off the course'}` : p.onGreen ? `${went}. On the green, ${units.say(distanceM(p.at, p.flag))} from the flag` : went;
+  return p.penalty ? `${went}, ${p.penalty.why === 'water' ? 'into water' : 'off the course'}. 1 penalty stroke` : p.onGreen ? `${went}. On the green, ${units.say(distanceM(p.at, p.flag))} from the flag` : went;
 }
 
 /**
@@ -159,8 +161,6 @@ export function PracticeBar({ practice: p, units, spot, onSpotUsed }: { practice
       : [
           ...(spot ? [['Stand there', () => (p.goTo(spot), onSpotUsed?.())] as [string, () => void]] : []),
           ...(away ? [['Back to the ball', () => p.goTo(p.at)] as [string, () => void]] : []),
-          ...(p.penalty ? [[p.penalty.why === 'water' ? 'Take a drop, 1 penalty' : 'Play again, 1 penalty', () => void p.takePenalty()] as [string, () => void]] : []),
-          ...(p.onGreen && !away ? [['Putt out', () => void p.holeOut()] as [string, () => void]] : []),
           ...(!p.last && !p.holed && !away && !spot ? [['Walk the hole first', p.preview] as [string, () => void]] : []),
         ];
   return (

@@ -123,7 +123,8 @@ describe('a practice round', () => {
         const { s, ball, flag } = g.now();
         const strokes = s.shots.filter((x) => x.hole === keyOf(h.id)).length;
         const penalties = s.penalties.filter((p) => p.hole === keyOf(h.id)).length;
-        const score = puttOut(s, ball, flag, 18, { strokes: strokes + penalties, penalties });
+        const score = puttOut(s, ball, flag, 18);
+        expect(score.strokes).toBe(strokes + penalties + score.putts!);
         expect(score.strokes).toBeGreaterThan(score.putts!);
         most = Math.max(most, score.strokes!);
         g.add({ kind: 'score', hole: keyOf(h.id), player: 'me', score });

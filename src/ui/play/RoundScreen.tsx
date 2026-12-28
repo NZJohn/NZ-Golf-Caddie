@@ -203,7 +203,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const club = next.club ?? suggested;
   const clubName = clubs.find((c) => c.id === club?.id)?.name ?? null;
 
-  const practice = usePractice({ state, course, terrain, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
+  const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
 
   // ---- What the buttons do ----
 
@@ -521,13 +521,23 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
               <Icon name="undo" />
               Undo
             </button>
-            <button className="mark" disabled={!course} onClick={mark}>
-              {next.provisional ? 'Mark provisional' : 'Mark shot'}
-              <small>
-                {shots.length + 1}
-                {clubName ? `, ${clubName}` : ''}
-              </small>
-            </button>
+            {practice?.instead ? (
+              <button className="mark" onClick={practice.instead.run}>
+                {practice.instead.label}
+              </button>
+            ) : practice?.holed ? (
+              <button className="mark" onClick={() => (after ? void goTo(after.key) : setOpen('finish'))}>
+                {after ? `Hole ${after.number}` : 'Finish'}
+              </button>
+            ) : (
+              <button className="mark" disabled={!course || (round.practice && (!practice || !!practice.walking))} onClick={mark}>
+                {round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
+                <small>
+                  {shots.length + 1}
+                  {clubName ? `, ${clubName}` : ''}
+                </small>
+              </button>
+            )}
             <button className="side-btn" onClick={() => setOpen('score')}>
               <Icon name="card" />
               Score
