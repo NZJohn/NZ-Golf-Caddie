@@ -101,7 +101,7 @@ export function replay(round: Round, events: RoundEvent[]): RoundState {
         return find(e.shot) >= 0 && s.shots.splice(find(e.shot), 1).length > 0;
       case 'penalty': {
         const ball = s.shots.find((x) => x.id === e.shot && x.hole === e.hole) ?? first(e.hole);
-        s.penalties.push({ hole: e.hole, why: e.why, strokes: e.strokes, at: e.at ?? null, event: e.id, after: ball?.id ?? null });
+        s.penalties.push({ hole: e.hole, why: e.why, strokes: e.strokes, at: e.place ?? null, event: e.id, after: ball?.id ?? null });
         if (isGone(e.why)) {
           if (ball) change(ball.id, { dead: true });
           for (const x of waiting(e.hole)) change(x.id, { provisional: false });

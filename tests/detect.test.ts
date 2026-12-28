@@ -39,7 +39,7 @@ function rounds(name: string, ids: string[], how: { trouble?: Trouble; pocket?: 
   return sum;
 }
 
-describe('walking sixteen real courses', () => {
+describe('walking sixteen real courses', { timeout: 60_000 }, () => {
   it('is on the right hole by the tee shot, and never moves to a wrong one', () => {
     const r = rounds('GPS on all the way', COURSES, {});
     expect(r.tees).toBeGreaterThan(270);

@@ -228,6 +228,7 @@ describe('provisional and lost balls', () => {
     add({ kind: 'shot', shot: aShot('d', 'h1', { from: north(303), lie: 'green' }) });
     let s = replay(aRound(), events);
     expect(tally(s)).toEqual({ strokes: 5, putts: 2, penalties: 1, undecided: false });
+    expect(s.penalties[0]!.at, 'where, not when').toEqual(north(120));
     expect(shotLength(s, s.shots[0]!)).toBeNull();
     expect(shotLength(s, s.shots[1]!)).toBeCloseTo(182, 0);
     expect(shotLength(s, s.shots[3]!), 'nobody knows where the last one finished').toBeNull();
