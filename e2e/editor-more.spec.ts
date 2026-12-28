@@ -388,6 +388,11 @@ for (const [id, seed] of [[WANAKA, 5], [TWICE, 23], [CASTLE_HILL, 41]] as const)
     await openEditor(page, id, undefined, { photo: id === WANAKA });
     await page.evaluate(async () => void (await navigator.serviceWorker.ready));
     const log: string[] = [];
+    page.on('requestfailed', (q) => {
+      if (!/cyrillic-opsz/.test(q.url())) return;
+      console.log(`FONT after ${log.slice(-5).join(' > ')}`);
+      void page.evaluate(() => [...new Set(document.body.innerText)].filter((c) => c.charCodeAt(0) > 126).join('') + ' | ' + document.querySelector('.ed-panel')?.innerHTML.slice(0, 1500)).then((t) => console.log(`FONT chars ${t}`), () => undefined);
+    });
     const leave = /^(Back to the course|Undo|Redo|Zoom|Share|Load a shared|I’m |Cancel$|Show the)/;
     for (let i = 0; i < 48; i++) {
       if (i === 24) await context.setOffline(true);

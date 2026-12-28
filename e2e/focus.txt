@@ -1,3 +1,2 @@
-e2e/editor-more.spec.ts
-e2e/editor.spec.ts
-e2e/map.spec.ts
+e2e/editor-more.spec.ts:383
+--project=pixel
