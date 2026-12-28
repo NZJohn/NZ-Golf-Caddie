@@ -1,2 +1,2 @@
 e2e/full-round.spec.ts
-e2e/zz-stress.spec.ts
+e2e/practice.spec.ts
