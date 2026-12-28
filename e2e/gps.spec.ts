@@ -321,7 +321,7 @@ test.describe('the dot on the map', () => {
     await expect(dot(page)).toHaveAccessibleName('You are here, to within 5 m');
     await expect(dot(page)).toHaveText('');
     await drawn(page);
-    await shot(page, 'me-good');
+    await shot(page, `me-good-${test.info().project.name}`);
 
     // So long after that the good readings no longer count.
     await page.evaluate(() => window.phone.later(15 * 60_000));
@@ -329,13 +329,16 @@ test.describe('the dot on the map', () => {
     await expect(dot(page)).toHaveText('±25 m');
     await expect(dot(page)).toHaveAccessibleName('You are here, to within 25 m');
     await drawn(page);
-    await shot(page, 'me-rough');
+    await shot(page, `me-rough-${test.info().project.name}`);
 
     await page.evaluate(() => window.phone.later(32_000));
     await expect(dot(page)).toHaveText('Old position');
     await expect(dot(page)).toHaveAccessibleName(/^Where you were/);
     await drawn(page);
-    await shot(page, 'me-old');
+    const note = (await dot(page).locator('span').boundingBox())!;
+    const credits = (await page.getByText(/OpenStreetMap contributors/).first().boundingBox())!;
+    expect(note.y + note.height, 'clear of the credits').toBeLessThanOrEqual(credits.y + 1);
+    await shot(page, `me-old-${test.info().project.name}`);
     await button(page, 'Show where I am').tap();
     await expect(dot(page)).toHaveCount(0);
   });
