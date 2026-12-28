@@ -416,3 +416,60 @@ for (const [width, height] of SIZES) {
     });
   });
 }
+
+// ---- Downloads that fail while the player is looking at something else ----
+
+test('a first download that fails while Settings is open says why, and can be tried again there', async ({ page, watch }) => {
+  watch.expected.push(/503/, /^request failed: .*wanaka/);
+  await setUp(page);
+  let letGo = () => {};
+  const gate = new Promise<void>((r) => (letGo = r));
+  await page.route(`**/${WANAKA[0]}.json`, async (route) => {
+    await gate;
+    await route.fulfill({ status: 503, body: '' });
+  });
+  await openCourse(page, WANAKA);
+  await downloadButton(page).tap();
+  await coursesPage(page);
+  await expect(row(page, WANAKA[1])).toContainText('Downloading');
+  letGo();
+  await expect(row(page, WANAKA[1])).toContainText('The download isn’t answering.');
+  await shot(page, 'storage-courses-first-failed-390-light');
+  await page.unroute(`**/${WANAKA[0]}.json`);
+  await button(page, `Try ${WANAKA[1]} again`).tap();
+  await expect(remove(page, WANAKA[1])).toBeVisible();
+});
+
+test('favourites that don’t download say so', async ({ page, context, watch }) => {
+  watch.expected.push(/^request failed: .*courses/, /ERR_INTERNET_DISCONNECTED/);
+  await setUp(page);
+  for (const c of [WANAKA, QUEENSTOWN]) {
+    await openCourse(page, c);
+    await page.getByRole('button', { name: 'Favourite', exact: true }).tap();
+  }
+  await go(page, 'courses', 'Courses');
+  await context.setOffline(true);
+  await button(page, 'Download 2 favourites').tap();
+  await expect(page.getByText('2 courses didn’t come. Open one to see why.')).toBeVisible();
+});
+
+test('courses with no name can be told apart, and an old photo isn’t given the new one’s year', async ({ page }) => {
+  await setUp(page);
+  await page.evaluate(() => new Promise<void>((ok) => {
+    const open = indexedDB.open('golf-caddie');
+    open.onsuccess = () => {
+      const t = open.result.transaction('downloads', 'readwrite');
+      for (const [id, photoVersion] of [['unnamed-w206505369', null], ['unnamed-w384154219', null], ['wanaka-golf-club', 'older']]) {
+        t.objectStore('downloads').put({ id, version: 'v', photoVersion, bytes: 1e6, photoBytes: 0, downloadedAt: 1 });
+      }
+      t.oncomplete = () => (open.result.close(), ok());
+    };
+  }));
+  await page.reload();
+  await coursesPage(page);
+  const names = await page.getByRole('button', { name: /^Remove Unnamed course, .+ of .+/ }).evaluateAll((l) => l.map((b) => b.getAttribute('aria-label')));
+  expect(new Set(names).size).toBe(2);
+  await shot(page, 'storage-courses-unnamed-390-light');
+  await photosPage(page);
+  await expect(page.locator('.row').filter({ hasText: WANAKA[1] })).toContainText('Older photo');
+});
