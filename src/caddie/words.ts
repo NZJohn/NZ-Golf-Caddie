@@ -2,7 +2,9 @@ import type { Units } from '../ui/units.ts';
 import type { Lie } from '../round/types.ts';
 import type { Answer, Conditions, PlaysLike } from './calculator.ts';
 import type { SwingSize } from './calibrate.ts';
+import type { Chances, Strategy } from './caddie.ts';
 import type { HazardsAhead } from './hazards.ts';
+import type { Scene, Surface } from './scene.ts';
 import { windWords } from './wind.ts';
 
 export const SWING_WORDS: Record<SwingSize, string> = { full: 'Full swing', threeQuarter: '¾ swing', half: 'Half swing' };
@@ -86,3 +88,36 @@ export function hazardWords(a: HazardsAhead, u: Units): { rows: [label: string, 
   ].filter(Boolean);
   return { rows, none: none.join(' ') || null };
 }
+
+/** To the nearest 5, because it is only an estimate, and never none or all of them. */
+export const shareWords = (part: number): string => (part < 0.03 ? 'under 5%' : part > 0.97 ? 'over 95%' : `about ${Math.min(95, Math.max(5, Math.round(part * 20) * 5))}%`);
+const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
+const small = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
+
+/** "About 60% finish on the green." Null when the map can't say. `toFlag` is whether the green is what they are playing at. */
+export function chanceWords(c: Chances, known: Scene['known'], toFlag: boolean): string | null {
+  if (toFlag || c.green >= 0.2) return known.greenOutline ? `${capital(shareWords(c.green))} finish on the green` : null;
+  return known.fairways ? `${capital(shareWords(c.fairway + c.green))} finish on the fairway` : null;
+}
+export const CONFIDENCE_WORDS = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' } as const;
+
+/** What the clubs either side would do: "9 m short, front bunker in play". */
+export const besideWords = (past: number, risk: string | null, u: Units): string => [finishWords(past, u), risk && small(risk.replace(/\.$/, ''))].filter(Boolean).join(', ');
+
+const SURFACE_WORDS: Record<Surface, string> = {
+  green: 'On the green', fairway: 'Fairway', tee: 'Tee', rough: 'Rough', bunker: 'Bunker', water: 'Water', trees: 'Trees', out: 'Out of bounds', path: 'Path', building: 'Building',
+};
+/** Where the shots finish, the likeliest first, leaving out what hardly ever happens. Only what the map knows about. */
+export function whereWords(c: Chances, known: Scene['known']): [label: string, share: string, part: number][] {
+  return (Object.entries(c) as [Surface, number][])
+    .filter(([s, part]) => part >= 0.01 && !(s === 'green' && !known.greenOutline))
+    .sort((a, b) => b[1] - a[1])
+    // With no fairway on the map there is no telling it from rough.
+    .map(([s, part]) => [s === 'rough' && !known.fairways ? 'Fairway or rough' : SURFACE_WORDS[s], capital(shareWords(part)), part]);
+}
+
+export const STRATEGY_WORDS: Record<Strategy, { name: string; what: string }> = {
+  safe: { name: 'Safe', what: 'Keeps away from water, sand and trees, even if the next shot is longer.' },
+  normal: { name: 'Normal', what: 'Takes the fewest strokes on average, good shots and bad ones together.' },
+  aggressive: { name: 'Aggressive', what: 'Goes for the flag, and puts up with more trouble when it misses.' },
+};
