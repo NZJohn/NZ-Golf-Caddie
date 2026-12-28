@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Bag, Club, Settings } from '../../bag/model.ts';
+import { shortName, type Bag, type Club, type Settings } from '../../bag/model.ts';
 import type { Option } from '../../caddie/calculator.ts';
 import type { SwingSize } from '../../caddie/calibrate.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
@@ -209,9 +209,11 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
     </>
   );
 }
+/** Its short name, as on the charts in My bag, so that both fit on one line. */
 const Neighbour = ({ o, units }: { o: Option; units: Units }) => (
   <li>
-    <span>{o.name}</span> <b>{finishWords(o.past, units)}</b>
+    <span className="sr">{o.name} </span>
+    <span aria-hidden>{shortName(o)}</span> <b>{finishWords(o.past, units)}</b>
   </li>
 );
 
