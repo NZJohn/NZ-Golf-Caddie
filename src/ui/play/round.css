@@ -1,0 +1,366 @@
+/* The hole being played: what the player holds on the course. */
+.round .hole-panel {
+  max-height: 76%;
+}
+.round .hole-board header {
+  gap: 10px;
+  padding: 10px 2px 6px;
+}
+button.hole-sign {
+  background: rgba(0, 0, 0, 0.22);
+}
+.round .hole-facts {
+  min-height: 1.3em;
+  max-height: 2.6em;
+  overflow: hidden;
+}
+.gets {
+  color: var(--letter);
+  font-weight: 700;
+}
+.round .reading {
+  padding: 5px 4px 6px;
+}
+
+/* The advice sits on the same board, a size smaller than on the calculator. */
+.round .sign {
+  margin: 0;
+  padding: 6px 4px 4px;
+  border-radius: 0;
+  border-top: var(--hair) solid var(--board-line);
+  background: none;
+}
+.round .sign-club {
+  font-size: min(48px, calc(100cqw / (var(--chars, 6) * 0.58)));
+  line-height: 50px;
+}
+.round .sign-swing {
+  font-size: 19px;
+}
+.round .sign-plays {
+  margin-top: 4px;
+}
+.round .sign-plays b {
+  font-size: 22px;
+}
+
+.round-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 4px 4px;
+  border-top: var(--hair) solid var(--board-line);
+  font-size: 16px;
+  line-height: 1.2;
+}
+.round-strip > span {
+  flex: 1;
+  min-width: 0;
+}
+.round-strip[data-warn] > span {
+  color: var(--letter);
+  font-weight: 600;
+}
+.round-strip .btn {
+  flex: none;
+  padding: 0 13px;
+}
+.round-strip.spread .btn {
+  flex: 1 1 auto;
+}
+
+/* The buttons under the thumb. */
+.round-do {
+  flex: none;
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) 70px;
+  gap: 8px;
+  padding-top: 4px;
+}
+.round-do.placing {
+  grid-template-columns: 100px minmax(0, 1fr);
+}
+.round-do.alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.round-do button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 72px;
+  border-radius: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.round-do .mark {
+  background: var(--letter);
+  color: #000;
+  font-size: 25px;
+  letter-spacing: -0.02em;
+}
+.round-do .mark small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.round-do .side-btn {
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 15px;
+  font-weight: 600;
+}
+.round-do button:active:not(:disabled) {
+  filter: brightness(1.2);
+}
+.round-do button:disabled {
+  opacity: 0.5;
+}
+[data-theme='outdoor'] .round-do .side-btn {
+  background: #000;
+  border: 2px solid #fff;
+}
+.paused-words {
+  padding: 18px 6px 14px;
+  font-size: 20px;
+}
+
+/* On the map */
+.shot-dot {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border: 2px solid #000;
+  border-radius: 12px;
+  background: #fff;
+  color: #000;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.shot-dot.dead {
+  border-style: dashed;
+  background: #c9c9ce;
+}
+/* A big soft edge to catch a thumb, round a small clear middle that doesn't hide the spot. */
+.aim-pin {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #000 0 3px, transparent 3.5px),
+    radial-gradient(circle, transparent 11px, #000 11.5px 13px, #ffe600 13.5px 17px, #000 17.5px 19px, transparent 19.5px);
+}
+.flag-pin {
+  display: block;
+  width: 30px;
+  height: 40px;
+  margin-left: 16px;
+  overflow: visible;
+}
+.flag-pin.loose {
+  width: 48px;
+  height: 64px;
+  margin-left: 26px;
+}
+.flag-pin .cloth {
+  fill: #e3120b;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+.flag-pin .stick {
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+.ball-pin {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #000;
+  border-radius: 50%;
+  background: #fff;
+}
+.ball-pin.loose {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #000;
+}
+
+.practice-here {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: 10px;
+  right: 10px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+.search-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 0 16px;
+  border-radius: 24px;
+  background: #ffe600;
+  color: #000;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+.search-clock b {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.map-area .search-clock .nav-btn {
+  padding: 0 12px;
+  background: #000;
+  border-color: #000;
+  box-shadow: none;
+  color: #fff;
+}
+
+/* Sheets */
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.two .btn {
+  padding: 0 10px;
+}
+.hole-grid button[data-done] small {
+  font-size: 15px;
+  font-weight: 700;
+}
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.picks.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.picks button {
+  min-height: 54px;
+  padding: 4px 6px;
+  border-radius: 16px;
+  background: var(--cell);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.picks.three button {
+  min-height: 72px;
+  font-size: 20px;
+}
+.picks button[aria-pressed='true'] {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+[data-theme='outdoor'] .picks button {
+  border: 2px solid #000;
+}
+.shot-no {
+  min-width: 1.4em;
+  font-size: 22px;
+  font-weight: 700;
+}
+.note-box {
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--round);
+  background: var(--cell);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+[data-theme='outdoor'] .note-box {
+  border: 2px solid #000;
+}
+
+/* A short phone keeps some of the map by giving up the finer print, which is a tap away. */
+@media (max-width: 519px) and (max-height: 700px) {
+  .round .reading h2 {
+    line-height: 17px;
+    font-size: 14px;
+  }
+  .round .hole-sign {
+    min-width: 50px;
+    height: 50px;
+    font-size: 30px;
+  }
+  .round .hole-board header {
+    padding: 6px 2px 4px;
+  }
+  .round .sign-club {
+    font-size: min(38px, calc(100cqw / (var(--chars, 6) * 0.58)));
+    line-height: 40px;
+  }
+  .round .sign-swing {
+    font-size: 17px;
+  }
+  .round .sign-plays {
+    margin-top: 2px;
+  }
+  .round .sign-plays span {
+    min-height: 0;
+  }
+  .round-strip {
+    min-height: 50px;
+    font-size: 15px;
+  }
+  .round-do button {
+    min-height: 62px;
+  }
+}
+
+/* Side by side: the board is a block of its own on the right. */
+@media (min-width: 700px), (min-width: 520px) and (orientation: landscape) {
+  .round .hole-panel {
+    max-height: none;
+  }
+  .round .hole-board {
+    padding: 4px 14px 8px;
+  }
+  .round-strip {
+    border-top: 0;
+  }
+  .round-strip[data-warn] > span {
+    color: var(--warn-ink);
+    background: var(--warn-bg);
+    padding: 6px 10px;
+    border-radius: 12px;
+  }
+  .round-strip .btn.on-board,
+  .round-do .mark {
+    background: var(--solid);
+    color: var(--on-solid);
+  }
+  .round-do .side-btn {
+    background: var(--fill);
+    color: var(--ink);
+  }
+  [data-theme='outdoor'] .round-do .side-btn {
+    background: #fff;
+    border-color: #000;
+  }
+  .practice-here {
+    right: 24px;
+  }
+}
+@media (max-height: 420px) {
+  .round-do button {
+    min-height: 56px;
+  }
+  .round-do .mark {
+    font-size: 22px;
+  }
+}
