@@ -91,19 +91,24 @@ export function paste(card: Scorecard, from: Cell, text: string): { card: Scorec
     // Anything longer than could be typed isn't a rating, and would make a backup with it in unreadable.
     return n >= least[from.field] && n < (from.field === 'slope' ? 1000 : 100) ? { card: setCell(card, from, from.field === 'slope' ? Math.round(n) : Math.round(n * 10) / 10), filled: 1 } : null;
   }
-  // One row of more numbers than there are columns is a row off a card printed sideways.
-  const rows = lines.length === 1 && lines[0]!.length > COLUMNS.length - COLUMNS.indexOf(from.field as HoleField) ? lines[0]!.map((x) => [x]) : lines;
-  const top = card.holes.findIndex((h) => h.number === from.number);
   const left = COLUMNS.indexOf(from.field as HoleField);
+  const most = (c: number): number => ({ par: 9, strokeIndex: 18, lengthM: 999 })[COLUMNS[left + c]!] ?? 0;
+  const fits = (x: string, c: number): boolean => Number.isInteger(Number(x)) && Number(x) >= 1 && Number(x) <= most(c);
+  // One row of more numbers than there are columns is a row off a card printed sideways.
+  const all = lines.length === 1 && lines[0]!.length > COLUMNS.length - left ? lines[0]!.map((x) => [x]) : lines;
+  // The out, in and total aren't holes, and nor is a heading. Anything else that doesn't fit is a hole left empty.
+  const first = all.findIndex((row) => row.some(fits));
+  const total = (x: string, c: number): boolean => ['par', 'lengthM'].includes(COLUMNS[left + c]!) && Number(x) > most(c);
+  const rows = all.filter((row, r) => row.some(fits) || !(row.some(total) || (r < first && row.some((x) => /\p{L}/u.test(x)))));
+  const top = card.holes.findIndex((h) => h.number === from.number);
   let next = card;
   let filled = 0;
   rows.forEach((row, r) =>
     row.forEach((x, c) => {
       const hole = card.holes[top + r];
       const field = COLUMNS[left + c];
-      const n = Number(x);
-      if (!hole || !field || !Number.isInteger(n) || n < 1 || n > (field === 'par' ? 9 : field === 'strokeIndex' ? 18 : 999)) return;
-      next = setCell(next, { field, number: hole.number }, n);
+      if (!hole || !field || !fits(x, c)) return;
+      next = setCell(next, { field, number: hole.number }, Number(x));
       filled++;
     }),
   );

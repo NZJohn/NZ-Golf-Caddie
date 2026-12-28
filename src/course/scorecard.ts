@@ -1,6 +1,6 @@
 /** What a scorecard says about each hole, what the map says where the card is silent, and what looks wrong. */
 import { TEE_COLOURS, type Course, type Gender, type Scorecard, type ScorecardHole, type TeeColour } from './mine.ts';
-import type { Hole, Source } from './types.ts';
+import type { CoursePack, Hole, Loop, Source } from './types.ts';
 
 /** A par or stroke index for each group of players, where they differ. */
 export interface Variant {
@@ -95,14 +95,37 @@ function mapValue(hole: Hole, field: MapField, who: Player | null, nine: boolean
   return field === 'par' && same.value !== null ? same : plain;
 }
 
+interface Runs {
+  whole: Loop[];
+  /** Part of an 18 is there, but not all of it. */
+  broken: boolean;
+}
+const runs = new WeakMap<CoursePack, Runs>();
+/**
+ * The loops a card can be for. One hole missing, or without its number, splits an 18 into pieces that
+ * mean nothing on a card, and can leave the front nine looking like a course of nine.
+ */
+function wholeLoops(pack: CoursePack): Runs {
+  let out = runs.get(pack);
+  if (!out) {
+    const number = new Map(pack.holes.map((h) => [h.id, h.number ?? 0]));
+    const upTo18 = (l: Loop) => l.holeIds.map((id) => number.get(id)!).filter((n) => n <= 18);
+    const whole = pack.loops.filter((l) => l.holeIds.length === 9 || l.holeIds.length === 18);
+    const have = new Set(whole.flatMap(upTo18));
+    const broken = !whole.some((l) => l.holeIds.length === 18) && pack.loops.some((l) => !whole.includes(l) && upTo18(l).some((n) => !have.has(n)));
+    out = { whole: broken ? whole.filter((l) => !upTo18(l).length) : whole, broken };
+    runs.set(pack, out);
+  }
+  return out;
+}
 const isNine = (course: Course, hole: Hole): boolean => {
-  const loop = course.pack.loops.find((l) => l.holeIds.includes(hole.id));
+  const loop = wholeLoops(course.pack).whole.find((l) => l.holeIds.includes(hole.id));
   return loop?.holeIds.length === 9 || course.pack.holes.length <= 9;
 };
 
-/** The holes a card's numbers can mean. */
+/** The holes a card's numbers can mean. By number alone if its loop has come apart since. */
 function cardLoop(course: Course, card: Pick<Scorecard, 'loopId'>): Hole[] {
-  const loop = course.pack.loops.find((l) => l.id === card.loopId);
+  const loop = wholeLoops(course.pack).whole.find((l) => l.id === card.loopId);
   const all = course.pack.holes;
   return loop ? loop.holeIds.flatMap((id) => all.find((h) => h.id === id) ?? []) : all;
 }
@@ -176,18 +199,24 @@ export function cardShapes(course: Course): CardShape[] {
   const make = (loopId: string, name: string, numbers: number[]): CardShape => ({
     id: `${loopId}/${numbers.length}`, loopId, name, numbers, short: name === twice ? '18, twice round' : String(numbers.length),
   });
-  const { loops, holes } = course.pack;
-  const whole = loops.filter((l) => l.holeIds.length === 9 || l.holeIds.length === 18);
+  const { holes } = course.pack;
+  const { whole, broken } = wholeLoops(course.pack);
   const from = whole.flatMap((l) => {
     const numbers = l.holeIds.map((id, i) => holes.find((h) => h.id === id)?.number ?? i + 1);
     const one = make(l.id, l.name, numbers);
     return numbers.length === 9 && numbers.every((n) => n <= 9) ? [one, make(l.id, whole.length > 1 ? `${l.name}, going round twice` : twice, upTo(18))] : [one];
   });
-  if (from.length) return from;
+  if (from.length && !broken) return from;
   // Holes missing from the map are still on the card, so it goes by number alone.
   const nine = make('all', '9 holes', upTo(9));
   const small = holes.length > 0 && holes.length <= 9;
-  return small ? [nine, make('all', twice, upTo(18))] : [make('all', '18 holes', upTo(18)), nine];
+  return small ? [nine, make('all', twice, upTo(18))] : [make('all', '18 holes', upTo(18)), nine, ...from];
+}
+
+/** The run of holes a card already typed is for. The map may have been mended, or come apart, since then. */
+export function shapeOf(card: Pick<Scorecard, 'loopId' | 'holes'>, shapes: CardShape[]): CardShape | undefined {
+  const same = shapes.filter((s) => s.numbers.length === card.holes.length && s.numbers.every((n, i) => n === card.holes[i]!.number));
+  return same.find((s) => s.loopId === card.loopId) ?? (same.length === 1 ? same[0] : undefined);
 }
 
 /** The tees the map names on this course's holes, each with who it gives a par or stroke index for. */
@@ -216,9 +245,9 @@ export interface CardStart extends Player {
 export function newCard(course: Course, { id, shape, tee, colour, gender, unit, now, like }: CardStart): Scorecard {
   const blank = shape.numbers.map((number): ScorecardHole => ({ number, par: null, strokeIndex: null, lengthM: null }));
   const card: Scorecard = { id, courseId: course.id, loopId: shape.loopId, tee: tee.trim(), colour, gender, unit, holes: blank, rating: null, slope: null, updatedAt: now };
+  // What that card only had from the map was for its own tees. These have their own.
+  if (like) return remap(course, { ...card, holes: blank.map((h) => ({ ...h, ...like.holes.find((x) => x.number === h.number), lengthM: null })) });
   const holes = blank.map((h): ScorecardHole => {
-    const same = like?.holes.find((x) => x.number === h.number);
-    if (like) return same ? { ...same, lengthM: null } : h;
     const hole = mapHole(course, card, h.number);
     if (!hole) return h;
     const again = hole.number !== h.number;
