@@ -20,6 +20,12 @@
   top: calc(env(safe-area-inset-top) + 66px);
   left: max(10px, env(safe-area-inset-left));
 }
+/* What the practice bar says can be three lines long, so they go down over the board. */
+.round[data-practice] .map-credit {
+  top: auto;
+  bottom: calc(var(--panel) + 5px);
+  left: max(10px, env(safe-area-inset-left));
+}
 .round .hole-board header {
   gap: 10px;
   padding: 10px 2px 6px;

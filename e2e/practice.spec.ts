@@ -106,6 +106,7 @@ test('a tap on the map moves the player, and the ball stays where it is', async 
   await page.touchscreen.tap(board.x + board.width * 0.3, (top.y + top.height + board.y) / 2);
   await button(page, 'Stand there').tap();
   await expect(middle).not.toHaveText(before.replace(/\n/g, ' '));
+  await expect(page.locator('.hole-board')).toContainText('From you');
   await expect(page.getByRole('img', { name: 'Your ball' })).toBeVisible();
   await shot(page, `practice-moved-${test.info().project.name}`);
   await button(page, 'Back to the ball').tap();
@@ -125,6 +126,10 @@ for (const [i, [width, height, what]] of [...SIZES, [412, 839, 'an ordinary Andr
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await startPractice(page, NINE, { records: { settings: [{ id: 'app', activeBagId: 'bag', theme: THEMES[i % 3], units: i % 2 ? 'yards' : 'metres' }] } });
     await check(page, 'on the tee');
+    // Whoever made the map has to be named, and the bar mustn't be on top of that.
+    const credit = (await page.locator('.map-credit').boundingBox())!;
+    const over = (await bar(page).boundingBox())!;
+    expect(credit.y >= over.y + over.height || credit.y + credit.height <= over.y || credit.x >= over.x + over.width || credit.x + credit.width <= over.x).toBe(true);
     if (width === 320 || width === 951 || width === 852) await shot(page, `practice-${width}`);
     await button(page, 'Show me the hole').tap();
     await expect(said(page)).toContainText('Walking the hole');

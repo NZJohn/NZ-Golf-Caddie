@@ -186,8 +186,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** On the way to the tee, distances are still from the tee: that is the shot to think about. */
   const toTee = here && tee && hole && !shots.length && !next.ball ? distanceM(here.at, tee) : 0;
   const walkingToTee = useMemo(() => {
-    // Any of the hole's tees will do. Nobody has to say which one they are playing from.
-    if (toTee < 20 || guessLie(course!, hole!.id, here!.at, null, true).lie === 'tee') return false;
+    // Any of the hole's tees will do. Nobody has to say which one they are playing from. In practice they stand where they like.
+    if (round.practice || toTee < 20 || guessLie(course!, hole!.id, here!.at, null, true).lie === 'tee') return false;
     const f = localFrame(tee!);
     const n = nearestOnLine(f.toXY(here!.at), hole!.line.map(f.toXY));
     return n.along < 60 || n.distance > 60;
@@ -440,7 +440,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const edges = useEdges(area, panel, side, 1);
 
   // The credits are up beside Back here, so the hole can start just over the board.
-  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: 68, bottom: edges.panel + 26 }), [edges, side]);
+  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: round.practice ? edges.top : 68, bottom: edges.panel + 26 }), [edges, side]);
 
   // The map shows what is left of the hole. It only moves when that has changed a good deal, which also saves the battery.
   const stage = useRef({ key: '', d: 0, n: 0 });
