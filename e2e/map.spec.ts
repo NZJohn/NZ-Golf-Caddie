@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { DEFAULT_SETTINGS } from '../src/bag/model.ts';
 import { holeView, type Space } from '../src/course/measure.ts';
-import { editId } from '../src/course/mine.ts';
+import { editId, type Change } from '../src/course/mine.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
 import { BACKUP_APP, BACKUP_VERSION, type Backup } from '../src/store/backup.ts';
 import { button, expect, loadBackup, openSettings, settled, test } from './golfer.ts';
@@ -550,7 +550,7 @@ test('a change made elsewhere shows on the open map, without starting it again',
   expect(await share(page, ground)).toBeLessThan(0.001);
   const f = localFrame(holeOf(WANAKA, 7).line[1]!);
   const ring = [[-40, -40], [40, -40], [40, 40], [-40, 40], [-40, -40]].map((p) => f.toLngLat(p as [number, number]));
-  const change = { field: 'shape', target: 'user:pond', value: { kind: 'water', geometry: { type: 'Polygon', coordinates: [ring] } } } as const;
+  const change: Change = { field: 'shape', target: 'user:pond', value: { kind: 'water', geometry: { type: 'Polygon', coordinates: [ring] } } };
   const backup: Backup = {
     app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), bags: [], clubs: [], scorecards: [], myCourses: [],
     settings: { ...DEFAULT_SETTINGS, activeBagId: 'bag' },
@@ -561,7 +561,7 @@ test('a change made elsewhere shows on the open map, without starting it again',
   await other.goto('./#settings');
   await openSettings(other, 'Backup');
   await loadBackup(other, { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
-  await other.getByRole('dialog').or(other.getByRole('alertdialog')).getByRole('button').last().tap({ timeout: 2000 }).catch(() => {}); // if it asks first
+  await expect(other.getByText('Backup loaded.')).toBeVisible();
   await page.bringToFront();
   await expect.poll(() => share(page, ground)).toBeGreaterThan(0.01);
   await expect(page.locator('.map canvas[data-first]')).toHaveCount(1);
