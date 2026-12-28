@@ -209,12 +209,14 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const unscored = state.skipped.includes(rh.key) ? [] : scorers(round).filter((p) => !state.scores[p.id]?.[rh.key]);
   const after = nextHole(state, rh.key);
   const watcher = useRef<{ course: Course; see: HoleWatcher['see'] } | null>(null);
-  const [offer, setOffer] = useState<Offer | null>(null);
+  /** With the hole it was made on. For a moment after moving on, the last one is still here. */
+  const [offered, setOffered] = useState<{ on: string; offer: Offer } | null>(null);
+  const offer = offered?.on === rh.key ? offered.offer : null;
   useEffect(() => {
     if (!course || !here || gps.old || round.practice) return;
     if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
     const { offer: now } = watcher.current.see({ ...here, still: gps.still }, told(state, kept.stay ?? 0));
-    setOffer((was) => (was?.kind === now?.kind && was?.hole === now?.hole ? was : now));
+    setOffered((was) => (was?.on === rh.key && was.offer.kind === now?.kind && was.offer.hole === now.hole ? was : now && { on: rh.key, offer: now }));
   }, [here, state, kept.stay]);
   // Nothing slides up or changes hole while someone is in the middle of something.
   const touchedAt = useRef(0);
@@ -452,7 +454,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const notes: Note[] = [];
   const number = (key: string) => roundHole(state, key)?.number ?? '';
-  if (offer?.kind === 'other') notes.push({ text: `You look to be on hole ${number(offer.hole)}.`, actions: [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)], ['No', () => (keep(() => ({ stay: Date.now() })), setOffer(null))]] });
+  if (offer?.kind === 'other') notes.push({ text: `You look to be on hole ${number(offer.hole)}.`, actions: [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)], ['No', () => (keep(() => ({ stay: Date.now() })), setOffered(null))]] });
   else if (offer && !done) {
     notes.push({ text: `Hole ${rh.number} has no score yet.`, actions: [['Score', () => setOpen('score')], ...(offer.kind === 'next' ? [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)] as [string, () => void]] : [])] });
   } else if (done && after) notes.push({ text: `You have a score for hole ${rh.number}.`, actions: [[`Go to hole ${after.number}`, () => void goTo(after.key, 'auto')]] });
