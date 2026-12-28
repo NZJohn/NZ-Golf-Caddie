@@ -104,8 +104,8 @@ const STEADY = 0.06;
 const SAME_LINE = 0.02;
 /** And the same for passing over the club that distance alone would pick. */
 const EXPECTED = 0.02;
-/** Between two clubs that are as good, the one that loses fewer balls. */
-const WARY = 0.1;
+/** Between two clubs that are as good, the one that finds fewer trees, and fewer lost balls and penalties before that. */
+const [WARY, DRY] = [0.1, 0.25];
 /** And when the flag is out of reach, for each metre a club gives up beyond a club or so. Nobody lays up off a tee for next to nothing. */
 const SHY = 0.0006;
 const SHY_FROM = 20;
@@ -115,12 +115,12 @@ const RAD = Math.PI / 180;
 export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag): CaddieAnswer | null {
   const r = range(q, scene, bag, tuned);
   if (!r) return null;
-  const { swings, flagM, reachM } = r;
+  const { swings, flagM, targetM, reachM } = r;
   if (Math.min(...swings.map((x) => x.usual)) > flagM + CLOSER) return null; // that is the short game
 
   // A first look at each club on every line, and then a proper one at the likeliest.
   const look = (xs: SwingHere[], lines: (x: SwingHere) => Line[], shots: number) => xs.flatMap((x) => bestOf(r.here, x, lines(x), shots) ?? []);
-  const suits = (x: SwingHere) => (reachM < flagM - NEAR ? x.goes > 0.55 * reachM || Math.abs(flagM - x.goes - (q.favouriteM ?? 0)) < 15 : x.goes > 0.5 * flagM && x.goes < 1.35 * flagM);
+  const suits = (x: SwingHere) => (q.picked ? Math.abs(x.goes - targetM) < Math.max(25, 0.25 * targetM) : reachM < flagM - NEAR ? x.goes > 0.55 * reachM || Math.abs(flagM - x.goes - (q.favouriteM ?? 0)) < 15 : x.goes > 0.5 * flagM && x.goes < 1.35 * flagM);
   const likely = swings.filter(suits);
   let tried = look(likely.length ? likely : swings, r.lines, FIRST);
   const best1 = tried.reduce<Tried | null>((a, b) => (a && a.score <= b.score ? a : b), null);
@@ -141,9 +141,9 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   // With next to nothing in it, the club anyone would expect.
   const usual = r.byDistance(first);
   closer(usual);
-  const lost = (x: Tried) => (x.counts[ON.trees]! + x.counts[ON.water]! + x.counts[ON.out]!) / x.n;
+  const wary = (x: Tried) => (WARY * x.counts[ON.trees]! + DRY * (x.counts[ON.water]! + x.counts[ON.out]!)) / x.n;
   const shy = (x: Tried) => (usual && !q.picked && q.favouriteM === null && reachM < flagM - NEAR ? SHY * Math.max(0, usual.finish - x.finish - SHY_FROM) : 0);
-  const value = (x: Tried) => x.score + WARY * lost(x) + shy(x) - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
+  const value = (x: Tried) => x.score + wary(x) + shy(x) - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
   const best = [...looked.values()].reduce((a, b) => (value(b) < value(a) ? b : a));
   const full = tried.filter((x) => x.swing.t.size === 'full' && x.swing.club !== best.swing.club).sort((a, b) => a.finish - b.finish);
   const [longer, shorter] = [full.find((x) => x.finish > best.finish), full.findLast((x) => x.finish < best.finish)];
@@ -726,7 +726,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
 
   /** The full swing that would be picked by distance alone. */
   const byDistance = (xs: Tried[]): Tried | undefined =>
-    xs.filter((x) => x.swing.t.size === 'full').sort((a, b) => (reachM > flagM - NEAR ? Math.abs(a.finish - flagM) - Math.abs(b.finish - flagM) : b.finish - a.finish))[0];
+    xs.filter((x) => x.swing.t.size === 'full').sort((a, b) => (q.picked ? Math.abs(a.finish - targetM) - Math.abs(b.finish - targetM) : reachM > flagM - NEAR ? Math.abs(a.finish - flagM) - Math.abs(b.finish - flagM) : b.finish - a.finish))[0];
   const forFlag = (x: Tried) => x.finish > flagM - NEAR;
   /** What costs the most when it goes wrong, and which way that is. Null when it hardly ever does. */
   function worst(x: Tried): { kind: Surface; way: 'left' | 'right' | 'short' | 'long' } | null {
@@ -744,11 +744,11 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   }
   /** One reason, with no numbers in it: the screen has those. */
   function why(best: Tried, looked: Tried[]): string {
-    if (q.picked) return 'Finishes nearest the spot you picked';
+    if (q.picked) return looked.every((x) => Math.abs(best.finish - targetM) < Math.abs(x.finish - targetM) + 2) ? 'Finishes nearest the spot you picked' : 'Finishes close to the spot you picked';
     const inReach = reachM > flagM - NEAR;
     const words = (x: Tried, w: NonNullable<ReturnType<typeof worst>>) => (w.kind === 'bunker' && forFlag(x) ? 'the ' : '') + troubleWords(w.kind, w.way, forFlag(x), scene.known.outOfBounds);
     const cost = (x: Tried, kind: Surface) => x.trouble.get(ON[kind])?.cost ?? 0;
-    if (best.counts[ON.trees]! > 0.25 * best.n) return 'Trees are close on every line from here';
+    if (looked.every((x) => x.counts[ON.trees]! > 0.15 * x.n) && best.counts[ON.trees]! > 0.25 * best.n) return 'Trees are close on every line from here';
     if (!inReach && q.favouriteM !== null && Math.abs(Math.hypot(flag[0] - bx - best.finish * Math.sin(best.line.deg * RAD), flag[1] - by - best.finish * Math.cos(best.line.deg * RAD)) - q.favouriteM) < 15) return 'Leaves the distance you like';
     const usual = byDistance(looked);
     const greens = (x: Tried) => x.counts[ON.green]! / x.n;
@@ -772,7 +772,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     // Between clubs that are as good, the one that suits the distance is put first.
     return looked.every((x) => x.strokes > best.strokes - 0.005) ? 'Fewest strokes on average' : 'Little between the clubs, and this one suits the distance';
   }
-  return { here: c, swings, lines, anyWay, closer, choice, why, byDistance, air, ball, flagM, reachM };
+  return { here: c, swings, lines, anyWay, closer, choice, why, byDistance, air, ball, flagM, targetM, reachM };
 }
 
 /** Estimates. A tree with no height, how much leaf stops a ball two times in three, and the rest as in `trees.ts`. */
