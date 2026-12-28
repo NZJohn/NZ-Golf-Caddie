@@ -24,7 +24,7 @@ export const useSavedCourses = (): SavedCourse[] | undefined => useLiveQuery(() 
 
 // ---- One download ----
 
-export const sayBytes = (bytes: number): string => (bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
+export const sayBytes = (bytes: number): string => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(bytes < 9.95e6 ? 1 : 0)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
 
 /** Refuses before starting if the phone says there isn't room. Some browsers don't say. */
 async function checkRoom(needed: number): Promise<void> {
@@ -36,9 +36,10 @@ async function checkRoom(needed: number): Promise<void> {
     throw new CourseError('space', `Not enough room on this phone. This needs ${sayBytes(needed * 1.1)} and there is ${sayBytes(free)} free.`);
   }
 }
+/** The database wraps the browser's error in its own, sometimes twice. */
 const full = (e: unknown): boolean => {
-  const x = e as { name?: string; inner?: { name?: string } } | null;
-  return x?.name === 'QuotaExceededError' || x?.inner?.name === 'QuotaExceededError';
+  for (let x = e as { name?: string; inner?: unknown } | null | undefined, i = 0; x && i < 5; x = x.inner as typeof x, i++) if (x.name === 'QuotaExceededError') return true;
+  return false;
 };
 async function keep(save: () => Promise<unknown>): Promise<void> {
   try {
