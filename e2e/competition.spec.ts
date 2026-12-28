@@ -29,8 +29,8 @@ const BANNED: RegExp[] = [
   /\bfront to back, .{0,40}(?:fall|lean|tilt|drop)/i,
   /\btight lie|\bsuggest|\brecommend/i,
 ];
-/** The words that name what is off are allowed. */
-const NAMING = /Plays-like distances|Heights, climbs and slopes|Which club to hit and where to aim|What was suggested in earlier rounds|Climbs, plays-like distances and club advice stay hidden[^.]*\./gi;
+/** The words that name what is off are allowed, and so is the example in an empty note. */
+const NAMING = /Such as: aim left of the bunker|Plays-like distances|Heights, climbs and slopes|Which club to hit and where to aim|What was suggested in earlier rounds|Climbs, plays-like distances and club advice stay hidden[^.]*\./gi;
 const banned = (text: string): string[] => {
   const words = text.replace(NAMING, ' ');
   return BANNED.flatMap((b) => {
@@ -296,7 +296,7 @@ test('turned on when the round is set up, it is written down with what was hidde
   await turn(page, 'Competition round', true);
   await expect(page.getByText('A committee can ban distance devices completely.')).toBeVisible();
   await shot(page, `comp-start-${test.info().project.name}`);
-  await button(page, 'Start round').tap();
+  await page.getByRole('button', { name: /^Start round/ }).tap();
   await expect(page.locator('[data-hole]')).toBeVisible();
   const round = await theRound(page);
   expect(round).toMatchObject({ competition: true, practice: false });
