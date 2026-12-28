@@ -405,6 +405,20 @@ test('a keyboard works too: typing, Tab, Enter, arrows and paste', async ({ page
   await expect(pad(page)).toHaveCount(0);
 });
 
+test('a key pressed the moment the card shows counts', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = new MutationObserver(() => {
+      if (!document.querySelector('[data-cell="par/1"][aria-current="true"]')) return;
+      seen.disconnect();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true, cancelable: true }));
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  });
+  await open(page, BARE, 'k', { cards: [made({ id: 'k', holes: made().holes.map((h) => ({ ...h, par: null, strokeIndex: null, lengthM: null })), rating: null, slope: null })] });
+  await expect(cell(page, 'Hole 1 par')).toHaveText('4');
+  await expect(cell(page, 'Hole 2 par')).toHaveAttribute('aria-current', 'true');
+});
+
 test('across each hole, for those who read a card that way', async ({ page }) => {
   await open(page, BARE, 'k', { cards: [made({ id: 'k', holes: made().holes.map((h) => ({ ...h, par: null, strokeIndex: null, lengthM: null })), rating: null, slope: null })] });
   await button(page, 'Card details').tap();
