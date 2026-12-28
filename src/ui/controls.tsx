@@ -12,10 +12,11 @@ function useHold(action: () => void) {
     // iPhones don't always say that a press has turned into a scroll or left the app, so a hold
     // also ends on any other sign of it. Otherwise the number would run on by itself.
     const signs = ['scroll', 'touchend', 'touchcancel', 'blur', 'pagehide', 'visibilitychange'];
-    for (const s of signs) window.addEventListener(s, stop, { capture: true, passive: true });
+    const end = (e: Event) => (e.type !== 'blur' || e.target === window) && stop(); // the app losing focus, not a number box
+    for (const s of signs) window.addEventListener(s, end, { capture: true, passive: true });
     return () => {
       stop();
-      for (const s of signs) window.removeEventListener(s, stop, { capture: true });
+      for (const s of signs) window.removeEventListener(s, end, { capture: true });
     };
   }, []);
   return {
@@ -141,9 +142,14 @@ export function NumberInput({ label, value, onChange, min, max, placeholder, dec
       style={{ '--chars': Math.max(3, shown.length) } as React.CSSProperties}
       onFocus={(e) => {
         setText(shown);
-        // iPhones ignore select(), and typing would then add to the old number.
         const el = e.currentTarget;
-        window.setTimeout(() => el.setSelectionRange(0, el.value.length));
+        const before = el.value;
+        el.select();
+        // iPhones can ignore that, and typing would then add to the old number. Only try again if
+        // nothing has been typed yet, or the first digit would be typed over.
+        window.setTimeout(() => {
+          if (el.value === before && el.selectionEnd! - el.selectionStart! < before.length) el.setSelectionRange(0, before.length);
+        });
       }}
       onBlur={() => setText(null)}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
