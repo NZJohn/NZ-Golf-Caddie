@@ -2,9 +2,10 @@ import type { Units } from '../ui/units.ts';
 import type { Lie } from '../round/types.ts';
 import type { Answer, Conditions, PlaysLike } from './calculator.ts';
 import type { SwingSize } from './calibrate.ts';
-import type { Chances, Strategy } from './caddie.ts';
+import type { CaddieAnswer, Chances, Strategy } from './caddie.ts';
 import type { HazardsAhead } from './hazards.ts';
 import type { Scene, Surface } from './scene.ts';
+import type { ShotSetup } from './shot.ts';
 import { windWords } from './wind.ts';
 
 export const SWING_WORDS: Record<SwingSize, string> = { full: 'Full swing', threeQuarter: '¾ swing', half: 'Half swing' };
@@ -105,7 +106,11 @@ export function unmappedWords(known: Scene['known']): string | null {
   const last = out.pop();
   return last ? `Not mapped here: ${out.length ? `${out.join(', ')} and ${last}` : last}` : null;
 }
-export const CONFIDENCE_WORDS = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' } as const;
+/** Further out than this, the position is a good part of what isn't sure. The caddie counts it from about here as well. */
+const ROUGH_GPS_M = 12;
+/** "Low confidence, rough GPS." */
+export const confidenceWords = (c: CaddieAnswer['confidence'], { laserM, accuracyM }: Pick<ShotSetup, 'laserM' | 'accuracyM'>): string =>
+  `${{ high: 'High', medium: 'Medium', low: 'Low' }[c]} confidence${laserM === null && (accuracyM ?? 0) > ROUGH_GPS_M ? ', rough GPS' : ''}`;
 
 /** What the clubs either side would do: "9 m short, front bunker in play". */
 export const besideWords = (past: number, risk: string | null, u: Units): string => [finishWords(past, u), risk && small(risk.replace(/\.$/, ''))].filter(Boolean).join(', ');

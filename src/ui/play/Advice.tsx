@@ -6,9 +6,10 @@ import type { CaddieAnswer, CaddieQuestion, Choice } from '../../caddie/caddie.t
 import type { SwingSize } from '../../caddie/calibrate.ts';
 import { eitherSide, withSmart } from '../../caddie/joined.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
+import type { Scene } from '../../caddie/scene.ts';
 import { lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
 import { relativeWind } from '../../caddie/wind.ts';
-import { aimWords, besideWords, chanceWords, CONFIDENCE_WORDS, shotReason, SWING_WORDS, unmappedWords } from '../../caddie/words.ts';
+import { aimWords, besideWords, chanceWords, confidenceWords, shotReason, SWING_WORDS, unmappedWords } from '../../caddie/words.ts';
 import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
 import { distanceM, type LngLat } from '../../geo/geo.ts';
@@ -264,8 +265,8 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
         </p>
       )}
       {smart && scene ? (
-        <button className="advice-chance" onClick={onWhy} aria-label={`${likely(smart, scene, !onTheWay)} See why`}>
-          <span>{likely(smart, scene, !onTheWay)}</span>
+        <button className="advice-chance" onClick={onWhy} aria-label={`${likely(smart, scene, !onTheWay, s)} See why`}>
+          <span>{likely(smart, scene, !onTheWay, s)}</span>
           <Icon name="next" />
         </button>
       ) : (
@@ -287,8 +288,8 @@ const Finish = ({ o, on, risk, units }: { o: Option; on: boolean; risk: string |
   </li>
 );
 /** "About 60% hit the green. Front bunker in play. High confidence." */
-const likely = ({ best, confidence }: CaddieAnswer, { known }: { known: Parameters<typeof chanceWords>[1] }, toFlag: boolean): string =>
-  [chanceWords(best.chances, known, toFlag), best.risk?.replace(/\.$/, ''), CONFIDENCE_WORDS[confidence]].filter(Boolean).join('. ') + '.';
+const likely = ({ best, confidence }: CaddieAnswer, { known }: Scene, toFlag: boolean, s: ShotSetup): string =>
+  [chanceWords(best.chances, known, toFlag), best.risk?.replace(/\.$/, ''), confidenceWords(confidence, s)].filter(Boolean).join('. ') + '.';
 
 /** The likely ones, a tap each. The rest are behind the button. */
 function Lies({ lie, onLie, from, target }: AdviceProps) {
