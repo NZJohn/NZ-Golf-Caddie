@@ -370,7 +370,7 @@ test.describe('the dot on the map', () => {
     await drawn(page);
     const box = (await dot(page).boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.locator('.reading')).toContainText('To the spot');
+    await expect(page.locator('.reading')).toContainText('On to the green');
   });
 
   test('shows up on an aerial photo', async ({ page }) => {
