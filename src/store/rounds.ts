@@ -97,6 +97,7 @@ export async function record(roundId: string, body: EventBody): Promise<RoundEve
       // Safari can lose its link to the database while the app is in the background. Asking again brings it back.
       if (go < 4 && !outOfRoom(e)) {
         await wait(go * 100);
+        if (!db.isOpen()) await db.open().catch(() => undefined);
         continue;
       }
       if (!safe) throw e;

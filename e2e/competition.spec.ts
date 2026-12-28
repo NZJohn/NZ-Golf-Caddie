@@ -276,6 +276,16 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   await page.goto('./#shot');
   await expect(page.getByRole('main')).toContainText(/plays \d/);
   expect((await theRound(page)).competition).toBe(true);
+
+  // Carried on with, it is all off again, and the round says it was on for a while.
+  await page.goto('./#play/now/summary');
+  await expect(page.getByText(/^Played in competition mode, with these off: plays-like distances; heights, climbs and slopes/)).toBeVisible();
+  await shot(page, `comp-summary-${test.info().project.name}`);
+  await page.getByRole('button', { name: /Carry on playing/ }).tap();
+  await expect(page.locator('[data-hole]')).toBeVisible();
+  await expect(button(other, 'Slopes')).toHaveCount(0);
+  await page.goto('./#play/now/summary');
+  await expect(page.getByText(/^The round was finished at .* and carried on with at .*\. In between, everything was on\.$/)).toBeVisible();
 });
 
 test('turned on when the round is set up, it is written down with what was hidden, and so is every shot without advice', async ({ page, context }) => {

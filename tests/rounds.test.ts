@@ -73,6 +73,12 @@ describe('saving what happens in a round', () => {
     expect(await kept()).toHaveLength(1);
     expect(small.length).toBe(0);
   });
+  it('opens the database again if the phone has shut it', async () => {
+    await startRound(round());
+    db.close();
+    expect((await record('r', hit())).n).toBe(1);
+    expect(small.length).toBe(0);
+  });
   it('with a full phone, keeps taps to one side, shows them, and puts them away in order once there is room', async () => {
     await startRound(round());
     await record('r', hit());
