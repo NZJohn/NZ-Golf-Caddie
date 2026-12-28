@@ -73,6 +73,8 @@ export interface Shot {
   /** How far out the position could be. Null when it was placed on the map. */
   accuracyM: number | null;
   lie: Lie | null;
+  /** On the green by the map, but so near its edge that the GPS can't tell a putt from a chip. Only the player can say. */
+  edge?: boolean;
   clubId: string | null;
   /** As it was called that day, in case the club has since gone. */
   clubName: string | null;

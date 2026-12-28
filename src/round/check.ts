@@ -55,6 +55,7 @@ const SHOT: Record<string, (x: unknown) => boolean> = {
   from: isLngLat,
   accuracyM: (n) => orNull(n, (m) => isNumber(m, 0, 1e6)),
   lie: (l) => orNull(l, (x) => oneOf(x, LIES)),
+  edge: (e) => e === undefined || yes(e),
   clubId: (c) => orNull(c, isId),
   clubName: (n) => orNull(n, (x) => isText(x, MAX_NAME, 0)),
   size: (s) => orNull(s, isSize),

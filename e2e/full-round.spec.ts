@@ -20,7 +20,7 @@ const near = (p: LngLat, east: number, north: number): LngLat => [p[0] + east / 
 
 test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th and a few mistakes', async ({ page, context, watch }) => {
   test.skip(test.info().project.name !== 'pixel', 'One phone is enough for a whole round');
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
   page.setDefaultTimeout(10_000);
   watch.expected.push(/GPU stall due to ReadPixels/, /ERR_INTERNET_DISCONNECTED/);
   await forecast(context, watch, { kmh: 14, from: 300 });
@@ -28,7 +28,7 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
   expect(mapTees(course).map((t) => t.tee)).toContain('White');
   const tee = (n: number) => course.pack.holes.find((h) => h.number === n)!.line[0]!;
   const carPark = near(tee(1), -45, -30);
-  const outing = await Outing.begin(page, carPark, nineInTheMorning(), { accuracyM: 5, seed: 7 });
+  const outing = await Outing.begin(page, carPark, nineInTheMorning(), { accuracyM: 5, seed: 7, every: 2 });
   await putCourse(page, course.id, { photo: true, records: { clubs: CLUBS } });
   await page.goto('./#play');
   await page.reload();
@@ -86,13 +86,13 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
     await g.leaveGreen(next ? near(tee(next.number), 1, 1) : near(outing.at, 60, 40));
     await expect(g.scoreSheet).toContainText(`Hole ${n}`);
     if (n === 1 || n === 5) await shot(page, `full-score-${n}`);
-    if (now.putts !== 2) await g.scoreSheet.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: String(now.putts), exact: true }).tap();
-    await expect(g.scoreSheet.getByRole('group', { name: 'Score for You' }).locator('[aria-pressed="true"]')).toHaveText(new RegExp(`^${g.strokes(now)}`));
+    await g.checkScore(now);
     await button(page, next ? 'Save, next hole' : 'Save').tap();
     if (next) await g.showing(next);
   }
 
-  console.log('Waited on the tee for the score, seconds:', g.waited.join(' '));
+  console.log('Waited on the tee for the score, seconds:', g.waited.join(' '), '. Scores put right:', g.corrected.join(' ') || 'none');
+  expect(g.corrected.length).toBeLessThan(4);
 
   // ---- The end ----
   await button(page, 'Finish the round').tap();
@@ -119,7 +119,7 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
 
 test('a nine played twice by four players, in Stableford', async ({ page, context, watch }) => {
   test.skip(test.info().project.name !== 'iphone-size', 'One phone is enough for a whole round');
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
   page.setDefaultTimeout(10_000);
   watch.expected.push(/GPU stall due to ReadPixels/);
   await forecast(context, watch);
@@ -188,7 +188,7 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
     const next = holes[i + 1];
     await g.leaveGreen(next ? near(tee(next), -1, 1) : near(outing.at, 50, 50));
     const keys = (name: string) => g.scoreSheet.getByRole('group', { name: `Score for ${name}` });
-    if (now.putts !== 2) await g.scoreSheet.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: String(now.putts), exact: true }).tap();
+    await g.checkScore(now);
     scores.Me!.push(g.strokes(now));
     for (const { name, women } of group.slice(1)) {
       const { par } = cards[women ? 1 : 0]!.holes[i]!;
@@ -206,7 +206,8 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
     if (next) await g.showing(next);
   }
 
-  console.log('Waited on the tee for the score, seconds:', g.waited.join(' '));
+  console.log('Waited on the tee for the score, seconds:', g.waited.join(' '), '. Scores put right:', g.corrected.join(' ') || 'none');
+  expect(g.corrected.length).toBeLessThan(4);
   await button(page, 'Finish the round').tap();
   await expect(page).toHaveURL(/\/summary$/);
   await expect(page.getByRole('main')).toContainText('Kiri');

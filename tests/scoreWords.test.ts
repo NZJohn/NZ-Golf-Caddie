@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { bestAndWorst, cardNotes, headline, holeLabel, holesLabel, sayAgainstPar, sayResult, sayStrokes, sayTally, standings } from '../src/round/scoreWords.ts';
-import { fromMarks } from '../src/round/marks.ts';
+import { fromMarks, onEdge } from '../src/round/marks.ts';
 import { scoreRound } from '../src/round/scoring.ts';
 import type { RoundState } from '../src/round/types.ts';
 import { card, INDEX, PARS, played, player, round, twice } from './roundHelp.ts';
+import { readPack } from './packs.ts';
 import { aRound, aShot, diary } from './round.ts';
 import { replay } from '../src/round/replay.ts';
 
@@ -115,5 +116,24 @@ describe('a score from the marked shots', () => {
       d.add({ kind: 'shot', shot: aShot('c', 'h1', { lie: 'green' }) });
     });
     expect(s).toEqual({ score: { strokes: 4, putts: 1, penalties: 1, pickedUp: false }, shots: 2, puttsGuessed: false });
+  });
+  it('takes one mark on the edge of the green for a chip, but two marks there for putts', () => {
+    const chip = (id: string) => ({ kind: 'shot' as const, shot: aShot(id, 'h1', { lie: 'green', edge: true }) });
+    const one = from((d) => (d.add({ kind: 'shot', shot: aShot('a') }), d.add(chip('b'))));
+    expect(one).toEqual({ score: { strokes: 4, putts: 2, penalties: 0, pickedUp: false }, shots: 2, puttsGuessed: true });
+    const two = from((d) => (d.add({ kind: 'shot', shot: aShot('a') }), d.add(chip('b')), d.add({ kind: 'shot', shot: aShot('c', 'h1', { lie: 'green' }) })));
+    expect(two).toEqual({ score: { strokes: 3, putts: 2, penalties: 0, pickedUp: false }, shots: 1, puttsGuessed: false });
+    // The player says it really was a putt.
+    const putt = from((d) => (d.add({ kind: 'shot', shot: aShot('a') }), d.add(chip('b')), d.add({ kind: 'shotChange', shot: 'b', change: { lie: 'green', edge: false } })));
+    expect(putt).toMatchObject({ score: { strokes: 2, putts: 1 }, puttsGuessed: false });
+  });
+  it('knows the edge of a green from the middle of it', () => {
+    const pack = readPack('wanaka-golf-club');
+    const course = { id: pack.id, pack, original: pack, teeSpots: {}, cards: [], edits: [], orphans: [] };
+    const h = pack.holes[0]!;
+    const rh = { key: h.id, holeId: h.id, lap: 1 as const, number: 1 };
+    expect(onEdge(course, rh, h.green.centre, 5)).toBe(false);
+    expect(onEdge(course, rh, h.green.front!, 5)).toBe(true);
+    expect(onEdge(course, rh, h.green.centre, 40)).toBe(true);
   });
 });

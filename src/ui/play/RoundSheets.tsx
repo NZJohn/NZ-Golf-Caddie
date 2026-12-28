@@ -284,7 +284,7 @@ function EditShot({ shot, clubs, save, setOpen, place, course, state }: SheetsPr
         <h2>Lie</h2>
         <div className="picks">
           {LIES.map((l) => (
-            <button key={l} aria-pressed={l === shot.lie} onClick={() => change({ lie: l })}>
+            <button key={l} aria-pressed={l === shot.lie} onClick={() => change({ lie: l, edge: false })}>
               {LIE_NAMES[l]}
             </button>
           ))}

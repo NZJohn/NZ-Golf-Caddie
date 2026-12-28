@@ -3,7 +3,7 @@ import { distanceM, localFrame, type LngLat } from '../../src/geo/geo.ts';
 
 declare global {
   interface Window {
-    outing: { walk: (path: [number, number][], seconds: number) => Promise<void>; hide: (hidden: boolean, seconds: number) => void; watching: () => number };
+    outing: { walk: (path: [lng: number, lat: number, mps: number][], everyS: number) => Promise<void>; hide: (hidden: boolean, seconds: number) => void; watching: () => number };
   }
 }
 /**
@@ -18,19 +18,23 @@ export interface Sky {
   /** Some phones give a speed with each reading. */
   speed?: boolean;
   seed?: number;
+  /** Seconds between readings while walking. Phones differ, and more of them takes the test longer. */
+  every?: number;
 }
 export class Outing {
   at: LngLat;
   /** Seconds that have gone by on the course, not counting real ones. */
   seconds = 0;
   readonly #page: Page;
-  private constructor(page: Page, at: LngLat) {
+  readonly #every: number;
+  private constructor(page: Page, at: LngLat, every: number) {
     this.#page = page;
     this.at = at;
+    this.#every = every;
   }
 
   /** Call it before the app is opened. `startsAt` is when the round begins, by the phone's clock. */
-  static async begin(page: Page, at: LngLat, startsAt: number, { accuracyM = 5, speed = true, seed = 1 }: Sky = {}): Promise<Outing> {
+  static async begin(page: Page, at: LngLat, startsAt: number, { accuracyM = 5, speed = true, seed = 1, every = 1 }: Sky = {}): Promise<Outing> {
     await page.context().grantPermissions(['geolocation']);
     await page.addInitScript(
       ([first, clock, sigma, hasSpeed, s]) => {
@@ -91,13 +95,13 @@ export class Outing {
         let walking = false;
         setInterval(() => walking || hidden || say(kept.at, 0), 1000);
         window.outing = {
-          walk: async (path, seconds) => {
+          walk: async (path, everyS) => {
             walking = true;
-            const speed = path.length > 1 ? seconds / path.length : 0;
-            for (const [lng, lat, mps] of path as unknown as [number, number, number][]) {
-              kept.ahead += 1000;
+            for (const [lng, lat, mps] of path) {
+              kept.ahead += everyS * 1000;
               kept.at = [lng, lat];
-              if (!hidden) say(kept.at, mps ?? speed);
+              for (let i = 1; i < everyS; i++) wander();
+              if (!hidden) say(kept.at, mps);
               await new Promise((done) => setTimeout(done));
             }
             walking = false;
@@ -117,13 +121,15 @@ export class Outing {
       },
       [at, startsAt, accuracyM / 1.515, speed, seed] as const,
     );
-    return new Outing(page, at);
+    return new Outing(page, at, every);
   }
 
   async #go(path: [number, number, number][]): Promise<void> {
     this.seconds += path.length;
+    const last = path.length - 1;
+    const steps = path.filter((_, i) => (last - i) % this.#every === 0);
     // In pieces, so a long walk can't run into the limit on one step of a test.
-    for (let i = 0; i < path.length; i += 300) await this.#page.evaluate(([p, n]) => window.outing.walk(p as unknown as [number, number][], n), [path.slice(i, i + 300), 300] as const);
+    for (let i = 0; i < steps.length; i += 300) await this.#page.evaluate(([p, s]) => window.outing.walk(p, s), [steps.slice(i, i + 300), this.#every] as const);
   }
   /** At an ordinary walking pace unless told otherwise, straight there. */
   async walkTo(to: LngLat, mps = 1.35): Promise<void> {
