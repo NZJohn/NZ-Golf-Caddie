@@ -218,9 +218,9 @@ test.describe('one course', () => {
     await expect(page.getByRole('link', { name: /^Course website/ })).toHaveAttribute('target', '_blank');
     await expect(page.getByText('90 of 100')).toBeVisible();
     await shot(page, 'course-after');
-    await page.getByText('How complete it is').tap();
+    await page.getByText('What’s known').tap();
     await expect(page.getByRole('link', { name: /^No scorecard yet/ })).toHaveAttribute('href', '#courses/wanaka-golf-club/cards/new');
-    await page.getByText('How complete it is').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.getByText('What’s known').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await shot(page, 'course-missing');
     await button(page, 'How the score works').tap();
     await expect(page.getByRole('dialog')).toContainText('Stroke index');

@@ -198,7 +198,7 @@ function Missing({ c, link }: { c: Completeness; link: (...rest: string[]) => st
       <details open={open}>
         <summary className="row">
           <span className="row-text">
-            How complete it is
+            What’s known
             <small>
               {jobs.length === 0 ? 'Nothing missing.' : jobs.length === 1 ? '1 thing missing.' : `${jobs.length} things missing.`}
               {jobs.length > 0 && (c.playable ? ' Enough for a round.' : ' Not ready for a round yet.')}
