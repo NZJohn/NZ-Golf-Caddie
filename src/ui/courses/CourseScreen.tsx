@@ -30,7 +30,7 @@ export function CourseScreen({ courseId, wide, units, resting }: CourseProps & {
   const ready = (shown.current ||= download.saved !== undefined && (!download.saved || !!course));
   const top = usePlace<HTMLDivElement>(`courses/${courseId}`, ready, wide, (from) => from.startsWith(`${coursePath(courseId)}/`));
   useEffect(() => {
-    if (about && !resting) void saveMyCourse(courseId, { openedAt: Date.now() });
+    if (about && !resting) void saveMyCourse(courseId, { openedAt: Date.now() }).catch(() => undefined); // only a comfort
   }, [courseId, resting]);
 
   const back = !wide && <BackButton to="courses">Courses</BackButton>;
