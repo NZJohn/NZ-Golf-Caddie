@@ -3,7 +3,7 @@ import type { FeatureCollection } from 'geojson';
 import { whereOnCourse } from '../../course/fix.ts';
 import { climb, goodHeights, holeClimb, holeName, holeOrder, toGreen } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
-import { holeInfo, sayFact } from '../../course/scorecard.ts';
+import { holeInfo, sayFact, type Fact } from '../../course/scorecard.ts';
 import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
 import { distanceM, type LngLat } from '../../geo/geo.ts';
@@ -86,7 +86,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
   const to = hole && spot?.hole === hole.id ? spot.at : null;
   const sloping = slopes && !!hole && hasSlopes(course);
-  const terrain = useHeights(course, !!to || slopes || (hasSlopes(course) && (side || open === 'details')) || (!!hole && (hole.teeElevationM === null || hole.greenElevationM === null)));
+  const terrain = useHeights(course, !!to || slopes || following || (hasSlopes(course) && (side || open === 'details')) || (!!hole && (hole.teeElevationM === null || hole.greenElevationM === null)));
 
   // Distances start from the player if they are out there, or else from the tee.
   const place = useMemo(() => (gps.fix ? whereOnCourse(gps.fix.at, pack) : null), [gps.fix, pack]);
@@ -102,7 +102,13 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
     setSaid(null);
     swap(h ? coursePath(course.id, 'map', h.id) : coursePath(course.id, 'map'));
   };
-  const step = (by: 1 | -1) => goTo(index < 0 ? order.at(by > 0 ? 0 : -1)! : order[(index + by + order.length) % order.length]!);
+  // Two quick taps move two holes, even if the first hasn't reached the screen yet.
+  const at = useRef(index);
+  at.current = index;
+  const step = (by: 1 | -1) => {
+    at.current = at.current < 0 && by < 0 ? order.length - 1 : (at.current + by + order.length) % order.length;
+    goTo(order[at.current]!);
+  };
 
   const spoken = hole && info ? [holeName(pack, hole), sayFact(info.par) && `par ${sayFact(info.par)}`, info.lengthM.value && `${units.show(info.lengthM.value)} ${units.long}`].filter(Boolean).join(', ') : pack.name;
   const first = useRef(true);
@@ -136,7 +142,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
     return { there: distanceM(from, to), thereUp: climb(t, from, to), on: distanceM(to, hole.green.centre), onUp: climb(t, to, hole.green.centre) };
   }, [hole, from?.[0], from?.[1], to, terrain, pack]);
   useEffect(() => {
-    if (measure) announce(`${units.say(measure.there)} ${here ? 'from you' : 'from the tee'}. Then ${units.say(measure.on)} to the middle of the green.`);
+    if (measure) announce(`${units.say(measure.there)} ${start.toLowerCase()}. Then ${units.say(measure.on)} to the middle of the green.`);
   }, [to]);
 
   const changeLook = () => {
@@ -164,7 +170,9 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
       )}
     </HoleDetails>
   );
-  const origin = here ? `From ${gps.old ? 'where you were' : 'you'}, within ${units.say(gps.fix!.accuracyM)}` : 'From the tee, in a straight line';
+  const start = here ? (gps.old ? 'From where you were' : 'From you') : 'From the tee';
+  const rest = here ? climb(terrain, here.at, hole!.green.centre) : rise;
+  const origin = `${start}${here ? ` (±${units.say(here.accuracyM)})` : ''}${rest === null ? '' : `, ${sayClimb(rest, units)} to the green`}`;
 
   return (
     <div className="map-screen" data-hole={hole?.id} data-side={side || undefined}>
@@ -231,13 +239,13 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
                     </h1>
                     <p className="hole-facts">
                       <span>{sayFact(info.par) ? `Par ${sayFact(info.par)}` : 'Par not known'}</span>
-                      {sayFact(info.strokeIndex) && <span>Index {sayFact(info.strokeIndex)}</span>}
+                      {sayFact(info.strokeIndex) && <span>Index {sayShort(info.strokeIndex)}</span>}
                       {info.lengthM.value !== null && (
                         <span>
                           {units.say(info.lengthM.value)} {info.lengthM.source === 'derived' && <Estimate>From map</Estimate>}
                         </span>
                       )}
-                      <span>{rise === null ? 'Rough heights' : rise === 0 || sayClimb(rise, units) === 'level' ? 'Level' : sayClimb(rise, units)}</span>
+                      {!goodHeights(pack) && <span>Rough heights</span>}
                     </p>
                   </div>
                   {!side && (
@@ -248,9 +256,8 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
                 </header>
                 {measure ? (
                   <Reading
-                    title={here ? 'From you to the spot, then the green' : 'From the tee to the spot, then the green'}
                     figures={[
-                      [here ? 'To the spot' : 'To the spot', units.show(measure.there), measure.thereUp === null ? '' : sayClimb(measure.thereUp, units)],
+                      [start, units.show(measure.there), measure.thereUp === null ? '' : sayClimb(measure.thereUp, units)],
                       ['On to the green', units.show(measure.on), measure.onUp === null ? '' : sayClimb(measure.onUp, units)],
                     ]}
                     unit={units.short}
@@ -322,11 +329,14 @@ const Hint = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+/** "4 or 5", but not a string of numbers when every set of tees has its own. */
+const sayShort = (f: Fact): string => (new Set(f.varies?.map((v) => v.value)).size > 2 ? 'by tee' : sayFact(f));
+
 /** Large figures in a row, with a line above saying what they are measured from. */
-function Reading({ title, figures, unit, action }: { title: string; figures: [label: string, value: number | null, more: string][]; unit: string; action?: ReactNode }) {
+function Reading({ title, figures, unit, action }: { title?: string; figures: [label: string, value: number | null, more: string][]; unit: string; action?: ReactNode }) {
   return (
     <div className="reading">
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       <dl>
         {figures.map(([label, value, more]) => (
           <div key={label}>

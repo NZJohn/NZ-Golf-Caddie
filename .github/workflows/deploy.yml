@@ -33,6 +33,16 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # The aerial photos are too big for this branch, so they have their own. `npm run publish-photos` fills it.
+      - uses: actions/checkout@v7
+        with:
+          ref: course-photos
+          path: course-photos
+          fetch-depth: 1
+          persist-credentials: false
+      - run: mkdir -p data/photos && mv course-photos/*.photo data/photos/ && rm -rf course-photos
+      # Stops here if the app would ask for a photo that isn't there, or is an older one.
+      - run: npm run check-packs -- --photo-files
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:

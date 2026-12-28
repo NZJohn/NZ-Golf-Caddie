@@ -45,8 +45,7 @@ test('a hole: what it is, how far to the green, and on to the next', async ({ pa
   await expect(title(page)).toContainText('Hole 7');
   await expect(page.locator('.hole-facts')).toContainText('Par 4');
   await expect(page.locator('.hole-facts')).toContainText(`${Math.round(h.lineLengthM)} m From map`);
-  await expect(page.locator('.hole-facts')).toContainText(/\d+ m (up|down)/);
-  await expect(reading(page)).toContainText('From the tee');
+  await expect(reading(page)).toContainText(/From the tee, \d+ m down to the green/);
   expect(await figure(page, 'Middle')).toBe(Math.round(distanceM(h.line[0]!, h.green.centre)));
   expect(await figure(page, 'Front')).toBeLessThan(await figure(page, 'Middle'));
   expect(await figure(page, 'Back')).toBeGreaterThan(await figure(page, 'Middle'));
@@ -55,8 +54,7 @@ test('a hole: what it is, how far to the green, and on to the next', async ({ pa
   await button(page, 'Next hole').tap();
   await expect(title(page)).toContainText('Hole 8');
   expect(decodeURIComponent(page.url())).toContain(holeOf(WANAKA, 8).id);
-  await button(page, 'Previous hole').tap();
-  await button(page, 'Previous hole').tap();
+  await button(page, 'Previous hole').dblclick(); // two quick taps are two holes
   await expect(title(page)).toContainText('Hole 6');
   await page.getByRole('button', { name: /^Hole 6/ }).tap();
   await settled(page);
@@ -72,13 +70,13 @@ test('a hole: what it is, how far to the green, and on to the next', async ({ pa
 
 test('the whole course, and a tap on a number opens that hole', async ({ page }) => {
   await openMap(page, WANAKA);
-  await expect(title(page)).toHaveText('Wānaka Golf Club');
+  await expect(title(page)).toHaveText('Wanaka Golf Club');
   await shot(page, 'whole-light');
   await page.getByRole('button', { name: /^Hole 12/ }).tap();
   await expect(title(page)).toContainText('Hole 12');
   await page.getByRole('button', { name: /^Hole 12/ }).tap();
   await button(page, 'Whole course').tap();
-  await expect(title(page)).toHaveText('Wānaka Golf Club');
+  await expect(title(page)).toHaveText('Wanaka Golf Club');
   await drawn(page);
   // Find the numbers by their colours, then tap one.
   const box = (await map(page).boundingBox())!;
@@ -120,8 +118,8 @@ test('a tap measures to that spot and on to the green, in the right place', asyn
   expect(await figure(page, 'On to the green')).toBeLessThanOrEqual(3);
   const corner = h.line[1]!;
   await tapGround(page, WANAKA, 7, corner);
-  await expect.poll(() => figure(page, 'To the spot')).toBeGreaterThan(distanceM(tee, corner) - 4);
-  expect(Math.abs((await figure(page, 'To the spot')) - distanceM(tee, corner))).toBeLessThan(4);
+  await expect.poll(() => figure(page, 'From the tee')).toBeGreaterThan(distanceM(tee, corner) - 4);
+  expect(Math.abs((await figure(page, 'From the tee')) - distanceM(tee, corner))).toBeLessThan(4);
   expect(Math.abs((await figure(page, 'On to the green')) - distanceM(corner, green))).toBeLessThan(4);
   await expect(reading(page)).toContainText(/(up|down|level)/);
   await expect(page.getByRole('status').filter({ hasText: /from the tee\. Then \d+ m to the middle of the green/ })).toBeAttached();
@@ -131,7 +129,7 @@ test('a tap measures to that spot and on to the green, in the right place', asyn
   await expect(reading(page)).toContainText('Middle');
   // Another hole starts clean.
   await tapGround(page, WANAKA, 7, corner);
-  await expect(reading(page)).toContainText('To the spot');
+  await expect(reading(page)).toContainText('On to the green');
   await button(page, 'Next hole').tap();
   await expect(reading(page)).toContainText('Middle');
 });
@@ -144,7 +142,7 @@ test('no climb where heights are rough, and yards when set', async ({ page }) =>
   await tapGround(page, 'cromwell-golf-club', 1, h.green.centre);
   await expect(reading(page)).toContainText('On to the green');
   await expect(reading(page)).not.toContainText(/up|down|level/);
-  await button(page, 'Slopes').tap();
+  await button(page, 'Slopes').tap({ force: true }); // it says it is off, but still says why
   await expect(page.locator('.map-hint')).toContainText('No laser survey here, so no slope map.');
   await button(page, 'More about this hole').tap();
   await expect(page.getByRole('dialog')).toContainText('Only rough heights');
@@ -158,7 +156,7 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   const stop = await standAt(context, me, 5);
   await openMap(page, WANAKA, 3);
   await button(page, 'Show where I am').tap();
-  await expect(reading(page)).toContainText('From you, within', { timeout: 15_000 });
+  await expect(reading(page)).toContainText('From you (±5 m)', { timeout: 15_000 });
   expect(Math.abs((await figure(page, 'Middle')) - distanceM(me, h.green.centre))).toBeLessThan(4);
   await shot(page, 'me-light');
   await button(page, 'Next hole').tap();
@@ -328,6 +326,42 @@ async function check(page: Page, name: string): Promise<void> {
   expect(problems, name).toEqual([]);
 }
 
+test('slopes on the green, close up', async ({ page }) => {
+  await openMap(page, WANAKA, 7, { records: theme('light') });
+  await button(page, 'Slopes').tap();
+  await expect(button(page, 'Slopes')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.slope-key')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await shot(page, 'slopes-light');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.waitForTimeout(500);
+  await check(page, 'slopes, 320x568');
+  await shot(page, 'slopes-320x568');
+  await page.setViewportSize({ width: 951, height: 620 });
+  await page.waitForTimeout(500);
+  await check(page, 'slopes, 951x620');
+  await shot(page, 'slopes-951x620');
+  await button(page, 'Slopes').tap();
+  await expect(page.locator('.slope-key')).toHaveCount(0);
+});
+
+test('the map stays with the course, however hard it is pushed', async ({ page }) => {
+  await openMap(page, WANAKA, 7, { records: theme('light') });
+  const box = (await map(page).boundingBox())!;
+  await page.mouse.move(box.x + 150, box.y + 200);
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(800);
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.move(box.x + 60, box.y + 120);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 330, box.y + 480, { steps: 4 });
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(1200);
+  expect(await share(page, [127, 163, 98]), 'still some of the course in view').toBeGreaterThan(0.01);
+  await shot(page, 'pushed-away');
+});
+
 test('dark and bright sun', async ({ page }) => {
   await openMap(page, WANAKA, 7, { records: theme('dark') });
   await shot(page, 'hole7-dark');
@@ -356,6 +390,8 @@ test('how smoothly it moves on a slow phone', async ({ page }, info) => {
   await openMap(page, WANAKA, 7);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await cdp.send('Performance.enable');
+  const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration')!.value * 1000;
   await page.evaluate(() => {
     const w = window as unknown as { frames: number[] };
     w.frames = [];
@@ -367,15 +403,127 @@ test('how smoothly it moves on a slow phone', async ({ page }, info) => {
     };
     requestAnimationFrame(tick);
   });
+  const before = await busy();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 200 }] });
   for (let i = 0; i < 60; i++) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150 + 100 * Math.sin(i / 8), y: 200 + 100 * Math.sin(i / 11) }] });
     await page.waitForTimeout(16);
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const after = await busy();
   const frames = await page.evaluate(() => (window as unknown as { frames: number[] }).frames.slice(1));
   const sorted = [...frames].sort((a, b) => a - b);
   const at = (q: number) => Math.round(sorted[Math.floor(q * (sorted.length - 1))]!);
-  console.log(`MAP FRAMES panning, 4x slower CPU, software graphics: ${frames.length} frames, middle ${at(0.5)} ms, 95% under ${at(0.95)} ms, worst ${at(1)} ms`);
+  console.log(`MAP FRAMES panning, 4x slower CPU, software graphics: ${frames.length} frames, middle ${at(0.5)} ms, 95% under ${at(0.95)} ms, worst ${at(1)} ms. The app's own work: ${((after - before) / frames.length).toFixed(1)} ms a frame`);
 });
 
+
+/** One flat colour, as a tile. */
+const flat = async (r: number, g: number, b: number): Promise<Buffer> => (await import('sharp')).default({ create: { width: 256, height: 256, channels: 3, background: { r, g, b } } }).webp().toBuffer();
+/** The share of the map that is close to a colour. */
+const share = async (page: Page, want: [number, number, number]): Promise<number> => {
+  const { data, info } = await (await import('sharp')).default(await map(page).screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let n = 0;
+  for (let i = 0; i < data.length; i += 3) if (Math.abs(data[i]! - want[0]) + Math.abs(data[i + 1]! - want[1]) + Math.abs(data[i + 2]! - want[2]) < 40) n++;
+  return n / (info.width * info.height);
+};
+
+test('sharper photos with the player’s own LINZ key, and no fuss when the key has run out', async ({ page, watch, context }) => {
+  watch.expected.push(/basemaps\.linz\.govt\.nz/, /status of 400/);
+  const key = 'c01FAKE0FAKE0FAKE0FAKE0FAK';
+  let answer: 'photo' | 'expired' = 'photo';
+  const asked: URL[] = [];
+  const tile = await flat(200, 40, 160);
+  await page.route('https://basemaps.linz.govt.nz/**', (route) => {
+    asked.push(new URL(route.request().url()));
+    return answer === 'photo' ? route.fulfill({ contentType: 'image/webp', body: tile, headers: { 'access-control-allow-origin': '*' } }) : route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' } });
+  });
+  const extras = { records: theme('light', { courseLook: 'photo', linzKey: key }) };
+  await openMap(page, WANAKA, 7, extras);
+  await expect.poll(() => share(page, [200, 40, 160])).toBeGreaterThan(0.2);
+  expect(asked.length).toBeGreaterThan(0);
+  for (const u of asked) {
+    expect(u.pathname).toMatch(/^\/v1\/tiles\/aerial\/WebMercatorQuad\/\d+\/\d+\/\d+\.webp$/);
+    expect(u.searchParams.get('api')).toBe(key);
+  }
+  await expect(page.locator('.map-credit')).toContainText('LINZ, CC BY 4.0');
+  // No signal: back to what is on the phone, with nothing asked for.
+  await context.setOffline(true);
+  await expect.poll(() => share(page, [200, 40, 160])).toBeLessThan(0.01);
+  await context.setOffline(false);
+
+  answer = 'expired';
+  asked.length = 0;
+  await openMap(page, WANAKA, 8, extras);
+  await expect(title(page)).toContainText('Hole 8');
+  await page.waitForTimeout(1500);
+  const before = asked.length;
+  await button(page, 'Next hole').tap();
+  await page.waitForTimeout(1200);
+  expect(asked.length - before, 'stops asking with a dead key').toBeLessThan(10);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('works with no signal, letters and all', async ({ page, context }) => {
+  await openMap(page, WANAKA);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await drawn(page);
+  await context.setOffline(true);
+  await page.reload();
+  await drawn(page);
+  await numberOnMap(page);
+  // Yellow figures on the plates: the phone drew them itself.
+  expect(await share(page, [255, 214, 10])).toBeGreaterThan(0.001);
+  await shot(page, 'offline');
+  await page.getByRole('button', { name: /^Hole 5/ }).tap();
+  await expect(title(page)).toContainText('Hole 5');
+  await context.setOffline(false);
+});
+
+const BARE: [number, number, number] = [58, 62, 58]; // what shows where there is no photo
+test('the aerial photo: outlines, credits, and swapping looks with no gap', async ({ page }) => {
+  const records = { records: theme('light', { courseLook: 'photo' }), photo: true };
+  await openMap(page, 'queenstown-golf-club', 3, records);
+  await expect(page.locator('.map-credit')).toContainText('© OpenStreetMap contributors, ODbL');
+  await expect(page.locator('.map-credit')).toContainText(/Photo .*20\d\d.*LINZ.*CC BY 4\.0/);
+  expect(await share(page, BARE), 'photo everywhere').toBeLessThan(0.12);
+  await shot(page, 'photo-queenstown3');
+  const swap = async (name: string) => {
+    await button(page, name).tap();
+    for (let i = 0; i < 4; i++) expect(await share(page, BARE), `${name}, moment ${i}`).toBeLessThan(0.14);
+    await page.waitForTimeout(500);
+  };
+  await swap('Show the drawn map');
+  expect(await share(page, [127, 163, 98])).toBeGreaterThan(0.2);
+  await expect(page.locator('.map-credit')).not.toContainText('LINZ');
+  await swap('Show the aerial photo');
+  expect(await share(page, [127, 163, 98])).toBeLessThan(0.1);
+  await page.reload();
+  await drawn(page);
+  await expect(page.locator('.map-credit')).toContainText('LINZ'); // remembered
+
+  // Closest photos are only near greens and tees. In between, the ones above stretch with no blank squares.
+  const [x, y] = await onScreen(page, 'queenstown-golf-club', 3, holeOf('queenstown-golf-club', 3).line[1]!);
+  await page.mouse.move(x, y);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -500);
+  await page.waitForTimeout(1500);
+  expect(await share(page, BARE), 'no blank squares').toBeLessThan(0.01);
+  await shot(page, 'photo-closest');
+});
+
+test('photos of the other two courses', async ({ page }) => {
+  await openMap(page, WANAKA, 7, { records: theme('auto', { courseLook: 'photo' }), photo: true });
+  await shot(page, 'photo-wanaka7');
+  await tapGround(page, WANAKA, 7, holeOf(WANAKA, 7).line[1]!);
+  await page.waitForTimeout(400);
+  await shot(page, 'photo-measured');
+  await button(page, 'Clear').tap();
+  await button(page, 'Slopes').tap();
+  await page.waitForTimeout(1800);
+  await shot(page, 'photo-slopes');
+  await page.setViewportSize({ width: 951, height: 620 });
+  await page.goto('./#courses/wanaka-golf-club/map');
+  await page.waitForTimeout(1200);
+  await shot(page, 'photo-whole-951');
+});
