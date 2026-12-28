@@ -91,7 +91,7 @@ function toGround(path: Option['path'], deg: number, ground: (alongM: number) =>
   }
   const fall = Math.tan(Math.max(10, deg) * DEG);
   let [m, h] = out.at(-1)!;
-  for (let k = 0; k < 40 && h > ground(m) + 0.05; k++) [m, h] = [m + 0.5, Math.max(ground(m + 0.5), h - fall / 2)];
+  for (let k = 0; k < 200 && h > ground(m) + 0.05; k++) [m, h] = [m + 0.5, Math.max(ground(m + 0.5), h - fall / 2)];
   if (m > out.at(-1)![0]) out.push([m, h]);
   return out;
 }
