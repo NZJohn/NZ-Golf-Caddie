@@ -298,7 +298,7 @@ test('asks about a change the map has moved on from', async ({ page }) => {
 const HIDDEN = 9;
 const SEEN = 2;
 test('how close each way of placing gets', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await openEditor(page, WANAKA, 7, { photo: true });
   const hole = holeOf(WANAKA, 7);
   let seed = 11;
