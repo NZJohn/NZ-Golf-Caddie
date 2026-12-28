@@ -34,6 +34,7 @@ describe('how long a smart answer stays up', () => {
   it('ends when anything else about the shot changes, and not over what was said before', () => {
     expect(stillHolds(ask(), ask({}, { lie: 'heavyRough' }))).toBe(false);
     expect(stillHolds(ask(), ask({}, { wind: { kmh: 10, fromDeg: 0, source: 'player' } }))).toBe(false);
+    expect(stillHolds(ask(), ask({}, { wind: { kmh: 10, fromDeg: 0, source: 'forecast' }, tempC: 12 }))).toBe(true);
     expect(stillHolds(ask(), ask({}, { laserM: 140 }))).toBe(false);
     expect(stillHolds(ask(), ask({ strategy: 'safe' }))).toBe(false);
     expect(stillHolds(ask(), ask({ picked: true }))).toBe(false);

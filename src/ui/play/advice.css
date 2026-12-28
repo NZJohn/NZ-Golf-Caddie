@@ -177,4 +177,8 @@ p.advice-chance {
   .round .sign.advice .sign-plays span {
     display: inline;
   }
+  /* And the strip gives up its place when it only has something nice to know. */
+  .hole-panel:has(.advice-chance) .round-strip[data-quiet] {
+    display: none;
+  }
 }

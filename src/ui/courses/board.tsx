@@ -47,11 +47,16 @@ export const Tool = ({ icon, text, label, on, off, onClick }: { icon: IconName; 
 /** "4 or 5", but not a string of numbers when every set of tees has its own. */
 export const sayShort = (f: Fact): string => (new Set(f.varies?.map((v) => v.value)).size > 2 ? 'by tee' : sayFact(f));
 
-/** Large figures in a row, with a line above saying what they are measured from. */
-export function Reading({ title, figures, unit, action }: { title?: string; figures: [label: string, value: number | null, more: string][]; unit: string; action?: ReactNode }) {
+/** Large figures in a row, with a line above saying what they are measured from. `aside` goes at the other end of that line, where there is room. */
+export function Reading({ title, aside, figures, unit, action }: { title?: string; aside?: string | undefined; figures: [label: string, value: number | null, more: string][]; unit: string; action?: ReactNode }) {
   return (
     <div className="reading">
-      {title && <h2>{title}</h2>}
+      {title && (
+        <h2>
+          {title}
+          {aside && <span className="aside">{aside}</span>}
+        </h2>
+      )}
       <dl>
         {figures.map(([label, value, more]) => (
           <div key={label}>
@@ -75,12 +80,13 @@ export function Reading({ title, figures, unit, action }: { title?: string; figu
   );
 }
 
-export function Greens({ course, hole, from, units, title }: { course: Course; hole: Hole; from: LngLat; units: Units; title: string }) {
+export function Greens({ course, hole, from, units, title, aside }: { course: Course; hole: Hole; from: LngLat; units: Units; title: string; aside?: string | undefined }) {
   const g = useMemo(() => toGreen(course, hole, from), [course, hole, from[0], from[1]]);
   const middle: [string, number, string] = [g.front === null ? 'Middle of the green' : 'Middle', units.show(g.centre), ''];
   return (
     <Reading
       title={g.onGreen ? 'You’re on the green' : title}
+      aside={aside}
       unit={units.short}
       figures={g.front === null || g.back === null ? [middle] : [['Front', units.show(g.front), ''], middle, ['Back', units.show(g.back), '']]}
     />

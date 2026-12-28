@@ -619,7 +619,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
   if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `The screen may turn off. ${screenOff.replace('The phone refused. ', '')}`, warn: true });
   if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
-  if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.`, quiet: true });
+  const fromLast = here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15 ? `${units.say(distanceM(here.at, lastShot.from))} from your last shot` : null;
+  if (fromLast) notes.push({ text: `${fromLast}.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   const note = notes[0];
   // The figures in it change at every step, and nobody wants that read out. What it is about is worth a word.
@@ -708,7 +709,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
               (unsure ? (
                 <Reading title="From you" figures={(hasEdges(course, hole) ? ['Front', 'Middle', 'Back'] : ['Middle of the green']).map((label) => [label, null, ''])} unit={units.short} />
               ) : (
-                <Greens course={course} hole={hole} from={from.at} units={units} title={`${FROM[from.how]}${from.accuracyM === null ? '' : ` (±${units.say(from.accuracyM)})`}`} />
+                <Greens course={course} hole={hole} from={from.at} units={units} aside={fromLast ?? undefined} title={`${FROM[from.how]}${from.accuracyM === null ? '' : ` (±${units.say(from.accuracyM)})`}`} />
               ))}
             {placing || state.paused ? null : unsure && hole ? (
               <section className="sign advice" aria-busy>
