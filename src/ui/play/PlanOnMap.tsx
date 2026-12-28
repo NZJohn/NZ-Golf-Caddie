@@ -27,7 +27,7 @@ export function PlanOnMap({ plan, units }: { plan: HolePlan; units: Units }) {
       <Shapes id="plan" data={data} layers={DOTTED} />
       {next.map((s, i) => (
         <Pin key={i} at={half(s.from, s.to)} passive>
-          <span className={i ? 'map-label plan-later' : 'map-label'} aria-hidden>
+          <span className={`map-label plan-next${i ? ' plan-later' : ''}`} aria-hidden>
             {name(s)} {units.show(s.distanceM)}
           </span>
         </Pin>

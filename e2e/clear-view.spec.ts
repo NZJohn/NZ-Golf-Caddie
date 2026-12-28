@@ -106,6 +106,8 @@ test.describe('every size', () => {
       let stop = await standAt(context, short(COURSE, 16, 130), 4);
       await open(page, COURSE, 16, { hit: true });
       await expect(board(page).locator('button.advice-chance')).toBeVisible();
+      const facts = await page.locator('.hole-board header > div').evaluate((el) => el.scrollHeight - el.clientHeight);
+      expect.soft(facts, 'the length of the hole is cut off').toBeLessThanOrEqual(1);
       for (const lie of ['Fairway', 'Heavy rough', 'Bunker']) {
         await button(page, lie).tap();
         await expect(board(page).locator('button.advice-chance')).toBeVisible();
@@ -113,7 +115,7 @@ test.describe('every size', () => {
         expect.soft(await hidden(page), `${lie}, a full shot`).toBe(0);
         const s = await spill(page);
         expect.soft(Math.min(s.left, s.right), `${lie}, a full shot: ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(6);
-        expect.soft(s.bottom, `${lie}, a full shot: ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(3);
+        expect.soft(s.bottom, `${lie}, a full shot: ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(1);
         expect.soft(s.cut, `${lie}, a full shot`).toBe(false);
       }
       await stop();

@@ -629,7 +629,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     notes.push({ text: `The tee is ${units.say(toTee)}${facing === null ? ' away' : `, ${whichWay(headingTo(here.at, tee), facing)}`}.` });
   }
   if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
-  if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `The screen may turn off. ${screenOff.replace('The phone refused. ', '')}`, warn: true });
+  if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `Screen may turn off: ${/Low power/.test(screenOff) ? 'check low power mode' : 'set auto-lock to never'}.`, warn: true }); // all of it is under More
   if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
   const fromLast = here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15 ? `${units.say(distanceM(here.at, lastShot.from))} from your last shot` : null;
   if (fromLast) notes.push({ text: `${fromLast}.`, quiet: true });

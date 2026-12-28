@@ -277,7 +277,7 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
   // What a lie does is a guess until the player puts in their own figures.
   const guessed = best.estimate || (!s.effect && s.lie !== 'tee' && s.lie !== 'fairway');
   const unmapped = smart && scene ? unmappedWords(scene.known) : null;
-  const notes = [...advice.missing, ...(unmapped ? [unmapped] : []), ...(old ? [old] : []), ...(s.wind?.source === 'player' ? ['Using the wind you set'] : [])];
+  const notes = [...advice.missing, ...(old ? [old] : []), ...(s.wind?.source === 'player' ? ['Using the wind you set'] : [])];
   return (
     <>
       <p className="sign-swing">
@@ -313,6 +313,13 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
         </button>
       ) : (
         coming && <p className="advice-chance">Checking the hazards…</p>
+      )}
+      {/* Known a moment after the club, so it goes under the lies with the rest of what comes then. */}
+      {unmapped && (
+        <p className="advice-missing advice-unmapped">
+          <Icon name="warn" />
+          <span>{unmapped}.</span>
+        </p>
       )}
       {past && (
         <p className="advice-past">

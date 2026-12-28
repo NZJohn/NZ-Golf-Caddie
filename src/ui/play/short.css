@@ -72,9 +72,18 @@
   order: 1;
 }
 
-/* The picture is the first thing to go where the board is short. */
+/* The picture is the first thing to go where the board is short, or has something to say about the last shot. */
+@media (max-width: 519px) and (max-height: 880px) {
+  .hole-panel:has(.round-strip:not([data-quiet])) .short-side {
+    display: none;
+  }
+}
 @media (max-width: 519px) and (max-height: 700px), (max-height: 420px) {
   .short-side {
     display: none;
+  }
+  .short-run {
+    font-size: 16px;
+    line-height: 1.25;
   }
 }

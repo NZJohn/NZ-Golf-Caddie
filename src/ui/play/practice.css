@@ -22,6 +22,18 @@
   font-size: 1rem;
   line-height: 1.25;
 }
+/* Beside its button, and not on a line of its own above it. The words are short then. */
+.practice-bar:has(.btn) p {
+  flex-basis: 4.5em;
+}
+/* The longest thing it can say takes four lines here, and has to end above the Flag button. */
+@media (max-width: 340px) {
+  .practice-bar p {
+    margin: 2px 0;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+}
 .practice-bar .btn {
   background: #000;
   color: #fff;

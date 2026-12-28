@@ -78,6 +78,10 @@
   width: 22px;
   height: 22px;
 }
+/* Beside the way it goes: on top of that it hid the ring, the next place and the flag. */
+.plan-next {
+  transform: translateX(calc(-50% - 16px));
+}
 /* Where a later shot is planned to finish. */
 .plan-dot {
   display: block;
@@ -106,6 +110,18 @@
 }
 .practice-bar + .plan-card .plan-open b + span {
   display: none;
+}
+/* On a short screen the Flag and Centre buttons come up as high as the plan. They keep the right-hand side to themselves. */
+@media (max-width: 519px) and (max-height: 700px) {
+  .practice-bar + .plan-card {
+    margin-right: 70px;
+  }
+  .round[data-practice] .map-tools {
+    bottom: calc(var(--panel) + 4px);
+  }
+  .round[data-practice] .tool {
+    height: 44px;
+  }
 }
 @media (max-width: 519px) and (max-height: 700px) {
   /* The map is only a strip here. */

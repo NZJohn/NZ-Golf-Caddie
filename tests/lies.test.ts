@@ -141,4 +141,14 @@ describe('why a shot plays as it does', () => {
     expect(say({ climbM: null })).toBe('');
     expect(say({ climbM: null, lie: 'fairwayBunker' })).toBe('Out of sand.');
   });
+  it('brings the air in only where nothing else counts for more', () => {
+    const with_ = (elevation: number, wind: number, air: number) =>
+      shotReason({ playsLike: { total: 0, lie: 0, elevation, wind, air } }, { climbM: elevation, windKmh: Math.abs(wind) * 2, windFromDeg: 0, lie: 'fairway' }, UNITS.metres);
+    expect(with_(5, 0, -2)).toBe('Uphill 5 m.');
+    expect(with_(3, 14, -2)).toBe('Uphill 3 m and into the wind.');
+    // "130 m, plays 129. Uphill 1 m." would look like a mistake.
+    expect(with_(1, 0, -2)).toBe('Uphill 1 m and in warm or thin air.');
+    expect(with_(0, 0, -2)).toBe('In warm or thin air.');
+    expect(with_(0, 0, -1)).toBe('Level.');
+  });
 });

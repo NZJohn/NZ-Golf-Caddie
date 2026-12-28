@@ -36,7 +36,8 @@
 }
 .advice-near,
 .advice-past,
-.advice-chance {
+.advice-chance,
+.advice-unmapped {
   order: 1;
 }
 
@@ -51,7 +52,8 @@
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 44px;
+  /* As tall as the two lines the answer nearly always takes, so nothing under it jumps when that comes. */
+  min-height: 48px;
   margin-top: 2px;
   padding: 3px 0;
   border-top: var(--hair) solid var(--board-line);
@@ -115,11 +117,15 @@ p.advice-chance {
   height: 20px;
   color: var(--letter);
 }
+/* Where the words run too long for a small phone, these stay at the bottom of the board, over the end of them, until it is scrolled. */
 .advice-lies {
+  position: sticky;
+  bottom: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   padding: 4px 0 5px;
+  background: var(--board);
 }
 .advice-lies button {
   min-height: 46px;
@@ -183,7 +189,9 @@ p.advice-chance {
   border-radius: 4px;
   background: linear-gradient(var(--tint), var(--tint)) 0 / calc(var(--part) * 100%) 100% no-repeat var(--fill);
 }
+/* The share in black on white. Yellow for the rest of it would be the first thing seen in the sun. */
 [data-theme='outdoor'] .row.where i {
+  background-color: #fff;
   outline: 2px solid #000;
 }
 .row.other b {
@@ -199,7 +207,7 @@ p.advice-chance {
     display: inline;
   }
   /* And the strip gives up its place when it only has something nice to know. */
-  .hole-panel:has(.advice-chance) .round-strip[data-quiet] {
+  .hole-panel:has(.advice-chance, .short-run) .round-strip[data-quiet] {
     display: none;
   }
 }

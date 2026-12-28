@@ -149,7 +149,8 @@ export function practiceWords(p: Practice, units: Units): string {
 
 /** Always on the screen in a practice round, so nobody can take it for a real one. */
 export function PracticeBar({ practice: p, units }: { practice: Practice | null; units: Units }) {
-  const words = p ? practiceWords(p, units) : '';
+  const away = p && !p.walking ? distanceM(p.me, p.at) : 0;
+  const words = !p ? '' : away > 2 ? `Your ball is ${units.say(away)} away` : practiceWords(p, units);
   const first = useRef(true);
   useEffect(() => {
     if (!first.current) announce(words);
@@ -161,7 +162,7 @@ export function PracticeBar({ practice: p, units }: { practice: Practice | null;
       ? ['Stop', p.stop]
       : p.walking
         ? null
-        : distanceM(p.me, p.at) > 2
+        : away > 2
           ? ['To my ball', () => p.goTo(p.at)]
           : !p.last && !p.holed
             ? ['Show hole', p.preview]
