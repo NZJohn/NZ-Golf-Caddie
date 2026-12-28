@@ -7,6 +7,7 @@ import { AddClub, ClubEditor } from './ClubEditor.tsx';
 import { Icon } from './controls.tsx';
 import { CoursesArea, coversTabs, keepsPlace } from './courses/CoursesArea.tsx';
 import { Announcer } from './announce.tsx';
+import { PlayArea } from './play/PlayArea.tsx';
 import { Panes, useWide } from './layout.tsx';
 import { QuickSetup } from './QuickSetup.tsx';
 import { useRoute } from './route.ts';
@@ -16,6 +17,7 @@ import { Toaster } from './toast.tsx';
 import { UNITS } from './units.ts';
 
 const TABS = [
+  ['play', 'Play', 'play'],
   ['shot', 'Shot', 'shot'],
   ['courses', 'Courses', 'courses'],
   ['bag', 'My bag', 'bag'],
@@ -69,6 +71,9 @@ export function App() {
     // Courses can be looked at before there is a bag.
     screen = <CoursesArea route={route} settings={settings} units={units} wide={wide} />;
     full = coversTabs(route);
+  } else if (tab === 'play') {
+    screen = <PlayArea route={route} settings={settings} units={units} wide={wide} bag={bag ?? null} clubs={clubs} />;
+    full = !!sub;
   } else if (!bag) {
     screen = <QuickSetup first units={units} />;
     full = true;
@@ -107,7 +112,7 @@ export function App() {
             <a
               key={path}
               href={`#${path}`}
-              aria-current={(['courses', 'bag', 'settings'].includes(tab) ? tab : 'shot') === path ? 'page' : undefined}
+              aria-current={(['play', 'courses', 'bag', 'settings'].includes(tab) ? tab : 'shot') === path ? 'page' : undefined}
               // A second tap on the tab goes to the top, as on any iPhone app.
               onClick={() => location.hash === `#${path}` && (document.querySelector('.panes > div') ?? window).scrollTo(0, 0)}
             >

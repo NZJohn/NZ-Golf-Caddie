@@ -3,12 +3,14 @@ import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/mod
 import { measuredAir, refreshEstimates } from '../bag/estimate.ts';
 import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
 import type { CoursePack } from '../course/types.ts';
+import type { Round, RoundEvent } from '../round/types.ts';
+import type { Weather } from '../round/weather.ts';
 import { BACKUP_APP, BACKUP_VERSION, mergeClub, mergeMyCourse, newerOnly, type Backup } from './backup.ts';
 
 /** Ids of deleted records. Nothing reads them yet: a future sync would need them. */
 interface Deleted {
   id: string;
-  table: 'bags' | 'clubs' | 'scorecards' | 'courseEdits';
+  table: 'bags' | 'clubs' | 'scorecards' | 'courseEdits' | 'rounds';
   at: number;
 }
 
@@ -46,9 +48,16 @@ export const db = new Dexie('golf-caddie') as Dexie & {
   downloads: EntityTable<SavedCourse, 'id'>;
   packs: EntityTable<SavedPack, 'id'>;
   packFiles: EntityTable<PackFile, 'id'>;
+  rounds: EntityTable<Round, 'id'>;
+  /** Only ever added to. A round's events are read in order of `n`. */
+  roundEvents: EntityTable<RoundEvent, 'id'>;
+  weather: EntityTable<Weather, 'courseId'>;
 };
 db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', deleted: 'id' });
 db.version(2).stores({ myCourses: 'id', scorecards: 'id, courseId', courseEdits: 'id, courseId', downloads: 'id', packs: 'id', packFiles: 'id, courseId' });
+
+// The pair of round and number can be used once only, so two taps at the same moment can't both be event 7.
+db.version(3).stores({ rounds: 'id, startedAt', roundEvents: 'id, &[roundId+n]', weather: 'courseId' });
 
 export const newId = (): string => crypto.randomUUID();
 

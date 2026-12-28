@@ -40,6 +40,9 @@ const turnedOff = (): string =>
 const cannot = (): string | null =>
   !isSecureContext ? 'Location only works when the web address starts with https.' : !navigator.geolocation ? 'This browser has no location service. Try Safari on an iPhone or Chrome on Android.' : null;
 
+/** Takes over from the real GPS everywhere, for practising from a chair. Null gives it back. */
+export function pretend(_fix: Fix | null): void {}
+
 // ---- One GPS watch for the whole app ----
 
 let gps: Gps = OFF;
