@@ -37,6 +37,13 @@ beforeEach(wipe);
 
 describe('reading a backup with course work in it', () => {
   it('gives back exactly what was written', () => expect(read(good)).toEqual(good));
+  it('keeps what the player said about lies and the ground, and drops what makes no sense', () => {
+    const lies = { heavyRough: { carry: 0.7, spin: 0.5, spread: 2 } };
+    expect(read({ ...good, settings: { ...DEFAULT_SETTINGS, lies, firmness: 'firm' } }).settings).toMatchObject({ lies, firmness: 'firm' });
+    const odd = read({ ...good, settings: { ...DEFAULT_SETTINGS, lies: { ...lies, bare: { carry: 0, spin: 1, spread: 1 }, trees: 'thick', moon: lies.heavyRough }, firmness: 'icy' } }).settings;
+    expect(odd.lies).toEqual(lies);
+    expect(odd.firmness).toBeUndefined();
+  });
   it('still reads a version 1 file, whatever else is in it', () => {
     const { scorecards: _s, courseEdits: _e, myCourses: _m, ...rest } = good;
     expect(read({ ...rest, version: 1, scorecards: 'rubbish' })).toEqual({ ...rest, version: 1 });

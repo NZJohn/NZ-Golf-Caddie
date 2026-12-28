@@ -52,6 +52,8 @@ export interface ShotQuestion {
   climbM: number | null;
   /** Of the ball above the sea. Any heights are good enough for that. */
   altitudeM: number | null;
+  /** Stretches of the line where a ball doesn't run: bunkers, and off the fairway where the map has one. */
+  rough: [from: number, to: number][];
 }
 
 export type ShotAdvice =
@@ -75,13 +77,56 @@ const HALF_WIDTH = 24;
 /** Ground past the target, for clubs that go further and for the run. */
 const BEYOND = 90;
 
-export function shotQuestion(_course: Course, terrain: Terrain | null, setup: ShotSetup): ShotQuestion {
+export function shotQuestion(course: Course, terrain: Terrain | null, setup: ShotSetup): ShotQuestion {
   const measured = distanceM(setup.from, setup.target);
   const d = setup.laserM ?? measured;
-  if (setup.competition) return { setup, distanceM: d, ground: null, climbM: null, altitudeM: null };
+  if (setup.competition) return { setup, distanceM: d, ground: null, climbM: null, altitudeM: null, rough: [] };
   const strip = terrain?.meta.ground.source === 'lidar-1m' && measured >= 1 ? groundStrip(terrain, setup.from, setup.target, d) : null;
   const above = terrain ? sampleTerrain(terrain, 'ground', ...toNZTM(setup.from)) : NaN;
-  return { setup, distanceM: d, ground: strip, climbM: strip && groundOf(strip)(d, 0), altitudeM: Number.isNaN(above) ? null : above };
+  return { setup, distanceM: d, ground: strip, climbM: strip && groundOf(strip)(d, 0), altitudeM: Number.isNaN(above) ? null : above, rough: roughOn(course, setup.from, setup.target, d) };
+}
+
+/** Gaps this short between a fairway and a green are how they were drawn, and are mown. */
+const DRAWN_APART = 8;
+function roughOn({ pack }: Course, from: LngLat, target: LngLat, d: number): [number, number][] {
+  const f = localFrame(from);
+  const [tx, ty] = f.toXY(target);
+  const measured = Math.hypot(tx, ty);
+  if (measured < 1) return [];
+  const mown: [number, number][] = [];
+  const sand: [number, number][] = [];
+  let fairway = false;
+  for (const { kind, geometry: g } of pack.features) {
+    if (g.type !== 'Polygon' || (kind !== 'fairway' && kind !== 'green' && kind !== 'tee' && kind !== 'bunker')) continue;
+    const at = g.coordinates.flatMap((ring) => crossings(ring.map(f.toXY), tx / measured, ty / measured)).sort((a, b) => a - b);
+    for (let i = 0; i + 1 < at.length; i += 2) {
+      if (at[i + 1]! <= 0) continue;
+      const part: [number, number] = [(at[i]! * d) / measured, (at[i + 1]! * d) / measured];
+      if (kind === 'bunker') sand.push(part);
+      else mown.push(part);
+      fairway ||= kind === 'fairway';
+    }
+  }
+  if (!fairway) return sand;
+  let end = -Infinity;
+  for (const [a, b] of mown.sort((x, y) => x[0] - y[0])) {
+    if (a - end > DRAWN_APART) sand.push([end, a]);
+    end = Math.max(end, b);
+  }
+  return [...sand, [end, Infinity]];
+}
+/** Where a ring crosses the line of play, metres from the ball along the way `ux`, `uy`. */
+function crossings(ring: [number, number][], ux: number, uy: number): number[] {
+  const out: number[] = [];
+  for (let i = 1; i < ring.length; i++) {
+    const [a, b] = [ring[i - 1]!, ring[i]!];
+    const [p, q] = [a[0] * uy - a[1] * ux, b[0] * uy - b[1] * ux];
+    if (p > 0 !== q > 0) {
+      const k = p / (p - q);
+      out.push((a[0] + (b[0] - a[0]) * k) * ux + (a[1] + (b[1] - a[1]) * k) * uy);
+    }
+  }
+  return out;
 }
 
 /**
@@ -135,6 +180,8 @@ export function groundOf(s: GroundStrip): Ground {
 }
 const clearStart = (g: Ground): Ground => (x, y) => (x < CLEAR_START ? Math.min(0, g(x, y)) : g(x, y));
 
+const LEVEL: Ground = () => 0;
+
 /** Which way the shot goes, by the compass. */
 export const lineOf = (from: LngLat, target: LngLat): number => bearing([0, 0], localFrame(from).toXY(target));
 
@@ -164,7 +211,8 @@ export function adviseShot(q: ShotQuestion, bag: Bag, tuned: TunedBag): ShotAdvi
       aimFor: 'stop',
       windGrowsWithHeight: s.windGrowsWithHeight,
     },
-    q.ground ? clearStart(groundOf(q.ground)) : undefined,
+    q.ground ? clearStart(groundOf(q.ground)) : LEVEL,
+    (x) => q.rough.some(([a, b]) => x >= a && x < b),
   );
   if (answer.problem !== null) return { kind: 'problem', distanceM: distance, problem: answer.problem, climbM };
   if (answer.verdict === 'too-close') return { kind: 'short', distanceM: distance, climbM, where: s.lie === 'greensideBunker' ? 'bunker' : 'near' };
