@@ -44,6 +44,8 @@ export interface ShortAnswer {
   best: ShortShot;
   /** Another way to play it that is nearly as good. */
   other: ShortShot | null;
+  /** Where the green starts and stops, metres from the ball on the way to the flag. Null without an outline. */
+  green: [from: number, to: number] | null;
   /** What couldn't be counted, in words fit to show. */
   missing: string[];
 }
@@ -339,12 +341,13 @@ export function shortGame(course: Course, terrain: Terrain | null, hole: Hole, q
     ...(g.noSlope === 'none' ? ['No laser heights here, so the green’s slope isn’t counted'] : g.noSlope === 'older' ? ['The laser survey is older than this green, so its slope isn’t counted'] : []),
     ...(g.outline ? [] : ['This green’s edge isn’t mapped, so check where it starts']),
   ];
-  if (putt && puttFirst) return { best: putt, other: best && say(best), missing };
+  const green: ShortAnswer['green'] = g.outline ? [ground.toEdge, far + ground.behind] : null;
+  if (putt && puttFirst) return { best: putt, other: best && say(best), green, missing };
   if (!best) return null;
   const rest = tried.filter((t) => kindOf(t, far) !== kindOf(best, far));
   const next = rest.length ? rest.reduce((x, y) => (y.cost < x.cost ? y : x)) : null;
   const other = putt && roll < (next?.cost ?? Infinity) && roll < best.cost + ALSO ? putt : next && next.cost < best.cost + ALSO ? say(next) : null;
-  return { best: say(best), other, missing };
+  return { best: say(best), other, green, missing };
 }
 
 const along = (a: Aim, r: { e: number; n: number }): number => (r.e - a.from[0]) * Math.sin(a.line) + (r.n - a.from[1]) * Math.cos(a.line);
