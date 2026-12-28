@@ -5,7 +5,7 @@
  * at once, by laying a weighted flat plate on the heights around each spot, gives the same answer
  * and stays right beside a gap in the survey, where plain smoothing would flatten the ground.
  */
-import { bearing, boxOf, dist, distanceM, distToPolygon, nearestOnLine, pointInPolygon, polygonArea, type LngLat, type Polygon, type XY } from '../geo/geo.ts';
+import { bearing, boxOf, dist, distanceM, distToPolygon, nearestOnLine, polygonArea, type LngLat, type Polygon, type XY } from '../geo/geo.ts';
 import { fromNZTM, toNZTM } from '../geo/nztm.ts';
 import type { Course } from './mine.ts';
 import type { Terrain } from './terrain.ts';
@@ -72,19 +72,42 @@ export function greenSlope(outline: Polygon<LngLat>, terrain: Terrain): GreenSlo
 
   const n = width * height;
   const slope = new Float32Array(n);
-  const inside = new Uint8Array(n);
+  const inside = within(poly, originE, originN, stepM, width, height);
   let cells = 0;
   let known = 0;
   for (let i = 0; i < n; i++) {
     slope[i] = 100 * Math.hypot(east[i]!, north[i]!);
-    if (!pointInPolygon([originE + ((i % width) + 0.5) * stepM, originN - (Math.floor(i / width) + 0.5) * stepM], poly)) continue;
-    inside[i] = 1;
+    if (!inside[i]) continue;
     cells++;
     if (!Number.isNaN(slope[i]!)) known++;
   }
   if (known < cells / 2 || known === 0) return null;
   return { originE, originN, stepM, width, height, east, north, slope, level, inside, outline: poly, covered: known / cells };
 }
+
+/** Which cells of a grid have their middle inside the outline, a row at a time. */
+function within(poly: Polygon<XY>, originE: number, originN: number, step: number, width: number, height: number): Uint8Array {
+  const out = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const n = originN - (y + 0.5) * step;
+    const cuts: number[] = [];
+    for (const ring of poly) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [e1, n1] = ring[j]!;
+        const [e2, n2] = ring[i]!;
+        if (n1 > n !== n2 > n) cuts.push(e1 + ((n - n1) * (e2 - e1)) / (n2 - n1));
+      }
+    }
+    cuts.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < cuts.length; k += 2) {
+      const from = Math.max(0, Math.ceil((cuts[k]! - originE) / step - 0.5));
+      const to = Math.min(width - 1, Math.ceil((cuts[k + 1]! - originE) / step - 0.5) - 1);
+      if (to >= from) out.fill(1, y * width + from, y * width + to + 1);
+    }
+  }
+  return out;
+}
+const toEdge = (p: XY, poly: Polygon<XY>): number => Math.min(...poly.map((ring) => nearestOnLine(p, ring).distance));
 
 /**
  * The weighted plate at every point of a fine grid. The bell curve splits into an east part and a
@@ -103,10 +126,11 @@ function tilt(t: Terrain, poly: Polygon<XY>, originE: number, originN: number, s
   const z = new Float64Array(rows * cols);
   // Heights are worked with as differences from one near the green, to keep all their digits.
   let base = NaN;
+  const inside = within(poly, tE + col0 * r, tN - row0 * r, r, cols, rows);
   for (let i = 0; i < z.length; i++) {
     const row = row0 + Math.floor(i / cols);
     const col = col0 + (i % cols);
-    const away = distToPolygon([tE + (col + 0.5) * r, tN - (row + 0.5) * r], poly);
+    const away = inside[i] ? 0 : toEdge([tE + (col + 0.5) * r, tN - (row + 0.5) * r], poly);
     trust[i] = Math.max(0, Math.min(1, (FADE_TO_M - away) / (FADE_TO_M - FADE_FROM_M)));
     const v = t.ground[row * tw + col]!;
     if (Number.isNaN(base)) base = v;
@@ -193,9 +217,13 @@ export function groundCheck(outline: Polygon<LngLat>, t: Terrain): { roughM: num
   const bumps: number[] = [];
   let cells = 0;
   let treed = 0;
-  for (let row = Math.max(2, Math.floor((tN - box.maxY) / r)); row < th - 2 && tN - row * r > box.minY; row++) {
-    for (let c = Math.max(2, Math.floor((box.minX - tE) / r)); c < tw - 2 && tE + c * r < box.maxX; c++) {
-      if (!pointInPolygon([tE + (c + 0.5) * r, tN - (row + 0.5) * r], poly)) continue;
+  const [r0, r1] = [Math.max(2, Math.floor((tN - box.maxY) / r)), Math.min(th - 2, Math.ceil((tN - box.minY) / r))];
+  const [c0, c1] = [Math.max(2, Math.floor((box.minX - tE) / r)), Math.min(tw - 2, Math.ceil((box.maxX - tE) / r))];
+  if (r1 <= r0 || c1 <= c0) return { roughM: NaN, treed: 0 };
+  const inside = within(poly, tE + c0 * r, tN - r0 * r, r, c1 - c0, r1 - r0);
+  for (let row = r0; row < r1; row++) {
+    for (let c = c0; c < c1; c++) {
+      if (!inside[(row - r0) * (c1 - c0) + c - c0]) continue;
       const i = row * tw + c;
       cells++;
       if (t.canopy && t.canopy[i]! > 1.5) treed++;
@@ -321,7 +349,7 @@ export function summary(g: GreenSlope, facing: number): SlopeSummary {
   };
 
   const all = points(g).map((i) => ({ p: spot(g, i), pct: g.slope[i]!, level: g.level[i]! }));
-  const middle = all.filter((q) => Math.min(...g.outline.map((ring) => nearestOnLine(q.p, ring).distance)) > 1.5);
+  const middle = all.filter((q) => toEdge(q.p, g.outline) > 1.5);
   const main = (middle.length > 20 ? middle : [...all]).sort((p, q) => q.pct - p.pct);
   const steepest = main.slice(0, Math.max(1, Math.round(main.length / 10)));
   const steepPct = steepest[steepest.length >> 1]!.pct;
