@@ -16,6 +16,9 @@ import { putCourse } from './on-course.ts';
 import { shot } from './shots.ts';
 
 const count = (events: RoundEvent[], kind: RoundEvent['kind']) => events.filter((e) => e.kind === kind).length;
+// Drawing a sharper map makes these take several times as long, and they aren't about how it looks.
+test.use({ deviceScaleFactor: 1 });
+
 const near = (p: LngLat, east: number, north: number): LngLat => [p[0] + east / 79_000, p[1] + north / 111_200];
 
 test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th and a few mistakes', async ({ page, context, watch }) => {
@@ -219,7 +222,8 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
       const gets = Math.floor(who.index / 18) + (strokeIndex! <= who.index % 18 ? 1 : 0);
       return sum + (strokes === null ? 0 : Math.max(0, 2 + par! + gets - strokes));
     }, 0);
-  for (const who of group) await expect(page.getByRole('main'), `${who.name}’s points`).toContainText(new RegExp(`\\b${points(who)}\\b`));
+  const board = await page.getByRole('main').innerText();
+  for (const who of group) expect(board, `${who.name}’s points`).toMatch(new RegExp(`^${who.name === 'Me' ? 'You' : who.name}\\n.*\\s${points(who)} points$`, 'm'));
 
   const { events } = await savedRounds(page);
   sameAsPlayed(events, g.played, round);

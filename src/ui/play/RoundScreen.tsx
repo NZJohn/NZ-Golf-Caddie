@@ -219,7 +219,6 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     if (!course || !here || gps.old || round.practice) return;
     if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
     const { offer: now } = watcher.current.see({ ...here, still: gps.still }, told(state, kept.stay ?? 0));
-    (window as unknown as { seen?: unknown[] }).seen?.push([here.at, here.accuracyM, here.time, gps.still, told(state, kept.stay ?? 0), now]); // TEMPORARY
     setOffered((was) => (was?.on === rh.key && was.offer.kind === now?.kind && was.offer.hole === now.hole ? was : now && { on: rh.key, offer: now }));
   }, [here, state, kept.stay]);
   // Nothing slides up or changes hole while someone is in the middle of something.
