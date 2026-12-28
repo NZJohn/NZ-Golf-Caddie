@@ -125,14 +125,15 @@ function paint(g: GreenSlope): HTMLCanvasElement {
   return canvas;
 }
 
-/** Arrows for each stretch of zoom, spaced so they never crowd: far out there is one for the whole green. */
+/** Arrows for each stretch of zoom, spaced so they never crowd: far out there is one for the whole green. `e2e/slopes.spec.ts` has a copy. */
 const NETS = [
-  { from: 15.6, to: 17, metres: 0 },
-  { from: 17, to: 18, metres: 9 },
-  { from: 18, to: 19, metres: 5 },
-  { from: 19, to: 24, metres: 3 },
+  { from: 15.6, to: 16.6, metres: 0, sizes: [0.8, 1.1] },
+  { from: 16.6, to: 17.5, metres: 9, sizes: [0.8, 1.1] },
+  { from: 17.5, to: 18.6, metres: 5, sizes: [0.7, 1.15] },
+  { from: 18.6, to: 24, metres: 3, sizes: [0.75, 1.8] },
 ] as const;
 
+/** Sizes grow a little through each stretch. */
 const ARROW_LAYERS = NETS.map((net, i) => ({
   type: 'symbol' as const,
   minzoom: net.from,
@@ -140,7 +141,7 @@ const ARROW_LAYERS = NETS.map((net, i) => ({
   filter: ['==', ['get', 'net'], i] as never,
   layout: {
     'icon-image': ['get', 'mark'] as never,
-    'icon-size': ['*', ['get', 'size'], ['interpolate', ['linear'], ['zoom'], net.from, 0.8, Math.min(net.to, 21), i === 3 ? 1.8 : 1.15]] as never,
+    'icon-size': ['interpolate', ['linear'], ['zoom'], net.from, ['*', ['get', 'size'], net.sizes[0]], Math.min(net.to, 21), ['*', ['get', 'size'], net.sizes[1]]] as never,
     'icon-rotate': ['get', 'turn'] as never,
     'icon-rotation-alignment': 'map' as const,
     'icon-allow-overlap': true,
