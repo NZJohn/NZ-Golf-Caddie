@@ -67,7 +67,7 @@ function take({ coords, timestamp }: GeolocationPosition): void {
   if (!isFresh(r, heard)) return;
   for (const f of readings) f(r);
   const p = filter.add(r);
-  if (!p) return;
+  if (p?.time !== r.time) return; // it didn't fit, so there's nothing new to show
   // Drawing takes battery, so the place only changes by an amount someone could see.
   const was = gps.fix;
   const same = was && distanceM(p.at, was.at) < 0.5 && Math.abs(p.accuracyM - was.accuracyM) < 1;
@@ -258,19 +258,16 @@ async function askAllowed(): Promise<Allowed> {
     return allowed === 'checking' ? setAllowed('ask') : allowed; // an older iPhone can't say without asking
   }
 }
+// Outside the hook, so that a new answer doesn't lead to asking all over again.
+const hearAllowed = (f: () => void) => {
+  waiting.add(f);
+  void askAllowed();
+  const back = () => void (document.hidden || askAllowed()); // they may have been to the phone's settings
+  document.addEventListener('visibilitychange', back);
+  return () => {
+    waiting.delete(f);
+    document.removeEventListener('visibilitychange', back);
+  };
+};
 /** Whether location is allowed. Never puts the question to the player. */
-export function useLocationAllowed(): Allowed {
-  return useSyncExternalStore(
-    (f) => {
-      waiting.add(f);
-      void askAllowed();
-      const back = () => void (document.hidden || askAllowed()); // they may have been to the phone's settings
-      document.addEventListener('visibilitychange', back);
-      return () => {
-        waiting.delete(f);
-        document.removeEventListener('visibilitychange', back);
-      };
-    },
-    () => allowed,
-  );
-}
+export const useLocationAllowed = (): Allowed => useSyncExternalStore(hearAllowed, () => allowed);

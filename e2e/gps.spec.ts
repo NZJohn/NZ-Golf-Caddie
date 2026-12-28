@@ -56,7 +56,7 @@ async function fakePhone(page: Page): Promise<void> {
         for (const w of everyone()) w.no?.({ code, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
       },
       watching: () => watches.size,
-      // Moves the date on without the timers, which page.clock would also take over. The map stays blank under that.
+      // Moves the date on and leaves the timers alone, since the map needs them.
       later: (ms) => {
         const now = Date.now;
         Date.now = () => now() + ms;
