@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDigit, COLUMNS, finished, firstEmpty, getCell, paste, readTyped, sameCell, setCell, showCell, showTyped, step, type Cell, type CellField, type FillOrder,
 } from '../../course/cardTyping.ts';
@@ -260,8 +260,7 @@ export function CardEditor({ course, card: saved }: { course: Course; card: Scor
     put({ digits: '', at: firstEmpty(r.card, order), moved: false });
     announce(`${r.filled} numbers pasted.`);
   };
-  // Before the first paint, so a key pressed the moment the card shows is not lost.
-  useLayoutEffect(() => {
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => keys.current(e);
     const onPaste = (e: ClipboardEvent) => pasted.current(e);
     window.addEventListener('keydown', onKey);
