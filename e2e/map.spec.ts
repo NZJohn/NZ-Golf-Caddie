@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { DEFAULT_SETTINGS } from '../src/bag/model.ts';
-import { holeView, type Space } from '../src/course/measure.ts';
+import { courseView, holeView, type Space, type View } from '../src/course/measure.ts';
 import { editId, type Change } from '../src/course/mine.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
 import { BACKUP_APP, BACKUP_VERSION, type Backup } from '../src/store/backup.ts';
@@ -28,9 +28,9 @@ const space = (page: Page): Promise<Space> =>
     return { width: el.clientWidth, height: el.clientHeight, top: edge('--top'), right: edge('--right'), bottom: edge('--bottom'), left: edge('--left') };
   });
 /** Where a spot on the ground should be on the screen, if the map is turned and fitted the way it should be. */
-async function onScreen(page: Page, id: string, number: number, p: LngLat): Promise<[x: number, y: number]> {
+async function onScreen(page: Page, id: string, number: number | null, p: LngLat): Promise<[x: number, y: number]> {
   const s = await space(page);
-  const v = holeView(packOf(id), holeOf(id, number), s);
+  const v: View = number === null ? courseView(packOf(id), s) : holeView(packOf(id), holeOf(id, number), s);
   const [e, n] = localFrame(v.center).toXY(p);
   const a = (v.bearing * Math.PI) / 180;
   const scale = (512 * 2 ** v.zoom) / (40075016.686 * Math.cos((v.center[1] * Math.PI) / 180));
@@ -197,6 +197,38 @@ test('where am I, with the whole course showing', async ({ page, context }) => {
   await expect(title(page)).toHaveText('Wanaka Golf Club');
   await stop();
 });
+
+// The panel changes height with what is in it, while the map is still turning to its new view.
+for (const [width, height] of [[320, 568], [390, 844]] as const) {
+  test(`going from hole to hole and out to the whole course, everything lands in the clear, ${width} by ${height}`, async ({ page, context }) => {
+    const id = 'queenstown-golf-club';
+    const me = holeOf(id, 5).line[0]!;
+    const stop = await standAt(context, me, 5);
+    await page.setViewportSize({ width, height });
+    await openMap(page, id, 5);
+    await button(page, 'Show where I am').tap();
+    const dot = page.getByRole('img', { name: 'You are here, to within 5 m' });
+    await expect(dot).toBeVisible({ timeout: 15_000 });
+    const landed = async (hole: number | null) => {
+      await page.waitForTimeout(1200);
+      const box = (await dot.boundingBox())!;
+      const [x, y] = await onScreen(page, id, hole, me);
+      expect(Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y), `off by, ${hole === null ? 'the whole course' : `hole ${hole}`}`).toBeLessThan(5);
+    };
+    const pick = async (name: RegExp) => {
+      await page.locator('.pick').tap();
+      await page.getByRole('dialog').getByRole('button', { name }).tap();
+    };
+    await landed(5);
+    await pick(/^Whole course/);
+    await landed(null);
+    await page.getByRole('button', { name: /^Hole 13/ }).tap();
+    await landed(13);
+    await pick(/^Hole 5/);
+    await landed(5);
+    await stop();
+  });
+}
 
 test('on a nine played twice, the 10th isn’t taken for the 1st', async ({ page, context }) => {
   const [first, tenth] = [holeOf('tokarahi-golf-club', 1), holeOf('tokarahi-golf-club', 10)];

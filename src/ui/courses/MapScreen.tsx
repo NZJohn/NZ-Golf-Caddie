@@ -96,7 +96,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
   const far = following && place && !here ? place.distanceM : null;
   useEffect(() => {
-    if (far !== null) setSaid(`You’re ${far < 2000 ? units.say(far) : `${Math.round(far / 1000)} km`} from the course, so distances are from the tee.`);
+    if (far !== null) setSaid(`You’re ${far < 2000 ? units.say(far) : `${Math.round(far / 1000)} km`} from the course${hole ? ', so distances are from the tee' : ''}.`);
   }, [far === null]);
 
   const info = useMemo(() => hole && holeInfo(course, hole.id), [course, hole]);
