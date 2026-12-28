@@ -1,1 +1,2 @@
 e2e/clear-view.spec.ts
+e2e/look.spec.ts
