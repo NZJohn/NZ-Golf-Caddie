@@ -6,13 +6,13 @@
 |---|---|
 | 0. Data audit and plan | Done |
 | 1. Flight engine, bag and calculator | Built. Waiting for you to test it on your phone |
-| 2. Courses, map, editor, scorecards | Not started. Waits for your go-ahead |
+| 2. Courses, map, editor, scorecards | Built, waiting for your phone test |
 | 3. Playable round | Not started |
 | 4. Smart caddie | Not started |
 | 5. Stats and learning | Not started |
 | 6. Polish | Not started |
 
-The rest of this page was written after the Phase 0 audit and has been brought up to date for Phase 1.
+The rest of this page was written after the Phase 0 audit and has been brought up to date since.
 
 ## What the audit changes
 
@@ -56,9 +56,10 @@ Phases otherwise stay as written.
 Build time (your PC)                     Phone (static site, no server)
 OpenStreetMap ─┐                         UI (React, MapLibre)
 LINZ LiDAR ────┼─ scripts ─ packs ─ web ─┼─ round engine (GPS, holes, scoring)
-               │                         ├─ caddie worker (flight, spread, strategy)
+LINZ photos ───┤                         ├─ caddie worker (flight, spread, strategy)
                └─ audit reports          └─ Dexie (bag, rounds, scorecards, edits)
-                                         Live: Open-Meteo wind, LINZ aerial tiles
+                                         Live, if there's signal: Open-Meteo wind,
+                                         and closer LINZ photos with your own key
 ```
 
 | Module | Job | Depends on |
@@ -66,10 +67,10 @@ LINZ LiDAR ────┼─ scripts ─ packs ─ web ─┼─ round engine (
 | `src/geo` | Coordinates and polygons | nothing |
 | `src/flight` | Ball flight, launch and spin for each club, roll | nothing |
 | `src/bag` | Clubs, bags, settings, and estimates for what you haven't entered | flight |
-| `src/course` | Pack format, terrain lookup, merging your edits | geo |
+| `src/course` | Pack format, terrain lookup, merging your edits, and steadying the GPS position | geo |
 | `src/caddie` | Tuning clubs to your distances, plays-like, recommendation. Later: lie, spread, scoring options | flight, bag, course |
 | `src/worker` | Runs the caddie in the background so the screen never stutters | caddie |
-| `src/round` | GPS filter, hole detection, scoring, competition mode | course |
+| `src/round` | Hole detection, scoring, competition mode. Comes in Phase 3 | course |
 | `src/store` | Dexie, export, import | bag |
 | `src/ui` | Screens | everything above |
 
@@ -81,28 +82,30 @@ LINZ LiDAR ────┼─ scripts ─ packs ─ web ─┼─ round engine (
 
 **Shipped, read only.** `CoursePack` and terrain, defined in `src/course/types.ts`. Every value has a source, and missing stays missing.
 
-**On your phone, built in Phase 1:**
+**On your phone now:**
 
 | Table | Holds |
 |---|---|
 | `bags` | Name, handicap, and the temperature and altitude the distances were measured at. A mate gets their own bag |
 | `clubs` | Clubs with carry, total, part swings, trajectory, shape and miss. Each carry is marked confirmed or estimated |
-| `settings` | Units, theme, wind setting, bag in use, last backup |
-| `deleted` | Ids of deleted bags and clubs, for a future sync |
+| `settings` | Units, theme, wind setting, bag in use, last backup, photo or drawn map, and your LINZ key if you have one |
+| `scorecards` | One for each set of tees, for men or for women: par, stroke index and length for each hole, rating and slope |
+| `courseEdits` | Your changes to a course, one for each thing changed, tied to that thing's id on the map |
+| `myCourses` | Starred courses, and when you last opened each one |
+| `downloads` | Which courses are on the phone, their size and date |
+| `packs`, `packFiles` | The downloaded courses, with their heights and photos. Not in backups, because they can be downloaded again |
+| `deleted` | Ids of deleted bags, clubs, scorecards and course changes, for a future sync |
 
 **On your phone, later:**
 
 | Table | Holds |
 |---|---|
-| `scorecards` | Per course and tee: gender, par, stroke index, length, rating, slope |
-| `courseEdits` | Your changes, one per field, keyed by the map feature's id |
 | `rounds` | Course, tees, format, players, competition flag |
 | `roundEvents` | Everything that happens in a round, in order: shot, score, penalty, hole change, undo |
-| `packs` | Downloaded packs and tile lists |
 
 - **Rounds are an append-only event list.** Each tap is saved before the screen changes, so a dead battery loses nothing. Undo adds an event, and a reload replays the list.
 - **Edits sit on top of the pack.** Rebuilding a course from newer map data keeps them. If a feature you edited has gone from the map, the app asks you.
-- Every bag and club has a random id and a time stamp, and later records will too, so sync could be added.
+- Every bag, club and scorecard has a random id and a time stamp, and later records will too, so sync could be added. A course change is named after the thing it changes, so the same change on two phones is one record.
 
 ## Checked and not checked
 
@@ -112,7 +115,9 @@ LINZ LiDAR ────┼─ scripts ─ packs ─ web ─┼─ round engine (
 | LINZ S3 surface model (DSM) | Found at `new-zealand/new-zealand/dsm_1m/2193/`, on the same grid |
 | Coarse fallback | `new-zealand/new-zealand-contour/dem_8m/2193/`, same bucket |
 | Overpass | Works, though servers were often busy. `overpass-api.de` refused connections from here |
-| LINZ Basemaps, Open-Meteo, randa.org | **Not checked.** Blocked by this environment's network settings. Photos are needed in Phase 2. Weather and the rule are needed in Phase 3. Phase 1 needs none of them, because you type the wind in |
+| LINZ open photo storage (`nz-imagery`) | Works with no key. Checked on 28 December 2026 on Christchurch Golf Club, where it has the same 2025 photo as Basemaps, slightly sharper. This is where each course's photo comes from |
+| LINZ Basemaps | Works. Checked the same day with your key. It is optional: with a key, the map can fetch closer photos while there's signal |
+| Open-Meteo, randa.org | **Not checked.** Blocked by the network settings where this was built. Both are needed in Phase 3 |
 
 ## Risks now
 

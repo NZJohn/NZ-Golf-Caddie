@@ -2,7 +2,7 @@
 
 A golf caddie that runs in your phone's browser. Tell it how far you hit two or three clubs, and it estimates the rest. Then give it the distance, height and wind, and it tells you which club to hit, where to aim and why. It works this out by simulating the flight of the ball with each club.
 
-**Where it's up to:** the club calculator and your bag are built (Phase 1). Course maps, GPS and scoring come later. It has not been tried on a real iPhone, a real Android phone or a Windows PC yet.
+**Where it's up to:** the club calculator and your bag (Phase 1) and the courses (Phase 2) are built. Playing a round, with live distances and scoring, comes next. It has not been tried on a real iPhone, a real Android phone or a Windows PC yet.
 
 ## Put it on your phone
 
@@ -24,13 +24,29 @@ Open it once with a signal and it should then work without one. To check, go to 
 
 When there's a new version, the app shows an Update button.
 
-## Back up your clubs
+## Back up and restore
 
-Your clubs are stored only on your phone. Go to Settings, Backup, and tap **Save a backup**. Keep the file somewhere other than the phone.
+Everything you put in is stored only on your phone. Go to Settings, Backup, and tap **Save a backup**. Keep the file somewhere other than the phone.
 
-To put a backup on a new phone, install the app, tap **Load a backup** at the bottom of the first screen and pick the file. Your clubs, units and screen colours all come back.
+A backup holds your bags, clubs and settings, your scorecards, your changes to courses and your starred courses. It leaves out two things: downloaded courses, because you can download them again, and your LINZ key.
 
-On a phone that already has clubs, go to Settings, Backup, **Load a backup**. That adds what's missing and keeps the newer copy of anything you already have. It never replaces a distance you've confirmed with a guess, and it doesn't change your units or screen colours.
+To put a backup on a new phone, install the app, tap **Load a backup** at the bottom of the first screen and pick the file. Then download your courses again.
+
+On a phone that already has clubs, go to Settings, Backup, **Load a backup**. That adds what's missing and keeps the newer copy of anything you already have. It never replaces a distance you've confirmed with a guess, and it doesn't change your units or screen colours. Backups made before the courses were added still load.
+
+## Closer photos with a LINZ key
+
+You don't need a key. Each course comes with its own aerial photo, which works with no signal. With a free key from LINZ (Land Information New Zealand), the map can also fetch closer photos while you have a signal.
+
+A LINZ key stops working after 90 days. To put one in, or replace one that has run out:
+
+1. On your phone, open https://basemaps.linz.govt.nz
+2. Open the menu, find **API key** and copy it.
+3. In the app, go to Settings, Aerial photos. Paste the key and tap **Check and save**.
+
+From about day 80 the app says that the key runs out soon. To take a key off the phone, tap **Remove key** on the same page.
+
+The key stays on your phone and is only ever sent to LINZ. Never put it in a file in this folder: the repository is public, and LINZ gives that kind of key for one person's use.
 
 ## Run it on a Windows PC
 
@@ -86,7 +102,7 @@ Two settings on GitHub have to be right, once only:
 
 ## Course data
 
-Course files are built for 164 South Island courses. The app doesn't use them yet.
+Course files are built for 164 South Island courses. The app comes with a list of them and downloads one when you ask for it.
 
 | Command | What it does |
 |---|---|
@@ -112,6 +128,5 @@ npm run audit
 
 - Course maps © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `data/courses` are made from this data, so the same licence covers reusing it.
 - Ground and tree heights from Toitū Te Whenua Land Information New Zealand (LINZ) and survey partners, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped and repacked for this app.
+- Aerial photos from LINZ, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped, scaled and repacked for this app.
 - Inter typeface by The Inter Project Authors, under the SIL Open Font Licence 1.1.
-
-How to update a LINZ key and add a course in the app will be written up in the phases that build them.

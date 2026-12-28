@@ -41,7 +41,7 @@ export function WhereAmI({ gps: { fix, old }, units }: Props) {
   return (
     <>
       <Shapes id="me" data={shape} layers={LAYERS} />
-      <Pin at={at}>
+      <Pin at={at} passive>
         <div className={old ? 'me old' : 'me'} role="img" aria-label={old ? 'Where you were. There’s no newer position.' : `You are here, to within ${within}`}>
           {(old || isRough(fix)) && <span>{old ? 'Old position' : `±${within}`}</span>}
         </div>
