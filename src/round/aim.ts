@@ -31,6 +31,9 @@ export function flagAt(course: Course, h: Hole, pin: PinPlace | undefined): LngL
 /** Further than this from a bend and a straight shot is going over the corner. */
 const CORNER_M = 20;
 
+/** This close to being in reach, the flag is still the thing to hit at. */
+const NEARLY_M = 25;
+
 /** Whether the ball can be sent straight there, or would cut a corner of the hole. */
 function straight(from: XY, line: XY[], begin: number, to: XY, end: number, off: number): boolean {
   let walked = 0;
@@ -47,7 +50,7 @@ export interface Aim {
   onTheWay: boolean;
 }
 /**
- * The flag if it can be reached, or else the furthest spot down the middle of the hole that can. It only follows the line
+ * The flag if it can be reached, or nearly, or else the furthest spot down the middle of the hole that can. It only follows the line
  * on the map: it knows nothing of trees or bunkers. Without `reachM` it is always the flag.
  */
 export function aimAt(h: Hole, from: LngLat, flag: LngLat, reachM: number | null): Aim {
@@ -59,7 +62,7 @@ export function aimAt(h: Hole, from: LngLat, flag: LngLat, reachM: number | null
   const { along, distance: off } = nearestOnLine(here, line);
   const length = line.slice(1).reduce((s, p, i) => s + dist(line[i]!, p), 0);
   const ok = (to: XY, at: number) => straight(here, line, along, to, at, off);
-  if (reachM === null || flagM < 60 || (flagM <= reachM && ok(pin, length))) return { at: flag, onTheWay: false };
+  if (reachM === null || flagM < 60 || (flagM <= reachM + NEARLY_M && ok(pin, length))) return { at: flag, onTheWay: false };
   for (let m = length; m > along + 20; m -= 5) {
     const p = pointAlong(line, m);
     if (Math.hypot(...p) <= reachM && ok(p, m)) return { at: f.toLngLat(p), onTheWay: true };

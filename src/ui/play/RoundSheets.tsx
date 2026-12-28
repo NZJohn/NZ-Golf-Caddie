@@ -56,6 +56,8 @@ export interface SheetsProps {
   /** Stroke and distance: the next one is hit from where this one was. */
   again: (shot: Shot) => void;
   search: () => void;
+  /** The note for this hole, from this round or an earlier one. */
+  wrote: string;
   /** Why the phone won't keep the screen on. */
   screenOff: string | null;
   /** The time, how long it has taken and when it will get dark. */
@@ -65,7 +67,12 @@ export interface SheetsProps {
 /** Everything on the round screen that slides up from the bottom. */
 export function RoundSheets(p: SheetsProps) {
   const { open, setOpen, state, rh } = p;
-  const close = () => setOpen(null);
+  // One sheet can lead to another. The first one saying that it has shut mustn't shut the second.
+  const latest = useRef(open);
+  latest.current = open;
+  const shut = (name: 'shot' | Exclude<Open, object>) => () => {
+    if ((typeof latest.current === 'object' && latest.current ? 'shot' : latest.current) === name) setOpen(null);
+  };
   const shot = typeof open === 'object' && open ? (p.shots.find((s) => s.id === open.shot) ?? null) : null;
   const title = `Hole ${rh.number}`;
   if (open === 'score') {
@@ -82,31 +89,31 @@ export function RoundSheets(p: SheetsProps) {
   }
   return (
     <>
-      <Sheet open={open === 'holes'} onClose={close} title="Holes">
+      <Sheet open={open === 'holes'} onClose={shut('holes')} title="Holes">
         <Holes {...p} />
       </Sheet>
-      <Sheet open={open === 'more'} onClose={close} title={title}>
+      <Sheet open={open === 'more'} onClose={shut('more')} title={title}>
         <More {...p} />
       </Sheet>
-      <Sheet open={open === 'shots'} onClose={close} title={`Shots on hole ${rh.number}`}>
+      <Sheet open={open === 'shots'} onClose={shut('shots')} title={`Shots on hole ${rh.number}`}>
         <Shots {...p} />
       </Sheet>
-      <Sheet open={!!shot} onClose={close} title={shot ? `Shot ${p.shots.indexOf(shot) + 1}` : ''}>
+      <Sheet open={!!shot} onClose={shut('shot')} title={shot ? `Shot ${p.shots.indexOf(shot) + 1}` : ''}>
         {shot && <EditShot {...p} shot={shot} />}
       </Sheet>
-      <Sheet open={open === 'penalty'} onClose={close} title="Penalty or drop">
+      <Sheet open={open === 'penalty'} onClose={shut('penalty')} title="Penalty or drop">
         <Penalty {...p} />
       </Sheet>
-      <Sheet open={open === 'flag'} onClose={close} title="Where’s the flag?">
+      <Sheet open={open === 'flag'} onClose={shut('flag')} title="Where’s the flag?">
         <Flag {...p} />
       </Sheet>
-      <Sheet open={open === 'note'} onClose={close} title={`Note for hole ${rh.number}`}>
+      <Sheet open={open === 'note'} onClose={shut('note')} title={`Note for hole ${rh.number}`}>
         <Note key={rh.key} {...p} />
       </Sheet>
-      <Sheet open={open === 'hole' && !!p.hole} onClose={close} title={title}>
+      <Sheet open={open === 'hole' && !!p.hole} onClose={shut('hole')} title={title}>
         <Details {...p} />
       </Sheet>
-      <Sheet open={open === 'finish'} onClose={close} title="Finish the round?">
+      <Sheet open={open === 'finish'} onClose={shut('finish')} title="Finish the round?">
         <Finish {...p} />
       </Sheet>
     </>
@@ -170,9 +177,8 @@ function Holes({ state, me, rh, goTo }: SheetsProps) {
   );
 }
 
-function More({ state, course, hole, shots, next, setNext, setOpen, place, search, save, look, changeLook, screenOff, time }: SheetsProps) {
+function More({ state, course, hole, shots, next, setNext, setOpen, place, search, save, look, changeLook, screenOff, time, wrote }: SheetsProps) {
   const { round } = state;
-  const note = state.notes[state.hole];
   return (
     <>
       {time}
@@ -194,7 +200,7 @@ function More({ state, course, hole, shots, next, setNext, setOpen, place, searc
         {course && <Action icon="move" colour="#8a3ab9" label="Put my ball on the map" hint="When the GPS is wrong or missing" onClick={() => place('ball')} />}
       </Group>
       <Group>
-        <Action icon="edit" colour="#5a5a60" label="Note" hint={note || undefined} onClick={() => setOpen('note')} />
+        <Action icon="edit" colour="#5a5a60" label="Note" hint={wrote || undefined} onClick={() => setOpen('note')} />
         {look && <Action icon="layers" colour="#5a5a60" label={look === 'photo' ? 'Show the drawn map' : 'Show the aerial photo'} onClick={() => (changeLook(), setOpen(null))} />}
         <Action icon="pause" colour="#5a5a60" label="Pause the round" hint="Turns off the GPS and stops the clock" onClick={() => void save({ kind: 'pause' }).then(() => setOpen(null))} />
         <Action icon="check" colour="#5a5a60" label="Finish the round" onClick={() => setOpen('finish')} />
@@ -358,8 +364,8 @@ function Flag({ state, course, hole, rh, save, setOpen, place }: SheetsProps) {
   );
 }
 
-function Note({ state, rh, save }: SheetsProps) {
-  const [text, setText] = useState(state.notes[rh.key] ?? '');
+function Note({ rh, save, wrote }: SheetsProps) {
+  const [text, setText] = useState(wrote);
   // Saved as they type, a moment behind, and again on the way out.
   const saved = useRef(text);
   const latest = useRef(text);
@@ -380,7 +386,12 @@ function Note({ state, rh, save }: SheetsProps) {
       keep();
     };
   }, []);
-  return <textarea className="note-box" aria-label={`Note for hole ${rh.number}`} rows={5} maxLength={1000} placeholder="Such as: aim left of the bunker" value={text} onChange={(e) => setText(e.target.value)} />;
+  return (
+    <>
+      <textarea className="note-box" aria-label={`Note for hole ${rh.number}`} rows={5} maxLength={1000} placeholder="Such as: aim left of the bunker" value={text} onChange={(e) => setText(e.target.value)} />
+      <p className="note">It shows again when you next play this hole.</p>
+    </>
+  );
 }
 
 function Details({ course, hole, rh, me, state, terrain, photo, units }: SheetsProps) {

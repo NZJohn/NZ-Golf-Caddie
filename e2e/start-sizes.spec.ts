@@ -69,7 +69,7 @@ for (const [width, height, what] of [...SIZES, [412, 839, 'an ordinary Android p
         // Rounds of every kind on the list.
         await putCourse(page, WANAKA, { records: { ...RECORDS, settings: [{ id: 'app', activeBagId: 'bag', theme }] } });
         await open(page, 'play', 'Play');
-        await expect(page.getByText('24 pts')).toBeVisible();
+        await expect(page.getByText('36 pts')).toBeVisible();
         await check(page, 'Play, with rounds');
         if (info.project.name === 'pixel' && ((width === 320 && theme === 'outdoor') || (width === 951 && theme !== 'dark') || (width === 390 && theme === 'dark'))) await shot(page, `rounds-${width}-${theme}`);
       });

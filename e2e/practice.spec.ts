@@ -43,7 +43,7 @@ test('nine holes from a chair, by tapping the big button', async ({ page, contex
   await shot(page, `practice-tee-${phone}`);
 
   // Being shown the hole first changes nothing.
-  await button(page, 'Walk the hole first').tap();
+  await button(page, 'Show me the hole').tap();
   await expect(bar(page)).toContainText('Walking the hole');
   await button(page, 'Stop').tap();
   await expect(bar(page)).toContainText('On the tee');
@@ -92,8 +92,10 @@ test('a tap on the map moves the player, and the ball stays where it is', async 
   await page.locator('.map[data-ready]').waitFor();
   const middle = page.locator('.hole-board dl').first();
   const before = await middle.innerText();
-  const map = (await page.locator('.map-area').boundingBox())!;
-  await page.touchscreen.tap(map.x + map.width * 0.45, map.y + map.height * 0.4);
+  // Halfway between the bar at the top and the board at the bottom.
+  const top = (await bar(page).boundingBox())!;
+  const board = (await page.locator('.hole-panel').boundingBox())!;
+  await page.touchscreen.tap(board.x + board.width * 0.3, (top.y + top.height + board.y) / 2);
   await button(page, 'Stand there').tap();
   await expect(middle).not.toHaveText(before.replace(/\n/g, ' '));
   await expect(page.getByRole('img', { name: 'Your ball' })).toBeVisible();

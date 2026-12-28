@@ -36,7 +36,9 @@ export function useRoundTime(state: RoundState, at: LngLat | null, on: boolean):
     const time = Math.max(now, state.lastEvent?.at ?? 0);
     const p = pace(state, time);
     const day = at && daylight(at, state.round.startedAt);
-    const light = day && p.finish !== null ? lightAt(day, p.finish) : 'fine';
+    // Someone trying it out in the evening knows that it's dark.
+    const byDay = day && !state.round.practice && p.startedAt > day.sunrise && p.startedAt < day.sunset;
+    const light = byDay && p.finish !== null ? lightAt(day, p.finish) : 'fine';
     return { pace: p, day, late: light === 'fine' ? null : `At this pace you finish about ${sayTime(p.finish!)}. The sun sets at ${sayTime(day!.sunset)}.` };
   }, [now, state, at]);
 }
