@@ -68,9 +68,8 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     }
     if (!added.length) return;
     let { finishedAt } = round;
-    if (added.some((e) => e.kind === 'finish' || e.kind === 'undo')) {
-      const { finished } = replay(round, await ofRound(roundId).sortBy('n'));
-      finishedAt = added.findLast((e) => e.kind === 'finish')?.at ?? (finished ? finishedAt : null);
+    if (added.some((e) => e.kind === 'finish' || e.kind === 'resume' || e.kind === 'undo')) {
+      finishedAt = replay(round, await ofRound(roundId).sortBy('n')).round.finishedAt;
     }
     await db.rounds.update(roundId, { updatedAt: last!.at, finishedAt });
   });

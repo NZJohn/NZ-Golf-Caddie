@@ -4,6 +4,7 @@
  * allowed is never made, rather than made and hidden.
  */
 import type { Course } from '../course/mine.ts';
+import { replay } from './replay.ts';
 import type { EventBody, Round, RoundEvent, Shot } from './types.ts';
 
 /** What is taken away, as the round is stamped with it and as screens say it. */
@@ -45,10 +46,16 @@ export interface Stamp {
 /** What to print on a competition round. Null for any other. */
 export function stamp(round: Round, events: RoundEvent[]): Stamp | null {
   if (!round.competition) return null;
-  const at = new Map(events.map((e) => [e.id, e]));
-  const open = events.flatMap((e) => {
-    const finish = e.kind === 'undo' ? at.get(e.event) : undefined;
-    return finish?.kind === 'finish' ? [{ from: finish.at, to: e.at }] : [];
+  const open: Stamp['open'] = [];
+  let since: number | null = null;
+  events.forEach((e, i) => {
+    if (e.kind !== 'finish' && e.kind !== 'resume' && e.kind !== 'undo') return;
+    const { finished } = replay(round, events.slice(0, i + 1));
+    if (finished) since ??= e.at;
+    else if (since !== null) {
+      open.push({ from: since, to: e.at });
+      since = null;
+    }
   });
   return { hidden: round.hidden ?? HIDDEN, open };
 }
