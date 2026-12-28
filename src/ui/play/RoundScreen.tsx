@@ -7,7 +7,7 @@ import type { Course } from '../../course/mine.ts';
 import { holeInfo, sayFact } from '../../course/scorecard.ts';
 import { distanceM, localFrame, nearestOnLine, type LngLat } from '../../geo/geo.ts';
 import { aimAt, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
-import { holeWatcher, type HoleWatcher, type Offer } from '../../round/detect.ts';
+import { holeWatcher, told, type HoleWatcher, type Offer } from '../../round/detect.ts';
 import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../../round/holes.ts';
 import { cardOf, playerHole, scorers, strokesOn } from '../../round/scoring.ts';
 import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../round/types.ts';
@@ -194,10 +194,9 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   useEffect(() => {
     if (!course || !here || gps.old || round.practice) return;
     if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
-    const touched = Math.max(lastShot?.at ?? 0, kept.stay ?? 0) || null;
-    const { offer: now } = watcher.current.see({ ...here, still: gps.still }, { hole: rh.key, done, touched });
+    const { offer: now } = watcher.current.see({ ...here, still: gps.still }, told(state, kept.stay ?? 0));
     setOffer((was) => (was?.kind === now?.kind && was?.hole === now?.hole ? was : now));
-  }, [here, rh.key, done, lastShot?.id, kept.stay]);
+  }, [here, state, kept.stay]);
   // Nothing slides up or changes hole while someone is in the middle of something.
   const touchedAt = useRef(0);
   useEffect(() => {
@@ -300,7 +299,9 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     setOpen(null);
     setPlacing(null);
     setSpot(null);
-    if (key !== rh.key) await save({ kind: 'goto', hole: key, why });
+    if (key === rh.key) return;
+    await save({ kind: 'goto', hole: key, why });
+    if (why !== 'auto') keep(() => ({ stay: Date.now() }));
   };
   const scoreDone = async (finished: boolean) => {
     if (!finished) {
