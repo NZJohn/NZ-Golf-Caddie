@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
+  clearMiddle,
   climb,
   courseView,
   fitView,
@@ -95,6 +96,26 @@ describe('fitting a hole to the screen', () => {
     expect(fitView([[169, -44.7]], 0, s).zoom).toBeCloseTo(19.5);
   });
   it('knows how big a pixel is', () => expect(metresPerPixel(17, -45)).toBeCloseTo(0.4223, 3));
+  it('knows what is in the middle of the clear part, however the map is turned', () => {
+    for (const s of Object.values(PHONES))
+      for (const h of wanaka.holes) {
+        const v = holeView(wanaka, h, s);
+        const [x, y] = onScreen(v, s, clearMiddle(v.center, v.zoom, v.bearing, s));
+        expect(x).toBeCloseTo((s.left + s.width - s.right) / 2, 0);
+        expect(y).toBeCloseTo((s.top + s.height - s.bottom) / 2, 0);
+      }
+  });
+  it('never has to move a hole that has just been fitted', () => {
+    for (const id of ids) {
+      const p = pack(id);
+      const [w, s, e, n] = limits(p);
+      for (const h of p.holes) {
+        const v = holeView(p, h, PHONES.usual!);
+        const [lng, lat] = clearMiddle(v.center, v.zoom, v.bearing, PHONES.usual!);
+        expect(lng > w && lng < e && lat > s && lat < n, `${id} ${h.id}`).toBe(true);
+      }
+    }
+  });
   it('lets the map move over the course and no further', () => {
     const [w, s, e, n] = limits(wanaka);
     for (const h of wanaka.holes) for (const [lng, lat] of h.line) expect(lng > w && lng < e && lat > s && lat < n).toBe(true);

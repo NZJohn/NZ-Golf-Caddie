@@ -102,8 +102,16 @@ const coursePoints = (pack: CoursePack): LngLat[] => {
 /** North up. */
 export const courseView = (pack: CoursePack, s: Space): View => fitView(coursePoints(pack), 0, s, 18);
 
+/** The place in the middle of the clear part of the map, when `center` is in the middle of all of it. */
+export function clearMiddle(center: LngLat, zoom: number, up: number, s: Pick<Space, 'top' | 'right' | 'bottom' | 'left'>): LngLat {
+  const scale = metresPerPixel(zoom, center[1]);
+  const [u, v] = [((s.left - s.right) / 2) * scale, ((s.bottom - s.top) / 2) * scale];
+  const a = (up * Math.PI) / 180;
+  return localFrame(center).toLngLat([u * Math.cos(a) + v * Math.sin(a), v * Math.cos(a) - u * Math.sin(a)]);
+}
+
 /** How far the map may be moved: the course and a little around it, as a box in degrees. */
-export function limits(pack: CoursePack, marginM = 150): [west: number, south: number, east: number, north: number] {
+export function limits(pack: CoursePack, marginM = 60): [west: number, south: number, east: number, north: number] {
   const points = [...coursePoints(pack), ...pack.boundary.flatMap((p) => p[0] ?? [])];
   const f = localFrame(points[0]!);
   const xy = points.map(f.toXY);

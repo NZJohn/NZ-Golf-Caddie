@@ -35,7 +35,7 @@
 .map-credit {
   position: absolute;
   left: max(8px, env(safe-area-inset-left));
-  bottom: calc(var(--bottom) - 30px);
+  bottom: var(--credit, calc(var(--bottom) - 30px));
   max-width: calc(100% - var(--right) - 16px);
   padding: 2px 7px;
   border-radius: 9px;
@@ -192,11 +192,21 @@
   overscroll-behavior: contain;
 }
 .hole-panel > .hole-scroll > h1 {
-  padding: 16px 6px 10px;
+  padding: 16px 6px 4px;
   font-size: 26px;
 }
+.hole-panel:has(> .hole-scroll > h1) {
+  max-height: 60%;
+}
+.hole-count .est {
+  margin-left: 4px;
+}
+.hole-panel .hole-count .est {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
 .hole-scroll > p {
-  padding: 0 6px 14px;
+  padding: 0 6px 12px;
 }
 .hole-scroll > .btn {
   background: var(--letter);
@@ -285,6 +295,7 @@
 .reading h2 {
   font-size: 15px;
   font-weight: 500;
+  line-height: 20px;
 }
 .reading dl {
   display: flex;
@@ -318,7 +329,8 @@
 }
 .reading dd span {
   display: block;
-  min-height: 1.3em;
+  height: 20px;
+  line-height: 20px;
   color: var(--board-text);
   font-size: 16px;
   font-weight: 500;
@@ -462,10 +474,10 @@
   }
   .map-area .map-credit {
     left: 84px;
-    bottom: 8px;
     max-width: calc(100% - 100px);
   }
-  .hole-panel {
+  .hole-panel,
+  .hole-panel:has(> .hole-scroll > h1) {
     inset: 0 0 0 50%;
     max-height: none;
     padding: calc(env(safe-area-inset-top) + 10px) max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) 20px;
@@ -502,6 +514,10 @@
   .hole-panel .hole-grid button {
     background: var(--cell);
   }
+  .hole-panel .hole-count .est {
+    background: var(--est-bg);
+    color: var(--est-ink);
+  }
 }
 /* The most room for the map on the smallest screens. */
 @media (max-height: 420px) {
@@ -511,8 +527,20 @@
   .hole-nav button {
     min-height: 54px;
   }
+}
+@media (max-height: 600px) {
+  .map-tools {
+    gap: 6px;
+  }
   .tool {
-    height: 52px;
+    height: 48px;
+    gap: 0;
+    border-radius: 16px;
+    font-size: 12px;
+  }
+  .tool .icon {
+    width: 22px;
+    height: 22px;
   }
 }
 @media (max-width: 340px) {
