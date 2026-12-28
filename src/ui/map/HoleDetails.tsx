@@ -92,7 +92,7 @@ export function HoleDetails({ course, hole, info, climbM, photo, units, children
           ),
         )}
         {row('Shape', SHAPES[shapeOf(hole)])}
-        {row('Tee to green', climbM === null ? <span className="missing">{goodHeights(pack) ? 'Height not known' : 'Only rough heights'}</span> : sayClimb(climbM, units))}
+        {!course.heightsHidden && row('Tee to green', climbM === null ? <span className="missing">{goodHeights(pack) ? 'Height not known' : 'Only rough heights'}</span> : sayClimb(climbM, units))}
         {row('Green', hole.green.depthM === null ? <span className="missing">Edge not mapped</span> : `${units.say(hole.green.depthM)} deep`)}
       </Group>
       <Group title="On the map" note="Only what someone has mapped. There may be more out there.">
@@ -113,6 +113,10 @@ export function HoleDetails({ course, hole, info, climbM, photo, units, children
 export const Sources = ({ course, photo }: { course: Course; photo: PhotoPack | null }) => (
   <p className="note">
     Course map © OpenStreetMap contributors, ODbL.{photo && ` ${photo.meta.attribution}.`}
-    {goodHeights(course.pack) ? ' Heights from the LINZ laser survey, CC BY 4.0.' : ' There is no laser survey here, so heights are left out.'}
+    {course.heightsHidden
+      ? ' Heights and slopes are hidden until your competition round is finished.'
+      : goodHeights(course.pack)
+        ? ' Heights from the LINZ laser survey, CC BY 4.0.'
+        : ' There is no laser survey here, so heights are left out.'}
   </p>
 );

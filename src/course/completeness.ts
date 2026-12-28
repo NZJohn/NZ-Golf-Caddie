@@ -193,11 +193,11 @@ export function completeness(course: Course): Completeness {
     gaps.push({ id: 'extra', label: extra.length === 1 ? 'An extra hole with no number' : `${extra.length} extra holes with no number`, detail: `${extra.length === 1 ? 'It may be a spare' : 'They may be spares'} or for practice.`, kind: 'check', fix: edit(extra[0]) });
   }
 
-  const ground = pack.terrain?.ground.source;
+  const { ground, canopy } = course.heightsHidden ?? { ground: pack.terrain?.ground.source, canopy: !!pack.terrain?.canopy };
   part('Heights from a laser survey', 5, ground === 'lidar-1m' ? 1 : 0);
   if (ground === 'contour-8m') gaps.push({ id: 'heights', label: 'Heights are rough', detail: 'No laser survey covers this course yet, so a climb can be several metres out.', kind: 'fact', fix: null });
   else if (!ground) gaps.push({ id: 'heights', label: 'No heights', detail: 'Climbs can’t be worked out here.', kind: 'fact', fix: null });
-  else if (!pack.terrain?.canopy) gaps.push({ id: 'trees', label: 'Tree heights aren’t known', detail: 'The survey here covers the ground only.', kind: 'fact', fix: null });
+  else if (!canopy) gaps.push({ id: 'trees', label: 'Tree heights aren’t known', detail: 'The survey here covers the ground only.', kind: 'fact', fix: null });
 
   const sum = parts.reduce((s, p) => s + p.points, 0);
   return {
