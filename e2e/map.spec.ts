@@ -634,7 +634,7 @@ test('a change made elsewhere shows on the open map, without starting it again',
   const ring = [[-40, -40], [40, -40], [40, 40], [-40, 40], [-40, -40]].map((p) => f.toLngLat(p as [number, number]));
   const change: Change = { field: 'shape', target: 'user:pond', value: { kind: 'water', geometry: { type: 'Polygon', coordinates: [ring] } } };
   const backup: Backup = {
-    app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), bags: [], clubs: [], scorecards: [], myCourses: [],
+    app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), bags: [], clubs: [], scorecards: [], myCourses: [], rounds: [], roundEvents: [],
     settings: { ...DEFAULT_SETTINGS, activeBagId: 'bag' },
     courseEdits: [{ ...change, id: editId(WANAKA, change), courseId: WANAKA, updatedAt: Date.now() }],
   };
