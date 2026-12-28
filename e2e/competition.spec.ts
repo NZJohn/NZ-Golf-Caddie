@@ -13,6 +13,7 @@ import { standAt } from './gps/stand.ts';
 import { holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf, rows, theRound } from './play-steps.ts';
 import { shot } from './shots.ts';
+import { check, SIZES } from './sizes.ts';
 
 // ---- What mustn't be there ----
 
@@ -286,6 +287,24 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   await expect(button(other, 'Slopes')).toHaveCount(0);
   await page.goto('./#play/now/summary');
   await expect(page.getByText(/^The round was finished at .* and carried on with at .*\. In between, everything was on\.$/)).toBeVisible();
+});
+
+test('what the app says about it fits every screen', async ({ page }) => {
+  test.skip(test.info().project.name !== 'pixel', 'it sets its own sizes');
+  test.setTimeout(120_000);
+  await onCourse(page, true);
+  for (const [width, height, name] of [...SIZES, [412, 839, 'an ordinary Android phone']] as const) {
+    await page.setViewportSize({ width, height });
+    for (const place of ['shot', 'play', 'play/now/summary', `courses/${COURSE}/map/${enc(map)}`, 'settings/backup']) {
+      await goTo(page, place);
+      await page.waitForTimeout(300);
+      await check(page, `${place} on ${name}`);
+    }
+    if (width === 951 || width === 320) {
+      await goTo(page, 'shot');
+      await shot(page, `comp-shot-${width}`);
+    }
+  }
 });
 
 test('turned on when the round is set up, it is written down with what was hidden, and so is every shot without advice', async ({ page, context }) => {
