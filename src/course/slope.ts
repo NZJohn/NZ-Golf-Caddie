@@ -365,9 +365,10 @@ export function arrows(g: GreenSlope, spacingM: number, facing: number): Arrow[]
   const whole = (spacingM / g.stepM) ** 2;
   const out: Arrow[] = [];
   for (const s of net.values()) {
-    if (s.n < whole * 0.55) continue; // a corner of a square, too close to the edge for an arrow
+    const at: XY = [s.e / s.n, s.y / s.n];
+    if (s.n < whole * 0.5 || toEdge(at, g.outline) < 0.36 * spacingM) continue; // it would stick out over the edge
     const pct = (100 * Math.hypot(s.ge, s.gn)) / s.n;
-    out.push({ at: [s.e / s.n, s.y / s.n], downhill: bearing([0, 0], [-s.ge, -s.gn]), pct, band: bandOf(pct) });
+    out.push({ at, downhill: bearing([0, 0], [-s.ge, -s.gn]), pct, band: bandOf(pct) });
   }
   return out;
 }
@@ -396,8 +397,8 @@ export interface SlopeSummary {
   low: Spot;
   /** Between the highest and lowest points. */
   dropM: number;
-  /** The way the green tips as a whole. Null when it doesn't tip one way: a dome, a bowl or two halves. */
-  fall: { from: Place; to: Place; metres: number; pct: number } | null;
+  /** The way the green tips as a whole, `downhill` being a grid bearing. Null when it doesn't tip one way: a dome, a bowl or two halves. */
+  fall: { from: Place; to: Place; metres: number; pct: number; downhill: number } | null;
   /** Falls away on every side from the middle, or climbs on every side. */
   shape: 'dome' | 'bowl' | null;
   /** The edge is much steeper than the rest, which is usually the bank beside it. */
@@ -454,7 +455,7 @@ export function summary(g: GreenSlope, facing: number): SlopeSummary {
     high,
     low,
     dropM,
-    fall: plate.explained >= 0.6 && plate.metres >= LEVEL_M ? { from, to, metres: plate.metres, pct: plate.pct } : null,
+    fall: plate.explained >= 0.6 && plate.metres >= LEVEL_M ? { from, to, metres: plate.metres, pct: plate.pct, downhill: plate.downhill } : null,
     shape: round(high) ? 'dome' : round(low) ? 'bowl' : null,
     steepEdge: middle.length > 20 && edge.length > 8 && edge[edge.length >> 3]!.pct > Math.max(BAND_EDGES[3], 1.5 * steepPct),
   };
