@@ -86,7 +86,9 @@ export function settle(course: Course, d: Draft, people: Known[]): { list: Run[]
     const tee = all.find((t) => t.id === player.tee) ?? usualTee(all, player.tee ? parse(player.tee) : (who ?? people.find((k) => k.me)));
     const exact = courseHandicap(player.index, tee.card).eighteen;
     const worked = exact === null ? null : roundHandicap(exact);
-    return { player, tee, worked, rough: worked === null && player.strokes === null && player.index !== null, strokes: player.strokes ?? worked ?? (player.index === null ? null : roundHandicap(player.index)) };
+    // In Ambrose it is the team's handicap, as they typed it. Nobody's own counts.
+    const strokes = d.format === 'ambrose' ? player.strokes : (player.strokes ?? worked ?? (player.index === null ? null : roundHandicap(player.index)));
+    return { player, tee, worked, rough: worked === null && player.strokes === null && player.index !== null, strokes };
   });
   return { list, run, start: (run.holes.find((h) => h.key === d.start) ?? run.holes[0]!).key, tees: all, seats };
 }

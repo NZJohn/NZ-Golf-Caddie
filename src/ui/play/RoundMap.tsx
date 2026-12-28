@@ -1,7 +1,8 @@
 import { useMemo, type ComponentProps } from 'react';
 import type { Feature, FeatureCollection } from 'geojson';
 import type { LngLat } from '../../geo/geo.ts';
-import type { Shot } from '../../round/types.ts';
+import { finishOf } from '../../round/holes.ts';
+import type { RoundState, Shot } from '../../round/types.ts';
 import { Icon } from '../controls.tsx';
 import { Pin, Shapes } from '../map/overlays.tsx';
 
@@ -17,11 +18,17 @@ const TRAIL = [
 ] as unknown as Layers;
 
 /** The shots hit on this hole so far, joined up, with a number where each was hit from. */
-export function Trail({ shots, skip }: { shots: Shot[]; skip?: string | undefined }) {
-  const data = useMemo(() => {
-    const kept = shots.filter((s) => !s.dead);
-    return collect(kept.flatMap((s, i) => (s.end ?? kept[i + 1]?.from ? [line([s.from, (s.end ?? kept[i + 1]?.from)!])] : [])));
-  }, [shots]);
+export function Trail({ state, shots, skip }: { state: RoundState; shots: Shot[]; skip?: string | undefined }) {
+  const data = useMemo(
+    () =>
+      collect(
+        shots.flatMap((s) => {
+          const end = finishOf(state, s);
+          return end ? [line([s.from, end])] : [];
+        }),
+      ),
+    [shots],
+  );
   return (
     <>
       <Shapes id="trail" data={data} layers={TRAIL} />

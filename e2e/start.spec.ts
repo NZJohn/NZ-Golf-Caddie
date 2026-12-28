@@ -197,10 +197,11 @@ test('a competition round says what goes, and nothing else can start until it is
   await page.goto('./#play');
   await expect(page.getByText('Competition round')).toBeVisible();
   await expect(link(page, /Start another|Practise/)).toHaveCount(0);
-  await page.goto(`./#play/new/${WANAKA}`);
-  await expect(start(page)).toBeDisabled();
-  await page.goto(`./#play/practice/${WANAKA}`);
-  await expect(button(page, 'Start practising')).toBeDisabled();
+  for (const way of ['new', 'practice']) {
+    await page.goto(`./#play/${way}/${WANAKA}`);
+    await expect(page.getByText('You have a competition round going at Wanaka Golf Club.')).toBeVisible();
+    await expect(button(page, 'Start practising').or(start(page))).toHaveCount(0);
+  }
 });
 
 test('practice is set up apart from real rounds, and the app doesn’t open on it', async ({ page, context, watch }) => {

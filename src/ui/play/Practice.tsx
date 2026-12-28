@@ -142,40 +142,34 @@ export function practiceWords(p: Practice, units: Units): string {
   return p.penalty ? `${went}, ${p.penalty.why === 'water' ? 'into water' : 'off the course'}. 1 penalty stroke` : p.onGreen ? `${went}. On the green, ${units.say(distanceM(p.at, p.flag))} from the flag` : went;
 }
 
-/**
- * Always on the screen in a practice round, so nobody can take it for a real one. `spot` is a place tapped on the map,
- * which can be walked to.
- */
-export function PracticeBar({ practice: p, units, spot, onSpotUsed }: { practice: Practice; units: Units; spot?: LngLat | null | undefined; onSpotUsed?: () => void }) {
-  const words = practiceWords(p, units);
+/** Always on the screen in a practice round, so nobody can take it for a real one. */
+export function PracticeBar({ practice: p, units }: { practice: Practice | null; units: Units }) {
+  const words = p ? practiceWords(p, units) : '';
   const first = useRef(true);
   useEffect(() => {
     if (!first.current) announce(words);
     first.current = false;
   }, [words]);
-  const away = !p.walking && distanceM(p.me, p.at) > 2;
-  const act: [string, () => void][] = p.walking === 'preview'
-    ? [['Stop', p.stop]]
-    : p.walking
-      ? []
-      : [
-          ...(spot ? [['Stand there', () => (p.goTo(spot), onSpotUsed?.())] as [string, () => void]] : []),
-          ...(away ? [['Back to the ball', () => p.goTo(p.at)] as [string, () => void]] : []),
-          ...(!p.last && !p.holed && !away && !spot ? [['Walk the hole first', p.preview] as [string, () => void]] : []),
-        ];
+  const act: [string, () => void] | null = !p
+    ? null
+    : p.walking === 'preview'
+      ? ['Stop', p.stop]
+      : p.walking
+        ? null
+        : distanceM(p.me, p.at) > 2
+          ? ['Back to the ball', () => p.goTo(p.at)]
+          : !p.last && !p.holed
+            ? ['Show me the hole', p.preview]
+            : null;
   return (
     <section className="practice-bar" aria-label="Practice">
       <p>
         <strong>Practice</strong> <span>{words}</span>
       </p>
-      {act.length > 0 && (
-        <div>
-          {act.map(([label, run]) => (
-            <button key={label} className="btn small" onClick={run}>
-              {label}
-            </button>
-          ))}
-        </div>
+      {act && (
+        <button className="btn small" onClick={act[1]}>
+          {act[0]}
+        </button>
       )}
     </section>
   );

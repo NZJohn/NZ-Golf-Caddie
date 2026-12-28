@@ -7,10 +7,10 @@
  * nothing, while standing on another tee for a while does. It only ever offers. The screen decides what to do.
  */
 import type { Position } from '../course/fix.ts';
-import type { Course } from '../course/mine.ts';
+import { mapLine, type Course } from '../course/mine.ts';
 import { dist, distToPolygon, localFrame, nearestOnLine, type Polygon, type XY } from '../geo/geo.ts';
-import { mapHoleOf } from './holes.ts';
-import type { RoundHole } from './types.ts';
+import { isDone, mapHoleOf } from './holes.ts';
+import type { RoundHole, RoundState } from './types.ts';
 
 export type Place = 'tee' | 'hole' | 'green' | 'leaving';
 export type Offer =
@@ -29,10 +29,15 @@ export interface Whereabouts {
 export interface Told {
   /** The hole the round is on. */
   hole: string;
-  /** It has a score, or was skipped. */
-  done: boolean;
-  /** When the player last did something that says they are still on it: marked a shot, or said "Not yet" to an offer. */
-  touched?: number | null;
+  /** Holes with a score, or skipped. */
+  done: string[];
+  /** Changes when the player does something that says they are still on it: marks a shot, or says "Not yet" to an offer. */
+  touched: number;
+}
+/** `notYet` is when they last said so, or changed the hole by hand. */
+export function told(s: RoundState, notYet = 0): Told {
+  const shots = s.shots.filter((x) => x.hole === s.hole);
+  return { hole: s.hole, done: s.round.holes.filter((h) => isDone(s, h.key)).map((h) => h.key), touched: Math.max(notYet, ...shots.map((x) => x.at)) };
 }
 export interface HoleWatcher {
   see(p: Pick<Position, 'at' | 'accuracyM' | 'time' | 'still'>, told: Told): Whereabouts;
@@ -46,13 +51,15 @@ const STEP_S = 5;
 /** Further than this from every hole they aren't playing: gone for lunch, or not there yet. */
 const AWAY_M = 250;
 const TOO_ROUGH_M = 50;
+/** How far off line people look for a ball. */
+const SEARCH_M = 110;
 /** However far off a place is, one look only says so much against it. */
 const FLOOR = -4;
 
 /** Chances a second of going from one place to another. */
 const RATE = {
-  teeOff: 1 / 60, backToTee: 1 / 2000, ontoGreen: 1 / 120, offGreen: 1 / 300, leave: 1 / 60, comeBack: 1 / 300, pickUp: 1 / 3000,
-  arrive: 1 / 40, turnBack: 1 / 400, missedTee: 1 / 3000,
+  teeOff: 1 / 60, backToTee: 1 / 2000, ontoGreen: 1 / 120, offGreen: 1 / 300, leave: 1 / 60, comeBack: 1 / 300, pickUp: 1e-5,
+  arrive: 1 / 40, turnBack: 1 / 400, missedTee: 1e-4,
   /** To any other tee: hardly ever in the middle of a hole, now and then between two. */
   jump: 1e-8, jumpBetween: 1e-6, jumpIn: 1e-10,
 };
@@ -89,7 +96,7 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
   const at = (hole: number, place: number): number => hole * 4 + place;
   let p = new Float64Array(n * 4);
   let time: number | null = null;
-  let last: Told | null = null;
+  let last: Omit<Told, 'done'> | null = null;
   let offer: Offer | null = null;
 
   /** All on one hole. Where on it, the next few positions will show. */
@@ -100,7 +107,17 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
     offer = null;
   };
 
-  const pass = (seconds: number): void => {
+  /**
+   * Where someone could turn up out of order, and how likely each is: sooner in the order of play before later, and
+   * hardly ever a hole that is finished. On a nine played twice only one lap counts, because they look the same.
+   */
+  const jumps = (here: number, done: Set<number>): [hole: number, weight: number][] => {
+    const wait = (j: number): number => ((j - here + n) % n) + (done.has(j) ? n : 0);
+    const line = (j: number): string => mapLine(holes[j]!.holeId);
+    return holes.flatMap((_, j) => (ground[j] && !holes.some((_, k) => line(k) === line(j) && wait(k) < wait(j)) ? [[j, wait(j) >= n ? 0.02 : 2 / (1 + Math.max(1, wait(j)))]] : []));
+  };
+
+  const pass = (seconds: number, to: [hole: number, weight: number][]): void => {
     for (let s = seconds; s > 0; s -= STEP_S) {
       const dt = Math.min(STEP_S, s);
       const q = Float64Array.from(p);
@@ -129,11 +146,11 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
             }
           }
         }
-        for (let j = 0; j < n; j++) {
-          if (j === i || !ground[j]) continue;
+        for (const [j, weight] of to) {
+          if (j === i) continue;
           for (let k = 0; k < 4; k++) {
-            move(at(i, k), at(j, TEE), k === LEAVING ? RATE.jumpBetween : RATE.jump);
-            move(at(i, k), at(j, HOLE), RATE.jumpIn);
+            move(at(i, k), at(j, TEE), weight * (k === LEAVING ? RATE.jumpBetween : RATE.jump));
+            move(at(i, k), at(j, HOLE), weight * RATE.jumpIn);
           }
         }
       }
@@ -142,11 +159,12 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
   };
 
   /** How well a position fits each place, as a logarithm. A tee and a green are small, so being on one says more. */
-  const fits = (me: XY, accuracyM: number, still: boolean): { fit: Float64Array; nearest: number } => {
+  const fits = (me: XY, accuracyM: number, still: boolean, playing: number | null): { fit: Float64Array; nearest: number } => {
     const fit = new Float64Array(n * 4).fill(FLOOR);
     const blur = Math.max(7, accuracyM * 1.3);
     const off = (d: number, spare: number, wide: number): number => -0.5 * (Math.max(0, d - spare) / wide) ** 2;
     let nearest = Infinity;
+    let stray = false;
     for (let i = 0; i < n; i++) {
       const g = ground[i];
       if (!g) {
@@ -162,8 +180,15 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
       const put = (place: number, v: number): void => void (fit[at(i, place)] = Math.max(FLOOR, v));
       put(TEE, 1.6 - (still ? 0 : 0.7) + off(tee, 0, blur));
       put(HOLE, off(line, 25, 25));
+      if (i === playing) stray = line < SEARCH_M;
       put(GREEN, 1 + off(green, 0, blur));
-      put(LEAVING, 0.2 - (still ? 0.7 : 0) + off(walk, 15, 25));
+      // Straight to the next tee, or by way of the clubhouse.
+      fit[at(i, LEAVING)] = Math.max(-1.5, 0.2 - (still ? 0.7 : 0) + off(walk, 15, 25));
+    }
+    if (playing !== null && stray) {
+      // Nobody has to be on the fairway of the hole they are playing. Their ball can be on another one, or on its tee.
+      const other = fit.reduce((a, v, k) => (Math.floor(k / 4) === playing || k % 4 === LEAVING ? a : Math.max(a, v)), FLOOR);
+      fit[at(playing, HOLE)] = Math.max(fit[at(playing, HOLE)]!, -0.25, other - 0.7);
     }
     return { fit, nearest };
   };
@@ -171,23 +196,24 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
   const chance = (i: number): number => p[at(i, 0)]! + p[at(i, 1)]! + p[at(i, 2)]! + p[at(i, 3)]!;
 
   return {
-    see({ at: where, accuracyM, time: now, still }, told) {
-      const here = holes.findIndex((h) => h.key === told.hole);
+    see({ at: where, accuracyM, time: now, still }, { hole, done, touched }) {
+      const here = holes.findIndex((h) => h.key === hole);
       if (here < 0) return { hole: null, place: null, offer: null };
-      if (last?.hole !== told.hole) {
+      const finished = done.includes(hole);
+      if (last?.hole !== hole) {
         // Moved on as offered, or changed by hand.
         if (chance(here) < 0.5) settle(here);
         offer = null;
-      } else if ((told.touched ?? 0) !== (last.touched ?? 0)) settle(here);
-      last = { ...told };
+      } else if (touched !== last.touched) settle(here);
+      last = { hole, touched };
 
       const me = toXY(where);
       if (accuracyM <= TOO_ROUGH_M && (time === null || now - time >= 2000)) {
         const seconds = time === null ? 2 : Math.min(1800, (now - time) / 1000);
-        const { fit, nearest } = fits(me, accuracyM, still);
+        const { fit, nearest } = fits(me, accuracyM, still, finished ? null : here);
         time = now;
         if (nearest > AWAY_M) return { hole: null, place: null, offer: null };
-        pass(seconds);
+        pass(seconds, jumps(here, new Set(done.map((key) => holes.findIndex((h) => h.key === key)))));
         const looks = Math.min(seconds, ONE_LOOK_S) / ONE_LOOK_S;
         let sum = 0;
         for (let k = 0; k < p.length; k++) sum += p[k] = p[k]! * Math.exp(fit[k]! * looks);
@@ -197,12 +223,12 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
       let best = here;
       for (let i = 0; i < n; i++) if (chance(i) > chance(best)) best = i;
       // An offer already made stays until it looks doubtful, so it doesn't come and go.
-      const sure = (kind: Offer['kind'], hole: string, needed: number): number => (offer?.kind === kind && offer.hole === hole ? 0.6 : needed);
+      const sure = (kind: Offer['kind'], key: string, needed: number): number => (offer?.kind === kind && offer.hole === key ? 0.6 : needed);
       const beyond = p[at(here, LEAVING)]! + (here + 1 < n ? chance(here + 1) : 0);
       const bestKey = holes[best]!.key;
       const kind = best === here + 1 ? 'next' : 'other';
-      if (best !== here && chance(best) > sure(kind, bestKey, kind === 'next' ? 0.9 : 0.97)) offer = { kind, hole: bestKey };
-      else if (!told.done && beyond > sure('score', told.hole, 0.9)) offer = { kind: 'score', hole: told.hole };
+      if (best !== here && chance(best) > sure(kind, bestKey, kind === 'next' ? 0.9 : 0.95)) offer = { kind, hole: bestKey };
+      else if (!finished && beyond > sure('score', hole, 0.9)) offer = { kind: 'score', hole };
       else offer = null;
 
       const place = [TEE, HOLE, GREEN, LEAVING].reduce((a, b) => (p[at(best, b)]! > p[at(best, a)]! ? b : a));

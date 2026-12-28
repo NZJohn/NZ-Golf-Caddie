@@ -33,20 +33,21 @@ interface Props {
   settings: Settings;
   units: Units;
   practice: boolean;
+  competition: boolean;
   rounds: Round[];
   /** How many need a look, for the button that starts the round. */
   onProblems: (n: number) => void;
 }
 
 /** What a round needs, looked at while there is still time to put it right. None of it stops the round. */
-export function Checks({ course, run, bag, clubs, settings, units, practice, rounds, onProblems }: Props) {
+export function Checks({ course, run, bag, clubs, settings, units, practice, competition, rounds, onProblems }: Props) {
   const photo = usePhotoLine(course.id);
   const gps = useGpsLine(units, !practice);
   const forecast = useWeather(practice ? null : course.id);
   const battery = useBatteryLine();
   const storage = useStorageLine();
   const outside = practice ? [] : [gps, forecastLine(forecast), battery];
-  const lines = [mapLine(course, run), clubsLine(bag, clubs), photo, ...outside, storage, practice ? null : backupLine(settings, rounds)].filter((l) => l !== null);
+  const lines = [mapLine(course, run, competition), clubsLine(bag, clubs), photo, ...outside, storage, practice ? null : backupLine(settings, rounds)].filter((l) => l !== null);
   const bad = lines.filter((l) => l.ok !== true);
   const good = lines.filter((l) => l.ok === true);
   const count = bad.filter((l) => l.ok === false).length;
@@ -84,7 +85,7 @@ const Row = ({ line: l }: { line: Line }) => (
 );
 
 /** What isn't mapped on the holes about to be played, and what that switches off. */
-function mapLine(course: Course, { holes, unmapped }: Run): Line {
+function mapLine(course: Course, { holes, unmapped }: Run, competition: boolean): Line {
   const { pack } = course;
   const name = 'Course map';
   const fix = { label: 'Fix', href: `#${coursePath(course.id, 'edit')}` };
@@ -101,7 +102,8 @@ function mapLine(course: Course, { holes, unmapped }: Run): Line {
   if (!pack.features.some((f) => f.kind === 'bunker')) lacks.push('Bunkers aren’t mapped, so you won’t be told about them.');
   const mine = !!lacks.length;
   const ground = course.heightsHidden ? course.heightsHidden.ground : pack.terrain?.ground.source;
-  if (ground !== 'lidar-1m') lacks.push(ground ? 'Heights here are too rough for plays-like distances.' : 'There are no heights here, so no plays-like distances.');
+  // Not used in a competition anyway.
+  if (ground !== 'lidar-1m' && !competition) lacks.push(ground ? 'Heights here are too rough for plays-like distances.' : 'There are no heights here, so no plays-like distances.');
   return { id: 'map', name, ok: !lacks.length, text: lacks.join(' ') || `All ${holes.length} holes are ready.`, ...(mine && { fix }) };
 }
 
