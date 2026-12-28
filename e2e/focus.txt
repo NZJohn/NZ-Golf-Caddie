@@ -1,1 +1,2 @@
 e2e/editor.spec.ts
+--project=pixel

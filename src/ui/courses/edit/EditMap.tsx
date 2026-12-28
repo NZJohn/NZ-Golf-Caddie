@@ -20,7 +20,7 @@ export class Cross {
   private listeners = new Set<() => void>();
   subscribe = (f: () => void): (() => void) => {
     this.listeners.add(f);
-    return () => this.listeners.delete(f);
+    return () => void this.listeners.delete(f);
   };
   get = () => this.value;
   set(at: LngLat | null, mPerPx: number): void {
@@ -93,23 +93,33 @@ export function EditMap({ course, photo, look, hole, part, selected, draft, cros
       <Yours course={course} hole={hole} part={part} selected={selected} draft={draft} />
       {draft && <Drawing course={course} draft={draft} cross={cross} standing={standing} />}
       {hole && !draft && part === 'tee' && <TeePins course={course} hole={hole} />}
-      {draft && <CrossMark />}
+      {draft && <CrossMark cross={cross} />}
     </CourseMap>
   );
 }
 
 /** Open in the middle, so the ground it is on can be seen. */
-const CrossMark = () => (
-  <svg className="cross" viewBox="-44 -44 88 88" aria-hidden>
-    {['under', 'over'].map((c) => (
-      <g key={c} className={c}>
-        <circle r="25" />
-        <path d="M0-40V-7M0 40V7M-40 0H-7M40 0H7" />
-      </g>
-    ))}
-    <circle r="2.2" fill="#fff" stroke="#000" />
-  </svg>
-);
+function CrossMark({ cross }: { cross: Cross }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const map = useMap();
+  // Where it is, for the browser tests to aim with. Set by hand, so nothing is drawn again for it.
+  useEffect(() => {
+    const tell = () => cross.at && Object.assign(ref.current!.dataset, { at: cross.at.join(), scale: String(cross.mPerPx), turn: String(map.getBearing()) });
+    tell();
+    return cross.subscribe(tell);
+  }, [cross, map]);
+  return (
+    <svg ref={ref} className="cross" viewBox="-44 -44 88 88" aria-hidden>
+      {['under', 'over'].map((c) => (
+        <g key={c} className={c}>
+          <circle r="25" />
+          <path d="M0-40V-7M0 40V7M-40 0H-7M40 0H7" />
+        </g>
+      ))}
+      <circle r="2.2" fill="#fff" stroke="#000" />
+    </svg>
+  );
+}
 
 const EASE = 380;
 function Hands({ cross, hands, course, padding, onDrag }: Pick<Props, 'cross' | 'hands' | 'course' | 'padding' | 'onDrag'>) {
