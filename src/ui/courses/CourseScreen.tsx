@@ -6,7 +6,7 @@ import { holeInfo, sayFact, type Fact } from '../../course/scorecard.ts';
 import { isUnnamed, sayKm, whereabouts } from '../../course/search.ts';
 import type { Hole } from '../../course/types.ts';
 import { distanceM } from '../../geo/geo.ts';
-import { provider, removeDownload, saveMyCourse, useCourse, useDownload, type Download } from '../../store/courses.ts';
+import { provider, removeDownload, saveMyCourse, sayBytes, useCourse, useDownload, type Download } from '../../store/courses.ts';
 import { announce } from '../announce.tsx';
 import { Icon } from '../controls.tsx';
 import { Alert, BackButton, Group, LinkRow, Screen, Sheet } from '../layout.tsx';
@@ -17,8 +17,6 @@ import { lastPosition, useMyCourses } from './CoursesScreen.tsx';
 import './list.css';
 import { usePlace } from './place.ts';
 import type { CourseProps } from './props.ts';
-
-const saySize = (bytes: number): string => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 
 /** `resting` means nobody picked it: it is only filling the other half of a wide screen. */
 export function CourseScreen({ courseId, wide, units, resting }: CourseProps & { resting?: boolean }) {
@@ -96,16 +94,19 @@ function Lead({ about, course, units: u, at }: { about: CourseSummary; course: C
   const holes = course ? mainHoles(course) : [];
   const n = course ? holes.length : about.holes;
   const position = lastPosition();
-  const facts = [
-    n ? (course || n % 9 === 0 ? holeCount(n) : `${holeCount(n)} mapped`) : 'No holes mapped',
-    ...(course ? coursePar(course) : []).map((p) => `${p.label.replace('Par, ', 'Par for ')} ${p.par}`),
-    holes.length > 0 && `about ${u.say(holes.reduce((s, h) => s + h.lineLengthM, 0))} on the map`,
-    position && `${sayKm(distanceM(position.at, about.centre))} from you`,
-  ];
+  const par = course ? coursePar(course) : [];
+  const count = n ? (course || n % 9 === 0 ? holeCount(n) : `${holeCount(n)} mapped`) : 'No holes mapped';
+  const say = par.length > 1 ? `par ${par.map((p) => `${p.par} for ${p.label.replace('Par, ', '')}`).join(' and ')}` : par.map((p) => `par ${p.par}`).join('');
+  const length = holes.length > 0 && `About ${u.show(holes.reduce((s, h) => s + h.lineLengthM, 0)).toLocaleString('en-NZ')} ${u.short} on the map`;
+  const away = position && `${sayKm(distanceM(position.at, about.centre))} from you`;
   return (
     <div className="lead" ref={at}>
       {isUnnamed(about) && <p>{whereabouts(about, provider.list())}. The map has no name for it.</p>}
-      <p>{facts.filter(Boolean).join(' · ')}</p>
+      <p>
+        {count}
+        {say && `, ${say}`}
+      </p>
+      {(length || away) && <p>{[length, away].filter(Boolean).join(', ')}</p>}
     </div>
   );
 }
@@ -158,7 +159,7 @@ function DownloadPanel({ about, d }: { about: CourseSummary; d: Download }) {
         {bigGaps(about).length > 0 && <p className="warn">{bigGaps(about).map((g) => WARNINGS[g] ?? `${g}.`).join(' ')}</p>}
         <button className="btn" onClick={d.start}>
           <Icon name="download" />
-          Download, {saySize(all)}
+          Download, {sayBytes(all)}
         </button>
         <p className="note">Then the course works with no signal. {about.photo ? 'It comes with an aerial photo.' : ''}</p>
       </>
@@ -168,7 +169,7 @@ function DownloadPanel({ about, d }: { about: CourseSummary; d: Download }) {
       <>
         <button className="btn grey" onClick={d.start}>
           <Icon name="download" />
-          {d.needsUpdate ? 'Update this course' : `Get the aerial photo, ${saySize(about.photo?.bytes ?? 0)}`}
+          {d.needsUpdate ? 'Update this course' : `Get the aerial photo, ${sayBytes(about.photo?.bytes ?? 0)}`}
         </button>
         <p className="note">{d.needsUpdate ? 'There is newer map data or a newer photo. Your scorecards and changes stay.' : 'The course is on this phone, but its photo isn’t.'}</p>
       </>
@@ -194,8 +195,11 @@ function Missing({ c, link }: { c: Completeness; link: (...rest: string[]) => st
       <details open={open}>
         <summary className="row">
           <span className="row-text">
-            {jobs.length ? 'What’s missing' : 'Nothing missing'}
-            <small>{c.playable ? 'Every hole has a tee and a green.' : 'It needs more before you can play it with the caddie.'}</small>
+            How complete it is
+            <small>
+              {jobs.length === 0 ? 'Nothing missing.' : jobs.length === 1 ? '1 thing missing.' : `${jobs.length} things missing.`}
+              {jobs.length > 0 && (c.playable ? ' Enough for a round.' : ' Not ready for a round yet.')}
+            </small>
           </span>
           <span className="row-value score">
             <b>{c.score}</b> of 100
@@ -275,6 +279,12 @@ function Holes({ course, units, link }: { course: Course; units: Units; link: (.
 const inWords = (name: string, f: Fact): string =>
   f.varies ? `${name} ${f.varies.map((v) => `${v.value} for ${v.label.toLowerCase()}`).join(', ')}` : f.value === null ? `${name} not known` : `${name} ${f.value}`;
 
+/** Up to two answers fit, such as men's and women's. With one for each tee, the map screen has the room. */
+const Value = ({ f }: { f: Fact }) => {
+  const many = new Set(f.varies?.map((v) => v.value)).size > 2;
+  return <span className={many ? 'varies' : ''}>{many ? 'By tee' : sayFact(f) || '–'}</span>;
+};
+
 function HoleRow({ hole: h, course, units: u, href }: { hole: Hole; course: Course; units: Units; href: string }) {
   const { par, strokeIndex, lengthM } = holeInfo(course, h.id);
   const rough = lengthM.source === 'derived';
@@ -288,8 +298,8 @@ function HoleRow({ hole: h, course, units: u, href }: { hole: Hole; course: Cour
   return (
     <a className="row hole" data-row={h.id} href={href} aria-label={words.join(', ')}>
       <b>{h.number ?? '?'}</b>
-      <span>{sayFact(par) || '–'}</span>
-      <span>{sayFact(strokeIndex) || '–'}</span>
+      <Value f={par} />
+      <Value f={strokeIndex} />
       <span className={rough ? 'rough' : ''}>{length ? `${rough ? '~' : ''}${length}` : '–'}</span>
       <Icon name="next" />
     </a>
@@ -343,13 +353,13 @@ function Remove({ id, name, bytes }: { id: string; name: string; bytes: number }
     <Group>
       <button className="row action danger" onClick={() => setAsking(true)}>
         <span className="row-text">Remove from this phone</span>
-        <span className="row-value">{saySize(bytes)}</span>
+        <span className="row-value">{sayBytes(bytes)}</span>
       </button>
       <Alert
         open={asking}
         onClose={() => setAsking(false)}
         title={`Remove ${name}?`}
-        text="Your scorecards, changes and favourites stay. You need a signal to download it again."
+        text="Your scorecards, changes and star stay. You’ll need a signal to download it again."
         action="Remove"
         onAction={() => {
           setAsking(false);

@@ -5,7 +5,7 @@ import type { MyCourse } from '../../course/mine.ts';
 import type { CourseSummary } from '../../course/provider.ts';
 import { aToZ, isUnnamed, nearest, sayKm, search, whereabouts } from '../../course/search.ts';
 import { distanceM } from '../../geo/geo.ts';
-import { provider, saveMyCourse, useRunning, useSavedCourses } from '../../store/courses.ts';
+import { downloadMany, provider, saveMyCourse, useRunning, useSavedCourses } from '../../store/courses.ts';
 import { db, type SavedCourse } from '../../store/db.ts';
 import { announce } from '../announce.tsx';
 import { Icon } from '../controls.tsx';
@@ -94,6 +94,7 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
     ));
   const inOrder = at ? near.map((x) => x.course) : SORTED;
   const favourites = inOrder.filter((c) => stars.has(c.id));
+  const toGet = favourites.flatMap((c) => (phone.has(c.id) || running.includes(c.id) ? [] : c.id));
   const others = ALL.filter((c) => phone.has(c.id) && !stars.has(c.id)).sort((a, b) => (opened.get(b.id) ?? 0) - (opened.get(a.id) ?? 0));
 
   return (
@@ -163,7 +164,16 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
               Find courses near me
             </button>
           )}
-          {favourites.length > 0 && <Group title="Favourites">{rows('star', favourites)}</Group>}
+          {favourites.length > 0 && (
+            <Group title="Favourites">
+              {rows('star', favourites)}
+              {toGet.length > 1 && (
+                <button className="row action" onClick={() => void downloadMany(toGet)}>
+                  Download {toGet.length} favourites
+                </button>
+              )}
+            </Group>
+          )}
           {others.length > 0 && <Group title={favourites.some((c) => phone.has(c.id)) ? 'Also on this phone' : 'On this phone'}>{rows('phone', others)}</Group>}
           <section className="section all">
             <h2>All courses, A to Z</h2>
@@ -213,7 +223,13 @@ const CourseRow = memo(function CourseRow({ row, course: c, km, state, star, cur
         <span>{c.name}</span>
         {where && <small>{where}</small>}
         <small>{[km, holes(c.holes), state].filter(Boolean).join(' · ')}</small>
-        {gaps.length > 0 && <small className="lacks">{gaps.join('. ')}</small>}
+        {gaps.length > 0 && (
+          <small className="lacks">
+            {gaps.map((g) => (
+              <i key={g}>{g}</i>
+            ))}
+          </small>
+        )}
       </a>
       <button aria-pressed={star} aria-label={`Favourite, ${c.name}${where ? `, ${where}` : ''}`} onClick={(e) => toggle(c, !star, e.currentTarget)}>
         <Icon name="star" />

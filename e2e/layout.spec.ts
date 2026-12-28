@@ -154,7 +154,6 @@ for (const [width, height, what] of SIZES) {
         await check(page, 'Courses, nothing picked');
         await star(page, 'Millbrook - Remarkables 18 Course').tap();
         await standAt(context, WANAKA);
-        await button(page, 'Find courses near me').tap();
         await expect(courseLinks(groupOf(page, 'Closest to you'))).toHaveCount(5);
         await check(page, 'Courses');
         for (const typed of ['queenstown', 'otago', 'nowhere at all']) {

@@ -1,1 +1,4 @@
 e2e/courses.spec.ts
+e2e/layout.spec.ts
+--grep=courses
+--project=pixel

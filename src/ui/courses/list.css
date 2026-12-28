@@ -84,6 +84,16 @@
   gap: 1px;
   padding: 9px 4px 9px 16px;
   text-decoration: none;
+  background: none;
+  box-shadow: none;
+}
+.panes .course:has([aria-current]) {
+  background: var(--fill);
+  box-shadow: inset 4px 0 0 var(--tint);
+}
+.panes .course [aria-current] {
+  background: none;
+  box-shadow: none;
 }
 .course a > span {
   font-weight: 600;
@@ -94,9 +104,15 @@
   color: var(--soft);
 }
 .course .lacks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   margin-top: 3px;
+}
+.course .lacks i {
   padding: 3px 9px;
   border-radius: 12px;
+  font-style: normal;
   font-size: 14px;
   font-weight: 600;
   background: var(--warn-bg);
@@ -188,15 +204,15 @@
   height: var(--hair);
   background: var(--line);
 }
-.hole {
+.group > .hole {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 76px 14px;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 78px 12px;
   align-items: center;
   gap: 6px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.row.hole {
+.group > .row.hole {
   min-height: 52px;
 }
 .hole b {
@@ -204,10 +220,10 @@
   font-size: 20px;
   font-weight: 700;
 }
-.hole .rough {
+:is(.hole .rough, .hole .varies) {
   color: var(--soft);
 }
-.hole.head {
+.group > .hole.head {
   padding: 12px 16px 4px;
   font-size: 15px;
   color: var(--soft);

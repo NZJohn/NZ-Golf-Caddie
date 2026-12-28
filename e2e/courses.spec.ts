@@ -38,9 +38,9 @@ test.describe('the list', () => {
     expect(new Set(where).size).toBe(5);
     for (const w of where) expect(w).toMatch(/km (north|south|east|west)[\w-]* of /);
     // Big gaps are plain to see.
-    await expect(courseLinks(page).filter({ hasText: 'Castle Hill' })).toContainText('Outline only');
-    await expect(courseLinks(page).filter({ hasText: 'Cromwell' })).toContainText('Rough heights only');
-    await expect(courseLinks(page).filter({ hasText: 'Wanaka Golf Club' })).not.toContainText('only');
+    await expect(courseLinks(page).filter({ hasText: /^Castle Hill/ })).toContainText('Outline only');
+    await expect(courseLinks(page).filter({ hasText: /^Cromwell/ })).toContainText('Rough heights only');
+    await expect(courseLinks(page).filter({ hasText: /^Wanaka/ })).not.toContainText('only');
     expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0);
     await shot(page, 'list-first');
   });
@@ -54,15 +54,17 @@ test.describe('the list', () => {
     await expect(near.first()).toContainText(/Under 1 km|1(\.\d)? km/);
     await expect(near.nth(1)).toContainText(/Lake Hawea Golf Club.*1\d km/s);
     // Every other row has its distance too.
-    await expect(courseLinks(page).filter({ hasText: 'Bluff' })).toContainText(/2\d\d km/);
+    await expect(courseLinks(page).filter({ hasText: /^Bluff/ })).toContainText(/2\d\d km/);
     await shot(page, 'list-near');
   });
 
   test('finds the closest after one tap', async ({ page, context }) => {
-    await context.setGeolocation(WANAKA);
+    await standAt(context, WANAKA);
+    // As an iPhone does, until the player has answered.
+    await page.addInitScript(() => {
+      navigator.permissions.query = () => Promise.resolve({ state: 'prompt' } as PermissionStatus);
+    });
     await startWithBag(page, 'courses');
-    await expect(button(page, 'Find courses near me')).toBeVisible();
-    await context.grantPermissions(['geolocation']);
     await button(page, 'Find courses near me').tap();
     await expect(courseLinks(groupOf(page, 'Closest to you')).first()).toContainText('Wanaka Golf Club');
   });
@@ -89,7 +91,7 @@ test.describe('the list', () => {
       if (want) await expect(courseLinks(page).first()).toContainText(want);
     }
     await box.fill('southland');
-    await expect(courseLinks(groupOf(page, 'In or near Southland')).filter({ hasText: 'Te Anau' })).toBeVisible();
+    await expect(courseLinks(groupOf(page, 'In or near Southland')).filter({ hasText: /^Te Anau/ })).toBeVisible();
     await box.fill('Titirangi');
     await expect(page.getByText('No course found for “Titirangi”.')).toBeVisible();
     await expect(page.getByText('Only South Island courses')).toBeVisible();
@@ -124,7 +126,7 @@ test.describe('the list', () => {
 
   test('keeps its place and what was typed while a course is open', async ({ page }) => {
     await startWithBag(page, 'courses');
-    const row = courseLinks(page).filter({ hasText: 'Reefton' });
+    const row = courseLinks(page).filter({ hasText: /^Reefton/ });
     await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const y = await scrollY(page);
     expect(y).toBeGreaterThan(3000);
@@ -210,15 +212,15 @@ test.describe('one course', () => {
     await settled(page);
     await shot(page, 'course-before');
     await download(page);
-    await expect(page.getByText('Par for men 70 · Par for women 72')).toBeVisible();
+    await expect(page.getByText('18 holes, par 70 for men and 72 for women')).toBeVisible();
     await expect(holeRow(page, 1)).toHaveAccessibleName(/^Hole 1, par 4 for men, 5 for women, stroke index 4 for men, 15 for women, about 393 m on the map$/);
     await expect(page.getByRole('link', { name: /^Hole \d+,/ })).toHaveCount(18);
     await expect(page.getByRole('link', { name: /^Course website/ })).toHaveAttribute('target', '_blank');
     await expect(page.getByText('90 of 100')).toBeVisible();
     await shot(page, 'course-after');
-    await page.getByText('What’s missing').tap();
+    await page.getByText('How complete it is').tap();
     await expect(page.getByRole('link', { name: /^No scorecard yet/ })).toHaveAttribute('href', '#courses/wanaka-golf-club/cards/new');
-    await page.getByText('What’s missing').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.getByText('How complete it is').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await shot(page, 'course-missing');
     await button(page, 'How the score works').tap();
     await expect(page.getByRole('dialog')).toContainText('Stroke index');
@@ -282,8 +284,8 @@ test.describe('one course', () => {
     await shot(page, 'course-downloading');
     // It goes on while the player looks around.
     await button(page, 'Courses').tap();
-    await expect(courseLinks(page).filter({ hasText: 'Clearwater' })).toContainText('Downloading');
-    await courseLinks(page).filter({ hasText: 'Clearwater' }).tap();
+    await expect(courseLinks(page).filter({ hasText: /^Clearwater/ })).toContainText('Downloading');
+    await courseLinks(page).filter({ hasText: /^Clearwater/ }).tap();
     go();
     await expect(page.getByRole('link', { name: 'Map', exact: true })).toBeVisible({ timeout: 15_000 });
   });
@@ -313,7 +315,7 @@ test.describe('side by side', () => {
     await expect(half(page, 'left').getByRole('heading', { level: 1 })).toHaveText('Courses');
     await expect(half(page, 'right').getByRole('heading', { level: 1 })).toHaveText('Pick a course');
     await shot(page, 'wide-none');
-    const row = courseLinks(page).filter({ hasText: 'Omakau' });
+    const row = courseLinks(page).filter({ hasText: /^Omakau/ });
     await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const y = (await row.boundingBox())!.y;
     await row.tap();
@@ -333,7 +335,7 @@ test.describe('side by side', () => {
     await expect(searchBox(page)).toHaveValue('gor');
     await page.setViewportSize({ width: 951, height: 620 });
     await expect(searchBox(page)).toHaveValue('gor');
-    await courseLinks(page).filter({ hasText: 'Gore' }).tap();
+    await courseLinks(page).filter({ hasText: /^Gore/ }).tap();
     await expect(half(page, 'right').getByRole('heading', { level: 1 })).toHaveText('Gore Golf Club');
     await page.setViewportSize({ width: 382, height: 600 });
     await expect(heading(page, 'Gore Golf Club')).toBeVisible();
