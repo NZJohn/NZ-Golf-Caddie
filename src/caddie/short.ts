@@ -258,6 +258,9 @@ const MOST_TURN = 0.22;
 /** Strokes for landing it somewhere else than on the green. Short grass is nearly as good, and nobody means to land it in the rough. */
 const OFF_GREEN: Record<On, number> = [0.4, 0.2, 0.1, 0, 9, 9];
 
+/** And for landing it less than this far in from the edge, metres. Nobody aims that fine. */
+const ROOM = 1.5;
+const TOO_CLOSE = 0.06;
 /** Where leaving it past the flag is hardly any better, go at the flag. Strokes for each metre. */
 const NEAR_IT = 0.03;
 
@@ -279,7 +282,7 @@ function price(a: Aim, s: Stroke, carry: number, e: Errors, over: boolean): Trie
   const fat = from(hit(a, s, mid.line, Math.max(1, carry * 0.4), 0.5));
   const thin = from(hit(a, s, mid.line, Math.min(carry * 1.3, carry + 12), 1.8));
   const lip = stopped(a, s, mid.line, carry);
-  const cost = (1 - e.mis) * (sum / LUCK.length) + (e.mis * (fat + thin)) / 2 + s.dislike + (over && s.way === 'run' ? LOW_OVER : 0) + (lip > 0.1 ? 0.6 + 0.5 * Math.min(2, lip) : 0) + OFF_GREEN[lands] + NEAR_IT * wayOff(a.flag, mid.rest);
+  const cost = (1 - e.mis) * (sum / LUCK.length) + (e.mis * (fat + thin)) / 2 + s.dislike + (over && s.way === 'run' ? LOW_OVER : 0) + (lip > 0.1 ? 0.6 + 0.5 * Math.min(2, lip) : 0) + (lands === GREEN && whatIsAt(a.g, mid.land[0] - ROOM * Math.sin(mid.line), mid.land[1] - ROOM * Math.cos(mid.line)) !== GREEN ? TOO_CLOSE : OFF_GREEN[lands]) + NEAR_IT * wayOff(a.flag, mid.rest);
   return { s, carry, line: mid.line, land: mid.land, rest: mid.rest, early: lands !== GREEN, cost };
 }
 
@@ -409,6 +412,9 @@ function runsUp({ g }: Aim, t: Tried): number {
   return d > 2 && !Number.isNaN(up) ? up / d : 0;
 }
 
+const ONTO_IT = 'Just onto the green, then let it run.';
+const SOFTER = 'Higher and softer, with less run.';
+const GOES_WITHOUT_SAYING = new Set([ONTO_IT, SOFTER]);
 /** Why, in one or two short sentences with no figures in them. */
 function reason(a: Aim, t: Tried, b: Between, lie: Lie, side: number): string {
   const slope = runsUp(a, t);
@@ -423,10 +429,12 @@ function reason(a: Aim, t: Tried, b: Between, lie: Lie, side: number): string {
   else if (b.sand) out.push('Sand on the way, so carry it.');
   else if (b.room < 6 && past > 2.5) out.push('Little green before the flag, so it won’t stop beside it.');
   else if (kind === 'pitch' && t.carry < 1.25 * run) out.push('Carry the edge of the green, then let it run.');
-  else if (kind === 'pitch') out.push(b.room < 9 ? 'Little green before the flag, so it has to stop.' : b.rough > 3 ? 'Too much rough on the way to run it.' : a.far > 25 ? 'Too far to run it.' : 'Higher and softer, with less run.');
+  else if (kind === 'pitch') out.push(b.room < 9 ? 'Little green before the flag, so it has to stop.' : b.rough > 3 ? 'Too much rough on the way to run it.' : a.far > 25 ? 'Too far to run it.' : SOFTER);
   else if (t.early) out.push(a.far < 14 ? 'Just short of the green, then let it run on.' : 'Land it short, and let it run up.');
   else if (kind === 'bump') out.push('Plenty of green, so keep it low and let it run.');
-  else out.push(lie === 'heavyRough' || lie === 'lightRough' ? 'Over the long grass, then let it run.' : 'Just onto the green, then let it run.');
+  else out.push(lie === 'heavyRough' || lie === 'lightRough' ? 'Over the long grass, then let it run.' : ONTO_IT);
+  // What the slope does is worth more than these, and there is only room for so much.
+  if ((side || tilt) && GOES_WITHOUT_SAYING.has(out[0]!)) out.pop();
   if (side) out.push(`The ground falls to the ${side < 0 ? 'right' : 'left'}, so land it ${side < 0 ? 'left' : 'right'} of the flag.`);
   else if (tilt) out.push(slope > 0 ? `${tilt}, which slows it.` : `${tilt}, so it runs on.`);
   return out.join(' ');
