@@ -59,6 +59,7 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
         // A tap in the pocket, taken back.
         await g.markButton.tap();
         await expect(g.markButton).toContainText(/Mark shot\s*3/);
+        await page.waitForTimeout(450); // any sooner and it is taken for the thumb bouncing
         await page.getByRole('button', { name: /^Undo/ }).tap();
         await expect(g.markButton).toContainText(/Mark shot\s*2/);
       }
