@@ -72,7 +72,13 @@ export async function aim(page: Page, p: LngLat, px = 2): Promise<void> {
 /** Aim, then press the big button. */
 export async function placeAt(page: Page, p: LngLat, action: string | RegExp = 'Place here'): Promise<void> {
   await aim(page, p);
-  await page.locator('.ed-main').filter({ hasText: action }).tap();
+  const main = page.locator('.ed-main');
+  if ((await main.innerText()) === 'Zoom in here first') {
+    await main.tap();
+    await page.waitForTimeout(400);
+    await aim(page, p);
+  }
+  await main.filter({ hasText: action }).tap();
 }
 /** The player's changes as they are stored. */
 export const editsOf = (page: Page): Promise<{ id: string; field: string; target: string; value: never; key?: string }[]> =>

@@ -1,10 +1,11 @@
+import { middleOf } from '../src/course/draw.ts';
 import { distanceM, type LngLat } from '../src/geo/geo.ts';
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { aim, allHoles, beside, crossNow, dragBy, editsOf, onScreen, openEditor, placeAt, redo, said, tile, undo } from './drawing.ts';
 import { button, expect, heading, test, wipePhone } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
-import { drawn, holeOf } from './on-course.ts';
+import { drawn, holeOf, packOf } from './on-course.ts';
 import { shot } from './shots.ts';
 
 const WANAKA = 'wanaka-golf-club';
@@ -79,8 +80,16 @@ test('deletes a hole, takes that back, and puts a hole back how the map had it',
   // A bunker drawn on this hole and beside another one says where it went.
   const other = holeOf(WANAKA, 14);
   await page.goto(`./#courses/${WANAKA}/edit/${encodeURIComponent(other.id)}`);
+  // A bunker can be tapped on the photo itself. Work out where it is with the help of the cross.
   await tile(page, 'Bunkers').tap();
-  await page.getByRole('button', { name: /^Bunker/ }).first().tap();
+  await button(page, 'Round, 2 taps').tap();
+  await page.waitForTimeout(700);
+  const shape = packOf(WANAKA).features.find((x) => x.id === other.bunkerIds[0])!.geometry as { coordinates: LngLat[][] };
+  const on = await onScreen(page, middleOf(shape.coordinates[0]!));
+  await button(page, 'Cancel').tap();
+  await page.waitForTimeout(500);
+  await page.touchscreen.tap(on.x, on.y);
+  await expect(heading(page, 'Bunker')).toBeVisible();
   await button(page, 'Delete it').tap();
   await said(page, 'Bunker deleted.');
   await expect(page.getByText('Removed by you')).toBeVisible();

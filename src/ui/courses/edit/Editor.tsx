@@ -50,7 +50,8 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
   const [problem, setProblem] = useState('');
   const [standing, setStanding] = useState<Fix | null>(null);
   const [added, setAdded] = useState<string | null>(null);
-  const [opening, setOpening] = useState<string | null>(null);
+  /** A hole to go to as soon as it is on the map: one just added, or one that Undo is bringing back. */
+  const [opening, setOpening] = useState<{ id: string; added: boolean } | null>(null);
   const linz = useLinz();
   const sharper = useOnline() ? (linz?.url ?? null) : null;
   const cross = useRef(new Cross()).current;
@@ -69,7 +70,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
   );
   const visit = useVisit(course, (id) => {
     setProblem('');
-    if (id !== at && (id === null || holeOf(course, id))) goHole(id);
+    if (id !== null && id !== at) setOpening({ id, added: false });
   });
   // A half-drawn shape belongs to the hole it was started on.
   const draft = visit.draft && visit.draft.hole === at ? visit.draft : null;
@@ -80,14 +81,19 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     setStanding(null);
     setProblem('');
   }, [at]);
-  // A new hole opens once it is on the map.
   useEffect(() => {
-    if (!opening || !holeOf(course, opening)) return;
+    if (!opening) return;
+    if (!holeOf(course, opening.id)) {
+      // Undoing "Hole 1 added" takes the hole away, so there is nothing to wait for.
+      const late = window.setTimeout(() => setOpening(null), 2000);
+      return () => window.clearTimeout(late);
+    }
     setOpening(null);
     visit.setDraft(null);
-    setAdded(opening);
-    if (opening !== at) goHole(opening);
-  }, [opening, course, at, goHole, visit]);
+    if (opening.added) setAdded(opening.id);
+    if (opening.id !== at) goHole(opening.id);
+    return undefined;
+  }, [opening, course, at]);
   // A new shape goes to the hole it is nearest to, which may not be this one. Say so, or it would seem to have vanished.
   const [fresh, setFresh] = useState<{ id: string; label: string } | null>(null);
   useEffect(() => {
@@ -131,6 +137,17 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     if (saved === 'saved' && added && !more) setFresh({ id: added.target, label });
     return saved;
   };
+  /** After a reload the map shows the whole hole again. Go back to where they were drawing. */
+  const resumed = useRef(false);
+  const resume = () => {
+    const h = hands.current;
+    if (resumed.current || !h) return;
+    resumed.current = true;
+    if (!draft) return;
+    const last = draft.points[draft.points.length - 1];
+    if (last && draft.tool.do !== 'hole') h.go(last, CLOSE);
+    else startAt(course, draft, h);
+  };
   const apply = async (o: Outcome) => {
     setProblem('');
     if ('no' in o) return setProblem(o.no);
@@ -145,7 +162,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     const saved = await commit(o.plan, o.label, o.hole);
     if (saved === 'failed') return;
     if (saved === 'same') visit.say('Nothing changed.');
-    if (o.hole !== at) return setOpening(o.hole);
+    if (o.hole !== null && o.hole !== at) return setOpening({ id: o.hole, added: true });
     visit.setDraft(o.draft);
     if (!o.draft && draft) setView({ hole: at, part: partFor(draft.tool), selected: null });
     if (!o.draft && hole) hands.current?.home(hole);
@@ -241,6 +258,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
             setStanding(null);
             setProblem('');
           }}
+          onReady={resume}
           padding={padding}
         />
         {!draft && (

@@ -78,9 +78,11 @@ interface Props {
   onHole: (id: string) => void;
   /** The player has moved the map with a finger. */
   onDrag: () => void;
+  /** The map is up and `hands` work. */
+  onReady: () => void;
   padding: Edges;
 }
-export function EditMap({ course, photo, look, sharper, hole, part, selected, draft, cross, hands, standing, showCross, onTap, onHole, onDrag, padding }: Props) {
+export function EditMap({ course, photo, look, sharper, hole, part, selected, draft, cross, hands, standing, showCross, onTap, onHole, onDrag, onReady, padding }: Props) {
   return (
     <CourseMap
       course={course}
@@ -93,7 +95,7 @@ export function EditMap({ course, photo, look, sharper, hole, part, selected, dr
       padding={padding}
       label={hole ? `Map of hole ${hole.number ?? 'with no number'}` : 'Map of the course'}
     >
-      <Hands cross={cross} hands={hands} course={course} padding={padding} onDrag={onDrag} />
+      <Hands cross={cross} hands={hands} course={course} padding={padding} onDrag={onDrag} onReady={onReady} />
       <Yours course={course} hole={hole} part={part} selected={selected} draft={draft} />
       {draft && <Drawing course={course} draft={draft} cross={cross} standing={standing} />}
       {hole && !draft && part === 'tee' && <TeePins course={course} hole={hole} />}
@@ -126,7 +128,7 @@ function CrossMark({ cross }: { cross: Cross }) {
 }
 
 const EASE = 380;
-function Hands({ cross, hands, course, padding, onDrag }: Pick<Props, 'cross' | 'hands' | 'course' | 'padding' | 'onDrag'>) {
+function Hands({ cross, hands, course, padding, onDrag, onReady }: Pick<Props, 'cross' | 'hands' | 'course' | 'padding' | 'onDrag' | 'onReady'>) {
   const map = useMap();
   const pad = useRef(padding);
   pad.current = padding;
@@ -186,6 +188,7 @@ function Hands({ cross, hands, course, padding, onDrag }: Pick<Props, 'cross' | 
     map.on('move', look);
     map.on('resize', look);
     map.on('dragstart', dragged);
+    onReady();
     return () => {
       hands.current = null;
       map.off('move', look);
