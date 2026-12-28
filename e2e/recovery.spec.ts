@@ -1,0 +1,159 @@
+/** No lost round data: reloads, a killed app, two tabs, a full phone and a lost phone, in the middle of a round. */
+import type { Page } from '@playwright/test';
+import type { RoundEvent } from '../src/round/types.ts';
+import { forecast } from './forecast.ts';
+import { button, expect, loadBackup, saveBackup, test, wipePhone } from './golfer.ts';
+import { standAt } from './gps/stand.ts';
+import { holeOf } from './on-course.ts';
+import { COURSE, eventsOf, putRounds, roundOf, rows, theRound } from './play-steps.ts';
+import { shot } from './shots.ts';
+
+test.beforeEach(async ({ watch, context }) => {
+  watch.expected.push(/GPU stall due to ReadPixels/, /photo/);
+  await forecast(context, watch);
+});
+
+const hole = (n: number) => holeOf(COURSE, n);
+const mark = (page: Page) => page.getByRole('button', { name: /^Mark shot/ });
+const playing = (page: Page, n: number) => expect(page.locator(`[data-hole="${hole(n).id}"]`)).toBeVisible({ timeout: 15_000 });
+const shots = async (page: Page): Promise<(RoundEvent & { kind: 'shot' })[]> => (await eventsOf(page)).flatMap((e) => (e.kind === 'shot' ? [e] : []));
+/** 1, 2, 3 with none missing and none twice, and every shot with its own name. */
+async function expectWhole(page: Page): Promise<void> {
+  const events = await eventsOf(page);
+  expect(events.map((e) => e.n)).toEqual(events.map((_, i) => i + 1));
+  const ids = (await shots(page)).map((e) => e.shot.id);
+  expect(new Set(ids).size).toBe(ids.length);
+}
+/** Halfway along a hole. */
+const along = (n: number, part: number): [number, number] => {
+  const [a, b] = [hole(n).line[0]!, hole(n).green.centre];
+  return [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part];
+};
+async function start(page: Page, at: [number, number] = hole(1).line[0]!): Promise<() => Promise<void>> {
+  const stop = await standAt(page.context(), at);
+  await putRounds(page, [roundOf('now', { startedAt: Date.now() - 60_000 })]);
+  await page.goto('./#play/now');
+  await page.reload();
+  await playing(page, 1);
+  return stop;
+}
+/** What a phone does to an app it wants the memory back from: everything stops at once, with no goodbye. */
+async function kill(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  let gone = false;
+  page.on('crash', () => (gone = true));
+  await expect.poll(() => (void cdp.send('Page.crash').catch(() => undefined), gone), { intervals: [50] }).toBe(true);
+  await page.close();
+}
+
+test('opens where it was after a reload in the middle of a hole, with nothing lost or doubled', async ({ page, context }) => {
+  let stop = await start(page);
+  await mark(page).tap();
+  await expect.poll(async () => (await shots(page)).length).toBe(1);
+  await stop();
+  stop = await standAt(context, along(1, 0.5));
+  await page.waitForTimeout(12_000); // past the time a jump is doubted
+  await mark(page).tap();
+  await expect.poll(async () => (await shots(page)).length).toBe(2);
+  const before = await eventsOf(page);
+  const text = await page.locator('.hole-facts').innerText();
+  for (const again of [() => page.reload(), () => page.goto('about:blank').then(() => page.goto('./'))]) {
+    await again();
+    await playing(page, 1);
+    expect(await eventsOf(page)).toEqual(before);
+    expect(await page.locator('.hole-facts').innerText()).toBe(text);
+  }
+  await shot(page, `recovered-${test.info().project.name}`);
+  await expectWhole(page);
+});
+
+test('two quick taps mark one shot', async ({ page }) => {
+  await start(page);
+  const box = (await mark(page).boundingBox())!;
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.touchscreen.tap(...at);
+  await page.touchscreen.tap(...at);
+  await page.touchscreen.tap(...at);
+  await page.waitForTimeout(800);
+  expect(await shots(page)).toHaveLength(1);
+});
+
+for (const ms of [0, 5, 30, 120]) {
+  test(`the app killed ${ms} ms after a tap still has that shot, once`, async ({ page, context, watch }) => {
+    watch.expected.push(/^request failed/);
+    await start(page);
+    await mark(page).tap({ noWaitAfter: true });
+    await page.waitForTimeout(ms);
+    await kill(page);
+    const again = await context.newPage();
+    await again.goto('./');
+    await playing(again, 1);
+    await expect.poll(async () => (await shots(again)).length).toBe(1);
+    await expectWhole(again);
+    expect(await again.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('golf-caddie-tap')))).toEqual([]);
+  });
+}
+
+test('with the round open in two tabs, taps in both are kept in one order and show in both', async ({ page, context }) => {
+  await start(page);
+  const other = await context.newPage();
+  await other.goto('./#play/now');
+  await playing(other, 1);
+  await page.waitForTimeout(1500);
+  // At the same moment, from code, because a finger can only be in one tab.
+  const tapBoth = [page, other].map((p) => p.evaluate(() => (document.querySelector<HTMLElement>('button.mark, .round-actions button, button[data-mark]') ?? [...document.querySelectorAll('button')].find((b) => /^Mark shot/.test(b.innerText))!).click()));
+  await Promise.all(tapBoth);
+  await page.waitForTimeout(1500);
+  await expectWhole(page);
+  // The same shot from the same spot, so one of them counts.
+  expect(await shots(page)).toHaveLength(1);
+  expect(await eventsOf(other)).toEqual(await eventsOf(page));
+});
+
+/** Turns away every save to the database from now on, or lets them in again. The browser's small store still has room. */
+const fill = (page: Page, full: boolean): Promise<void> =>
+  page.evaluate((on) => {
+    const store = IDBObjectStore.prototype as IDBObjectStore & { was?: [IDBObjectStore['put'], IDBObjectStore['add']] };
+    const [put, add] = (store.was ??= [store.put, store.add]);
+    const no = () => {
+      throw new DOMException('No room', 'QuotaExceededError');
+    };
+    store.put = on ? no : put;
+    store.add = on ? no : add;
+  }, full);
+
+test('with a full phone, shots still count and show, the app says so, and they are put away once there is room', async ({ page }) => {
+  await start(page);
+  await fill(page, true);
+  await mark(page).tap();
+  await expect(page.getByText('This phone is full. Your round is safe so far')).toBeVisible();
+  await expect(page.getByText(/Shot 1 saved/)).toBeVisible();
+  expect(await shots(page)).toHaveLength(0);
+  await shot(page, `full-${test.info().project.name}`);
+  // Closed and opened again while still full. The new page starts with room, so it goes straight in.
+  await page.reload();
+  await playing(page, 1);
+  await expect.poll(async () => (await shots(page)).length).toBe(1);
+  await expect(page.getByText('This phone is full.')).toHaveCount(0);
+  await expectWhole(page);
+});
+
+test('a lost phone: the round comes back from a backup, and carries on where it was', async ({ page }) => {
+  await start(page);
+  await mark(page).tap();
+  await expect.poll(async () => (await shots(page)).length).toBe(1);
+  const before = [await eventsOf(page), await rows(page, 'rounds')];
+  await page.goto('./#settings/backup');
+  const { path } = await saveBackup(page);
+  await wipePhone(page);
+  await expect(button(page, 'Load a backup')).toBeVisible();
+  await loadBackup(page, path);
+  await expect.poll(async () => (await rows(page, 'rounds')).length).toBe(1);
+  expect([await eventsOf(page), await rows(page, 'rounds')]).toEqual(before);
+  // Downloaded courses aren't in a backup, so the round has to do without its map until it is fetched again.
+  await page.goto('about:blank');
+  await page.goto('./');
+  await expect(page).toHaveURL(/#play\/now$/);
+  await expect(page.getByText(/This course isn’t on this phone/)).toBeVisible();
+  expect((await theRound(page)).finishedAt).toBeNull();
+});
