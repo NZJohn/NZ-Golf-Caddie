@@ -1,0 +1,189 @@
+/** What the player is in the middle of: undo, redo and a half-drawn shape. It survives a reload. */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { sideOf, stepFor, type Plan, type Step } from '../../../course/draw.ts';
+import type { Course, CourseEdit, TeeColour } from '../../../course/mine.ts';
+import type { FeatureKind } from '../../../course/types.ts';
+import type { LngLat } from '../../../geo/geo.ts';
+import { dropEdits, saveEdits } from '../../../store/courses.ts';
+import { db } from '../../../store/db.ts';
+import { announce } from '../../announce.tsx';
+
+export type Tool =
+  | { do: 'tee'; name: string; colour: TeeColour | null }
+  | { do: 'start' | 'middle' | 'front' | 'back' }
+  /** A new hole: the tee, then the green. */
+  | { do: 'hole'; number: number | null }
+  /** The bends in a hole line. */
+  | { do: 'line' }
+  | { do: 'outline' | 'round'; kind: FeatureKind }
+  | { do: 'reshape'; kind: FeatureKind; id: string };
+export interface Draft {
+  tool: Tool;
+  /** The hole it is for. */
+  hole: string | null;
+  /** Placed so far, for tools that need more than one. */
+  points: LngLat[];
+  /** Taken back, so they can be put in again. */
+  undone: LngLat[];
+  /** The point being moved, where there is something to move already. */
+  picked: number | null;
+}
+export const draftOf = (tool: Tool, hole: string | null): Draft => ({ tool, hole, points: [], undone: [], picked: null });
+
+interface Kept {
+  at: number;
+  done: Step[];
+  undone: Step[];
+  draft: Draft | null;
+}
+const NONE: Kept = { at: 0, done: [], undone: [], draft: null };
+const HOURS = 12;
+const MOST = 100;
+const keyOf = (courseId: string) => `course-edit/${courseId}`;
+
+function recall(courseId: string): Kept {
+  try {
+    const k = JSON.parse(localStorage.getItem(keyOf(courseId)) ?? 'null') as Kept | null;
+    return k && Date.now() - k.at < HOURS * 3600_000 ? { ...NONE, ...k } : NONE;
+  } catch {
+    return NONE;
+  }
+}
+function keep(courseId: string, k: Kept): void {
+  try {
+    if (k.done.length || k.undone.length || k.draft) localStorage.setItem(keyOf(courseId), JSON.stringify({ ...k, at: Date.now() }));
+    else localStorage.removeItem(keyOf(courseId));
+  } catch {
+    // Full or blocked: undo still works until the app is closed, and every change is saved already.
+  }
+}
+
+/** Both halves of a plan at once, or neither. */
+const store = (courseId: string, p: Plan): Promise<void> =>
+  db.transaction('rw', db.courseEdits, db.deleted, async () => {
+    if (p.drops.length) await dropEdits(p.drops);
+    if (p.changes.length) await saveEdits(courseId, p.changes);
+  });
+const current = (courseId: string): Promise<CourseEdit[]> => db.courseEdits.where('courseId').equals(courseId).toArray();
+/** Whether the course still stands as this step left it. It won't if another tab has changed the same thing. */
+const stands = (edits: CourseEdit[], side: Step['before']): boolean =>
+  Object.entries(side).every(([id, want]) => JSON.stringify(edits.find((e) => e.id === id)?.value) === JSON.stringify(want?.value));
+
+export interface Visit {
+  draft: Draft | null;
+  setDraft: (d: Draft | null) => void;
+  /** Saves at once. `label` is what was done, such as "Bunker added". */
+  commit: (plan: Plan, label: string, hole: string | null) => Promise<boolean>;
+  undo: (() => void) | null;
+  redo: (() => void) | null;
+  /** What undo and redo would act on, in words. */
+  undoLabel: string;
+  redoLabel: string;
+  /** What just happened, to show in the panel. */
+  said: string;
+  say: (text: string) => void;
+}
+
+export function useVisit(course: Course, onShow: (hole: string | null) => void): Visit {
+  const id = course.id;
+  const [kept, setKept] = useState(() => recall(id));
+  const [said, setSaid] = useState('');
+  const latest = useRef(kept);
+  const set = useCallback(
+    (change: Partial<Kept>) => {
+      latest.current = { ...latest.current, ...change };
+      keep(id, latest.current);
+      setKept(latest.current);
+    },
+    [id],
+  );
+  // One at a time, so quick taps on Undo can't overtake each other.
+  const queue = useRef(Promise.resolve());
+  const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
+    const mine = queue.current.then(work);
+    queue.current = mine.then(
+      () => undefined,
+      () => undefined,
+    );
+    return mine;
+  }, []);
+  const say = useCallback((text: string) => {
+    setSaid(text);
+    if (text) announce(text);
+  }, []);
+  const show = useRef(onShow);
+  show.current = onShow;
+
+  const commit = useCallback(
+    (plan: Plan, label: string, hole: string | null) =>
+      inTurn(async () => {
+        try {
+          const step = stepFor(id, await current(id), plan, label, hole, Date.now());
+          if (!step) return false;
+          await store(id, plan);
+          set({ done: [...latest.current.done, step].slice(-MOST), undone: [] });
+          say(`${label}.`);
+          return true;
+        } catch {
+          say('The phone couldn’t save that. It may be out of space.');
+          return false;
+        }
+      }),
+    [id, inTurn, say, set],
+  );
+  const move = useCallback(
+    (way: 'undo' | 'redo') =>
+      inTurn(async () => {
+        const { done, undone } = latest.current;
+        const step = way === 'undo' ? done[done.length - 1] : undone[undone.length - 1];
+        if (!step) return;
+        const [from, to] = way === 'undo' ? (['after', 'before'] as const) : (['before', 'after'] as const);
+        if (!stands(await current(id), step[from])) {
+          set({ done: [], undone: [] });
+          say('That can’t be undone now, because it has been changed somewhere else since.');
+          return;
+        }
+        await store(id, sideOf(step, to));
+        set(way === 'undo' ? { done: done.slice(0, -1), undone: [...undone, step] } : { done: [...done, step], undone: undone.slice(0, -1) });
+        show.current(step.hole);
+        say(way === 'undo' ? `Undone: ${lower(step.label)}.` : `${step.label} again.`);
+      }),
+    [id, inTurn, say, set],
+  );
+
+  const draft = kept.draft;
+  const points = draft?.points.length ?? 0;
+  const taken = draft?.undone.length ?? 0;
+  const lastDone = kept.done[kept.done.length - 1];
+  const lastUndone = kept.undone[kept.undone.length - 1];
+  const setDraft = useCallback((d: Draft | null) => set({ draft: d }), [set]);
+  // Halfway through a shape, Undo takes back its last point and not the change before it.
+  const undoPoint = () => {
+    if (!draft) return;
+    set({ draft: { ...draft, points: draft.points.slice(0, -1), undone: [...draft.undone, draft.points[points - 1]!] } });
+    say('Last point taken back.');
+  };
+  const redoPoint = () => {
+    if (!draft) return;
+    set({ draft: { ...draft, points: [...draft.points, draft.undone[taken - 1]!], undone: draft.undone.slice(0, -1) } });
+    say('Point put back.');
+  };
+  useEffect(() => {
+    if (!said) return;
+    const t = window.setTimeout(() => setSaid(''), 8000);
+    return () => window.clearTimeout(t);
+  }, [said]);
+
+  return {
+    draft,
+    setDraft,
+    commit,
+    undo: points ? undoPoint : lastDone && !taken ? () => void move('undo') : null,
+    redo: taken ? redoPoint : lastUndone && !points ? () => void move('redo') : null,
+    undoLabel: points ? 'last point' : lastDone ? lower(lastDone.label) : '',
+    redoLabel: taken ? 'point' : lastUndone ? lower(lastUndone.label) : '',
+    said,
+    say,
+  };
+}
+const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
