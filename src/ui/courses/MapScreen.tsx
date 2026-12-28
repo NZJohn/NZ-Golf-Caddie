@@ -89,14 +89,14 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
   const terrain = useHeights(course, !!to || slopes || following || (hasSlopes(course) && (side || open === 'details')) || (!!hole && (hole.teeElevationM === null || hole.greenElevationM === null)));
 
   // Distances start from the player if they are out there, or else from the tee.
-  const place = useMemo(() => (gps.fix ? whereOnCourse(gps.fix.at, pack) : null), [gps.fix, pack]);
+  const place = useMemo(() => (gps.fix ? whereOnCourse(gps.fix.at, pack, hole?.id) : null), [gps.fix, pack, hole?.id]);
   const here = gps.fix && place && place.distanceM <= 100 ? gps.fix : null;
   const from = here?.at ?? hole?.line[0] ?? null;
   const elsewhere = here && place?.hole && place.hole !== hole?.id ? (order.find((h) => h.id === place.hole) ?? null) : null;
 
   const far = following && place && !here ? place.distanceM : null;
   useEffect(() => {
-    if (far !== null) setSaid(`You’re ${far < 2000 ? units.say(far) : `${Math.round(far / 1000)} km`} from the course, so distances are from the tee.`);
+    if (far !== null) setSaid(`You’re ${far < 2000 ? units.say(far) : `${Math.round(far / 1000)} km`} from the course${hole ? ', so distances are from the tee' : ''}.`);
   }, [far === null]);
 
   const info = useMemo(() => hole && holeInfo(course, hole.id), [course, hole]);
@@ -176,7 +176,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
     </HoleDetails>
   );
   const start = here ? (gps.old ? 'From where you were' : 'From you') : 'From the tee';
-  const rest = here ? climb(terrain, here.at, hole!.green.centre) : rise;
+  const rest = here && hole ? climb(terrain, here.at, hole.green.centre) : rise;
   const origin = `${start}${here ? ` (±${units.say(here.accuracyM)})` : ''}${rest === null ? '' : `, green ${sayClimb(rest, units)}`}`;
 
   return (

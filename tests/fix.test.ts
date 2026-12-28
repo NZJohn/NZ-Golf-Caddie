@@ -317,6 +317,25 @@ describe('which course and which hole', () => {
     expect(tees / holes).toBeGreaterThan(0.98);
     expect(greens / holes).toBeGreaterThan(0.88);
   });
+  it('stays with the hole on the screen when that is just as likely, and moves on once it is finished', () => {
+    // Tokarahi is nine holes played twice, so the 10th is the 1st again.
+    const twice = JSON.parse(readFileSync(new URL('../data/courses/tokarahi-golf-club.json', import.meta.url), 'utf8')) as CoursePack;
+    const hole = (p: CoursePack, n: number) => p.holes.find((h) => h.number === n)!;
+    const tenth = hole(twice, 10);
+    for (const p of [tenth.line[0]!, tenth.green.centre]) {
+      expect(whereOnCourse(p, twice, tenth.id).hole).toBe(tenth.id);
+      expect(whereOnCourse(p, twice, hole(twice, 1).id).hole).toBe(hole(twice, 1).id);
+    }
+    // Two holes away is still another hole, and so is the next tee.
+    expect(whereOnCourse(hole(twice, 3).line[0]!, twice, tenth.id).hole).toBe(hole(twice, 3).id);
+    expect(whereOnCourse(hole(pack, 8).line[0]!, pack, hole(pack, 7).id).hole).toBe(hole(pack, 8).id);
+    // On its own line, no hole on any course is called another one.
+    for (const file of readdirSync(new URL('../data/courses/', import.meta.url))) {
+      if (!file.endsWith('.json') || ['index.json', 'photos.json'].includes(file)) continue;
+      const p = JSON.parse(readFileSync(new URL(`../data/courses/${file}`, import.meta.url), 'utf8')) as CoursePack;
+      for (const h of p.holes) expect(whereOnCourse(h.line[0]!, p, h.id).hole, `${p.id} ${h.number}`).toBe(h.id);
+    }
+  });
   it('copes with a course that has no holes', () => {
     const bare = { ...pack, holes: [] };
     expect(whereOnCourse(pack.centre, bare)).toMatchObject({ near: true, hole: null });

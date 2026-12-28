@@ -267,7 +267,10 @@ export interface WhereOnCourse {
   /** The hole they are most likely on. A hint for which one to show first, not hole detection. */
   hole: string | null;
 }
-export function whereOnCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'holes' | 'centre'>): WhereOnCourse {
+/** Closer together than this, the phone can't tell two holes apart. */
+const SAME_M = 15;
+/** `showing` is the hole on the screen. It wins when it is about as near as any other: on a nine played twice the 3rd is also the 12th. */
+export function whereOnCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'holes' | 'centre'>, showing: string | null = null): WhereOnCourse {
   const f = localFrame(at);
   const me: XY = [0, 0];
   const edge = Math.min(...pack.boundary.map((p) => distToPolygon(me, p.map((r) => r.map(f.toXY)))));
@@ -282,5 +285,7 @@ export function whereOnCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'h
   const distanceM = Math.min(Number.isFinite(edge) ? edge : dist(me, f.toXY(pack.centre)), nearest?.off ?? Infinity);
   // One hole's green is often beside the next one's tee, so whichever is closer wins there.
   const teeing = holes.filter((h) => h.tee < 30 && h.tee < nearest!.green).sort((a, b) => a.tee - b.tee)[0];
-  return { distanceM, near: distanceM <= NEAR_M, hole: nearest && nearest.off <= 80 ? (teeing ?? nearest).id : null };
+  // Not when they have holed out and are at the next tee, though.
+  const same = holes.find((h) => h.id === showing && h.off <= nearest!.off + SAME_M && !(teeing && h.green < 40 && h.tee > teeing.tee + SAME_M));
+  return { distanceM, near: distanceM <= NEAR_M, hole: nearest && nearest.off <= 80 ? (same ?? teeing ?? nearest).id : null };
 }

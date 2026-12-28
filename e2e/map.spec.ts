@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { DEFAULT_SETTINGS } from '../src/bag/model.ts';
-import { holeView, type Space } from '../src/course/measure.ts';
+import { courseView, holeView, type Space, type View } from '../src/course/measure.ts';
 import { editId, type Change } from '../src/course/mine.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
 import { BACKUP_APP, BACKUP_VERSION, type Backup } from '../src/store/backup.ts';
@@ -28,9 +28,9 @@ const space = (page: Page): Promise<Space> =>
     return { width: el.clientWidth, height: el.clientHeight, top: edge('--top'), right: edge('--right'), bottom: edge('--bottom'), left: edge('--left') };
   });
 /** Where a spot on the ground should be on the screen, if the map is turned and fitted the way it should be. */
-async function onScreen(page: Page, id: string, number: number, p: LngLat): Promise<[x: number, y: number]> {
+async function onScreen(page: Page, id: string, number: number | null, p: LngLat): Promise<[x: number, y: number]> {
   const s = await space(page);
-  const v = holeView(packOf(id), holeOf(id, number), s);
+  const v: View = number === null ? courseView(packOf(id), s) : holeView(packOf(id), holeOf(id, number), s);
   const [e, n] = localFrame(v.center).toXY(p);
   const a = (v.bearing * Math.PI) / 180;
   const scale = (512 * 2 ** v.zoom) / (40075016.686 * Math.cos((v.center[1] * Math.PI) / 180));
@@ -178,6 +178,67 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   await expect(page.locator('.map-hint')).toContainText(/You’re \d+ km from the course/, { timeout: 15_000 });
   await expect(reading(page)).toContainText('From the tee');
   await stopAgain();
+});
+
+test('where am I, with the whole course showing', async ({ page, context }) => {
+  const h = holeOf(WANAKA, 3);
+  const stop = await standAt(context, h.line[0]!, 5);
+  await openMap(page, WANAKA);
+  await button(page, 'Show where I am').tap();
+  await expect(page.getByRole('img', { name: 'You are here, to within 5 m' })).toBeVisible({ timeout: 15_000 });
+  await expect(title(page)).toHaveText('Wanaka Golf Club');
+  await shot(page, 'me-whole');
+  await page.getByRole('button', { name: 'You look to be on hole 3. Go there' }).tap();
+  await expect(title(page)).toContainText('Hole 3');
+  await expect(reading(page)).toContainText('From you');
+  // And from a hole back out to all of it.
+  await page.getByRole('button', { name: /^Hole 3/ }).tap();
+  await button(page, 'Whole course').tap();
+  await expect(title(page)).toHaveText('Wanaka Golf Club');
+  await stop();
+});
+
+// The panel changes height with what is in it, while the map is still turning to its new view.
+for (const [width, height] of [[320, 568], [390, 664]] as const) {
+  test(`going from hole to hole and out to the whole course, everything lands in the clear, ${width} by ${height}`, async ({ page, context }) => {
+    const me = holeOf(WANAKA, 4).line[0]!;
+    const stop = await standAt(context, me, 5);
+    await page.setViewportSize({ width, height });
+    await openMap(page, WANAKA, 4, { photo: true, records: theme('light', { courseLook: 'photo' }) });
+    await button(page, 'Show where I am').tap();
+    const dot = page.getByRole('img', { name: 'You are here, to within 5 m' });
+    await expect(dot).toBeVisible({ timeout: 15_000 });
+    const landed = async (hole: number | null, how: string) => {
+      await page.waitForTimeout(1200);
+      const box = (await dot.boundingBox())!;
+      const [x, y] = await onScreen(page, WANAKA, hole, me);
+      expect.soft(Math.round(Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y)), how).toBeLessThan(5);
+    };
+    await landed(4, 'hole 4');
+    await page.locator('.pick').tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'Whole course' }).tap();
+    await landed(null, 'whole course, picked');
+    await page.getByRole('button', { name: /^Hole 4/ }).tap();
+    await landed(4, 'back to hole 4');
+    await button(page, 'Next hole').tap();
+    await landed(5, 'hole 5');
+    await page.goto(`./#courses/${WANAKA}/map`);
+    await landed(null, 'whole course, from a link');
+    await stop();
+  });
+}
+
+test('on a nine played twice, the 10th isn’t taken for the 1st', async ({ page, context }) => {
+  const [first, tenth] = [holeOf('tokarahi-golf-club', 1), holeOf('tokarahi-golf-club', 10)];
+  const stop = await standAt(context, tenth.line[0]!, 5);
+  await openMap(page, 'tokarahi-golf-club', 10);
+  await button(page, 'Show where I am').tap();
+  await expect(reading(page)).toContainText('From you (±5 m)', { timeout: 15_000 });
+  await expect(page.getByRole('button', { name: /^You look to be on/ })).toHaveCount(0);
+  expect(distanceM(first.line[0]!, tenth.line[0]!)).toBeLessThan(15);
+  await button(page, 'Next hole').tap();
+  await expect(page.getByRole('button', { name: /^You look to be on hole (1|10)\. Go there/ })).toBeVisible();
+  await stop();
 });
 
 test('changing look, theme and hole never builds a second map', async ({ page }) => {
@@ -393,6 +454,15 @@ test('details in words, everything the map shows', async ({ page }) => {
   await shot(page, 'details');
 });
 
+test('water is only across the hole where you have to hit over it', async ({ page }) => {
+  await openMap(page, 'clearwater-golf-club', 13);
+  await button(page, 'More about this hole').tap();
+  const water = page.getByRole('dialog').locator('.fact', { hasText: /^Water/ });
+  // The lake comes over the hole after the tee, and a creek runs all down the right and round behind.
+  await expect(water).toContainText('Across the hole, 41 to 124 m from the tee');
+  await expect(water).toContainText('Right, 0 to 395 m from the tee');
+});
+
 test('how smoothly it moves on a slow phone', async ({ page }, info) => {
   test.skip(info.project.name !== 'pixel');
   await openMap(page, WANAKA, 7);
@@ -541,6 +611,18 @@ test('photos of the other two courses', async ({ page }) => {
   await page.goto('./#courses/wanaka-golf-club/map');
   await page.waitForTimeout(1200);
   await shot(page, 'photo-whole-951');
+});
+
+test('a long course on a small phone still has its photo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openMap(page, WANAKA, undefined, { records: theme('light', { courseLook: 'photo' }), photo: true });
+  await page.waitForTimeout(600);
+  const [x, y] = await onScreen(page, WANAKA, null, packOf(WANAKA).centre);
+  const { data } = await (await import('sharp')).default(await page.screenshot({ scale: 'css', clip: { x: x - 15, y: y - 15, width: 30, height: 30 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let plain = 0;
+  for (let i = 0; i < data.length; i += 3) if ([58, 62, 58].every((c, k) => Math.abs(data[i + k]! - c) <= 1)) plain++;
+  expect(plain / (data.length / 3), 'share with no photo').toBeLessThan(0.1);
+  await shot(page, 'photo-whole-320x568');
 });
 
 test('a change made elsewhere shows on the open map, without starting it again', async ({ page, context }) => {

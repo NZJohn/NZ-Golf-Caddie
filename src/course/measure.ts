@@ -7,12 +7,13 @@ import {
   lineLength,
   localFrame,
   nearestOnLine,
+  pointInPolygon,
   pointInRing,
   type LngLat,
   type XY,
 } from '../geo/geo.ts';
 import { toNZTM } from '../geo/nztm.ts';
-import type { Course } from './mine.ts';
+import { mapLine, type Course } from './mine.ts';
 import { sampleTerrain, type Terrain } from './terrain.ts';
 import type { CourseFeature, CoursePack, Hole } from './types.ts';
 
@@ -168,8 +169,8 @@ export function toGreen(course: Course, h: Hole, from: LngLat): ToGreen {
   const ring = outline(course.pack, h.green.featureId).map(f.toXY);
   const onGreen = ring.length > 2 && pointInRing([0, 0], ring);
   if (onGreen) return { centre: far, front: null, back: null, onGreen };
-  // Points the player placed themselves beat the outline.
-  const placed = course.edits.some((e) => e.field === 'green' && e.target === h.id && (e.value.front || e.value.back));
+  // Points the player placed themselves beat the outline. The 3rd and the 12th along one line share a green, so what was placed for one counts for both.
+  const placed = course.edits.some((e) => e.field === 'green' && mapLine(e.target) === mapLine(h.id) && (e.value.front || e.value.back));
   if (placed || ring.length < 3) {
     const to = (p: LngLat | null) => (p ? distanceM(from, p) : null);
     return { centre: far, front: to(h.green.front), back: to(h.green.back), onGreen };
@@ -223,7 +224,10 @@ export interface Trouble {
   /** Along the hole line from the tee, where it starts and ends. */
   from: number;
   to: number;
-  side: 'left' | 'right' | 'across';
+  /** Across only when the hole line goes over it. A creek beside a hole that bends round behind the green isn't. */
+  side: 'left' | 'right' | 'across' | 'both';
+  /** Where the line goes over it. A creek can run beside a hole for 300 m and cross it in one place. */
+  over: { from: number; to: number } | null;
   atGreen: boolean;
 }
 /** The mapped bunkers and water on a hole, in the order they come. */
@@ -235,23 +239,67 @@ export function trouble(pack: CoursePack, h: Hole): Trouble[] {
   const one = (kind: Trouble['kind']) => (id: string): Trouble[] => {
     const x = byId.get(id);
     if (!x) return [];
-    const points = pointsOf(x).map(f.toXY);
+    const shape = ringsOf(x).map((r) => r.map(f.toXY));
+    const over = crossing(shape, x.geometry.type === 'Polygon', line);
+    const points = shape[0] ?? [];
+    if (!points.length) return [];
     const along = points.map((p) => nearestOnLine(p, line).along);
-    const sides = new Set(points.map((p) => sideOf(p, line)));
     return [
       {
         id,
         kind,
         from: Math.min(...along),
         to: Math.max(...along),
-        side: sides.size > 1 ? 'across' : [...sides][0]!,
-        atGreen: Math.min(...points.map((p) => dist(p, green))) < 30,
+        side: over ? 'across' : besides(points, line),
+        over,
+        atGreen: Math.min(...(over ? [alongLine(line, over.to)] : points).map((p) => dist(p, green))) < 30,
       },
     ];
   };
-  return [...h.bunkerIds.flatMap(one('bunker')), ...h.waterIds.flatMap(one('water'))].sort((a, b) => a.from - b.from);
+  return [...h.bunkerIds.flatMap(one('bunker')), ...h.waterIds.flatMap(one('water'))].sort((a, b) => (a.over ?? a).from - (b.over ?? b).from);
 }
-const pointsOf = ({ geometry: g }: CourseFeature): LngLat[] => (g.type === 'Point' ? [g.coordinates] : g.type === 'LineString' ? g.coordinates : (g.coordinates[0] ?? []));
+const ringsOf = ({ geometry: g }: CourseFeature): LngLat[][] => (g.type === 'Point' ? [[g.coordinates]] : g.type === 'LineString' ? [g.coordinates] : g.coordinates);
+/** The first and last place where the hole line is over a shape, or null if it misses it. */
+function crossing(shape: XY[][], filled: boolean, line: XY[]): { from: number; to: number } | null {
+  const at: number[] = [];
+  let walked = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1]!, line[i]!];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    for (const ring of shape) {
+      for (let j = 1; j < ring.length; j++) {
+        const [c, d] = [ring[j - 1]!, ring[j]!];
+        const [ex, ey] = [d[0] - c[0], d[1] - c[1]];
+        const den = dx * ey - dy * ex;
+        const t = ((c[0] - a[0]) * ey - (c[1] - a[1]) * ex) / den;
+        const u = ((c[0] - a[0]) * dy - (c[1] - a[1]) * dx) / den;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) at.push(walked + t * dist(a, b));
+      }
+    }
+    walked += dist(a, b);
+  }
+  if (filled && pointInPolygon(line[0]!, shape)) at.push(0);
+  if (filled && pointInPolygon(line.at(-1)!, shape)) at.push(walked);
+  return at.length ? { from: Math.min(...at), to: Math.max(...at) } : null;
+}
+/** The side most of it is on, leaving out what is behind the tee or past the green if there is anything else. */
+function besides(points: XY[], line: XY[]): 'left' | 'right' | 'both' {
+  if (points.length < 2) return sideOf(points[0]!, line);
+  const length = lineLength(line);
+  const metres = { left: 0, right: 0 };
+  const beyond = { left: 0, right: 0 };
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1]!, points[i]!];
+    const bits = Math.ceil(dist(a, b) / 10); // one long side of a pond can go past the tee, the hole and the green
+    for (let k = 0.5; k < bits; k++) {
+      const p: XY = [a[0] + ((b[0] - a[0]) * k) / bits, a[1] + ((b[1] - a[1]) * k) / bits];
+      const { along } = nearestOnLine(p, line);
+      (along > 0 && along < length ? metres : beyond)[sideOf(p, line)] += dist(a, b) / bits;
+    }
+  }
+  const m = metres.left + metres.right > 0 ? metres : beyond;
+  return m.left > 4 * m.right ? 'left' : m.right > 4 * m.left ? 'right' : 'both';
+}
 /** Which side of the way you walk. */
 function sideOf(p: XY, line: XY[]): 'left' | 'right' {
   let best = Infinity;

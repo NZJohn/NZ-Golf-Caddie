@@ -72,10 +72,15 @@ export default function CourseMap(props: CourseMapProps) {
     const h = c.pack.holes.find((x) => x.id === id);
     return h ? (near ? greenView : holeView)(c.pack, h, space) : courseView(c.pack, space);
   };
+  /** Which way up the map is about to be. A jump puts the middle in place before it turns, and `stayNear` has to know. */
+  const turningTo = useRef<number | null>(null);
   const show = (m: MapLibre, ms: number) => {
     moved.current = false;
-    if (ms) m.easeTo({ ...target(), duration: ms });
-    else m.jumpTo(target());
+    const to = target();
+    if (ms) return void m.easeTo({ ...to, duration: ms });
+    turningTo.current = to.bearing;
+    m.jumpTo(to);
+    turningTo.current = null;
   };
 
   // The map is only ever rebuilt for another course, or when the phone has dropped it.
@@ -102,7 +107,7 @@ export default function CourseMap(props: CourseMapProps) {
         pixelRatio: Math.min(devicePixelRatio, 2),
         canvasContextAttributes: { powerPreference: 'low-power' },
         locale: { 'Map.Title': label },
-        transformConstrain: stayNear(() => now.current.course, () => now.current.padding ?? CLEAR, el, () => made?.getBearing() ?? start.bearing),
+        transformConstrain: stayNear(() => now.current.course, () => now.current.padding ?? CLEAR, el, () => turningTo.current ?? made?.getBearing() ?? start.bearing),
       });
     } catch {
       el.replaceChildren();
@@ -124,7 +129,7 @@ export default function CourseMap(props: CourseMapProps) {
     });
     m.on('resize', () => {
       // Taking the map off the screen is a resize too, the last one.
-      if (!moved.current && box.current) m.jumpTo(target());
+        if (!moved.current && box.current) show(m, 0);
     });
     const tapped = (point: { x: number; y: number }, at: LngLat) => {
       const { hole: id, onHole, onTap, course: c } = now.current;
@@ -194,6 +199,13 @@ export default function CourseMap(props: CourseMapProps) {
     source: { type: 'raster', tiles: [`photo://${course.id}/{z}/{x}/{y}`], tileSize: 512, minzoom: photo!.meta.minZoom, maxzoom: photo!.meta.maxZoom },
     minzoom: 0,
   }));
+  // A long course on a small phone is seen from further out than the photo has tiles for, and there the map shows none.
+  // Calling the furthest ones a quarter of their size makes it use them all the way out.
+  usePhotoLayer(map, 'photo-far', seen && photo ? photo : null, () => ({
+    source: { type: 'raster', tiles: [`photo://${course.id}/{z}/{x}/{y}`], tileSize: 128, minzoom: photo!.meta.minZoom, maxzoom: photo!.meta.minZoom },
+    minzoom: 0,
+    maxzoom: photo!.meta.minZoom - 0.5,
+  }));
   usePhotoLayer(map, 'sharper', seen && sharper ? `${sharper} ${closest}` : null, () => ({
     source: { type: 'raster', tiles: ['sharper://{z}/{x}/{y}'], tileSize: 256, maxzoom: 22 },
     minzoom: closest,
@@ -245,7 +257,7 @@ export default function CourseMap(props: CourseMapProps) {
  * A photo under everything drawn. It is in the map only while it shows, and goes only after the
  * drawn course has faded in over it. `key` changes when it is a different photo.
  */
-function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'sharper', key: unknown, make: () => { source: RasterSourceSpecification; minzoom: number }): void {
+function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'photo-far' | 'sharper', key: unknown, make: () => { source: RasterSourceSpecification; minzoom: number; maxzoom?: number }): void {
   const there = useRef<{ map: MapLibre; key: unknown } | null>(null);
   useEffect(() => {
     if (!map?.style) return;
@@ -263,9 +275,9 @@ function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'sharper', key: unkno
     }
     if (had?.key === key) return;
     if (had) take();
-    const { source, minzoom } = make();
+    const { source, ...zooms } = make();
     map.addSource(id, source);
-    map.addLayer({ id, type: 'raster', source: id, minzoom, paint: { 'raster-fade-duration': 0 } }, id === 'photo' && map.getLayer('sharper') ? 'sharper' : 'ground');
+    map.addLayer({ id, type: 'raster', source: id, ...zooms, paint: { 'raster-fade-duration': 0 } }, id !== 'sharper' && map.getLayer('sharper') ? 'sharper' : 'ground');
     there.current = { map, key };
   }, [map, key]);
 }

@@ -90,4 +90,14 @@ describe('the drawn map', () => {
     expect(all.flatMap((x) => (x.properties!.kind === 'number' ? Number(x.properties!.label) : [])).sort((a, b) => a - b)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
     expect(shapes(pack('castle-hill-golf-course-9-hole-rustic')).features.length).toBeGreaterThan(5);
   });
+  it('draws no shore where a lake is cut off at the edge of the map', () => {
+    const all = shapes(pack('queenstown-golf-club')).features;
+    const cut = all.filter((x) => x.properties!.cut);
+    const shore = all.filter((x) => x.properties!.kind === 'shore').flatMap((x) => (x.geometry as unknown as { coordinates: [number, number][][] }).coordinates);
+    expect(cut.length).toBeGreaterThan(0);
+    expect(shore.flat().length).toBeGreaterThan(50);
+    for (const line of shore) line.forEach((p, i) => i && expect(line[i - 1]![0] === p[0] && Math.abs(line[i - 1]![1] - p[1]) > 0.0002).toBe(false));
+    // Ponds that are all on the map keep their whole outline.
+    expect(shapes(pack('clearwater-golf-club')).features.some((x) => x.properties!.cut)).toBe(false);
+  });
 });

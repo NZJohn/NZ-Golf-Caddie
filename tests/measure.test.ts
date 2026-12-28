@@ -23,6 +23,7 @@ import {
   type Space,
   type View,
 } from '../src/course/measure.ts';
+import { buildCourse } from '../src/course/edits.ts';
 import type { Course, CourseEdit } from '../src/course/mine.ts';
 import { decodeTerrain } from '../src/course/terrain.ts';
 import type { CoursePack, Hole } from '../src/course/types.ts';
@@ -211,6 +212,19 @@ describe('distances to the green', () => {
     const d = toGreen(asCourse({ ...small, holes: [h] }, [edit]), h, at(0, 0));
     expect([Math.round(d.front!), Math.round(d.back!)]).toEqual([280, 320]);
   });
+  it('uses the points the player placed for both holes, where one green is played twice', () => {
+    const twice = pack('tokarahi-golf-club');
+    const [first, tenth] = [1, 10].map((n) => twice.holes.find((h) => h.number === n)!) as [Hole, Hole];
+    expect(tenth.green.centre).toEqual(first.green.centre);
+    const front = localFrame(first.green.centre).toLngLat([3, -25]);
+    const edit: CourseEdit = { field: 'green', target: first.id, value: { centre: first.green.centre, front, back: null }, id: 'e', courseId: twice.id, updatedAt: 1 };
+    const c = buildCourse(twice, [edit], []);
+    for (const id of [first.id, tenth.id]) {
+      const h = c.pack.holes.find((x) => x.id === id)!;
+      expect(h.green.front, id).toEqual(front);
+      expect(toGreen(c, h, h.line[0]!).front, id).toBeCloseTo(distanceM(h.line[0]!, front), 1);
+    }
+  });
   it('agrees with the pack on real holes: front before centre before back', () => {
     const c = asCourse(wanaka);
     for (const h of wanaka.holes) {
@@ -258,6 +272,24 @@ describe('a hole in words', () => {
       ['bunker', 'left', false, 195, 205],
       ['bunker', 'right', true, 292, 298],
     ]);
+  });
+  it('says water is across only when the hole goes over it, and where', () => {
+    const water = (coordinates: LngLat[]) => {
+      const { kind, side, over, atGreen, from, to } = trouble({ ...small, features: [{ id: 'creek', kind: 'stream', geometry: { type: 'LineString', coordinates } }] }, northern)[0]!;
+      return { kind, side, atGreen, from: Math.round(from), to: Math.round(to), over: over && [Math.round(over.from), Math.round(over.to)] };
+    };
+    // Down the right, then round behind the green to the other side. Nobody has to hit over that.
+    expect(water([at(40, 20), at(40, 330), at(-10, 340)])).toEqual({ kind: 'water', side: 'right', atGreen: false, from: 20, to: 300, over: null });
+    // Down the right, then over the hole at 120 m and away.
+    expect(water([at(40, 300), at(40, 120), at(-40, 120)])).toEqual({ kind: 'water', side: 'across', atGreen: false, from: 120, to: 300, over: [120, 120] });
+    expect(water([at(-20, 310), at(20, 310)]).side).toBe('both'); // straight behind the green
+    // Real ones: the lake beside Queenstown's 5th, and a creek that runs beside Wairau Valley's 1st and crosses once.
+    const lake = pack('queenstown-golf-club');
+    expect(trouble(lake, lake.holes.find((h) => h.number === 5)!).filter((x) => x.kind === 'water').map((x) => x.side)).not.toContain('across');
+    const creek = pack('wairau-valley-golf-club');
+    const [crossing] = trouble(creek, creek.holes.find((h) => h.number === 1)!).filter((x) => x.side === 'across' && x.kind === 'water');
+    expect(crossing!.over!.from).toBeCloseTo(234, 0);
+    expect(crossing!.over!.to - crossing!.over!.from).toBeLessThan(1);
   });
   it('copes with every hole of every course', () => {
     for (const id of ids) {

@@ -4,6 +4,7 @@
  */
 import type { FeatureCollection } from 'geojson';
 import type { CoursePack, FeatureKind } from '../../course/types.ts';
+import { distanceM, type LngLat } from '../../geo/geo.ts';
 import { numberSpots } from '../../course/measure.ts';
 import type { FilterSpecification, LayerSpecification } from './maplibre.ts';
 
@@ -107,6 +108,7 @@ export const BELOW_NUMBERS = 'number-spot';
 /** MapLibre draws letters on the phone itself when a style names no font files. It takes the weight from the first name. */
 const FONT = ['Bold', '-apple-system', 'BlinkMacSystemFont', 'Inter Variable', 'system-ui'];
 
+const WATER: FeatureKind[] = ['water', 'water_hazard', 'lateral_water_hazard'];
 const kinds = (...k: FeatureKind[]): FilterSpecification => ['match', ['get', 'kind'], k, true, false];
 const area: FilterSpecification = ['==', ['geometry-type'], 'Polygon'];
 const all = (...f: FilterSpecification[]): FilterSpecification => ['all', ...f] as FilterSpecification;
@@ -161,7 +163,9 @@ export function layers({ look, theme, hole, close }: Options): LayerSpecificatio
     minzoom: 15.5,
     paint: { 'fill-pattern': image, 'fill-opacity': drawn },
   });
-  const water = kinds('water', 'water_hazard', 'lateral_water_hazard');
+  const water = kinds(...WATER);
+  const uncut: FilterSpecification = all(water, ['!', ['has', 'cut']]);
+  const shore: FilterSpecification = ['any', uncut, ['==', ['get', 'kind'], 'shore']] as FilterSpecification;
   return [
     { id: 'ground', type: 'background', paint: { 'background-color': c.off, 'background-opacity': drawn } },
     fill('course', ['==', ['get', 'kind'], 'boundary'], c.course),
@@ -171,7 +175,7 @@ export function layers({ look, theme, hole, close }: Options): LayerSpecificatio
     fill('fairway', kinds('fairway', 'driving_range'), c.fairway),
     line('fairway-edge', all(area, kinds('fairway', 'driving_range')), c.edge, width(0.4, 0.8), drawn * 0.45),
     fill('water', water, c.water),
-    line('water-edge', all(area, water), c.waterEdge, width(0.6, 1.8), drawn),
+    line('water-edge', ['any', all(area, uncut), ['==', ['get', 'kind'], 'shore']] as FilterSpecification, c.waterEdge, width(0.6, 1.8), drawn),
     line('stream', all(['==', ['geometry-type'], 'LineString'], kinds('stream', 'water', 'water_hazard', 'lateral_water_hazard')), c.water, width(1.6, 4), drawn),
     line('path', kinds('path', 'cart_track'), c.path, width(0.6, 2.6), drawn * 0.9),
     fill('building', kinds('building', 'clubhouse'), c.building),
@@ -200,8 +204,8 @@ export function layers({ look, theme, hole, close }: Options): LayerSpecificatio
     line('boundary', ['==', ['get', 'kind'], 'boundary'], c.boundary, width(0.8, 1.4), drawn * 0.8, [4, 3]),
 
     // Over the photo
-    line('photo-water-under', water, ON_PHOTO.edge, width(1.4, 2.2, 2), photo),
-    line('photo-water', water, ON_PHOTO.water, width(1.2, 2.2), photo),
+    line('photo-water-under', shore, ON_PHOTO.edge, width(1.4, 2.2, 2), photo),
+    line('photo-water', shore, ON_PHOTO.water, width(1.2, 2.2), photo),
     line('photo-stream', kinds('stream'), ON_PHOTO.water, width(1, 2), photo * 0.85, [2, 1.5]),
     line('photo-tee-under', all(area, kinds('tee')), ON_PHOTO.edge, width(0.8, 1.6, 1.6), photo),
     line('photo-tee', all(area, kinds('tee')), ON_PHOTO.tee, width(0.8, 1.6), photo, [2.5, 1.5]),
@@ -260,7 +264,11 @@ export function shapes(pack: CoursePack): FeatureCollection {
   const out: FeatureCollection = { type: 'FeatureCollection', features: [] };
   const add = (properties: Record<string, unknown>, geometry: unknown) => out.features.push({ type: 'Feature', properties, geometry: geometry as never });
   for (const p of pack.boundary) add({ kind: 'boundary' }, { type: 'Polygon', coordinates: p });
-  for (const f of pack.features) add({ kind: f.kind, id: f.id }, f.geometry);
+  for (const f of pack.features) {
+    const banks = f.geometry.type === 'Polygon' && WATER.includes(f.kind) ? banksOf(f.geometry.coordinates) : null;
+    add({ kind: f.kind, id: f.id, ...(banks && { cut: true }) }, f.geometry);
+    if (banks) add({ kind: 'shore' }, { type: 'MultiLineString', coordinates: banks });
+  }
   const spots = numberSpots(pack.holes);
   for (const h of pack.holes) {
     add({ kind: 'hole', hole: h.id }, { type: 'LineString', coordinates: h.line });
@@ -269,6 +277,29 @@ export function shapes(pack: CoursePack): FeatureCollection {
     if (at) add({ kind: 'number', hole: h.id, label: h.number === null ? '?' : String(h.number) }, { type: 'Point', coordinates: at });
   }
   return out;
+}
+
+/**
+ * A lake is cut off square where the course's map ends, and that cut is no shore. Gives the real banks of water with
+ * such a cut, or null when it has none. Nothing real runs dead along a line of longitude or latitude for 15 m.
+ */
+function banksOf(rings: LngLat[][]): LngLat[][] | null {
+  const banks: LngLat[][] = [];
+  let cuts = 0;
+  for (const ring of rings) {
+    let bank: LngLat[] = [];
+    ring.forEach((p, i) => {
+      const last = ring[i - 1];
+      if (last && (last[0] === p[0] || last[1] === p[1]) && distanceM(last, p) > 15) {
+        cuts++;
+        if (bank.length > 1) banks.push(bank);
+        bank = [];
+      }
+      bank.push(p);
+    });
+    if (bank.length > 1) banks.push(bank);
+  }
+  return cuts ? banks : null;
 }
 
 /** Small repeating marks, so sand and trees can be told apart without colour. */
