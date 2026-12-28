@@ -1,3 +1,6 @@
+[data-practice] .map-top {
+  align-items: flex-start;
+}
 .practice-bar {
   flex: 0 1 460px;
   display: flex;
