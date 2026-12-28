@@ -299,7 +299,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
             {order.length ? (
               <>
                 <p className="hole-count">
-                  {order.length} {order.length === 1 ? 'hole' : 'holes'} mapped, {units.say(order.reduce((sum, h) => sum + h.lineLengthM, 0))} in all <Estimate>From map</Estimate>
+                  {order.length} {order.length === 1 ? 'hole' : 'holes'}, {units.say(order.reduce((sum, h) => sum + h.lineLengthM, 0))} <Estimate>From map</Estimate>
                 </p>
                 <HoleGrid course={course} current={null} onPick={goTo} />
               </>
@@ -496,7 +496,8 @@ function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElem
       // Room for the longest credit there will be, so changing look doesn't move the map.
       const bottom = under + 14 + 14 * Math.ceil(letters / ((a.width - 110) / 5.6));
       // Tools are down the right-hand side of a phone, and down the left of a wide screen, away from the fold.
-      const next = { top, bottom, panel: under, ...(side ? { right: 28, left: 88 } : { right: 84, left: 20 }) };
+      const tools = area.current!.querySelector('.map-tools')!.getBoundingClientRect();
+      const next = { top, bottom, panel: under, ...(side ? { right: 28, left: Math.round(tools.right - a.left) + 16 } : { right: Math.round(a.right - tools.left) + 14, left: 20 }) };
       setEdges((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };
     look();
