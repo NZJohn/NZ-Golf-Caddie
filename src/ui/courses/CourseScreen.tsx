@@ -223,7 +223,7 @@ function Missing({ id, c, link }: { id: string; c: Completeness; link: (...rest:
         </button>
       </details>
       <Sheet open={how} onClose={() => setHow(false)} title="How the score works">
-        <Group note="Your own scorecards and changes count. A tee and a green on every hole is all a round needs. The rest makes the advice better.">
+        <Group note="Your own scorecards and changes count. A tee, a green and a number for every hole are all a round needs. The rest makes the advice better.">
           {c.parts.map((p) => (
             <p key={p.label} className="row fact">
               <span className="row-text">{p.label}</span>

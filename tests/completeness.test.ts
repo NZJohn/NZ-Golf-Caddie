@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bigGaps, completeness, coursePar, mainHoles, sayHoles } from '../src/course/completeness.ts';
-import { buildCourse } from '../src/course/edits.ts';
+import { addHoleChange, buildCourse } from '../src/course/edits.ts';
 import { editId, type Change, type Course, type CourseEdit, type Scorecard } from '../src/course/mine.ts';
 import { shippedCourses } from '../src/course/shipped.ts';
 import type { CoursePack } from '../src/course/types.ts';
@@ -107,6 +107,28 @@ describe('one course at a time', () => {
     const c = completeness({ ...k, cards: [card(k)] });
     expect(c).toMatchObject({ holes: 9, mapped: 0, playable: false, score: 5 + 10 + 12 + 8 });
     expect(c.gaps.map((g) => g.id)).toEqual(['holes', 'bunkers']);
+  });
+  it('one hole drawn on an outline is not a course, with or without a card', () => {
+    const pack = read('castle-hill-golf-course-9-hole-rustic');
+    const [x, y] = pack.centre;
+    const drawn = (n: number, cards: Scorecard[] = []) =>
+      buildCourse(pack, Array.from({ length: n }, (_, i): CourseEdit => {
+        const c = addHoleChange(i + 1, [x + i / 1000, y], [x + i / 1000, y + 0.003], `user:${i}`);
+        return { ...c, id: editId(pack.id, c), courseId: pack.id, updatedAt: 1 };
+      }), cards);
+    const nine = card(course(pack), { loopId: 'all' });
+    expect(completeness(drawn(1))).toMatchObject({ playable: false, holes: 1, mapped: 1 });
+    expect(said(drawn(1))[0]).toBe('Only 1 hole mapped: Most courses have 9 or 18. If there are more, you can add them.');
+    expect(completeness(drawn(1)).score).toBeLessThan(15);
+    // The card says there are nine.
+    expect(completeness(drawn(3, [nine]))).toMatchObject({ playable: false, holes: 9, mapped: 3 });
+    expect(said(drawn(3, [nine]))[0]).toBe('Holes not mapped: 4 to 9');
+    expect(coursePar(drawn(3, [nine]))).toEqual([]);
+    expect(completeness(drawn(9, [nine]))).toMatchObject({ playable: true, holes: 9, mapped: 9 });
+    expect(coursePar(drawn(9, [nine]))).toEqual([{ label: 'Par', par: 36 }]);
+    // Going round twice doesn't make it eighteen holes.
+    const twice = { ...nine, holes: Array.from({ length: 18 }, (_, i) => ({ ...nine.holes[0]!, number: i + 1 })) };
+    expect(completeness(drawn(9, [twice]))).toMatchObject({ playable: true, holes: 9, mapped: 9 });
   });
   it('Te Anau has four holes with no number, and says which numbers are free', () => {
     const c = completeness(course('te-anau-golf-club'));

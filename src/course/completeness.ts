@@ -29,7 +29,7 @@ export interface Part {
 export interface Completeness {
   /** Out of 100. Never rounded up to 100. */
   score: number;
-  /** Every hole has a tee, a green centre and a number. The rest is a bonus. */
+  /** There are nine or more, and each has a tee, a green centre and a number. The rest is a bonus. */
   playable: boolean;
   /** How many holes the course seems to have, and how many of them are on the map. */
   holes: number;
@@ -78,7 +78,10 @@ function plan(course: Course) {
   // Nine or more repeats is a club with several courses, each starting at 1.
   const clubs = twice.length >= 9;
   const slots: Slot[] = (clubs ? numbered : [...first.values()]).map((h) => ({ number: h.number, hole: h }));
-  const gaps = clubs || !first.size ? [] : Array.from({ length: Math.max(...first.keys()) }, (_, i) => i + 1).filter((n) => !first.has(n));
+  const last = Math.max(0, ...first.keys());
+  // A hole on the player's own card is there, whether or not it is on the map. Past nine, the card may be for going round twice.
+  const onCards = new Set(course.cards.flatMap((c) => c.holes.map((h) => h.number)).filter((n) => n <= (last > 9 ? 18 : 9)));
+  const gaps = clubs || !first.size ? [] : Array.from({ length: Math.max(last, ...onCards) }, (_, i) => i + 1).filter((n) => !first.has(n) && (n < last || onCards.has(n)));
   if (!holes.length) {
     // Nothing on the map, but the player may have the card.
     const lines = Math.max(0, ...course.cards.map((c) => c.holes.length));
@@ -103,7 +106,8 @@ const cardPoints = (c: Scorecard): number => 6 * lengths(c) + (c.rating === null
 export function completeness(course: Course): Completeness {
   const { pack, cards } = course;
   const { slots, gaps: gone, twice, unnumbered, extra } = plan(course);
-  const total = slots.length;
+  // One hole drawn on an empty outline is not a whole course.
+  const total = Math.max(9, slots.length);
   const here = slots.filter((s) => s.hole);
   const gaps: Gap[] = [];
   const parts: Part[] = [];
@@ -139,6 +143,9 @@ export function completeness(course: Course): Completeness {
     if (lost.length) gaps.push({ id: 'holes', label: `${lost.length === 1 ? 'Hole' : 'Holes'} not mapped`, detail: sayHoles(lost), kind: 'missing', fix: edit(null) });
   }
   part('A number for every hole', 10, slots.filter((s) => s.hole && s.number !== null).length / total);
+  if (here.length && slots.length < 9) {
+    gaps.push({ id: 'few', label: `Only ${count(here.length, 'hole')} mapped`, detail: 'Most courses have 9 or 18. If there are more, you can add them.', kind: 'check', fix: edit(null) });
+  }
   const filling = unnumbered.filter((h) => !extra.includes(h));
   if (filling.length) {
     const may = gone.length ? `, and there is no ${sayHoles(gone).replace(/ and (?=\d+$)/, ' or ')}` : '';
@@ -195,8 +202,8 @@ export function completeness(course: Course): Completeness {
   const sum = parts.reduce((s, p) => s + p.points, 0);
   return {
     score: sum > 99.99 ? 100 : Math.min(99, Math.round(sum)),
-    playable: total > 0 && slots.every((s) => playable(s) && s.number !== null),
-    holes: total,
+    playable: slots.length >= 9 && slots.every((s) => playable(s) && s.number !== null),
+    holes: slots.length,
     mapped: here.length,
     parts,
     gaps,
