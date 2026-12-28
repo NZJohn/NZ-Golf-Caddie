@@ -60,8 +60,9 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   await expect(club(page)).toHaveText(CLUB);
   await expect(board(page)).toContainText(/swing\. Aim /);
   await expect(board(page)).toContainText(/1[23]\d m, plays \d+/);
-  await expect(board(page).locator('.advice-near li')).toHaveCount(2);
-  await expect(board(page).locator('.advice-near')).toContainText(/\d+ m past.*\d+ m short/s);
+  await expect(board(page).locator('.advice-near li')).toHaveCount(3);
+  await expect(board(page).locator('.advice-near li').first()).toContainText(/\d+ m short/);
+  await expect(board(page).locator('.advice-near li').last()).toContainText(/\d+ m past/);
   await expect(page.getByRole('button', { name: /^Mark shot/ })).toContainText((await club(page).innerText()).trim());
   await shot(page, `advice-approach-${test.info().project.name}`);
 
