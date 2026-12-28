@@ -31,13 +31,21 @@ interface View {
 /** Room for the buttons around the map. The cross and the hole keep to what is left. */
 const EDGES = { top: 60, right: 68, bottom: 44, left: 12 };
 
-export function Editor({ course, photo, holeId, units }: { course: Course; photo: PhotoPack | null; holeId: string | null; units: Units }) {
+interface Props {
+  course: Course;
+  photo: PhotoPack | null;
+  holeId: string | null;
+  units: Units;
+  /** What they last chose on the map screen. */
+  look: 'photo' | 'drawn';
+}
+export function Editor({ course, photo, holeId, units, look: first }: Props) {
   const hole = holeOf(course, holeId);
   const at = hole?.id ?? null;
   const holes = useMemo(() => holeOrder(course.pack), [course.pack]);
   const [view, setView] = useState<View>({ hole: at, part: null, selected: null });
   const { part, selected, about }: Omit<View, 'hole'> = view.hole === at ? view : { part: null, selected: null };
-  const [look, setLook] = useState<'photo' | 'drawn'>('photo');
+  const [look, setLook] = useState(first);
   const [problem, setProblem] = useState('');
   const [standing, setStanding] = useState<Fix | null>(null);
   const [added, setAdded] = useState<string | null>(null);
