@@ -122,6 +122,8 @@ const MOVED_M = 40;
 const PUT_AWAY_MS = 30_000;
 /** A second tap this soon is the same tap. */
 const AGAIN_MS = 1200;
+/** The map waits this long for the smart club, once the plain one is up. */
+const SMART_MS = 1200;
 /** A finger held down longer than this is waiting to see what comes up. */
 const PRESS_MS = 3000;
 /** A ball put on the map this near to where the club was worked out for is that ball. */
@@ -302,6 +304,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const which = kept.asking?.shot.hole === rh.key ? kept.asking : null;
   useEffect(() => {
     if (!offer || offer.kind === 'other' || open || placing || spot || which || Date.now() - touchedAt.current < 3000) return;
+    if (document.querySelector('dialog[open]')) return; // the board has sheets of its own
     if (unscored.length && !kept.later.includes(`${rh.key}/${offer.kind}`)) return setOpen('score');
     if (done && offer.kind === 'next' && offer.sure) void goTo(offer.hole, 'auto');
   }, [offer, here, open, placing, spot, which, done, unscored.length]);
@@ -586,11 +589,13 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // Opened again in the middle of a hole, the club comes first and then the map, which keeps the phone busy for a second or two.
   const [showMap, setShowMap] = useState(false);
   const clubUp = !!advice || strict || !bag || !hole;
+  // The smart one too, if it isn't long: with the phone that busy, its answer couldn't be shown.
+  const lastWord = clubUp && (advice?.kind !== 'advice' || !!short || !!shown?.smart || scene === null);
   useEffect(() => {
     if (showMap) return;
-    const t = window.setTimeout(() => setShowMap(true), clubUp ? 0 : 2500);
+    const t = window.setTimeout(() => setShowMap(true), lastWord ? 0 : clubUp ? SMART_MS : 2500);
     return () => window.clearTimeout(t);
-  }, [clubUp]);
+  }, [clubUp, lastWord]);
 
   // ---- Words ----
 
