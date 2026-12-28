@@ -137,6 +137,26 @@ export class Golfer {
   get scoreSheet() {
     return this.page.getByRole('dialog').filter({ has: this.page.locator('.scores') });
   }
+  /** Scores the marks didn't get right, so the player had to tap the number. */
+  readonly corrected: number[] = [];
+  /** Checks what the marks came to, and puts right what isn't. */
+  async checkScore(now: Played): Promise<void> {
+    const mine = (what: string) => this.scoreSheet.getByRole('group', { name: `${what} for You` });
+    const lit = (what: string) => mine(what).locator('[aria-pressed="true"]');
+    await expect(lit('Putts')).toHaveCount(1);
+    if (Number.parseInt(await lit('Putts').innerText()) !== now.putts) await mine('Putts').getByRole('button', { name: String(now.putts), exact: true }).tap();
+    await expect(lit('Putts')).toHaveText(String(now.putts));
+    const real = this.strokes(now);
+    if (Number.parseInt(await lit('Score').innerText()) !== real) {
+      this.corrected.push(now.number);
+      const key = mine('Score').getByRole('button', { name: new RegExp(`^${real}(\\s*par)?$`) });
+      if (!(await key.isVisible())) await mine('Score').getByRole('button', { name: 'More scores for You' }).tap();
+      await key.tap();
+      if (!(await lit('Putts').count())) await mine('Putts').getByRole('button', { name: String(now.putts), exact: true }).tap();
+    }
+    await expect(lit('Score')).toHaveText(new RegExp(`^${real}`));
+    await expect(lit('Putts')).toHaveText(String(now.putts));
+  }
   /** How long they stood on each tee before the score was offered. */
   readonly waited: number[] = [];
   /**

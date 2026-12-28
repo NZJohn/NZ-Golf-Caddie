@@ -10,6 +10,7 @@ import { aimAt, type Aim, flagAt, headingTo, reach, walking, whichWay } from '..
 import { holeWatcher, told, type HoleWatcher, type Offer } from '../../round/detect.ts';
 import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../../round/holes.ts';
 import { teeAt } from '../../round/practice.ts';
+import { onEdge } from '../../round/marks.ts';
 import { cardOf, playerHole, scorers, strokesOn } from '../../round/scoring.ts';
 import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../round/types.ts';
 import { useCourse, useLinz, usePhoto, useTerrain } from '../../store/courses.ts';
@@ -306,7 +307,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const markAt = async (at: LngLat, accuracyM: number | null) => {
     tapped.current = Date.now();
     const shot: Shot = {
-      ...plain(rh.key, at, accuracyM), lie, clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
+      ...plain(rh.key, at, accuracyM), lie, ...(lie === 'green' && !next.lie && accuracyM !== null && onEdge(course!, rh, at, accuracyM) && { edge: true }), clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
       advised: advice?.kind === 'advice' ? { clubId: advice.answer.best.clubId, size: advice.answer.best.size, playsLikeM: advice.answer.playsLike?.total ?? null } : null,
       wind, tempC: forecast.now?.tempC ?? null, provisional: next.provisional,
     };
