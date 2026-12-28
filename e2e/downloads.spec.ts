@@ -467,7 +467,9 @@ test('courses with no name can be told apart, and an old photo isn’t given the
   }));
   await page.reload();
   await coursesPage(page);
-  const names = await page.getByRole('button', { name: /^Remove Unnamed course, .+ of .+/ }).evaluateAll((l) => l.map((b) => b.getAttribute('aria-label')));
+  const unnamed = page.getByRole('button', { name: /^Remove Unnamed course, .+ of .+/ });
+  await expect(unnamed).toHaveCount(2);
+  const names = await unnamed.evaluateAll((l) => l.map((b) => b.getAttribute('aria-label')));
   expect(new Set(names).size).toBe(2);
   await shot(page, 'storage-courses-unnamed-390-light');
   await photosPage(page);

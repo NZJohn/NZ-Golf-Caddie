@@ -287,7 +287,10 @@ test.describe('fits every screen', () => {
         await markButton(page).tap();
         await expect(strip(page)).toContainText('saved');
         await check(page, `${theme}: just marked`);
-        if (theme === 'dark') continue;
+        if (theme === 'dark') {
+          await page.waitForTimeout(2500); // the next one is marked in the same place, and any sooner it counts as the same tap
+          continue;
+        }
         for (const [name, open] of [['shots', () => more(page, /Shots on this hole/)], ['change', () => more(page, /Shots on this hole/).then(() => page.locator('dialog[open] .row').first().tap())], ['more', () => button(page, 'More').tap()], ['holes', () => page.getByRole('button', { name: /Choose another hole/ }).tap()], ['flag', () => button(page, 'Where the flag is').tap()]] as const) {
           await open();
           await settled(page);
