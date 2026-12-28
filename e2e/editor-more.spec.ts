@@ -188,6 +188,20 @@ async function updateMap(page: Page, watch: { expected: RegExp[] }, id: string, 
   await tab.close();
 }
 
+test('a map update while a file waits to be loaded changes what it would do', async ({ page, watch }) => {
+  const pack = packOf(CASTLE_HILL);
+  const line: LngLat[] = [pack.centre, step(pack.centre, 0, 300)];
+  await openEditor(page, CASTLE_HILL);
+  await openShare(page);
+  await choose(page, 'from-a-mate.geojson', fromMate(pack, [{ field: 'hole', target: 'user:1', value: { number: 1, line } }]));
+  await expect(page.getByText('Adds hole 1')).toBeVisible();
+  await updateMap(page, watch, CASTLE_HILL, pack.name, (p) => {
+    p.holes = [{ ...structuredClone(holeOf(WANAKA, 1)), id: 'osm:w1', line, lineLengthM: 300, teeIds: [], bunkerIds: [], fairwayIds: [], waterIds: [], green: { featureId: null, centre: line[1]!, front: null, back: null, depthM: null } }];
+    p.loops = [{ id: 'loop-1', name: '1 mapped hole', holeIds: ['osm:w1'] }];
+  });
+  await expect(heading(page, 'Nothing new')).toBeVisible();
+});
+
 test('a map update while drawing loses nothing, then asks, and each answer does what it says', async ({ page, watch }) => {
   const pack = packOf(CASTLE_HILL);
   const tee = pack.centre;
