@@ -6,6 +6,8 @@ import { editId, type Change, type Course, type MyCourse, type Scorecard } from 
 import { readPhoto, type PhotoPack } from '../course/photo.ts';
 import { checkLinzKey, keyAge, linzTileUrl, type KeyCheck } from '../course/linz.ts';
 import type { Terrain } from '../course/terrain.ts';
+import type { CoursePack } from '../course/types.ts';
+import { stamp } from '../course/update.ts';
 import { unpackTerrain } from '../worker/terrain.ts';
 import { db, getSettings, saveSettings } from './db.ts';
 
@@ -14,9 +16,13 @@ export {
   type Download,
 } from './downloads.ts';
 
+/** The map data on the screen, which is what a change made now is a change to. */
+let shown: CoursePack | null = null;
+
 export async function getCourse(id: string): Promise<Course | null> {
   const saved = await db.packs.get(id);
   if (!saved) return null;
+  shown = saved.pack;
   const edits = await db.courseEdits.where('courseId').equals(id).toArray();
   const cards = await db.scorecards.where('courseId').equals(id).toArray();
   return buildCourse(saved.pack, edits, cards);
@@ -110,7 +116,8 @@ export async function saveMyCourse(id: string, change: Partial<Omit<MyCourse, 'i
 export const saveEdits = (courseId: string, changes: Change[]): Promise<void> =>
   db.transaction('rw', db.courseEdits, db.deleted, async () => {
     const at = Date.now();
-    const rows = changes.map((c) => ({ ...c, id: editId(courseId, c), courseId, updatedAt: at }));
+    const pack = shown?.id === courseId ? shown : null;
+    const rows = changes.map((c) => ({ ...c, id: editId(courseId, c), courseId, updatedAt: at, ...(pack ? { was: stamp(pack, c) } : {}) }));
     await db.courseEdits.bulkPut(rows);
     await db.deleted.bulkDelete(rows.map((r) => r.id));
   });

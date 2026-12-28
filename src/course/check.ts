@@ -13,9 +13,10 @@ const orNull = (v: unknown, ok: (v: unknown) => boolean): boolean => v === null 
 const list = (v: unknown, min: number, max: number, ok: (v: unknown) => boolean): boolean =>
   Array.isArray(v) && v.length >= min && v.length <= max && v.every(ok);
 
-export const MAX_NAME = 80;
+/** Wide limits: turning away something this app did save would make a whole backup unreadable. */
+const MAX_NAME = 200;
 const MAX_ID = 200;
-/** The most detailed outline in the South Island packs has about 700 points. */
+/** The most detailed outline in the South Island packs has about 1,200 points. */
 export const MAX_POINTS = 5000;
 
 export const KINDS: Record<FeatureKind, true> = {
@@ -86,9 +87,11 @@ export const isScorecard = (v: unknown): v is Scorecard =>
   (v.gender === 'men' || v.gender === 'women') &&
   list(v.holes, 0, 99, (h) =>
     isObject(h) && isWhole(h.number, 1, 99) && orNull(h.par, (n) => isWhole(n, 1, 9)) &&
-    orNull(h.strokeIndex, (n) => isWhole(n, 1, 99)) && orNull(h.lengthM, (n) => isNumber(n, 0, 2000))) &&
-  orNull(v.rating, (n) => isNumber(n, 0, 200)) &&
-  orNull(v.slope, (n) => isNumber(n, 0, 300)) &&
+    orNull(h.strokeIndex, (n) => isWhole(n, 1, 99)) && orNull(h.lengthM, (n) => isNumber(n, 0, 2000)) &&
+    (h.fromMap === undefined || list(h.fromMap, 0, 2, (f) => f === 'par' || f === 'strokeIndex'))) &&
+  (v.unit === undefined || v.unit === 'metres' || v.unit === 'yards') &&
+  orNull(v.rating, (n) => isNumber(n, 0, 999)) &&
+  orNull(v.slope, (n) => isNumber(n, 0, 999)) &&
   isNumber(v.updatedAt);
 
 export const isMyCourse = (v: unknown): v is MyCourse =>

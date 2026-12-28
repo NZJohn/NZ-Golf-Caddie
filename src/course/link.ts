@@ -97,6 +97,8 @@ interface Area {
   id: string;
   poly: Polygon<XY>;
   centre: XY;
+  /** From the centre to the furthest corner. */
+  radius: number;
   box: Box;
 }
 
@@ -104,34 +106,52 @@ const areasOf = (features: CourseFeature[], kinds: FeatureKind[], f: LocalFrame)
   features.flatMap((x) => {
     if (!kinds.includes(x.kind) || x.geometry.type !== 'Polygon') return [];
     const poly = x.geometry.coordinates.map((r) => r.map(f.toXY));
-    return [{ id: x.id, poly, centre: centroid(poly[0]!), box: boxOf(poly[0]!) }];
+    const centre = centroid(poly[0]!);
+    return [{ id: x.id, poly, centre, radius: Math.max(...poly[0]!.map((p) => dist(p, centre))), box: boxOf(poly[0]!) }];
   });
 
-/** Closest approach between a polygon and a line, checked at the vertices of both. */
-function gap(poly: Polygon<XY>, line: XY[]): number {
-  let best = Math.min(...poly[0]!.map((p) => nearestOnLine(p, line).distance));
-  for (const p of line) best = Math.min(best, distToPolygon(p, poly));
-  return best;
-}
-
-/** Closest approach of two lines, sampled every 5 m. */
-function lineGap(a: XY[], b: XY[]): number {
-  const n = Math.max(1, Math.ceil(lineLength(b) / 5));
-  let best = Infinity;
-  for (let i = 0; i <= n; i++) best = Math.min(best, nearestOnLine(along(b, i / n), a).distance);
-  return best;
-}
-
+const pointGap = (b: Box, [x, y]: XY): number => Math.hypot(Math.max(0, b.minX - x, x - b.maxX), Math.max(0, b.minY - y, y - b.maxY));
 /** Never more than the real distance, so a quick no here saves the slow sum. */
 const boxGap = (a: Box, b: Box): number =>
   Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX), Math.max(0, a.minY - b.maxY, b.minY - a.maxY));
+/** Added to every quick check, so rounding never makes it say no by a hair. */
+const SLACK = 1;
 
-const nearest = (list: Area[], p: XY) => list.map((a) => ({ a, d: distToPolygon(p, a.poly) })).sort((x, y) => x.d - y.d);
+/** Closest approach between a polygon and a line, checked at the vertices of both. Infinity past `reach`. */
+function gap(a: Area, line: XY[], box: Box, reach: number): number {
+  if (boxGap(a.box, box) > reach + SLACK || nearestOnLine(a.centre, line).distance - a.radius > reach + SLACK) return Infinity;
+  let best = Infinity;
+  for (const p of a.poly[0]!) if (pointGap(box, p) <= reach + SLACK) best = Math.min(best, nearestOnLine(p, line).distance);
+  for (const p of line) if (pointGap(a.box, p) <= reach + SLACK) best = Math.min(best, distToPolygon(p, a.poly));
+  return best <= reach ? best : Infinity;
+}
+
+/** Whether two lines come within reach of each other, looking every 5 m along the second. */
+function linesMeet(a: XY[], b: XY[], box: Box, reach: number): boolean {
+  const pieces: XY[][] = [];
+  for (let i = 1; i < a.length; i++) {
+    const piece = [a[i - 1]!, a[i]!];
+    if (boxGap(boxOf(piece), box) <= reach + SLACK) pieces.push(piece);
+  }
+  if (!pieces.length) return false;
+  const n = Math.max(1, Math.ceil(lineLength(b) / 5));
+  for (let i = 0; i <= n; i++) {
+    const p = along(b, i / n);
+    if (pieces.some((x) => nearestOnLine(p, x).distance <= reach)) return true;
+  }
+  return false;
+}
+
+const nearest = (list: Area[], p: XY, reach = Infinity) =>
+  list
+    .flatMap((a) => (pointGap(a.box, p) > reach + SLACK ? [] : [{ a, d: distToPolygon(p, a.poly) }]))
+    .filter((x) => x.d <= reach)
+    .sort((x, y) => x.d - y.d);
 
 /** One line on the map, before it is known what belongs to it. */
 export interface HoleLine {
   id: string;
-  /** Every number played along this line. */
+  /** Every number the map gives this line. */
   numbers: number[];
   /** Tee to green. */
   line: XY[];
@@ -204,7 +224,7 @@ export function linkHoles(lines: HoleLine[], features: CourseFeature[], f: Local
         depthM: front && back ? dist(front, back) : null,
       };
     } else {
-      const near = nearest(greens, end).filter((x) => x.d <= GREEN_REACH);
+      const near = nearest(greens, end, GREEN_REACH);
       const hit = near[0];
       if (hit && hit.d > 0 && near[1] && near[1].d - hit.d < 10) {
         issues.push('ambiguous-green');
@@ -285,7 +305,7 @@ export function linkHoles(lines: HoleLine[], features: CourseFeature[], f: Local
   // Fairways: every hole whose line runs across one. Shared fairways keep all their holes.
   const steps = work.map((w) => Array.from({ length: 19 }, (_, i) => along(w.line, (i + 1) / 20)));
   for (const a of fairways) {
-    const users = work.filter((w, i) => boxGap(a.box, w.box) <= 1 && steps[i]!.some((p) => pointInPolygon(p, a.poly)));
+    const users = work.filter((w, i) => boxGap(a.box, w.box) <= SLACK && steps[i]!.some((p) => pointInPolygon(p, a.poly)));
     if (users.length) claimed.add(a.id);
     for (const w of users) w.links.fairwayIds.push(a.id);
   }
@@ -293,12 +313,12 @@ export function linkHoles(lines: HoleLine[], features: CourseFeature[], f: Local
   const hazards = (list: Area[], kind: FeatureKind, reach: number, key: 'bunkerIds' | 'waterIds') => {
     for (const a of list) {
       const ranked = work.flatMap((w) => {
-        if (boxGap(a.box, w.box) > reach + 1) return [];
-        const d = gap(a.poly, w.line);
+        const d = gap(a, w.line, w.box, reach);
         if (d > reach) return [];
         // Beside someone's green beats beside someone else's line.
-        const toGreen = gap(a.poly, w.outline ? w.outline.poly[0]! : [w.line.at(-1)!]);
-        return [{ w, d: Math.min(d, toGreen <= 25 ? toGreen * 0.5 : Infinity) }];
+        const green = w.outline ? w.outline.poly[0]! : [w.line.at(-1)!];
+        const toGreen = gap(a, green, w.outline?.box ?? boxOf(green), 25);
+        return [{ w, d: Math.min(d, toGreen * 0.5) }];
       });
       ranked.sort((x, y) => x.d - y.d);
       const best = ranked[0];
@@ -326,8 +346,7 @@ export function linkHoles(lines: HoleLine[], features: CourseFeature[], f: Local
   for (const s of features) {
     if (s.kind !== 'stream' || s.geometry.type !== 'LineString') continue;
     const line = s.geometry.coordinates.map(f.toXY);
-    const box = boxOf(line);
-    for (const w of work) if (boxGap(box, w.box) <= STREAM_REACH + 1 && lineGap(line, w.line) <= STREAM_REACH) w.links.waterIds.push(s.id);
+    for (const w of work) if (linesMeet(line, w.line, w.box, STREAM_REACH)) w.links.waterIds.push(s.id);
   }
 
   const unassigned = [...greens, ...tees, ...fairways, ...bunkers].map((a) => a.id).filter((id) => !claimed.has(id));
