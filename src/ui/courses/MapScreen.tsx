@@ -24,8 +24,8 @@ import type { Units } from '../units.ts';
 import type { CourseProps } from './props.ts';
 
 /** Map on one half and details on the other: an unfolded phone, a tablet, or any phone on its side. */
-const SIDE = '(min-width: 700px), (min-width: 520px) and (orientation: landscape)';
-const useMedia = (query: string): boolean =>
+export const SIDE = '(min-width: 700px), (min-width: 520px) and (orientation: landscape)';
+export const useMedia = (query: string): boolean =>
   useSyncExternalStore(
     (f) => {
       const m = matchMedia(query);
@@ -34,7 +34,7 @@ const useMedia = (query: string): boolean =>
     },
     () => matchMedia(query).matches,
   );
-const useOnline = (): boolean =>
+export const useOnline = (): boolean =>
   useSyncExternalStore(
     (f) => {
       window.addEventListener('online', f);
@@ -324,7 +324,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
   );
 }
 
-const Tool = ({ icon, text, label, on, off, onClick }: { icon: IconName; text: string; label?: string; on?: boolean; off?: boolean; onClick: () => void }) => (
+export const Tool = ({ icon, text, label, on, off, onClick }: { icon: IconName; text: string; label?: string; on?: boolean; off?: boolean; onClick: () => void }) => (
   <button className="tool" aria-label={label} aria-pressed={on} aria-disabled={off || undefined} onClick={onClick}>
     <Icon name={icon} />
     <span>{text}</span>
@@ -335,7 +335,7 @@ const Tool = ({ icon, text, label, on, off, onClick }: { icon: IconName; text: s
 const sayShort = (f: Fact): string => (new Set(f.varies?.map((v) => v.value)).size > 2 ? 'by tee' : sayFact(f));
 
 /** Large figures in a row, with a line above saying what they are measured from. */
-function Reading({ title, figures, unit, action }: { title?: string; figures: [label: string, value: number | null, more: string][]; unit: string; action?: ReactNode }) {
+export function Reading({ title, figures, unit, action }: { title?: string; figures: [label: string, value: number | null, more: string][]; unit: string; action?: ReactNode }) {
   return (
     <div className="reading">
       {title && <h2>{title}</h2>}
@@ -362,7 +362,7 @@ function Reading({ title, figures, unit, action }: { title?: string; figures: [l
   );
 }
 
-function Greens({ course, hole, from, units, title }: { course: Course; hole: Hole; from: LngLat; units: Units; title: string }) {
+export function Greens({ course, hole, from, units, title }: { course: Course; hole: Hole; from: LngLat; units: Units; title: string }) {
   const g = useMemo(() => toGreen(course, hole, from), [course, hole, from[0], from[1]]);
   const middle: [string, number, string] = [g.front === null ? 'Middle of the green' : 'Middle', units.show(g.centre), ''];
   return (
@@ -375,7 +375,7 @@ function Greens({ course, hole, from, units, title }: { course: Course; hole: Ho
 }
 
 /** A line to the tapped spot and on to the green. */
-function Measured({ from, to, green, there, on }: { from: LngLat; to: LngLat; green: LngLat; there: string; on: string }) {
+export function Measured({ from, to, green, there, on }: { from: LngLat; to: LngLat; green: LngLat; there: string; on: string }) {
   const data = useMemo<FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -414,7 +414,7 @@ function Measured({ from, to, green, there, on }: { from: LngLat; to: LngLat; gr
 }
 
 /** Slides the map across once, if the player turns up somewhere it isn't showing. */
-function InView({ at, edges }: { at: LngLat; edges: Edges }) {
+export function InView({ at, edges }: { at: LngLat; edges: Edges }) {
   const map = useMap();
   useEffect(() => {
     const p = map.project(at);
@@ -463,7 +463,7 @@ function HoleGrid({ course, current, onPick }: { course: Course; current: string
 }
 
 /** The course's heights, opened the first time something needs them: they take a lot of memory. */
-function useHeights(course: Course, needed: boolean): Terrain | null {
+export function useHeights(course: Course, needed: boolean): Terrain | null {
   const [got, setGot] = useState<{ id: string; terrain: Terrain | null } | null>(null);
   const have = got?.id === course.id;
   useEffect(() => {
@@ -479,7 +479,7 @@ function useHeights(course: Course, needed: boolean): Terrain | null {
 }
 
 /** How much of the map is under the buttons and the panel, so the hole can be fitted into what's left. */
-function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean, letters: number): Edges & { panel: number } {
+export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean, letters: number): Edges & { panel: number } {
   const [edges, setEdges] = useState({ top: 72, right: 80, bottom: 280, left: 16, panel: 240 });
   useLayoutEffect(() => {
     const look = () => {
