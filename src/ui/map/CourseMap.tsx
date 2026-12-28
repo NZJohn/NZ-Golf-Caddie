@@ -81,7 +81,7 @@ export default function CourseMap(props: CourseMapProps) {
   // The map is only ever rebuilt for another course, or when the phone has dropped it.
   useEffect(() => {
     const el = box.current!;
-    const first = layers({ look, theme, hole });
+    const first = layers({ look, theme, hole, close });
     const start = keep.current ?? target();
     keep.current = null;
     let made: MapLibre | null = null;
@@ -200,7 +200,7 @@ export default function CourseMap(props: CourseMapProps) {
 
   useEffect(() => {
     if (!map) return;
-    const next = layers({ look, theme, hole });
+    const next = layers({ look, theme, hole, close });
     const change = () => {
       restyle(map, applied.current.layers, next);
       applied.current = { ...applied.current, look, layers: next };
@@ -213,7 +213,7 @@ export default function CourseMap(props: CourseMapProps) {
       map.off('idle', change);
       window.clearTimeout(late);
     };
-  }, [map, look, theme, hole]);
+  }, [map, look, theme, hole, close]);
 
   useEffect(() => {
     map?.getCanvas().setAttribute('aria-label', label);

@@ -473,7 +473,7 @@
     right: 24px;
   }
   .map-area .map-credit {
-    left: 84px;
+    left: calc(max(10px, env(safe-area-inset-left)) + 74px);
     max-width: calc(100% - 100px);
   }
   .hole-panel,
@@ -530,7 +530,8 @@
 }
 @media (max-height: 600px) {
   .map-tools {
-    gap: 6px;
+    gap: 4px;
+    bottom: calc(var(--panel) + 8px);
   }
   .tool {
     height: 48px;

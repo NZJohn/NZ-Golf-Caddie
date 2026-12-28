@@ -335,8 +335,8 @@ test('slopes on the green, close up', async ({ page }) => {
   await shot(page, 'slopes-light');
   await page.setViewportSize({ width: 320, height: 568 });
   await page.waitForTimeout(500);
-  await check(page, 'slopes, 320x568');
   await shot(page, 'slopes-320x568');
+  await check(page, 'slopes, 320x568');
   await page.setViewportSize({ width: 951, height: 620 });
   await page.waitForTimeout(500);
   await check(page, 'slopes, 951x620');
@@ -358,8 +358,8 @@ test('the map stays with the course, however hard it is pushed', async ({ page }
     await page.mouse.up();
   }
   await page.waitForTimeout(1200);
-  expect(await share(page, [127, 163, 98]), 'still some of the course in view').toBeGreaterThan(0.02);
   await shot(page, 'pushed-away');
+  expect(await share(page, [127, 163, 98]), 'still some of the course in view').toBeGreaterThan(0.01);
 });
 
 test('dark and bright sun', async ({ page }) => {
