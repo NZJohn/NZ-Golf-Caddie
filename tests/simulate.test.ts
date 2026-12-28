@@ -186,6 +186,17 @@ describe('water and the edge of the course', () => {
     }
     expect(off / n).toBeLessThan(0.002);
   });
+  it('is never sent somewhere off the course to get out of trees, even past the edge of the grid', () => {
+    const c = courseOf('pleasant-point-golf-club');
+    const t = terrainOf(c);
+    const h = c.pack.holes.find((x) => x.number === 12)!;
+    const s = buildScene(c, t, h.id)!;
+    const from: LngLat = [171.15823861347866, -44.259211684026376];
+    const setup = { from, target: h.green.centre, lie: 'trees' as const, wind: null, tempC: 15, pressureHpa: null, firmness: 'normal' as const, windGrowsWithHeight: false, laserM: null, competition: false, accuracyM: 3 };
+    const { best } = chooseShot({ ...shotQuestion(c, t, setup), scene: s.key, flag: h.green.centre, strategy: 'normal', strokes: null, favouriteM: null }, s, BAG, tuneBag(BAG, CLUBS))!;
+    expect(troubleAt(c)(best.lands.at)).toBeNull();
+    expect(best.chances.out).toBeLessThan(0.3);
+  });
   it('never calls a mapped fairway off the course, however its edge was drawn', () => {
     const c = courseOf('arrowtown-golf-club');
     const [x, y] = c.pack.centre;

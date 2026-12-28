@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildScene, canopyAt, cellAt, groundAlong, heightAt, ON, surfaceAt, SURFACES } from '../src/caddie/scene.ts';
+import { beyond, buildScene, canopyAt, cellAt, groundAlong, heightAt, ON, surfaceAt, SURFACES } from '../src/caddie/scene.ts';
 import { sampleTerrain } from '../src/course/terrain.ts';
 import { bearing, localFrame } from '../src/geo/geo.ts';
 import { toNZTM } from '../src/geo/nztm.ts';
@@ -56,6 +56,9 @@ describe('what is on the ground', () => {
     const pack = { ...course.pack, boundary: [[[up(-50, -60), up(-50, 45), up(350, 45), up(350, -60), up(-50, -60)]]] as never };
     const s = buildScene({ ...course, pack }, null, 'h')!;
     expect([surfaceAt(s, up(150, -30)), surfaceAt(s, up(150, -70)), surfaceAt(s, up(110, -70))]).toEqual(['path', 'out', 'out']);
+    // And so is what is past the corner of the grid. With no edge drawn it is grass nobody has looked at.
+    expect(beyond(s, s.west - 50, s.south - 50)).toBe(ON.out);
+    expect(beyond(buildScene(course, null, 'h')!, s.west - 50, s.south - 50)).toBe(ON.rough);
     // With no laser the wood is all that says there are trees to get over.
     expect(surfaceAt(s, up(160, 65))).toBe('trees');
   });
