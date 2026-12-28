@@ -89,6 +89,12 @@ button.hole-sign {
   flex: 1 1 auto;
 }
 
+/* In place of the map, when that has failed. */
+.map-area > .map-broken {
+  inset: 70px 84px calc(var(--panel) + 16px) 16px;
+  color: var(--ink);
+}
+
 /* The buttons under the thumb. */
 .round-do {
   flex: none;
@@ -364,6 +370,9 @@ button.hole-sign {
   }
   .round-strip {
     border-top: 0;
+  }
+  .map-area > .map-broken {
+    inset: 70px 16px 70px 84px;
   }
   .round-strip[data-warn] > span {
     color: var(--warn-ink);
