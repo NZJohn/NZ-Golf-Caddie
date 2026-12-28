@@ -293,6 +293,27 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   await expect(page.getByText(/^The round was finished at .* and carried on with at .*\. In between, everything was on\.$/)).toBeVisible();
 });
 
+test('practising stays shut until the round is over, even a practice round begun before it', async ({ page, context }) => {
+  await standAt(context, from(1));
+  const chair = { practice: true, startedAt: 2 };
+  await putRounds(page, [roundOf('chair', chair), roundOf('done', { ...chair, finishedAt: 9 }), roundOf('now', { competition: true })], [{ kind: 'finish', id: 'f', roundId: 'done', n: 1, at: 9 }]);
+  await page.goto('./#play/chair');
+  await page.reload();
+  await expect(page.getByText('Practice is off while you play your competition round.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Hit it/ })).toHaveCount(0);
+  await shot(page, `comp-practice-${test.info().project.name}`);
+  await page.goto('./#play/done/summary');
+  await expect(page.getByText(/Practice round, from a chair/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Carry on playing/ })).toHaveCount(0);
+  // Back as soon as it is over.
+  await page.goto('./#play/now/summary');
+  await button(page, 'Finish the round').tap();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Finish' }).tap();
+  await expect(page.getByText('Round finished')).toBeVisible();
+  await page.goto('./#play/chair');
+  await expect(page.getByRole('button', { name: /Hit it/ })).toBeVisible();
+});
+
 test('what the app says about it fits every screen', async ({ page }) => {
   test.skip(test.info().project.name !== 'pixel', 'it sets its own sizes');
   test.setTimeout(120_000);

@@ -78,6 +78,55 @@ test('two quick taps mark one shot', async ({ page }) => {
   expect(await shots(page)).toHaveLength(1);
 });
 
+test('a tap on Undo that bounces takes back one shot, and one right after Mark shot takes back nothing older', async ({ page }) => {
+  await standAt(page.context(), hole(1).line[0]!);
+  const at = Date.now() - 30 * 60_000;
+  const three = [0, 0.4, 0.7].map((part, i): RoundEvent => ({
+    kind: 'shot', id: `e${i}`, roundId: 'now', n: i + 1, at: at + i * 60_000,
+    shot: { id: `s${i}`, hole: hole(1).id, from: along(1, part), accuracyM: 4, lie: null, clubId: null, clubName: null, size: null, target: null, advised: null, wind: null, tempC: null, end: null, provisional: false, dead: false, at: at + i * 60_000 },
+  }));
+  await putRounds(page, [roundOf('now', { startedAt: at, updatedAt: at })], three);
+  await page.goto('./#play/now');
+  await page.reload();
+  await expect(mark(page)).toContainText('4');
+  const bounce = async (first: 'Undo' | 'Mark shot') => {
+    const middle = async (name: RegExp) => {
+      const box = (await page.locator('.round-do').getByRole('button', { name }).boundingBox())!;
+      return [box.x + box.width / 2, box.y + box.height / 2] as const;
+    };
+    const [a, b] = [await middle(new RegExp(`^${first}`)), await middle(/^Undo/)];
+    await page.touchscreen.tap(...a);
+    await page.waitForTimeout(first === 'Undo' ? 200 : 0);
+    await page.touchscreen.tap(...b);
+    await page.waitForTimeout(1000);
+  };
+  await bounce('Undo');
+  await expect(mark(page)).toContainText('3');
+  await page.waitForTimeout(1500);
+  await bounce('Mark shot');
+  await expect(mark(page)).toContainText('4');
+  // A second one meant as a second one does count.
+  await page.getByRole('button', { name: /^Undo/ }).tap();
+  await expect(mark(page)).toContainText('3');
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: /^Undo/ }).tap();
+  await expect(mark(page)).toContainText('2');
+  await expectWhole(page);
+});
+
+test('if a round’s screen fails every time it opens, there is still a way to a backup', async ({ page, watch }) => {
+  watch.expected.push(/./); // whatever the browser says about it
+  await putRounds(page, [roundOf('now', { players: [] })]);
+  await page.goto('./');
+  await page.reload();
+  await expect(page.getByText('That screen stopped working')).toBeVisible();
+  await shot(page, `stopped-${test.info().project.name}`);
+  await button(page, 'Reload the app').tap();
+  await expect(page.getByText('That screen stopped working')).toBeVisible();
+  await page.getByRole('button', { name: 'Go to Backup' }).tap();
+  await expect(button(page, 'Save a backup')).toBeVisible();
+});
+
 for (const ms of [0, 5, 30, 120]) {
   test(`the app killed ${ms} ms after a tap still has that shot, once`, async ({ page, context, watch }) => {
     watch.expected.push(/^request failed/);
