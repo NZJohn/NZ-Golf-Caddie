@@ -45,10 +45,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: TEMPORARY from phase 2
-        env:
-          LIVE_COMMIT: 32f4da5e9d698f099e1ba19a2b3f79ce01dcce3a
-        run: npx playwright test --reporter=list e2e/update.spec.ts --project=pixel || true
       - name: Browser tests
         env:
           SHOTS: '1'
