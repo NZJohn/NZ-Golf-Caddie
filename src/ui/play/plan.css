@@ -1,5 +1,9 @@
 /* The plan for the hole, in the empty strip at the top of the map beside Back. */
+.map-top:has(.plan-card) {
+  align-items: flex-start;
+}
 .plan-card {
+  container-type: inline-size;
   display: flex;
   align-items: stretch;
   flex: 0 1 420px;
@@ -28,6 +32,26 @@
 .plan-open b {
   color: var(--letter);
   font-size: 17px;
+}
+/* The short names, where the whole ones wouldn't fit on a line. */
+.plan-open b > span + span {
+  display: none;
+}
+@container (max-width: 400px) {
+  .plan-open b[data-short='most'] > span {
+    display: none;
+  }
+  .plan-open b[data-short='most'] > span + span {
+    display: inline;
+  }
+}
+@container (max-width: 300px) {
+  .plan-open b[data-short] > span {
+    display: none;
+  }
+  .plan-open b[data-short] > span + span {
+    display: inline;
+  }
 }
 .plan-hide {
   flex: none;
@@ -68,6 +92,9 @@
   flex-wrap: wrap;
   row-gap: 6px;
 }
+.map-top:has(.plan-card) .practice-bar {
+  flex: 0 1 calc(100% - 64px);
+}
 .practice-bar + .plan-card {
   flex: 1 1 100%;
   margin-left: 0;
@@ -76,6 +103,17 @@
   min-height: 44px;
   padding-block: 0;
 }
-.practice-bar + .plan-card .plan-open b ~ span:not(.sr) {
+.practice-bar + .plan-card .plan-open b + span {
   display: none;
+}
+@media (max-width: 519px) and (max-height: 700px) {
+  /* The map is only a strip here. */
+  .plan-open {
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .plan-open b + span,
+  .plan-later {
+    display: none;
+  }
 }

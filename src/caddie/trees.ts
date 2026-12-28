@@ -260,9 +260,12 @@ export function treeWords(l: TreeLook, u: Units): string | null {
   if (l.guessed) return `${thing} on the map ${away}${l.side ? `, on the ${l.side}` : ''}. How tall isn’t known, so check they’re not in your way.`;
   if (verdict === 'risky') {
     if (l.under) return `Goes under the branches ${away}, if there’s a gap. The survey can’t see one.`;
-    if (l.side) return `${thing} on the ${l.side}, ${away}. One that strays ${l.side} could catch ${it}.`;
-    const spare = l.over && l.over.ballM - l.over.heightM;
-    if (l.over && spare! >= 0 && Math.abs(l.over.alongM - at.alongM) < NEAR_M) return `Clears ${them} ${u.say(l.over.alongM)} away by only about ${u.say(Math.max(1, spare!))}. A thin one could catch ${it}.`;
+    const spare = l.over ? l.over.ballM - l.over.heightM : -1;
+    const same = !!l.over && Math.abs(l.over.alongM - at.alongM) < NEAR_M;
+    // What is drawn under the flight comes first, or the picture and the words would be about different trees.
+    const over = spare >= 0 ? `Clears ${them} ${u.say(l.over!.alongM)} away by ${spare < 2 ? 'only ' : ''}about ${u.say(Math.max(1, spare))}. ` : '';
+    if (l.side) return `${over}${over && same ? '' : `${thing} on the ${l.side}, ${away}. `}One that strays ${l.side} could catch ${it}.`;
+    if (over && same) return `${over}A thin one could catch ${it}.`;
   }
   if (verdict === 'risky' || at.ballM > at.heightM) return `${thing} either side of the line, ${away}. There isn’t much room.`;
   const high = at.heightM - at.ballM < 1.5 ? 'about level with the top' : at.ballM < 1 ? 'hardly off the ground' : `only about ${u.say(at.ballM)} up`;

@@ -55,6 +55,8 @@ interface ShotWhy {
   windKmh: number;
   windFromDeg: number;
   lie: Lie;
+  /** "off a side slope", where the smart caddie has counted it. */
+  slope?: string | null;
 }
 /** "Uphill 6 m, into the wind and from heavy rough." Only what changes the number. */
 export function shotReason(a: Pick<Answer, 'playsLike'>, s: ShotWhy, u: Units): string {
@@ -64,6 +66,7 @@ export function shotReason(a: Pick<Answer, 'playsLike'>, s: ShotWhy, u: Units): 
   if (s.windKmh >= 1) parts.push(windWords(s.windKmh, s.windFromDeg));
   const lie = LIE_REASONS[s.lie];
   if (lie) parts.push(lie);
+  if (s.slope) parts.push(s.slope);
   const air = a.playsLike?.air ?? 0;
   if (Math.abs(air) >= 1.5) parts.push(air > 0 ? 'in heavy, cold air' : 'in warm or thin air');
   // Nothing is said about what isn't known: that has a line of its own.

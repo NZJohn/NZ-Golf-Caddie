@@ -116,6 +116,11 @@ describe('in words', () => {
     ['clear', made({ trees: block(10, [55, 65]) }), '7i', 'Clears the trees 56 m away by about 9 m.'],
     ['blocked', made({ trees: block(24, [55, 65]) }), '7i', 'Trees in the way 56 m away, about 24 m tall. The ball is only about 19 m up there.'],
   ])('%s', (_, s, club, words) => expect(treeWords(look(s, club), m)).toBe(words));
+  it('speaks of the trees under the flight before the ones beside it', () => {
+    const both = (x: number, on: number) => block(12, [40, 50])(x, on) || block(25, [100, 118], [3, 30])(x, on);
+    expect(treeWords(look(made({ trees: both }), '7i'), m)).toMatch(/^Clears the trees 4\d m away by about \d m\. Trees on the right, 1\d\d m away\. One that strays right could catch them\.$/);
+    expect(treeWords(look(made({ trees: block(25, [60, 100], [4, 30]) }), '7i'), m)).toMatch(/^Trees on the right, \d+ m away\. One that strays right/);
+  });
   it('says the year, and that trees change', () => {
     expect(treeSource(made().known)).toBe('Trees are from a laser survey in 2021. They grow, and some get felled.');
     expect(treeSource({ ...made().known, trees: 'none' })).toBe('Trees aren’t mapped here.');
@@ -145,6 +150,13 @@ describe('ways past them', () => {
     expect(w[0]).toMatchObject({ kind: 'around' });
     expect(w[0]!.aimDeg).toBeGreaterThan(0);
     expect(ways(made({ trees: block(30, [40, 60], [-5, 20]) }), 140).ways[0]!.aimDeg).toBeLessThan(0);
+  });
+  it('round on the side with the fairway, when it is as near either way', () => {
+    for (const side of [-1, 1]) {
+      const s = made({ trees: block(30, [40, 60], [-6, 6]), surface: (x) => (x * side > 5 ? 'fairway' : 'rough') });
+      const w = ways(s, 140).ways.find((x) => x.kind === 'around')!;
+      expect(Math.sign(w.aimDeg)).toBe(side);
+    }
   });
   it('never round into water', () => {
     const s = made({ trees: block(30, [40, 60], [-20, 5]), surface: (x) => (x > 12 ? 'water' : 'rough') });

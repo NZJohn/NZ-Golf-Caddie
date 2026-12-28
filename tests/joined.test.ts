@@ -59,6 +59,11 @@ describe('the smart club on the plain board', () => {
     expect(got).toMatchObject({ distanceM: 130, climbM: 5, missing: ['No forecast'], answer: { best: { clubId: '8i', past: -2 }, playsLike: { total: 137 }, spread: { depth: 11, side: 8 } } });
     expect(got.answer.best.drift).toBeCloseTo(5, 1); // aims left, so the ball would go right
   });
+  it('doesn’t aim off by less than anyone could', () => {
+    const aimed = (x: number) => withSmart(plain, answer(choice('8i', -2, { aim: at([x, 130]) }), []), ask(), null).answer.best.drift;
+    expect(aimed(1.5)).toBe(0);
+    expect(aimed(3)).toBeCloseTo(-3, 1);
+  });
   it('measures from where the club goes, on a hole out of reach', () => {
     const goes = at([0, 125]);
     const to = (m: number) => ({ lands: { at: at([0, m]), alongM: 11, acrossM: 8, bearing: 0 } });

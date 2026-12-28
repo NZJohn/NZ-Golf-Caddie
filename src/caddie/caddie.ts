@@ -103,6 +103,8 @@ const STEADY = 0.06;
 const SAME_LINE = 0.02;
 /** And the same for passing over the club that distance alone would pick. */
 const EXPECTED = 0.02;
+/** Between two clubs that are as good, the one that loses fewer balls. */
+const WARY = 0.1;
 const RAD = Math.PI / 180;
 
 /** Runs in the worker. Null when the scene can't support an answer, and then the plain advice stands. */
@@ -143,7 +145,8 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   // With next to nothing in it, the club anyone would expect.
   const usual = r.byDistance(first);
   closer(usual);
-  const value = (x: Tried) => x.score - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
+  const lost = (x: Tried) => (x.counts[ON.trees]! + x.counts[ON.water]! + x.counts[ON.out]!) / x.n;
+  const value = (x: Tried) => x.score + WARY * lost(x) - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
   const best = [...looked.values()].reduce((a, b) => (value(b) < value(a) ? b : a));
   const full = tried.filter((x) => x.swing.t.size === 'full' && x.swing.club !== best.swing.club).sort((a, b) => a.finish - b.finish);
   const [longer, shorter] = [full.find((x) => x.finish > best.finish), full.findLast((x) => x.finish < best.finish)];
@@ -308,8 +311,10 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     flights.set(key, got);
     return got;
   }
-  /** The lowest ground there is, from the ball. */
-  const bottom = lowest(scene) - base - 3;
+  /** The lowest ground there is, from the ball, and higher than anything a ball could meet. */
+  const bottom = extent(scene).low - base - 3;
+  const ceiling = extent(scene).high - base;
+  const [bx, by] = ball;
   /**
    * A flight carried on down through the ground, so that a shot a little longer or shorter can be followed to wherever it
    * comes down itself, and where this one meets the ground.
@@ -434,21 +439,20 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     return v;
   }
 
-  /** Strokes from where a ball finishes, and how much of that is down to trouble and not to distance. */
-  function after(x: number, y: number, kind: number, ux: number, uy: number, back: number): [strokes: number, trouble: number] {
+  /** Strokes from where a ball finishes. `ux`, `uy` is the way it was going and `back` how far it came. */
+  function after(x: number, y: number, kind: number, ux: number, uy: number, back: number): number {
     const d = Math.hypot(flag[0] - x, flag[1] - y);
     const grass = strokesAt(table, 'rough', d);
     const off = offLine(x, y);
     const astray = ASTRAY * Math.max(0, Math.min(1, (off - OWN) / (ELSEWHERE - OWN)));
-    if (kind === ON.green && dist([x, y], scene.green) > 45) return [strokesAt(table, 'fairway', d) + astray, 0]; // another hole's
-    if (kind === ON.green) return [strokesAt(table, 'green', d), 0];
-    if (kind === ON.fairway || kind === ON.tee) return [strokesAt(table, 'fairway', d) + view(x, y, d) + astray, 0];
+    if (kind === ON.green) return strokesAt(table, 'green', d);
+    if (kind === ON.fairway || kind === ON.tee) return strokesAt(table, 'fairway', d) + view(x, y, d) + astray;
     if (kind === ON.rough || kind === ON.path) {
-      if (!scene.known.greenOutline && dist([x, y], scene.green) < 10) return [strokesAt(table, 'green', d), 0];
-      if (scene.known.fairways) return [grass + view(x, y, d) + astray, 0];
+      if (!scene.known.greenOutline && Math.hypot(x - scene.green[0], y - scene.green[1]) < 10) return strokesAt(table, 'green', d);
+      if (scene.known.fairways) return grass + view(x, y, d) + astray;
       // The map doesn't say where the fairway is, and near the middle of the hole is the likeliest place for one.
       const share = Math.max(0.2, Math.min(1, (off - 12) / 23));
-      return [grass * share + strokesAt(table, 'fairway', d) * (1 - share) + view(x, y, d) + astray, 0];
+      return grass * share + strokesAt(table, 'fairway', d) * (1 - share) + view(x, y, d) + astray;
     }
     let v: number;
     if (kind === ON.bunker) v = strokesAt(table, 'sand', d);
@@ -465,7 +469,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       const lost = 0.04 + 0.05 * deep;
       v = (1 - lost) * strokesAt(table, 'recovery', d) + lost * (1 + here);
     }
-    return [v, Math.max(0, v - grass)];
+    return v;
   }
 
   function hit(x: SwingHere, line: Line, n: number): Tried | null {
@@ -490,6 +494,8 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
         (m) => { const k = kind(m); return k === ON.water || k === ON.trees || k === ON.building; },
       );
     };
+    // On a tee they pick a spot that is clear.
+    const unsure = s.lie === 'tee' ? 0 : (s.accuracyM ?? 0);
     const wooded = canopy !== null || scene.known.trees === 'map';
     let missed = 0;
     for (let i = 0; i < n; i++) {
@@ -499,17 +505,34 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       const reach = (far * share * Math.cos(off)) / Math.cos(start);
       const wide = (far * share * (Math.sin(off) - Math.sin(start))) / Math.cos(start);
       const blown = 4 * bend * (1 - share);
-      const beside = BESIDE[i]! * (s.accuracyM ?? 0);
+      const beside = BESIDE[i]! * unsure;
       const luck = LUCK[i]!;
-      let [px, py, caught, rising, clear, gap, up, own] = [0, 0, false, false, 1, 0, 0, s.lie !== 'trees'];
+      let px = 0;
+      let py = 0;
+      let gap = 0;
+      let up = 0;
+      let clear = 1;
+      let own = s.lie !== 'trees';
+      let caught = false;
+      let rising = false;
       // Along its flight until it meets a tree or the ground.
       for (let k = 3; k < path.length; k += 3) {
         const m = path[k]! * reach;
         const side = path[k]! * (wide + blown * share) + path[k + 1]! * share + beside * Math.max(0, 1 - path[k]!);
         const z = level * path[k]! + path[k + 2]! * share;
-        const [col, row] = [Math.floor((ball[0] + ux * m + uy * side - west) * perM), Math.floor((ball[1] + uy * m - ux * side - south) * perM)];
+        if (z > ceiling) {
+          px = m;
+          py = side;
+          gap = up = z;
+          own = false;
+          continue;
+        }
+        const east = bx + ux * m + uy * side;
+        const north = by + uy * m - ux * side;
+        const col = Math.floor((east - west) * perM);
+        const row = Math.floor((north - south) * perM);
         const c = col < 0 || row < 0 || col >= columns || row >= rows ? -1 : row * columns + col;
-        let floor = !land ? 0 : (c >= 0 ? land[c]! : heightAt(scene, ball[0] + ux * m + uy * side, ball[1] + uy * m - ux * side)) - base;
+        let floor = !land ? 0 : (c >= 0 ? land[c]! : heightAt(scene, east, north)) - base;
         if (m < CLEAR_START) floor = Math.min(0, floor);
         if (z <= floor && (z < up || m > CLEAR_START)) {
           const back = gap > 0 ? gap / (gap + floor - z) : 1;
@@ -527,17 +550,25 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
             if (clear < luck) {
               // It drops out of the tree.
               caught = true;
-              [px, py] = [m, side];
+              px = m;
+              py = side;
               break;
             }
           }
         }
-        [px, py, gap, up] = [m, side, z - floor, z];
+        px = m;
+        py = side;
+        gap = z - floor;
+        up = z;
       }
       const end = caught || rising ? px : px + run(px, py);
-      const [wx, wy] = [ball[0] + ux * end + uy * py, ball[1] + uy * end - ux * py];
-      const kind = caught ? ON.trees : kindAt(wx, wy);
-      const [v, bad] = after(wx, wy, kind, ux, uy, end);
+      const wx = bx + ux * end + uy * py;
+      const wy = by + uy * end - ux * py;
+      let kind = caught ? ON.trees : kindAt(wx, wy);
+      // Another hole's green is only somewhere to drop beside.
+      if (kind === ON.green && Math.hypot(wx - scene.green[0], wy - scene.green[1]) > OTHER_GREEN) kind = ON.fairway;
+      const v = after(wx, wy, kind, ux, uy, end);
+      const bad = kind === ON.green || kind === ON.fairway || kind === ON.tee || kind === ON.rough || kind === ON.path ? 0 : Math.max(0, v - strokesAt(table, 'rough', Math.hypot(flag[0] - wx, flag[1] - wy)));
       counts[kind]!++;
       strokes += v;
       extra += bad;
@@ -547,17 +578,21 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
         ends[2 * missed++ + 1] = py;
       }
       if (bad > 0) {
-        const had = trouble.get(kind) ?? { cost: 0, along: 0, right: 0, n: 0 };
-        trouble.set(kind, { cost: had.cost + bad / n, along: had.along + end, right: had.right + py, n: had.n + 1 });
+        let had = trouble.get(kind);
+        if (!had) trouble.set(kind, (had = { cost: 0, along: 0, right: 0, n: 0 }));
+        had.cost += bad / n;
+        had.along += end;
+        had.right += py;
+        had.n++;
       }
     }
     const mean = 1 + strokes / n;
     const middle = carry + (landingDeg < 0 ? 0 : run(carry, 0));
     let score = mean + ((weight - 1) * extra) / n + FUSSY * Math.abs(line.off);
-    if (q.picked) score += 0.02 * Math.abs(middle - targetM);
-    else if (q.favouriteM !== null && reachM < flagM - 15) {
+    if (q.picked) score += OFF_TARGET * Math.hypot(bx + ux * middle - target[0], by + uy * middle - target[1]);
+    else if (q.favouriteM !== null && reachM < flagM - NEAR) {
       const left = Math.hypot(flag[0] - ball[0] - ux * middle, flag[1] - ball[1] - uy * middle);
-      score -= LIKED * Math.exp(-(((left - q.favouriteM) / 12) ** 2));
+      score -= LIKED * Math.exp(-(((left - q.favouriteM) / 15) ** 2));
     }
     return { swing: x, line, flown, n, finish: middle, score, strokes: mean, counts, trouble, ends: missed > n / 3 ? ends.subarray(0, 2 * missed) : null };
   }
@@ -629,7 +664,9 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     const [kind, t] = [...x.trouble].filter(([, t]) => t.n > 0.05 * x.n).sort((a, b) => b[1].cost - a[1].cost)[0] ?? [];
     if (kind === undefined || !t || t.cost < 0.03) return null;
     const [along, right] = [t.along / t.n - (forFlag(x) ? flagM : x.finish), t.right / t.n];
-    return { kind: SURFACES[kind]!, way: Math.abs(right) > Math.abs(along) * 0.7 ? (right > 0 ? 'right' : 'left') : along > 0 ? 'long' : 'short' };
+    // Water right across is as much one side as the other, and calling it left or right would send the player the wrong way.
+    const sideways = Math.abs(right) > Math.max(Math.abs(along) * 0.7, 0.4 * x.swing.pattern.sideM);
+    return { kind: SURFACES[kind]!, way: sideways ? (right > 0 ? 'right' : 'left') : along > 0 ? 'long' : 'short' };
   }
   function riskOf(x: Tried): string | null {
     const w = worst(x);
@@ -640,20 +677,29 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   function why(best: Tried, looked: Tried[]): string {
     if (q.picked) return 'Finishes nearest the spot you picked';
     const inReach = reachM > flagM - NEAR;
+    const words = (x: Tried, w: NonNullable<ReturnType<typeof worst>>) => (w.kind === 'bunker' && forFlag(x) ? 'the ' : '') + troubleWords(w.kind, w.way, forFlag(x), scene.known.outOfBounds);
+    const cost = (x: Tried, kind: Surface) => x.trouble.get(ON[kind])?.cost ?? 0;
+    if (best.counts[ON.trees]! > 0.25 * best.n) return 'Trees are close on every line from here';
+    if (!inReach && q.favouriteM !== null && Math.abs(Math.hypot(flag[0] - bx - best.finish * Math.sin(best.line.deg * RAD), flag[1] - by - best.finish * Math.cos(best.line.deg * RAD)) - q.favouriteM) < 15) return 'Leaves the distance you like';
     const usual = byDistance(looked);
+    const greens = (x: Tried) => x.counts[ON.green]! / x.n;
     if (usual && usual.swing.club !== best.swing.club) {
       const w = worst(usual);
-      const same = w && worst(best)?.kind === w.kind && (best.trouble.get(ON[w.kind])?.cost ?? 0) > 0.7 * usual.trouble.get(ON[w.kind])!.cost;
-      if (w && !same) return `${usual.swing.club.name} brings ${troubleWords(w.kind, w.way, forFlag(usual), scene.known.outOfBounds)} into play`;
+      if (w && cost(best, w.kind) < 0.7 * cost(usual, w.kind)) return `${usual.swing.club.name} brings ${words(usual, w)} into play`;
       if (best.finish < flagM - 30 && inReach) return 'Laying up leaves an easier shot than going for it';
       if (!inReach) return best.counts[ON.fairway]! > usual.counts[ON.fairway]! * 1.1 ? `Finds the fairway more often than ${usual.swing.club.name}` : 'Leaves a better next shot';
+      if (scene.known.greenOutline && greens(best) > greens(usual) + 0.04) return `Better chance of the green than ${usual.swing.club.name}`;
       return best.finish > usual.finish ? 'A bit more club, because poor strikes come up short' : 'Short of the flag is better than past it here';
     }
     if (Math.abs(best.line.off) >= 1.5) {
-      const w = worst(hit(best.swing, { ...best.line, deg: wayFor(best.swing), off: 0, flownDeg: wayFor(best.swing) }, FIRST * 2) ?? best);
-      if (w && w.way !== 'short' && w.way !== 'long') return `Aimed away from ${troubleWords(w.kind, w.way, forFlag(best), scene.known.outOfBounds)}`;
+      const middle = wayFor(best.swing);
+      const straight = hit(best.swing, { deg: middle, off: 0, flownDeg: middle }, SHOTS);
+      const w = straight && worst(straight);
+      if (w && w.way !== 'long' && cost(best, w.kind) < 0.7 * cost(straight, w.kind)) return `Aimed to miss ${words(straight, w)}`;
     }
-    return inReach ? (scene.known.greenOutline ? 'Best chance of the green' : 'Finishes nearest the flag') : 'Gets you furthest up the hole';
+    if (!inReach) return 'Gets you furthest up the hole';
+    if (!scene.known.greenOutline) return 'Finishes nearest the flag';
+    return looked.every((x) => greens(x) <= greens(best)) ? 'Best chance of the green' : 'Fewest strokes on average';
   }
   return { swings, lines, anyWay, hit, closer, choice, why, byDistance, after, air, ball, flagM, reachM };
 }
@@ -668,11 +714,18 @@ const HIGH = 32;
 /** A bank this close doesn't stop the ball either, as in `scene.ts`. */
 const CLEAR_START = 15;
 /** Metres from the middle of the hole where it starts to be another hole's ground, where it is all the way, and what being there costs. */
-const [OWN, ELSEWHERE, ASTRAY] = [35, 65, 0.25];
+const [OWN, ELSEWHERE, ASTRAY] = [30, 50, 0.35];
+/** Further than this from the middle of the green is a different one. */
+const OTHER_GREEN = 45;
 /** Six metres each way: with trees on every side a ball is often lost. */
 const ROUND: XY[] = [[6, 0], [-6, 0], [0, 6], [0, -6]];
-/** What leaving a favourite distance is worth, in strokes. */
-const LIKED = 0.12;
+/**
+ * What leaving the distance the player asked for is worth, in strokes. The brief has lay-ups go there, so it beats a longer club that
+ * gets up to about 60 m nearer, and no more: it is never worth going into trouble for.
+ */
+export const LIKED = 0.6;
+/** And for each metre away from a target they put down themselves. */
+const OFF_TARGET = 0.02;
 
 const soft = new WeakMap<TunedSwing, { launch: Launch; lost: number } | null>();
 /** The same swing hit with less, and how much shorter that is on a still, level day. */
@@ -687,11 +740,20 @@ function softer(t: TunedSwing): { launch: Launch; lost: number } | null {
   return got;
 }
 
-const bottoms = new WeakMap<Scene, number>();
-function lowest(s: Scene): number {
-  let low = bottoms.get(s);
-  if (low === undefined) bottoms.set(s, (low = s.ground ? s.ground.reduce((a, b) => (b < a ? b : a), Infinity) : 0));
-  return low;
+const extents = new WeakMap<Scene, { low: number; high: number }>();
+/** The lowest ground, and the highest ground with the tallest tree on it. */
+function extent(s: Scene): { low: number; high: number } {
+  let e = extents.get(s);
+  if (!e) {
+    let [low, high, tree] = [Infinity, -Infinity, s.canopy ? 0 : MAPPED_TREE];
+    for (const h of s.ground ?? [0]) {
+      if (h < low) low = h;
+      if (h > high) high = h;
+    }
+    for (const t of s.canopy ?? []) if (t > tree) tree = t;
+    extents.set(s, (e = { low, high: high + tree }));
+  }
+  return e;
 }
 
 let kept: { of: StrokesTable | null; handicap: number | null; table: Strokes } | null = null;
@@ -701,7 +763,7 @@ function tableFor(of: StrokesTable | null, handicap: number | null): Strokes {
 }
 
 const upper = (w: string): string => w[0]!.toUpperCase() + w.slice(1);
-/** "the front bunker", "water on the left". What is short or long is only called front or back of a green. */
+/** "front bunker", "water on the left". What is short or long is only called front or back of a green. */
 function troubleWords(kind: Surface, way: 'left' | 'right' | 'short' | 'long', atGreen: boolean, marked: boolean): string {
   if (kind === 'bunker' && atGreen) return `${{ left: 'left', right: 'right', short: 'front', long: 'back' }[way]} bunker`;
   const what = { bunker: 'bunker', water: 'water', trees: 'trees', out: marked ? 'out of bounds' : 'the edge of the course', building: 'buildings' }[kind as 'bunker'];
