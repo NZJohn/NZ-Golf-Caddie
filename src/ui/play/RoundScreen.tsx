@@ -32,7 +32,7 @@ import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
 import type { RoundProps } from './props.ts';
 import type { Placing } from './RoundMap.tsx';
 import { RoundSheets, type Open, type Place } from './RoundSheets.tsx';
-import { clock, sayEvent, sayShot } from './say.ts';
+import { clock, sayEvent, sayShot, sayStrokes } from './say.ts';
 import './round.css';
 import { useWakeLock } from './wakelock.ts';
 
@@ -528,7 +528,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
               {units.say(length)} {card.lengthM === null && info?.lengthM.source === 'derived' && <Estimate>From map</Estimate>}
             </span>
           )}
-          {gets !== 0 && <span className="gets">{gets > 0 ? `+${gets}` : gets} {Math.abs(gets) === 1 ? 'stroke' : 'strokes'}</span>}
+          {gets !== 0 && <span className="gets">{`You ${gets > 0 ? 'get' : 'give'} ${sayStrokes(Math.abs(gets))}`}</span>}
         </p>
       </div>
       <button className="round-btn" aria-label="More" onClick={() => setOpen('more')}>
