@@ -109,7 +109,7 @@ export function HoleDetails({ course, hole, info, climbM, photo, units, children
 /** Where the map comes from, with the full credits. */
 export const Sources = ({ course, photo }: { course: Course; photo: PhotoPack | null }) => (
   <p className="note">
-    Course map © OpenStreetMap contributors, ODbL.{photo && ` Photo taken ${photo.meta.year}: ${photo.meta.attribution}.`}
+    Course map © OpenStreetMap contributors, ODbL.{photo && ` ${photo.meta.attribution}.`}
     {goodHeights(course.pack) ? ' Heights from the LINZ laser survey, CC BY 4.0.' : ' There is no laser survey here, so heights are left out.'}
   </p>
 );

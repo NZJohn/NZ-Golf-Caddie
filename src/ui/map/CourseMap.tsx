@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { courseView, greenView, holeView, limits, numberSpots, type Space, type View } from '../../course/measure.ts';
+import { clearMiddle, courseView, greenView, holeView, limits, numberSpots, type Space, type View } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
 import type { PhotoPack } from '../../course/photo.ts';
 import type { LngLat } from '../../geo/geo.ts';
@@ -84,9 +84,10 @@ export default function CourseMap(props: CourseMapProps) {
     const first = layers({ look, theme, hole });
     const start = keep.current ?? target();
     keep.current = null;
+    let made: MapLibre | null = null;
     let m: MapLibre;
     try {
-      m = new MapLibre({
+      made = m = new MapLibre({
         container: el,
         style: style(course, first),
         ...start,
@@ -101,7 +102,7 @@ export default function CourseMap(props: CourseMapProps) {
         pixelRatio: Math.min(devicePixelRatio, 2),
         canvasContextAttributes: { powerPreference: 'low-power' },
         locale: { 'Map.Title': label },
-        transformConstrain: stayNear(() => now.current.course, () => now.current.padding ?? CLEAR, el),
+        transformConstrain: stayNear(() => now.current.course, () => now.current.padding ?? CLEAR, el, () => made?.getBearing() ?? start.bearing),
       });
     } catch {
       el.replaceChildren();
@@ -268,8 +269,9 @@ function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'sharper', key: unkno
   }, [map, key]);
 }
 
-const credit = (photo: PhotoPack | null, sharper: boolean): string =>
-  ['© OpenStreetMap contributors, ODbL', photo && `Photo ${photo.meta.year}: ${photo.meta.attribution}`, !photo && sharper && 'Photo: LINZ, CC BY 4.0'].filter(Boolean).join(' · ');
+/** The credits the map has to show. The photo's own names its year. */
+export const credit = (photo: PhotoPack | null, sharper: boolean): string =>
+  ['© OpenStreetMap contributors, ODbL', photo?.meta.attribution ?? (sharper && 'Photo: LINZ, CC BY 4.0')].filter(Boolean).join(' · ');
 
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -318,21 +320,21 @@ function restyle(m: MapLibre, from: LayerSpecification[], to: LayerSpecification
 
 const middle = (el: HTMLElement, p: Edges) => ({ x: (p.left + el.clientWidth - p.right) / 2, y: (p.top + el.clientHeight - p.bottom) / 2 });
 
-/** Keeps the course on screen: no closer than 21, no further out than all of it, and never off its edge. */
-function stayNear(course: () => Course, padding: () => Edges, el: HTMLElement) {
+/** Keeps the course on screen: no further out than all of it, and with some of it always in the clear part of the map. */
+function stayNear(course: () => Course, padding: () => Edges, el: HTMLElement, facing: () => number) {
   let done: { pack: unknown; size: string; box: ReturnType<typeof limits>; least: number } | null = null;
-  return (at: MapLngLat, zoom: number) => {
+  return (at: MapLngLat, wanted: number) => {
     const { pack } = course();
     const p = padding();
     const size = [el.clientWidth, el.clientHeight, p.top, p.right, p.bottom, p.left].join();
     if (done?.pack !== pack || done.size !== size) {
       done = { pack, size, box: limits(pack), least: courseView(pack, { width: el.clientWidth, height: el.clientHeight, ...p }).zoom - 0.3 };
     }
+    const zoom = Math.max(done.least, Math.min(21, wanted));
+    const away = clearMiddle([at.lng, at.lat], zoom, facing(), p);
     const [w, s, e, n] = done.box;
-    return {
-      center: new MapLngLat(Math.max(w, Math.min(e, at.lng)), Math.max(s, Math.min(n, at.lat))),
-      zoom: Math.max(done.least, Math.min(21, zoom)),
-    };
+    const [lng, lat] = [Math.max(w, Math.min(e, away[0])), Math.max(s, Math.min(n, away[1]))];
+    return { center: new MapLngLat(at.lng + lng - away[0], at.lat + lat - away[1]), zoom };
   };
 }
 
