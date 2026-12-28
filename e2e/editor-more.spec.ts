@@ -110,6 +110,10 @@ test('says why a file can’t be loaded', async ({ page }) => {
   await expect(alert).toHaveText('That file is too big to be a golf course.');
   await choose(page, 'empty.geojson', '');
   await expect(alert).toContainText('isn’t a course the app can read');
+  // One that the phone only lists, because it is kept online.
+  await page.evaluate(() => void (Blob.prototype.text = () => Promise.reject(new DOMException('Gone', 'NotReadableError'))));
+  await choose(page, 'online.geojson', '{}');
+  await expect(alert).toHaveText('That file didn’t open. If it’s kept online, save it on the phone first.');
   expect(await editsOf(page)).toEqual([]);
 });
 

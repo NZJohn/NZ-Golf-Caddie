@@ -49,7 +49,9 @@ export function SharePanel({ acts, onUp }: { acts: Acts; onUp: () => void }) {
     setProblem('');
     try {
       if (f.size > MAX_FILE_BYTES) throw new Error(TOO_BIG);
-      const text = await f.text();
+      const text = await f.text().catch(() => {
+        throw new Error('That file didn’t open. If it’s kept online, save it on the phone first.');
+      });
       setFound({ name: short(f.name), text, first: readShared(text, course) });
     } catch (e) {
       setProblem((e as Error).message);
