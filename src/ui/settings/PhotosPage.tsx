@@ -86,7 +86,7 @@ export function PhotosPage({ settings }: { settings: Settings }) {
         </div>
         <div className="row">
           <span className="row-text">Taken</span>
-          <span className="row-value">{years ? `${years}${years.includes(' ') ? ', by course' : ''}` : 'No photos yet'}</span>
+          <span className="row-value">{years ?? 'No photos yet'}</span>
         </div>
       </Group>
       {!!here?.length && (
