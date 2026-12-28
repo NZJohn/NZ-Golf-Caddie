@@ -18,7 +18,7 @@ export interface DraftPlayer {
 }
 export interface Draft {
   run: string | null;
-  start: number | null;
+  start: string | null;
   format: Format;
   net: boolean;
   competition: boolean;
@@ -50,7 +50,7 @@ export function freshDraft(course: Course, rounds: Round[], bag: Bag | null): Dr
   const me = known(real, course.id).find((k) => k.me);
   const index = me ? me.handicapIndex : (bag?.handicap ?? null);
   const list = runs(course);
-  const same = here && list.find((r) => r.numbers.length === here.holes.length && here.holes.every((h) => r.numbers.includes(h.number)));
+  const same = here && list.find((r) => r.holes.length === here.holes.length && r.holes.every((h) => here.holes.some((x) => x.key === h.key)));
   // Match play and skins need the others, and they aren't here yet.
   const alone = last && (last.format === 'stroke' || last.format === 'stableford') ? last.format : 'stroke';
   return {
@@ -74,7 +74,7 @@ export interface Seat {
   rough: boolean;
 }
 /** Everything the choices come to on this course. */
-export function settle(course: Course, d: Draft, people: Known[]): { list: Run[]; run: Run; start: number; tees: Tee[]; seats: Seat[] } {
+export function settle(course: Course, d: Draft, people: Known[]): { list: Run[]; run: Run; start: string; tees: Tee[]; seats: Seat[] } {
   const list = runs(course);
   const run = list.find((r) => r.id === d.run) ?? list[0]!;
   const all = tees(course, run);
@@ -86,7 +86,7 @@ export function settle(course: Course, d: Draft, people: Known[]): { list: Run[]
     const worked = exact === null ? null : roundHandicap(exact);
     return { player, tee, worked, rough: worked === null && player.strokes === null && player.index !== null, strokes: player.strokes ?? worked ?? (player.index === null ? null : roundHandicap(player.index)) };
   });
-  return { list, run, start: d.start !== null && run.numbers.includes(d.start) ? d.start : run.numbers[0]!, tees: all, seats };
+  return { list, run, start: (run.holes.find((h) => h.key === d.start) ?? run.holes[0]!).key, tees: all, seats };
 }
 /** Tees picked off the map, whose card has been typed since. */
 const parse = (id: string) => {
