@@ -32,7 +32,7 @@ export const lastPosition = (): Fix | null => kept.at;
 export const useMyCourses = (): MyCourse[] | undefined => (kept.mine = useLiveQuery(() => db.myCourses.toArray(), []) ?? kept.mine);
 
 /** Where the player is, near enough to sort courses. Asks the phone's permission question only after a tap. */
-function useWhere() {
+export function useWhere() {
   const allowed = useLocationAllowed();
   const [at, setAt] = useState(kept.at);
   const [asked, setAsked] = useState(false);

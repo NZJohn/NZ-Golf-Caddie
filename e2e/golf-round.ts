@@ -1,0 +1,154 @@
+/** Someone playing a whole round with the app in their hand: they only read the screen and tap it, as a person would. */
+import type { Page } from '@playwright/test';
+import { CATALOGUE, newClub, type Club } from '../src/bag/model.ts';
+import { refreshEstimates } from '../src/bag/estimate.ts';
+import type { Course } from '../src/course/mine.ts';
+import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
+import { aimAt } from '../src/round/aim.ts';
+import { onGreen } from '../src/round/practice.ts';
+import { chance } from '../src/round/simulate.ts';
+import type { Round, RoundEvent, RoundHole } from '../src/round/types.ts';
+import { expect } from './golfer.ts';
+import type { Outing } from './gps/outing.ts';
+import { packOf } from './on-course.ts';
+
+/** What the golfers in these tests carry. The bag's id is the one `putCourse` saves. */
+export const CLUBS: Club[] = refreshEstimates(
+  CATALOGUE.filter((c) => c.common).map((c, i) => {
+    const known = { driver: 200, '7i': 130, pw: 95 }[c.key];
+    const part = c.kind === 'wedge' ? { metres: 0, estimate: true } : null;
+    return { ...newClub('bag', c, i, `club-${c.key}`, 1), carry: known ? { metres: known, estimate: false } : null, threeQuarter: part, half: part };
+  }),
+);
+export const courseOf = (id: string): Course => {
+  const pack = packOf(id);
+  return { id, pack, original: pack, teeSpots: {}, cards: [], edits: [], orphans: [] };
+};
+/** 9 in the morning in New Zealand, on the day nearest to now, so the made-up forecast covers it. */
+export function nineInTheMorning(): number {
+  const d = new Date();
+  const now = d.getTime();
+  const at = d.setUTCHours(20, 0, 0, 0);
+  return at - now > 12 * 3_600_000 ? at - 24 * 3_600_000 : at;
+}
+
+/** Everything saved about a round, straight from the phone's storage. */
+export const savedRounds = (page: Page): Promise<{ rounds: Round[]; events: RoundEvent[] }> =>
+  page.evaluate(
+    () =>
+      new Promise((ok, no) => {
+        const open = indexedDB.open('golf-caddie');
+        open.onerror = () => no(open.error);
+        open.onsuccess = () => {
+          const t = open.result.transaction(['rounds', 'roundEvents']);
+          const rounds = t.objectStore('rounds').getAll();
+          const events = t.objectStore('roundEvents').getAll();
+          t.oncomplete = () => {
+            open.result.close();
+            ok({ rounds: rounds.result as Round[], events: (events.result as RoundEvent[]).sort((a, b) => a.n - b.n) });
+          };
+        };
+      }),
+  );
+
+/** What really happened on a hole, to hold against what the app kept. */
+export interface Played {
+  key: string;
+  number: number;
+  /** Where each ball really lay. */
+  balls: LngLat[];
+  putts: number;
+  penalties: number;
+}
+
+export class Golfer {
+  readonly played: Played[] = [];
+  readonly page: Page;
+  readonly outing: Outing;
+  readonly course: Course;
+  readonly holes: RoundHole[];
+  readonly #next: () => number;
+  constructor(page: Page, outing: Outing, course: Course, holes: RoundHole[], seed: string) {
+    this.page = page;
+    this.outing = outing;
+    this.course = course;
+    this.holes = holes;
+    this.#next = chance(seed);
+  }
+  mapHole(h: RoundHole) {
+    return this.course.pack.holes.find((x) => x.id === h.holeId)!;
+  }
+  /** The hole the screen is on. */
+  async showing(h: RoundHole): Promise<void> {
+    await expect(this.page.locator('.map-screen.round')).toHaveAttribute('data-hole', h.key, { timeout: 8000 });
+    await expect(this.page.getByRole('heading', { level: 1 })).toContainText(`Hole ${h.number}.`);
+  }
+  async middle(): Promise<number> {
+    const text = await this.page.locator('.hole-board dl').first().locator('div').filter({ hasText: /^Middle/ }).locator('dd').innerText();
+    return Number(/\d+/.exec(text)![0]);
+  }
+  /** Reads the club off the screen. It has to come by itself. */
+  async club(): Promise<string> {
+    const big = this.page.locator('.advice .sign-club');
+    await expect(big).toHaveText(/[a-z]/i, { timeout: 5000 });
+    return (await big.innerText()).trim();
+  }
+  get markButton() {
+    return this.page.getByRole('button', { name: /^Mark shot/ });
+  }
+  /** Stand at the ball, look, tap. */
+  async mark(to: Played): Promise<void> {
+    const n = to.balls.length + 1;
+    await expect(this.markButton).toContainText(new RegExp(`Mark shot\\s*${n}\\b`));
+    await this.markButton.tap();
+    to.balls.push(this.outing.at);
+    await expect(this.markButton).toContainText(new RegExp(`Mark shot\\s*${n + 1}\\b`));
+  }
+  /** Where the ball goes: at the green or down the middle, and never quite straight. */
+  hit(h: RoundHole): LngLat {
+    const hole = this.mapHole(h);
+    const from = this.outing.at;
+    const { at } = aimAt(hole, from, hole.green.centre, 190);
+    const f = localFrame(from);
+    const [x, y] = f.toXY(at);
+    const far = 0.93 + this.#next() * 0.1;
+    const off = ((this.#next() - 0.5) * 12 * Math.PI) / 180;
+    return f.toLngLat([(x * Math.cos(off) - y * Math.sin(off)) * far, (x * Math.sin(off) + y * Math.cos(off)) * far]);
+  }
+  /**
+   * Tee to green, then the putts, which nobody stops to mark. `at` is called before each shot, for whatever happens on
+   * the way round. Leaves the player on the green, with the ball in the hole.
+   */
+  async playHole(h: RoundHole, at: (shot: number, now: Played) => Promise<void> = async () => {}): Promise<Played> {
+    const hole = this.mapHole(h);
+    const now: Played = { key: h.key, number: h.number, balls: [], putts: 1 + Math.floor(this.#next() * 3), penalties: 0 };
+    this.played.push(now);
+    await this.outing.stand(12);
+    await this.showing(h);
+    for (let n = 1; !onGreen(this.course, hole, this.outing.at); n++) {
+      if (n > 9) throw new Error(`Never got to the ${h.number}th green`);
+      await at(n, now);
+      // The distance on the screen is the one from here, to within what the GPS is out.
+      const really = distanceM(this.outing.at, hole.green.centre);
+      await expect.poll(async () => Math.abs((await this.middle()) - really), { message: `distance to the middle of the ${h.number}th, shot ${n}` }).toBeLessThan(16);
+      if (really > 60) await this.club();
+      await this.mark(now);
+      await this.outing.stand(15);
+      await this.outing.walkTo(this.hit(h));
+      await this.outing.stand(12);
+    }
+    await this.outing.stand(20);
+    await this.outing.walkTo(hole.green.centre, 0.8);
+    await this.outing.stand(15 * now.putts);
+    return now;
+  }
+  get scoreSheet() {
+    return this.page.getByRole('dialog').filter({ has: this.page.locator('.scores') });
+  }
+  /** Off the green and over to the next tee, where the app should have the score ready to check. */
+  async leaveGreen(to: LngLat): Promise<void> {
+    await this.outing.walkTo(to);
+    await this.outing.stand(5);
+  }
+  strokes = (p: Played): number => p.balls.length + p.putts + p.penalties;
+}

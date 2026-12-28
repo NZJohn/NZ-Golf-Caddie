@@ -1,0 +1,105 @@
+/** Practising from a chair: a whole nine by tapping the big button, with no GPS at all. */
+import type { Page } from '@playwright/test';
+import { forecast } from './forecast.ts';
+import { button, expect, test } from './golfer.ts';
+import { CLUBS, savedRounds } from './golf-round.ts';
+import { putCourse } from './on-course.ts';
+import { shot } from './shots.ts';
+
+const NINE = 'frankton-golf-centre';
+const big = (page: Page) => page.locator('.round-do .mark');
+const bar = (page: Page) => page.getByRole('region', { name: 'Practice' });
+
+async function startPractice(page: Page, id: string, extras: Parameters<typeof putCourse>[2] = {}): Promise<void> {
+  await putCourse(page, id, { ...extras, records: { clubs: CLUBS, ...extras.records } });
+  await page.goto(`./#play/practice/${id}`);
+  await page.reload();
+  await button(page, 'Start practising').tap();
+  await expect(bar(page)).toContainText('On the tee');
+}
+/** Taps the big button until the ball is in the hole. Gives how many times it was hit. */
+async function playHole(page: Page): Promise<number> {
+  let hits = 0;
+  for (let i = 0; i < 30; i++) {
+    await expect(big(page)).toBeEnabled({ timeout: 6000 });
+    const says = await big(page).innerText();
+    if (/^(Hole \d+|Finish)$/.test(says.trim())) return hits;
+    const before = await bar(page).innerText();
+    await big(page).tap();
+    if (/^Hit it/.test(says)) hits++;
+    await expect(bar(page)).not.toHaveText(before.replace(/\n/g, ' '));
+    await expect(big(page)).toBeEnabled({ timeout: 6000 });
+  }
+  throw new Error('The hole never ended');
+}
+
+test('nine holes from a chair, by tapping the big button', async ({ page, context, watch }) => {
+  test.setTimeout(150_000);
+  watch.expected.push(/GPU stall due to ReadPixels/);
+  await forecast(context, watch);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startPractice(page, NINE);
+  const phone = test.info().project.name;
+  await shot(page, `practice-tee-${phone}`);
+
+  // Being shown the hole first changes nothing.
+  await button(page, 'Walk the hole first').tap();
+  await expect(bar(page)).toContainText('Walking the hole');
+  await button(page, 'Stop').tap();
+  await expect(bar(page)).toContainText('On the tee');
+
+  await big(page).tap();
+  await expect(bar(page)).toContainText(/went \d+ m/);
+  const lies = await bar(page).innerText();
+  await shot(page, `practice-hit-${phone}`);
+  // The ball is still where it finished after a reload.
+  await page.reload();
+  await expect(bar(page)).toHaveText(lies.replace(/\n/g, ' '));
+  // Undo puts it back on the tee, and putting it back gives the very same shot.
+  await page.getByRole('button', { name: /^Undo shot 1/ }).tap();
+  await expect(bar(page)).toContainText('On the tee');
+  await button(page, 'Put back').tap();
+  await expect(bar(page)).toHaveText(lies.replace(/\n/g, ' '));
+
+  const hits = [1 + (await playHole(page))];
+  await shot(page, `practice-holed-${phone}`);
+  for (let n = 2; n <= 9; n++) {
+    await button(page, `Hole ${n}`).tap();
+    await expect(bar(page)).toContainText('On the tee');
+    hits.push(await playHole(page));
+  }
+  await button(page, 'Finish').tap();
+  await button(page, 'Finish the round').tap();
+  await expect(page).toHaveURL(/\/summary$/);
+  await shot(page, `practice-summary-${phone}`);
+
+  const { rounds: [round], events } = await savedRounds(page);
+  expect(round).toMatchObject({ practice: true, competition: false });
+  expect(round!.finishedAt).not.toBeNull();
+  for (const [i, h] of round!.holes.entries()) {
+    const scores = events.flatMap((e) => (e.kind === 'score' && e.hole === h.key ? [e.score!] : []));
+    expect(scores).toHaveLength(1);
+    const penalties = events.filter((e) => e.kind === 'penalty' && e.hole === h.key).length;
+    expect(scores[0]).toMatchObject({ strokes: hits[i]! + scores[0]!.putts! + penalties, penalties });
+  }
+});
+
+test('a tap on the map moves the player, and the ball stays where it is', async ({ page, context, watch }) => {
+  watch.expected.push(/GPU stall due to ReadPixels/);
+  await forecast(context, watch);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startPractice(page, 'wanaka-golf-club', { photo: true });
+  await page.locator('.map[data-ready]').waitFor();
+  const middle = page.locator('.hole-board dl').first();
+  const before = await middle.innerText();
+  const map = (await page.locator('.map-area').boundingBox())!;
+  await page.touchscreen.tap(map.x + map.width * 0.45, map.y + map.height * 0.4);
+  await button(page, 'Stand there').tap();
+  await expect(middle).not.toHaveText(before.replace(/\n/g, ' '));
+  await expect(page.getByRole('img', { name: 'Your ball' })).toBeVisible();
+  await shot(page, `practice-moved-${test.info().project.name}`);
+  await button(page, 'Back to the ball').tap();
+  await expect(page.getByRole('img', { name: 'Your ball' })).toHaveCount(0);
+  // Practice never asks the phone where it is.
+  expect(await page.evaluate(async () => (await navigator.permissions.query({ name: 'geolocation' })).state)).not.toBe('granted');
+});
