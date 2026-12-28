@@ -105,6 +105,9 @@ const SAME_LINE = 0.02;
 const EXPECTED = 0.02;
 /** Between two clubs that are as good, the one that loses fewer balls. */
 const WARY = 0.1;
+/** And when the flag is out of reach, for each metre a club gives up beyond a club or so. Nobody lays up off a tee for next to nothing. */
+const SHY = 0.0006;
+const SHY_FROM = 20;
 const RAD = Math.PI / 180;
 
 /** Runs in the worker. Null when the scene can't support an answer, and then the plain advice stands. */
@@ -146,7 +149,8 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   const usual = r.byDistance(first);
   closer(usual);
   const lost = (x: Tried) => (x.counts[ON.trees]! + x.counts[ON.water]! + x.counts[ON.out]!) / x.n;
-  const value = (x: Tried) => x.score + WARY * lost(x) - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
+  const shy = (x: Tried) => (usual && !q.picked && q.favouriteM === null && reachM < flagM - NEAR ? SHY * Math.max(0, usual.finish - x.finish - SHY_FROM) : 0);
+  const value = (x: Tried) => x.score + WARY * lost(x) + shy(x) - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
   const best = [...looked.values()].reduce((a, b) => (value(b) < value(a) ? b : a));
   const full = tried.filter((x) => x.swing.t.size === 'full' && x.swing.club !== best.swing.club).sort((a, b) => a.finish - b.finish);
   const [longer, shorter] = [full.find((x) => x.finish > best.finish), full.findLast((x) => x.finish < best.finish)];
