@@ -1,10 +1,12 @@
 import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/model.ts';
 import { isCourseEdit, isMyCourse, isObject, isNumber, isScorecard } from '../course/check.ts';
 import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
+import { isRound, isRoundEvent } from '../round/check.ts';
+import type { Round, RoundEvent } from '../round/types.ts';
 
 export const BACKUP_APP = 'nz-golf-caddie';
-/** 1: clubs and settings. 2: scorecards, course changes and stars as well. */
-export const BACKUP_VERSION = 2;
+/** 1: clubs and settings. 2: scorecards, course changes and stars as well. 3: rounds as well. */
+export const BACKUP_VERSION = 3;
 
 export interface Backup {
   app: typeof BACKUP_APP;
@@ -17,6 +19,9 @@ export interface Backup {
   scorecards?: Scorecard[];
   courseEdits?: CourseEdit[];
   myCourses?: MyCourse[];
+  /** Not in versions 1 and 2. */
+  rounds?: Round[];
+  roundEvents?: RoundEvent[];
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -82,7 +87,16 @@ export function parseBackup(text: string): Backup {
   if (version < 2) return backup;
   const { scorecards, courseEdits, myCourses } = data;
   if (!every(scorecards, isScorecard) || !every(courseEdits, isCourseEdit) || !every(myCourses, isMyCourse)) throw damaged;
-  return { ...backup, scorecards, courseEdits, myCourses };
+  const work = { ...backup, scorecards, courseEdits, myCourses };
+  if (version < 3) return work;
+  const { rounds, roundEvents } = data;
+  if (!every(rounds, isRound) || !every(roundEvents, isRoundEvent)) throw damaged;
+  // An event from no round, or two with one name or number, would be lost or counted twice.
+  const played = new Set(rounds.map((r) => r.id));
+  const names = new Set(roundEvents.map((e) => e.id));
+  const numbers = new Set(roundEvents.map((e) => `${e.n} ${e.roundId}`));
+  if (played.size < rounds.length || Math.min(names.size, numbers.size) < roundEvents.length || !roundEvents.every((e) => played.has(e.roundId))) throw damaged;
+  return { ...work, rounds, roundEvents };
 }
 const every = <T>(v: unknown, ok: (x: unknown) => x is T): v is T[] => Array.isArray(v) && v.every(ok);
 
@@ -90,6 +104,26 @@ const every = <T>(v: unknown, ok: (x: unknown) => x is T): v is T[] => Array.isA
 export function newerOnly<T extends { id: string; updatedAt: number }>(here: T[], incoming: T[]): T[] {
   const have = new Map(here.map((r) => [r.id, r.updatedAt]));
   return incoming.filter((r) => (have.get(r.id) ?? -Infinity) < r.updatedAt);
+}
+
+/**
+ * Two copies of one round. Up to where they part they are the same, and after that both are kept, in the order they
+ * happened. Each phone comes to the same answer, whichever loads the other's. Both lists are in order of `n`.
+ */
+export function mergeEvents(mine: RoundEvent[], theirs: RoundEvent[]): RoundEvent[] {
+  const have = new Set(mine.map((e) => e.id));
+  if (theirs.every((e) => have.has(e.id))) return mine;
+  let same = 0;
+  while (mine[same] && mine[same]!.id === theirs[same]?.id) same++;
+  const a = mine.slice(same);
+  const b = theirs.slice(same).filter((e) => !have.has(e.id));
+  const out = mine.slice(0, same);
+  while (a.length || b.length) {
+    const [x, y] = [a[0], b[0]];
+    const first = !y || (x && (x.at < y.at || (x.at === y.at && x.id < y.id))) ? a : b;
+    out.push(first.shift()!);
+  }
+  return out.map((e, i) => (e.n === i + 1 ? e : { ...e, n: i + 1 }));
 }
 
 /** The newer star, and the last time it was opened on either phone. */

@@ -8,7 +8,9 @@ import { checkLinzKey, keyAge, linzTileUrl, type KeyCheck } from '../course/linz
 import type { Terrain } from '../course/terrain.ts';
 import type { CoursePack } from '../course/types.ts';
 import { stamp } from '../course/update.ts';
+import { withoutHeights } from '../round/competition.ts';
 import { unpackTerrain } from '../worker/terrain.ts';
+import { competitionUnderWay } from './competition.ts';
 import { db, getSettings, saveSettings } from './db.ts';
 
 export {
@@ -25,7 +27,8 @@ export async function getCourse(id: string): Promise<Course | null> {
   shown = saved.pack;
   const edits = await db.courseEdits.where('courseId').equals(id).toArray();
   const cards = await db.scorecards.where('courseId').equals(id).toArray();
-  return buildCourse(saved.pack, edits, cards);
+  const course = buildCourse(saved.pack, edits, cards);
+  return (await competitionUnderWay()) ? withoutHeights(course) : course;
 }
 /** Undefined while loading, null when the course isn't on this phone. Updates itself after every change. */
 export const useCourse = (id: string): Course | null | undefined => useLiveQuery(() => getCourse(id), [id]);
@@ -44,8 +47,9 @@ async function once<K extends 'terrain' | 'photo'>(id: string, kind: K, version:
   return mine[kind]![1] as Promise<never>;
 }
 
-/** Null when there are no heights for this course, or it isn't on this phone. */
+/** Null when there are no heights for this course, or it isn't on this phone, or a competition is on. */
 export async function loadTerrain(id: string): Promise<Terrain | null> {
+  if (await competitionUnderWay()) return null;
   const saved = await db.downloads.get(id);
   return once(id, 'terrain', saved?.version ?? '', async () => {
     // Read together: an update between the two would put new heights on the old scale.
@@ -63,7 +67,7 @@ export async function loadPhoto(id: string): Promise<PhotoPack | null> {
 }
 /** Undefined while loading. Changes by itself when a download finishes or the course is updated. */
 function useFile<T>(id: string, version: 'version' | 'photoVersion', load: (id: string) => Promise<T | null>): T | null | undefined {
-  const now = useLiveQuery(async () => (await db.downloads.get(id))?.[version] ?? '', [id]);
+  const now = useLiveQuery(async () => `${(await db.downloads.get(id))?.[version] ?? ''} ${await competitionUnderWay()}`, [id]);
   const [got, setGot] = useState<{ id: string; file: T | null }>();
   useEffect(() => {
     let here = true;

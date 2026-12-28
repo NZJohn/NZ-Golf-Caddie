@@ -19,6 +19,20 @@ export interface TunedSwing {
   roll: number;
   rollIsEstimate: boolean;
   carryIsEstimate: boolean;
+  /** Share of the usual carry it goes from where the ball is lying. `carry` stays the usual one. Missing on a good lie. */
+  lie?: number;
+}
+
+/** The same swing from a poor lie. Null if it can't be worked out. */
+export function fromLie(t: TunedSwing, lie: { carry: number; spin: number }, bag: Bag): TunedSwing | null {
+  if (lie.carry === 1 && lie.spin === 1) return t;
+  const usual = t.size === 'full' ? t.swing : partSwing(t.launch);
+  const swing: Swing = (v) => {
+    const l = usual(v);
+    return { ...l, spinRpm: l.spinRpm * lie.spin };
+  };
+  const v = speedForCarry(swing, t.carry * lie.carry, measuredAir(bag));
+  return v === null ? null : { ...t, launch: swing(v), swing, lie: lie.carry };
 }
 
 /** Every swing the club offers. Empty for a putter or a club with no usable distance. */

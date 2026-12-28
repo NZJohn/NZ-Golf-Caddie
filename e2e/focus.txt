@@ -1,1 +1,1 @@
-e2e/two-tabs.spec.ts
+e2e/play.spec.ts

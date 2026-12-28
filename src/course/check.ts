@@ -7,15 +7,15 @@ type Loose = Record<string, unknown>;
 export const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
 export const isNumber = (v: unknown, min = -Infinity, max = Infinity): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
-const isWhole = (v: unknown, min: number, max: number): v is number => isNumber(v, min, max) && Number.isInteger(v);
+export const isWhole = (v: unknown, min: number, max: number): v is number => isNumber(v, min, max) && Number.isInteger(v);
 export const isText = (v: unknown, max: number, min = 1): v is string => typeof v === 'string' && v.length >= min && v.length <= max;
-const orNull = (v: unknown, ok: (v: unknown) => boolean): boolean => v === null || ok(v);
-const list = (v: unknown, min: number, max: number, ok: (v: unknown) => boolean): boolean =>
+export const orNull = (v: unknown, ok: (v: unknown) => boolean): boolean => v === null || ok(v);
+export const list = (v: unknown, min: number, max: number, ok: (v: unknown) => boolean): boolean =>
   Array.isArray(v) && v.length >= min && v.length <= max && v.every(ok);
 
 /** Wide limits: turning away something this app did save would make a whole backup unreadable. */
-const MAX_NAME = 200;
-const MAX_ID = 200;
+export const MAX_NAME = 200;
+export const MAX_ID = 200;
 /** The most detailed outline in the South Island packs has about 1,200 points. */
 export const MAX_POINTS = 5000;
 

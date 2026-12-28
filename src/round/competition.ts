@@ -24,7 +24,8 @@ export const withoutHeights = (c: Course): Course => {
     terrain: null,
     holes: p.holes.map((h) => ({ ...h, teeElevationM: null, greenElevationM: null })),
   });
-  return { ...c, pack: flat(c.pack), original: flat(c.original) };
+  const { terrain } = c.pack;
+  return { ...c, pack: flat(c.pack), original: flat(c.original), heightsHidden: { ground: terrain?.ground.source ?? null, canopy: !!terrain?.canopy } };
 };
 
 /** A shot with nothing on it but what the player did. */

@@ -4,7 +4,8 @@
  * Writing here happens at once, where the database takes a moment, so a tap survives the app being killed right after it.
  * It is also separate room: with a full phone the database turns a save away, and this still takes it.
  */
-import type { EventBody } from '../round/types.ts';
+import { allowed } from '../round/competition.ts';
+import type { EventBody, Round, RoundEvent } from '../round/types.ts';
 
 export interface Tap {
   id: string;
@@ -14,6 +15,14 @@ export interface Tap {
   seq: number;
   body: EventBody;
 }
+/** What a tap becomes. */
+export function asEvent(t: Tap, round: Round, n: number): RoundEvent {
+  // In a competition nothing the Rules keep from the player is written down either.
+  const body = round.competition ? allowed(t.body) : t.body;
+  // A penalty is the one event with a place in `at`, which is where every event keeps its time.
+  return { ...body, ...(body.kind === 'penalty' && { place: body.at }), id: t.id, roundId: round.id, n, at: t.at } as RoundEvent;
+}
+
 /** One entry for each tap, so two tabs never overwrite each other's. */
 const KEY = 'golf-caddie-tap-';
 
@@ -68,7 +77,13 @@ export function isStuck(ids: string[]): void {
   for (const id of ids) stuck.add(id);
   tell();
 }
-export const stuckTaps = (roundId: string): Tap[] => (stuck.size ? held(roundId).filter((t) => stuck.has(t.id)) : []);
+/** A round's events with those added on the end. */
+export function withStuck(round: Round, events: RoundEvent[]): RoundEvent[] {
+  if (!stuck.size) return events;
+  const have = new Set(events.map((e) => e.id));
+  const more = held(round.id).filter((t) => stuck.has(t.id) && !have.has(t.id));
+  return [...events, ...more.map((t, i) => asEvent(t, round, (events.at(-1)?.n ?? 0) + 1 + i))];
+}
 export const stuckChanges = {
   subscribe: (f: () => void) => {
     listeners.add(f);

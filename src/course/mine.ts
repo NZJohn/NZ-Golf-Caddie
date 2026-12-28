@@ -108,4 +108,6 @@ export interface Course {
    * The player is asked what to do. See `orphanChoices` in update.ts.
    */
   orphans: CourseEdit[];
+  /** Set while a competition is on, when the heights are left out. What survey there is, so the course isn't said to have none. */
+  heightsHidden?: { ground: 'lidar-1m' | 'contour-8m' | null; canopy: boolean };
 }
