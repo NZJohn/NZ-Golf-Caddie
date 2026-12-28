@@ -12,7 +12,7 @@ Newest last. Each one can be changed. Say so if you disagree.
 6. **Hole 19 and up are spare holes** unless there are nine of them. Otago has a 19th.
 7. **`natural=sand` and wetland are not hazards.** On links courses they are often dunes and damp ground. Only `golf=bunker` is a bunker.
 8. **Streams count as water in play** within 35 m of a hole line. Piped ones do not.
-9. **Out of bounds is never inferred** from the course boundary.
+9. **Out of bounds is never inferred** from the course boundary. **Added to by 128:** the caddie steers clear of that boundary, but calls it the course edge.
 10. **LiDAR coverage is measured from pixels**, not from LINZ's published outlines, which are simplified.
 11. **Datum.** NZGD2000 (LINZ maps) is treated as equal to WGS84 (GPS). New Zealand has moved by roughly a metre since 2000, so GPS sits about that far from the map. Phone GPS error is several metres, so this is ignored for now. It can become one constant shift if real rounds show it matters.
 12. **Terrain format.** Ground at 1 m spacing in 2 cm steps, tree height in 25 cm steps, cut 100 m outside the boundary and gzipped. 0.2 to 0.8 MB per course.
@@ -33,7 +33,7 @@ Newest last. Each one can be changed. Say so if you disagree.
 24. **A part swing has to be more than 3 m closer than a full one to be picked.** Part swings are harder to judge.
 25. **Your distances are taken as measured at 15 °C at sea level** unless you say otherwise in Settings.
 26. **Wind is the same at every height** unless you turn on "Stronger wind up high". The brief's test figures use the same wind all the way up. With it on, height is measured above a straight slope from the ball to the target.
-27. **Usual shape and usual miss are saved but not used until Phase 4.** "From the rough" is saved and not used yet either, because the calculator only knows a tee or the ground. **Changed by 106 and 115:** in a round, "From the rough" decides which clubs are offered, and your usual miss counts in practice.
+27. **Usual shape and usual miss are saved but not used until Phase 4.** They are used now: 123. "From the rough" is saved and not used yet either, because the calculator only knows a tee or the ground. **Changed by 106 and 115:** in a round, "From the rough" decides which clubs are offered, and your usual miss counts in practice.
 28. **Storage is ready for sync, but there is no sync.** Every bag and club has its own random id and the time it last changed, and the ids of deleted ones are kept. Settings and the last shot typed in have no time stamp.
 29. **Loading a backup merges.** It adds what is missing and keeps the newer copy of anything on both sides, but a guess never replaces a distance you've confirmed, even if the guess is newer. A club deleted since the backup comes back. Units and screen colours are left as they are. On a phone with no clubs yet, the backup is taken whole, units and all.
 30. **A new version waits for you to tap Update**, so nothing changes in the middle of a round. If you close the app completely instead, the phone may switch to the new version the next time you open it.
@@ -171,7 +171,7 @@ Newest last. Each one can be changed. Say so if you disagree.
 
 114. **Where a practice ball finishes comes from the shot's own id.** A reload gives the same ball, and nothing extra is saved.
 115. **Putts, and how much short shots spread, are estimates in practice.** Your usual miss pulls the ball that way, which changes 27.
-116. **Practice leaves out holes that aren't on the map.** Trees don't stop a ball, and your usual shape isn't used yet.
+116. **Practice leaves out holes that aren't on the map.** Trees don't stop a ball, and your usual shape isn't used yet. **Changed by 146:** now they do, and it is.
 
 ### Found in the review
 
@@ -184,3 +184,51 @@ Newest last. Each one can be changed. Say so if you disagree.
 ### Left for later
 
 122. **The GPS doesn't slow down between shots yet.** The brief asks for that in section 11, to save battery. It is left for Phase 6.
+
+## Phase 4
+
+### Choosing the club
+
+123. **The club is the one that takes the fewest strokes to finish the hole, on average.** The caddie tries every club on several lines, with your scatter, your usual shape and your usual miss. The likeliest few are hit about 400 times each. Where each ball finishes is turned into strokes.
+124. **The strokes come from our own table of round figures by handicap.** It isn't from anyone's records. It is marked as an estimate, and you can change it under Settings, Caddie.
+125. **The scatter that comes from a handicap is wider than before.** An 18 handicapper hits an ordinary green from 150 m about one time in three. That is an estimate until Phase 5 can use your own shots.
+126. **Safe counts trouble at 1.75 times what it costs, and Aggressive at half.** Normal counts it as it is.
+127. **When two clubs are nearly as good, the one the distance points to wins,** and then the one that loses fewer balls. Without that, the caddie would pick odd clubs for next to nothing.
+128. **Past the course's drawn outline counts as trouble,** as a ball out of bounds does, but the app calls it "course edge". It says "out of bounds" only where that is mapped.
+129. **If you type in the distance you like to leave, leaving it is worth 0.6 of a stroke.** Leave it empty, and closer is better. Nobody is told to lay up off a tee for next to nothing.
+130. **Aiming less than 2 m off is called straight.** Nobody can aim finer than that. On long shots it is 1.2% of the distance.
+
+### Trees
+
+131. **Trees within 12 m of the line in the first 80 m off a tee are ignored.** The laser often sees branches over a tee, and nobody builds a tee behind a tree. A real one there would be missed.
+132. **Anything under 2 m is ignored,** and so are wires and poles, which are one square wide in the survey.
+133. **Where trees are on the map but there was no laser survey, the app only warns you.** It never makes up a height.
+134. **The laser can't see gaps under branches.** So a low punch says "if you can see a gap".
+
+### Slopes and the side view
+
+135. **A slope under 3.75% where you stand counts as level.** The survey isn't good enough for less. Tees and greens count as level too, and the slope in a bunker isn't known.
+136. **A slope tips the flight by 80% of its angle.** That is an estimate, and so is what it does to your scatter.
+137. **The side view draws heights twice as tall when the picture would be too flat to read,** and says so.
+
+### Around the green
+
+138. **Within 50 m of the flag, the app gives a chip, a pitch or a bump and run in place of a full shot.** From sand beside the green it starts at 60 m. All of it is marked as an estimate.
+139. **The landing spot can move up to 4 m to one side for the tilt of the green.** Putts still never get a line or a slope. 41 and 63 stand.
+140. **A chip is saved without a size of swing,** so it can't pull down the distances the app will learn in Phase 5.
+
+### On the screen
+
+141. **There are two background workers, so the plain club never waits for the smart one.** The club nearest the distance shows first. The smart answer takes its place a moment later, or never, if something goes wrong with it.
+142. **A smart answer stays up while you walk 12 m, or further if the GPS is rougher than that.** Changing the lie, the wind or anything else about the shot shows the plain club at once, until the new answer comes.
+143. **When the flag is out of reach, the ring and the distances are for where the caddie would put the ball.** If you pick the spot yourself it stays there, and only the club is chosen.
+144. **The plan for a hole starts with the club on the board,** and asks the caddie again from where each shot should finish. So the two never disagree. Hiding the plan lasts for that hole, and it stays in the menu. How you've played the hole before waits for Phase 5.
+145. **In a real round, a shot is saved with the ring or the flag as its target,** not the line the caddie aimed along to allow for wind and slope.
+146. **Practice uses the caddie's own scatter, trees, lies and slopes, and follows its aim.** This changes 116.
+147. **Backups hold how you like to play it, your strokes table and the distance you like to leave.** They are still version 3, because an older app just leaves those out.
+148. **None of this is worked out or shown in a competition.**
+
+### Found in the review
+
+149. **The lies are always on the screen.** On a small phone, long words used to push them behind the bar at the bottom. Now they stay above it, over the end of the words, until you scroll. What comes with the smart answer goes under them, so they don't move under your thumb.
+150. **The reason names warm, thin or cold air only when nothing else counts for more.** It is much the same all day, and took a line on nearly every shot. The working behind the club always has it.
