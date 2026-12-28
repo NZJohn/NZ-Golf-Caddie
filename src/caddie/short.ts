@@ -192,11 +192,10 @@ function tableFor(mine: StrokesTable | null | undefined, handicap: number | null
   return table.t;
 }
 
+/** Close to the inverse of the normal curve. */
+const bell = (p: number): number => 4.91 * (p ** 0.14 - (1 - p) ** 0.14);
 /** Spread evenly over a bell curve, and always the same ones, so that two shots are compared on the same luck. */
-const LUCK: [long: number, wide: number, run: number][] = (() => {
-  const bell = (p: number): number => 4.91 * (p ** 0.14 - (1 - p) ** 0.14); // close to the inverse of the normal curve
-  return Array.from({ length: 32 }, (_, i) => [bell(spaced(i, 2)), bell(spaced(i, 3)), bell(spaced(i, 5))]);
-})();
+const LUCK: [long: number, wide: number, run: number][] = Array.from({ length: 32 }, (_, i) => [bell(spaced(i, 2)), bell(spaced(i, 3)), bell(spaced(i, 5))]);
 
 interface Errors {
   /** Typical, as a share of the flight. */
@@ -255,6 +254,10 @@ function settle(a: Aim, s: Stroke, carry: number): { line: number; rest: Rest; l
 /** Radians. */
 const MOST_TURN = 0.22;
 
+/** How far a bad one flies, and what its run is multiplied by. */
+const FAT = (carry: number): [carry: number, runs: number] => [Math.max(1, carry * 0.4), 0.5];
+const THIN = (carry: number): [carry: number, runs: number] => [Math.min(carry * 1.3, carry + 12), 1.8];
+
 /** Strokes for landing it somewhere else than on the green. Short grass is nearly as good, and nobody means to land it in the rough. */
 const OFF_GREEN: Record<On, number> = [0.4, 0.2, 0.1, 0, 9, 9];
 
@@ -279,8 +282,7 @@ function price(a: Aim, s: Stroke, carry: number, e: Errors, over: boolean): Trie
   const long = Math.hypot(e.long * carry, 0.35);
   let sum = 0;
   for (const [l, w, r] of LUCK) sum += from(hit(a, s, mid.line + w * e.wide, Math.max(1, carry + l * long), Math.max(0.3, 1 + r * e.run)));
-  const fat = from(hit(a, s, mid.line, Math.max(1, carry * 0.4), 0.5));
-  const thin = from(hit(a, s, mid.line, Math.min(carry * 1.3, carry + 12), 1.8));
+  const [fat, thin] = [FAT(carry), THIN(carry)].map(([c, r]) => from(hit(a, s, mid.line, c, r))) as [number, number];
   const lip = stopped(a, s, mid.line, carry);
   const cost = (1 - e.mis) * (sum / LUCK.length) + (e.mis * (fat + thin)) / 2 + s.dislike + (over && s.way === 'run' ? LOW_OVER : 0) + (lip > 0.1 ? 0.6 + 0.5 * Math.min(2, lip) : 0) + (lands === GREEN && whatIsAt(a.g, mid.land[0] - ROOM * Math.sin(mid.line), mid.land[1] - ROOM * Math.cos(mid.line)) !== GREEN ? TOO_CLOSE : OFF_GREEN[lands]) + NEAR_IT * wayOff(a.flag, mid.rest);
   return { s, carry, line: mid.line, land: mid.land, rest: mid.rest, early: lands !== GREEN, cost };
@@ -294,22 +296,21 @@ const ALSO = 0.25;
 const kindOf = (t: Pick<Tried, 's' | 'early'>, far: number): ShortKind =>
   t.s.sand ? 'sand' : t.s.way === 'soft' ? 'pitch' : far >= 14 && t.s.club.loft < (t.early ? 49 : 44) ? 'bump' : 'chip';
 
-/** Null on the green, further out, in a competition, and when the bag has nothing to do it with. */
-export function shortGame(course: Course, terrain: Terrain | null, hole: Hole, q: ShortQuestion): ShortAnswer | null {
+/** The place, and every shot worth thinking about there. */
+function tryAll(course: Course, terrain: Terrain | null, hole: Hole, q: ShortQuestion): { a: Aim; ground: Between; tried: Tried[] } | null {
   if (q.competition) return null;
-  const from = toNZTM(q.from);
-  let flag = toNZTM(q.flag);
+  let from = toNZTM(q.from);
+  const flag = toNZTM(q.flag);
   let far = Math.hypot(flag[0] - from[0], flag[1] - from[1]);
+  // A laser is right about how far, so it is the ball that must be somewhere else along the line.
   if (q.laserM != null && far > 1) {
-    flag = [from[0] + ((flag[0] - from[0]) * q.laserM) / far, from[1] + ((flag[1] - from[1]) * q.laserM) / far];
+    from = [flag[0] + ((from[0] - flag[0]) * q.laserM) / far, flag[1] + ((from[1] - flag[1]) * q.laserM) / far];
     far = q.laserM;
   }
   if (!isShort(far, q.lie)) return null;
   const g = greenside(course, terrain, hole, q.firmness);
-  const t = tableFor(q.strokes, q.handicap);
-  const a: Aim = { g, t, from, flag, far, base: heightAt(g, ...from), line: Math.atan2(flag[0] - from[0], flag[1] - from[1]) };
+  const a: Aim = { g, t: tableFor(q.strokes, q.handicap), from, flag, far, base: heightAt(g, ...from), line: Math.atan2(flag[0] - from[0], flag[1] - from[1]) };
   const ground = between(a);
-
   const tried: Tried[] = [];
   const step = Math.max(0.75, far / 24);
   for (const s of waysFor(q.clubs, q.lie, far)) {
@@ -319,6 +320,15 @@ export function shortGame(course: Course, terrain: Terrain | null, hole: Hole, q
       if (got) tried.push(got);
     }
   }
+  return { a, ground, tried };
+}
+
+/** Null on the green, further out, in a competition, and when the bag has nothing to do it with. */
+export function shortGame(course: Course, terrain: Terrain | null, hole: Hole, q: ShortQuestion): ShortAnswer | null {
+  const all = tryAll(course, terrain, hole, q);
+  if (!all) return null;
+  const { a, ground, tried } = all;
+  const { g, far, t } = a;
   const putter = q.clubs.find((c) => c.enabled && c.kind === 'putter');
   const roll = putter && canPutt(q.lie, ground) ? after(t, GREEN, far) - 1 + 0.04 + 0.06 * ground.toEdge : Infinity;
   if (!tried.length && roll === Infinity) return null;
@@ -351,6 +361,22 @@ export function shortGame(course: Course, terrain: Terrain | null, hole: Hole, q
   const next = rest.length ? rest.reduce((x, y) => (y.cost < x.cost ? y : x)) : null;
   const other = putt && roll < (next?.cost ?? Infinity) && roll < best.cost + ALSO ? putt : next && next.cost < best.cost + ALSO ? say(next) : null;
   return { best: say(best), other, green, missing };
+}
+
+/** One go at it, for a practice round: where it comes down and where it stops. `next` gives numbers from 0 to 1. Null when there is nothing sensible to hit from here with these clubs. */
+export function hitShort(course: Course, terrain: Terrain | null, hole: Hole, q: ShortQuestion, next: () => number): { land: LngLat; end: LngLat } | null {
+  const all = tryAll(course, terrain, hole, q);
+  if (!all?.tried.length) return null;
+  const best = all.tried.reduce((x, y) => (y.cost < x.cost ? y : x));
+  const e = errorsOf(best.s.way, best.s.club.loft, q.lie, q.handicap, q.lies);
+  const luck = (): number => clamp(bell(next()), -2.6, 2.6);
+  let carry = Math.max(1, best.carry + luck() * Math.hypot(e.long * best.carry, 0.35));
+  const line = best.line + luck() * e.wide;
+  let runs = Math.max(0.3, 1 + luck() * e.run);
+  if (next() < e.mis) [carry, runs] = next() < 0.5 ? FAT(best.carry) : THIN(best.carry);
+  // One that can't get up a bank stops in it.
+  const got = hit(all.a, best.s, line, carry, runs) ?? hit(all.a, best.s, line, 1, 0.3);
+  return got && { land: fromNZTM(got.land), end: fromNZTM([got.rest.e, got.rest.n]) };
 }
 
 const along = (a: Aim, r: { e: number; n: number }): number => (r.e - a.from[0]) * Math.sin(a.line) + (r.n - a.from[1]) * Math.cos(a.line);
@@ -391,7 +417,7 @@ function between({ g, from, line, far }: Aim): Between {
   return b;
 }
 /** Off the collar or a mown bank, a putter is the surest club there is. Further back, or in anything longer, it isn't. */
-const canPutt = (lie: Lie, b: Between): boolean => (lie === 'fairway' || lie === 'bare') && b.toEdge <= 5 && !b.sand && !b.wet && b.rough <= 1 && b.plain <= 2.5;
+const canPutt = (lie: Lie, b: Between): boolean => (lie === 'fairway' || lie === 'bare') && b.toEdge <= 5 && !b.sand && !b.wet && b.rough <= 1 && b.plain <= 1;
 
 /** Metres past where the green starts, the way this ball goes. */
 function onto({ g, from }: Aim, t: Tried): number {

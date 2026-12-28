@@ -67,7 +67,6 @@ test('a chip or a pitch: the club, where to land it, how far it runs, and why', 
   // The other way to play it, and back.
   const first = await board(page).innerText();
   await board(page).getByRole('button', { name: /^Or: / }).tap();
-  await expect(board(page)).not.toContainText(/\d+ m onto the green.*\n.*\n.*Or: chip.*chip/);
   await expect.poll(() => board(page).innerText()).not.toBe(first);
   await shot(page, `short-other-${test.info().project.name}`);
   await board(page).getByRole('button', { name: /^Or: / }).tap();

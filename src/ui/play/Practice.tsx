@@ -3,7 +3,7 @@
  * player's spread send it, and the player is walked to it. Everything on the screen comes from the same events as a real round.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Bag, Club } from '../../bag/model.ts';
+import type { Bag, Club, Settings } from '../../bag/model.ts';
 import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
@@ -11,7 +11,7 @@ import { distanceM, type LngLat } from '../../geo/geo.ts';
 import { flagAt } from '../../round/aim.ts';
 import { myId } from '../../round/holes.ts';
 import { practiceBall, puttOut, teeAt, type PracticeBall as Ball } from '../../round/practice.ts';
-import { walk, type PracticeSetup } from '../../round/simulate.ts';
+import { sceneFor, walk, type PracticeSetup } from '../../round/simulate.ts';
 import type { RoundState } from '../../round/types.ts';
 import { record } from '../../store/rounds.ts';
 import { announce } from '../announce.tsx';
@@ -21,6 +21,8 @@ import './practice.css';
 
 const STEP_MS = 90;
 const PREVIEW_STEP_M = 6;
+/** The ground round a hole takes a moment to lay out, so it is done while they look at the shot and not when they tap Hit it. */
+const AHEAD_MS = 1200;
 const noMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const put = (at: LngLat, still = true) => pretend({ at, accuracyM: 3, time: Date.now() }, still);
 
@@ -33,7 +35,7 @@ export interface PracticeArgs {
   hole: Hole | null;
   bag: Bag | null;
   clubs: Club[];
-  windGrowsWithHeight: boolean;
+  settings: Settings;
 }
 export interface Practice extends Ball {
   flag: LngLat;
@@ -51,14 +53,19 @@ export interface Practice extends Ball {
 }
 
 /** Null in a real round, which it does nothing to. */
-export function usePractice({ state, course, terrain, hole, bag, clubs, windGrowsWithHeight }: PracticeArgs): Practice | null {
+export function usePractice({ state, course, terrain, hole, bag, clubs, settings: { firmness = 'normal', windGrowsWithHeight, lies } }: PracticeArgs): Practice | null {
   const on = state.round.practice;
   const flag = useMemo(() => course && hole && flagAt(course, hole, state.pins[state.hole]), [course, hole, state.pins, state.hole]);
   const ball = useMemo(() => {
     if (!on || !course || !hole || !flag || terrain === undefined) return null;
-    const setup: PracticeSetup = { course, terrain, bag, clubs, firmness: 'normal', windGrowsWithHeight };
+    const setup: PracticeSetup = { course, terrain, bag, clubs, firmness, windGrowsWithHeight, lies };
     return practiceBall(state, hole, flag, setup);
-  }, [on, state, course, terrain, hole, flag, bag, clubs, windGrowsWithHeight]);
+  }, [on, state, course, terrain, hole, flag, bag, clubs, firmness, windGrowsWithHeight, lies]);
+  useEffect(() => {
+    if (!on || !course || !hole || terrain === undefined) return;
+    const t = window.setTimeout(sceneFor, AHEAD_MS, course, terrain, hole.id);
+    return () => window.clearTimeout(t);
+  }, [on, course, terrain, hole?.id]);
 
   const [me, setMe] = useState<LngLat | null>(null);
   const [walking, setWalking] = useState<Practice['walking']>(null);
@@ -137,7 +144,7 @@ export function practiceWords(p: Practice, units: Units): string {
   if (!p.last) return 'On the tee';
   const { distanceM: far, sideM } = p.last.finish;
   const off = Math.round(Math.abs(sideM));
-  const went = `${p.last.shot.clubName ?? 'Ball'} went ${units.say(far)}${off >= 2 ? `, ${units.say(off)} ${sideM < 0 ? 'left' : 'right'}` : ''}`;
+  const went = `${p.last.shot.clubName ?? 'Ball'} went ${units.say(far)}${off >= 2 ? `, ${units.say(off)} ${sideM < 0 ? 'left' : 'right'}` : ''}${p.last.finish.tree ? ', off a tree' : ''}`;
   return p.penalty ? `${went}, ${p.penalty.why === 'water' ? 'into water' : 'off the course'}. 1 penalty stroke` : p.onGreen ? `${went}. On the green, ${units.say(distanceM(p.at, p.flag))} from the flag` : went;
 }
 
