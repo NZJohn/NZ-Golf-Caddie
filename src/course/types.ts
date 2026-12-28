@@ -46,6 +46,8 @@ export interface CourseFeature {
   name?: string;
   /** Tag values worth keeping for display, untouched. */
   tags?: Record<string, string>;
+  /** Drawn or changed by the player. */
+  source?: 'user';
 }
 
 export interface Green {
@@ -55,6 +57,8 @@ export interface Green {
   front: LngLat | null;
   back: LngLat | null;
   depthM: number | null;
+  /** The player has said where the middle is. */
+  source?: 'user';
 }
 
 export type HoleIssue =
@@ -95,6 +99,8 @@ export interface Hole {
   teeElevationM: number | null;
   greenElevationM: number | null;
   issues: HoleIssue[];
+  /** Added by the player, or its number, line or green changed by them. */
+  source?: 'user';
 }
 
 /** An ordered run of holes someone can play, e.g. "Front nine". */
