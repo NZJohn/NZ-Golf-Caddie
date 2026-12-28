@@ -99,7 +99,7 @@ export function replay(round: Round, events: RoundEvent[]): RoundState {
       }
       case 'penalty':
         if (!keys.has(e.hole)) return false;
-        s.penalties.push({ hole: e.hole, why: e.why, strokes: e.strokes, at: e.at, event: e.id });
+        s.penalties.push({ hole: e.hole, why: e.why, strokes: e.strokes, at: e.place ?? null, event: e.id });
         return true;
       case 'provisional':
         return keys.has(e.hole);
