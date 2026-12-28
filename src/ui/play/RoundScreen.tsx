@@ -363,7 +363,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** What is drawn as the target. On a hole out of reach it is where the smart caddie would put the ball. */
   const ring: Aim | null = aim && shown?.goes && !picked ? { at: shown.goes, onTheWay: true } : aim;
 
-  const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
+  const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, settings });
 
   // ---- What the buttons do ----
 

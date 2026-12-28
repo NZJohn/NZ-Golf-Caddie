@@ -5,9 +5,13 @@
  * lets a practice round survive a reload without saving anything a real round doesn't.
  */
 import type { Bag, Club } from '../bag/model.ts';
-import { estimateSpread, measuredAir } from '../bag/estimate.ts';
+import { measuredAir } from '../bag/estimate.ts';
+import { CLEAR_OF_BALL, LEAFY, MAPPED_TREE } from '../caddie/caddie.ts';
 import { fromLie, tuneClub, type TunedSwing } from '../caddie/calibrate.ts';
-import { effectOf } from '../caddie/lies.ts';
+import { effectOf, type LieChanges } from '../caddie/lies.ts';
+import { buildScene, cellAt, ON, TREE_M, type Scene } from '../caddie/scene.ts';
+import { hitShort, isShort } from '../caddie/short.ts';
+import { curveAt, oneShot, patternOf } from '../caddie/spread.ts';
 import { relativeWind, windParts } from '../caddie/wind.ts';
 import { goodHeights } from '../course/measure.ts';
 import type { Course } from '../course/mine.ts';
@@ -15,9 +19,10 @@ import { sampleTerrain, type Terrain } from '../course/terrain.ts';
 import type { CoursePack } from '../course/types.ts';
 import { speedForCarry } from '../flight/clubs.ts';
 import { airDensity, pressureAt, simulate, type Air, type Ground } from '../flight/physics.ts';
-import { roll, type Firmness } from '../flight/roll.ts';
+import { roll, runOut, type Firmness } from '../flight/roll.ts';
 import { bearing, dist, distToPolygon, localFrame, nearestOnLine, pointInPolygon, type LngLat, type XY } from '../geo/geo.ts';
 import { toNZTM } from '../geo/nztm.ts';
+import { keyOf } from './holes.ts';
 import type { Shot } from './types.ts';
 
 // ---- Chance ----
@@ -116,6 +121,8 @@ export interface PracticeSetup {
   clubs: Club[];
   firmness: Firmness;
   windGrowsWithHeight: boolean;
+  /** What each lie does, where the player changed our estimates. */
+  lies?: LieChanges | undefined;
 }
 export interface Finish {
   at: LngLat;
@@ -127,6 +134,8 @@ export interface Finish {
   trouble: Trouble | null;
   /** Where to play from after a penalty: beside where it crossed into water, or the same spot again. */
   drop: LngLat | null;
+  /** It hit a tree on the way and dropped there. */
+  tree: boolean;
 }
 
 const swingsOf = new WeakMap<Club, { bag: Bag; swings: TunedSwing[] }>();
@@ -139,45 +148,65 @@ function tuned(club: Club, bag: Bag): TunedSwing[] {
   return swings;
 }
 
+let made: { course: Course; terrain: Terrain | null; hole: string; scene: Scene | null } | null = null;
+/** What is round the hole being played, from the same map the caddie judges by. The making of it is the slow part, so the last one is kept. */
+export function sceneFor(course: Course, terrain: Terrain | null, hole: string): Scene | null {
+  if (made?.course !== course || made.terrain !== terrain || made.hole !== hole) made = { course, terrain, hole, scene: buildScene(course, terrain, hole) };
+  return made.scene;
+}
+
 /** Closer in than this, a player swings to suit the distance and not by the club's number. */
 const TOUCH_M = 60;
 /** Estimates, for a shot played by feel: how far out it finishes, as a share of its length. */
 const TOUCH = { depth: 0.13, side: 0.07 };
-const HARD_STOP = 0.25;
+/** It drops out of a tree about this much further on. */
+const DROPS_M = 3;
 
 /**
- * Where a shot finishes: the club's own flight over the course's ground, with an error drawn from the player's spread.
- * The player is taken to aim off for the wind, as the advice says to.
+ * Where a shot finishes: the club's own flight over the course's ground, with an error drawn from the same scatter the caddie
+ * goes by, and the same trees in its way. The player is taken to aim off for the wind, as the advice says to.
  */
-export function finish(shot: Pick<Shot, 'id' | 'from' | 'target' | 'clubId' | 'size' | 'lie' | 'wind' | 'tempC'>, s: PracticeSetup): Finish {
+export function finish(shot: Pick<Shot, 'id' | 'hole' | 'from' | 'target' | 'clubId' | 'size' | 'lie' | 'wind' | 'tempC'>, s: PracticeSetup): Finish {
   const target = shot.target ?? shot.from;
   const f = localFrame(shot.from);
   const to = f.toXY(target);
   const wanted = Math.hypot(...to);
   const along: XY = wanted > 0.01 ? [to[0] / wanted, to[1] / wanted] : [0, 1];
   const place = (x: number, y: number): LngLat => f.toLngLat([x * along[0] + y * along[1], x * along[1] - y * along[0]]);
+  const onLine = (p: LngLat): XY => {
+    const [x, y] = f.toXY(p);
+    return [x * along[0] + y * along[1], x * along[1] - y * along[0]];
+  };
   const next = chance(shot.id);
-  const long = bell(next);
-  const wide = bell(next);
 
   const club = s.clubs.find((c) => c.id === shot.clubId);
   const { bag } = s;
+  const lying = shot.lie ?? 'fairway';
+  const lie = effectOf(lying, s.lies);
+  const hole = s.course.pack.holes.find((h) => keyOf(h.id) === shot.hole || keyOf(h.id, 2) === shot.hole);
   const swings = club && bag ? tuned(club, bag) : [];
   const usual = swings.find((x) => x.size === (shot.size ?? 'full'));
-  const lie = effectOf(shot.lie ?? 'fairway');
   const t = usual && bag ? (fromLie(usual, lie, bag) ?? usual) : null;
   const reach = t ? t.carry * (t.lie ?? 1) : 0;
-  const byFeel = !t || !club || club.kind === 'putter' || !bag || (shot.lie !== 'tee' && wanted < TOUCH_M && wanted < reach);
 
+  // Near the green it is played as the caddie says to with that club.
+  const short =
+    club && club.kind !== 'putter' && bag && hole && isShort(wanted, lying)
+      ? hitShort(s.course, s.terrain, hole, { from: shot.from, flag: target, lie: lying, clubs: [{ ...club, enabled: true }], handicap: bag.handicap, firmness: s.firmness, competition: false, lies: s.lies }, next)
+      : null;
   let down: XY;
   let end: XY;
-  if (byFeel) {
+  let tree = false;
+  if (short) {
+    [down, end] = [onLine(short.land), onLine(short.end)];
+  } else if (!t || !club || club.kind === 'putter' || !bag || (lying !== 'tee' && wanted < TOUCH_M && wanted < reach)) {
+    const [long, wide] = [bell(next), bell(next)];
     const x = Math.max(0, wanted + long * lie.spread * Math.max(0.4, wanted * TOUCH.depth));
     const y = wide * lie.spread * Math.max(0.2, wanted * TOUCH.side);
     down = [x * 0.8, y * 0.8];
     end = [x, y];
   } else {
-    const kind = club.kind as Exclude<Club['kind'], 'putter'>;
+    const scene = hole ? sceneFor(s.course, s.terrain, hole.id) : null;
     const { ground, seaLevelM } = groundFrom(s.course, s.terrain, shot.from, along);
     const w = shot.wind ? windParts(shot.wind.kmh, relativeWind(shot.wind.fromDeg, bearing([0, 0], to))) : { along: 0, across: 0 };
     const air: Air = {
@@ -186,30 +215,41 @@ export function finish(shot: Pick<Shot, 'id' | 'from' | 'target' | 'clubId' | 's
       windAcross: w.across,
       windGrowsWithHeight: s.windGrowsWithHeight,
     };
-    const spread = estimateSpread(kind, reach, bag.handicap);
-    const miss = { none: [0, 0], left: [0, -0.5], right: [0, 0.5], short: [-0.5, 0], long: [0.5, 0] }[club.miss] as XY;
-    const carry = Math.max(5, reach + (long + miss[0]) * spread.depth * lie.spread);
-    const side = (wide + miss[1]) * spread.side * lie.spread;
+    const [long, side] = oneShot(patternOf({ club, size: t.size, carryM: reach, handicap: bag.handicap, lieSpread: lie.spread, accuracyM: null }), next);
+    const carry = Math.max(5, reach + long);
     const swing = (v: number) => ({ ...t.launch, ballSpeedMph: v });
     const speed = speedForCarry(swing, carry, measuredAir(bag)) ?? (t.launch.ballSpeedMph * carry) / reach;
     const straight = simulate(swing(speed), air, { ground }).landing;
     const aim = straight ? -Math.atan2(straight.side, straight.carry) : 0;
     const startDeg = ((aim + Math.atan2(side, carry)) * 180) / Math.PI;
-    const landing = simulate({ ...swing(speed), startDeg }, air, { ground }).landing;
+    const { landing, path } = simulate({ ...swing(speed), startDeg }, air, { ground, pathStep: 0.1 });
     down = landing ? [landing.carry, landing.side] : [carry, side];
-    const flew = Math.hypot(...down) || 1;
-    const dir: XY = [down[0] / flew, down[1] / flew];
-    const slope = (ground(down[0] + 8 * dir[0], down[1] + 8 * dir[1]) - ground(...down)) / 8;
-    const run = landing && !landing.hitWhileRising ? roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg: landing.landingDeg, firmness: s.firmness, slope }) : 0;
-    end = [down[0] + dir[0] * run, down[1] + dir[1] * run];
+    const at = (x: number, y: number) => {
+      if (!scene) return -1;
+      return cellAt(scene, ...localFrame(scene.origin).toXY(place(x, y)));
+    };
+    const kind = (x: number): number => (at(x, down[1]) < 0 ? ON.rough : scene!.surface[at(x, down[1])]!);
+    const caught = scene && treeHit(scene, at, path, club.shape, next());
+    if (caught !== null) {
+      const m = Math.min(1, (caught + DROPS_M) / (down[0] || 1));
+      down = [down[0] * m, down[1] * m];
+      tree = true;
+    }
+    const slope = (ground(down[0] + 2, down[1]) - ground(down[0] - 2, down[1])) / 4;
+    const run = landing && !landing.hitWhileRising && !tree ? roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg: landing.landingDeg, firmness: s.firmness, slope }) : 0;
+    const ran = runOut(
+      ground, ...down, run,
+      (x) => kind(x) === ON.bunker || (!!scene?.known.fairways && (kind(x) === ON.rough || kind(x) === ON.path)),
+      (x) => kind(x) === ON.trees || kind(x) === ON.building,
+    );
+    end = [down[0] + ran, down[1]];
   }
 
-  // It stops in the first bad place it rolls into, and bunkers and rough take most of the run off it.
+  // It stops in the first bad place it rolls into.
   const trouble = troubleAt(s.course);
-  const length = dist(down, end);
-  const run = !byFeel && holds(s.course, place(...down)) ? length * HARD_STOP : length;
-  const at = (m: number): XY => (length > 0 ? [down[0] + ((end[0] - down[0]) * m) / length, down[1] + ((end[1] - down[1]) * m) / length] : down);
-  let stop = at(run);
+  const run = dist(down, end);
+  const at = (m: number): XY => (run > 0 ? [down[0] + ((end[0] - down[0]) * m) / run, down[1] + ((end[1] - down[1]) * m) / run] : down);
+  let stop = end;
   let bad: Trouble | null = null;
   for (let m = 0; !bad; m = Math.min(run, m + 1)) {
     bad = trouble(place(...at(m)));
@@ -223,7 +263,24 @@ export function finish(shot: Pick<Shot, 'id' | 'from' | 'target' | 'clubId' | 's
     sideM: stop[1],
     trouble: bad,
     drop: bad === 'water' ? drySpot(stop, place, trouble) : bad === 'out' ? shot.from : null,
+    tree,
   };
+}
+/** How far along its flight a tree stops it, or null. Leaves let some balls through, as often as the caddie counts on. */
+function treeHit(scene: Scene, cell: (x: number, y: number) => number, path: number[], shape: Club['shape'], luck: number): number | null {
+  const flew = path.at(-3) ?? 0;
+  const base = scene.ground?.[cell(0, 0)] ?? 0;
+  let through = 1;
+  for (let i = 3; i < path.length; i += 3) {
+    const [x, y, z] = [path[i]!, path[i + 1]!, path[i + 2]!];
+    if (x < CLEAR_OF_BALL) continue;
+    const c = cell(x, y + curveAt(shape, flew, x / flew));
+    const tree = c < 0 ? 0 : scene.canopy ? scene.canopy[c]! : scene.surface[c] === ON.trees ? MAPPED_TREE : 0;
+    if (tree < TREE_M || z > tree + (scene.ground ? scene.ground[c]! - base : 0)) continue;
+    through *= Math.exp(-(x - path[i - 3]!) / LEAFY);
+    if (through < luck) return x;
+  }
+  return null;
 }
 /** Back along the way it came to the last dry place, and a couple of metres more to stand on. */
 function drySpot(wet: XY, place: (x: number, y: number) => LngLat, trouble: (at: LngLat) => Trouble | null): LngLat {
@@ -236,14 +293,6 @@ function drySpot(wet: XY, place: (x: number, y: number) => LngLat, trouble: (at:
     return trouble(p) ? place(wet[0] * k, wet[1] * k) : p;
   }
   return place(0, 0);
-}
-
-/** Bunkers, and anywhere that isn't mown when the course has its fairways mapped. */
-function holds(course: Course, at: LngLat): boolean {
-  const f = localFrame(at);
-  const inside = (kind: string) => course.pack.features.some((x) => x.kind === kind && x.geometry.type === 'Polygon' && pointInPolygon([0, 0], x.geometry.coordinates.map((r) => r.map(f.toXY))));
-  if (inside('bunker')) return true;
-  return course.pack.features.some((x) => x.kind === 'fairway') && !inside('fairway') && !inside('green') && !inside('tee');
 }
 
 // ---- On the green ----

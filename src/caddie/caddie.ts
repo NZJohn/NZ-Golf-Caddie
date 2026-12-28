@@ -538,9 +538,9 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
 }
 
 /** Estimates. A tree with no height, how much leaf stops a ball two times in three, and how near the ball trees are left to the player's eye. */
-const MAPPED_TREE = 10;
-const LEAFY = 5;
-const CLEAR_OF_BALL = 6;
+export const MAPPED_TREE = 10;
+export const LEAFY = 5;
+export const CLEAR_OF_BALL = 6;
 /** Six metres each way: with trees on every side a ball is often lost. */
 const ROUND: XY[] = [[6, 0], [-6, 0], [0, 6], [0, -6]];
 /** What leaving a favourite distance is worth, in strokes. */
