@@ -11,6 +11,7 @@ import type { Round, RoundEvent, RoundHole } from '../src/round/types.ts';
 import { expect } from './golfer.ts';
 import type { Outing } from './gps/outing.ts';
 import { packOf } from './on-course.ts';
+import { eventsOf, rows } from './play-steps.ts';
 
 /** What the golfers in these tests carry. The bag's id is the one `putCourse` saves. */
 export const CLUBS: Club[] = refreshEstimates(
@@ -33,23 +34,7 @@ export function nineInTheMorning(): number {
 }
 
 /** Everything saved about a round, straight from the phone's storage. */
-export const savedRounds = (page: Page): Promise<{ rounds: Round[]; events: RoundEvent[] }> =>
-  page.evaluate(
-    () =>
-      new Promise((ok, no) => {
-        const open = indexedDB.open('golf-caddie');
-        open.onerror = () => no(open.error);
-        open.onsuccess = () => {
-          const t = open.result.transaction(['rounds', 'roundEvents']);
-          const rounds = t.objectStore('rounds').getAll();
-          const events = t.objectStore('roundEvents').getAll();
-          t.oncomplete = () => {
-            open.result.close();
-            ok({ rounds: rounds.result as Round[], events: (events.result as RoundEvent[]).sort((a, b) => a.n - b.n) });
-          };
-        };
-      }),
-  );
+export const savedRounds = async (page: Page): Promise<{ rounds: Round[]; events: RoundEvent[] }> => ({ rounds: await rows<Round>(page, 'rounds'), events: await eventsOf(page) });
 
 /** What really happened on a hole, to hold against what the app kept. */
 export interface Played {
@@ -145,10 +130,18 @@ export class Golfer {
   get scoreSheet() {
     return this.page.getByRole('dialog').filter({ has: this.page.locator('.scores') });
   }
-  /** Off the green and over to the next tee, where the app should have the score ready to check. */
+  /** How long they stood on each tee before the score was offered. */
+  readonly waited: number[] = [];
+  /**
+   * Off the green and over to the next tee, where the app should have the score ready by itself while they get a ball
+   * and a club out. Nobody hits within half a minute of getting there.
+   */
   async leaveGreen(to: LngLat): Promise<void> {
     await this.outing.walkTo(to);
-    await this.outing.stand(5);
+    const began = this.outing.seconds;
+    for (let i = 0; i < 4 && !(await this.scoreSheet.isVisible()); i++) await this.outing.stand(10);
+    this.waited.push(this.outing.seconds - began);
+    await expect(this.scoreSheet, `the score for hole ${this.played.at(-1)!.number} is offered by itself`).toBeVisible();
   }
   strokes = (p: Played): number => p.balls.length + p.putts + p.penalties;
 }

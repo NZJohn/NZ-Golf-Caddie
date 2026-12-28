@@ -281,6 +281,8 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   // Carried on with, it is all off again, and the round says it was on for a while.
   await page.goto('./#play/now/summary');
   await expect(page.getByText(/^Played in competition mode, with these off: plays-like distances; heights, climbs and slopes/)).toBeVisible();
+  await page.getByText(/^Played in competition mode/).scrollIntoViewIfNeeded();
+  await settled(page);
   await shot(page, `comp-summary-${test.info().project.name}`);
   await page.getByRole('button', { name: /Carry on playing/ }).tap();
   await expect(page.locator('[data-hole]')).toBeVisible();
@@ -322,6 +324,7 @@ test('turned on when the round is set up, it is written down with what was hidde
   expect(round.hidden).toEqual(expect.arrayContaining(['Plays-like distances', 'Which club to hit and where to aim']));
   await page.getByRole('button', { name: /^Mark shot/ }).tap();
   await expect.poll(async () => (await eventsOf(page, round.id)).filter((e) => e.kind === 'shot').length).toBe(1);
+  await page.waitForTimeout(2500);
   await shot(page, `comp-round-${test.info().project.name}`);
   const events = await eventsOf(page, round.id);
   expect(events.find((e) => e.kind === 'shot')).toMatchObject({ shot: { advised: null } });

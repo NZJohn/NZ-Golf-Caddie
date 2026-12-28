@@ -1,0 +1,2 @@
+e2e/competition.spec.ts
+e2e/recovery.spec.ts
