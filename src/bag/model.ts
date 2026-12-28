@@ -57,6 +57,8 @@ export interface Settings {
   linzKey: string | null;
   /** When it was pasted in. They run out after 90 days. */
   linzKeyAt: number | null;
+  /** What LINZ last said about it. Null if it hasn't been asked. */
+  linzKeyState: 'ok' | 'expired' | 'wrong' | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -69,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   courseLook: 'photo',
   linzKey: null,
   linzKeyAt: null,
+  linzKeyState: null,
 };
 
 export const MAX_CLUBS = 14;

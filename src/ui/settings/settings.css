@@ -1,0 +1,80 @@
+.kept .row-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kept .bad {
+  color: var(--bad);
+}
+.kept .want {
+  color: var(--ink);
+  font-weight: 600;
+}
+.icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: -8px;
+  border-radius: 24px;
+  color: var(--bad);
+}
+.icon-btn:active {
+  background: var(--press);
+}
+.bar-part {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.bar-part::-webkit-progress-bar {
+  background: transparent;
+}
+.bar-part::-webkit-progress-value {
+  background: var(--tint);
+  border-radius: 5px;
+}
+.bar-part::-moz-progress-bar {
+  background: var(--tint);
+}
+[data-theme='outdoor'] .bar-part {
+  outline: 2px solid #000;
+}
+
+.key-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+.key-form input {
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--ink);
+  font: 500 17px/1 ui-monospace, Menlo, monospace;
+}
+[data-theme='outdoor'] .key-form input {
+  box-shadow: inset 0 0 0 2px #000;
+}
+.steps {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px 40px;
+  line-height: 1.4;
+}
+.steps a {
+  display: inline-block;
+  padding: 11px 0;
+  margin: -11px 0;
+  color: var(--tint);
+  font-weight: 500;
+}

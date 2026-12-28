@@ -1,21 +1,29 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Bag, Settings } from '../bag/model.ts';
-import { BACKUP_APP, BACKUP_VERSION, type Backup } from '../store/backup.ts';
-import { db, deleteBag, getSettings, newBag, saveBag, saveSettings } from '../store/db.ts';
+import { useSavedCourses } from '../store/courses.ts';
+import { db, deleteBag, makeBackup, newBag, saveBag, saveSettings } from '../store/db.ts';
 import { NumberRow } from './ClubEditor.tsx';
 import { Choice, Icon, Select, Stepper, Switch } from './controls.tsx';
-import { Alert, BackButton, Group, LinkRow, Screen } from './layout.tsx';
+import { Alert, Group, LinkRow, Screen } from './layout.tsx';
 import { LoadBackup } from './LoadBackup.tsx';
 import { checkGps, checkOffline, checkStorage, checkWakeLock, installPrompt, isInstalled, isIPhone, type Check } from './phone.ts';
 import { go } from './route.ts';
+import { CoursesPage } from './settings/CoursesPage.tsx';
+import { Credits } from './settings/Credits.tsx';
+import { keyNote, PhotosPage } from './settings/PhotosPage.tsx';
+import { SubPage } from './settings/SubPage.tsx';
 import { toast } from './toast.tsx';
 
-const COLOURS = { bag: '#2a9d4e', wind: '#1c93a8', backup: '#0a6fe0', phone: '#5856d6', info: '#7a7a80' };
+const COLOURS = { bag: '#2a9d4e', wind: '#1c93a8', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', info: '#7a7a80' };
 
 export function SettingsPage({ settings, bag, bags, page }: { settings: Settings; bag: Bag; bags: Bag[]; page: string }) {
   switch (page) {
     case 'wind':
       return <WindSettings settings={settings} />;
+    case 'courses':
+      return <CoursesPage />;
+    case 'photos':
+      return <PhotosPage settings={settings} />;
     case 'backup':
       return <BackupSettings settings={settings} />;
     case 'phone':
@@ -29,6 +37,7 @@ export function SettingsPage({ settings, bag, bags, page }: { settings: Settings
 
 /** `page` is the one open alongside, when there is room for both. */
 export function SettingsScreen({ settings, bag, page }: { settings: Settings; bag: Bag; page?: string }) {
+  const courses = useSavedCourses();
   return (
     <Screen title="Settings">
       <Install />
@@ -50,6 +59,12 @@ export function SettingsScreen({ settings, bag, page }: { settings: Settings; ba
       </Group>
       <Group>
         <LinkRow href="#settings/wind" current={page === 'wind'} icon="wind" colour={COLOURS.wind} label="Wind" value={settings.windGrowsWithHeight ? 'Stronger up high' : 'Steady'} />
+      </Group>
+      <Group>
+        <LinkRow href="#settings/courses" current={page === 'courses'} icon="courses" colour={COLOURS.courses} label="Courses on this phone" value={courses ? String(courses.length || 'None') : ''} />
+        <LinkRow href="#settings/photos" current={page === 'photos'} icon="layers" colour={COLOURS.photos} label="Aerial photos" value={keyNote(settings)} />
+      </Group>
+      <Group>
         <LinkRow
           href="#settings/backup" current={page === 'backup'}
           icon="backup"
@@ -63,12 +78,6 @@ export function SettingsScreen({ settings, bag, page }: { settings: Settings; ba
     </Screen>
   );
 }
-
-const SubPage = ({ title, children }: { title: string; children: ReactNode }) => (
-  <Screen pushed title={title} left={<BackButton to="settings">Settings</BackButton>}>
-    {children}
-  </Screen>
-);
 
 const WindSettings = ({ settings }: { settings: Settings }) => (
   <SubPage title="Wind">
@@ -89,6 +98,7 @@ const About = () => (
         Anything marked “Estimate” is a guess until you replace it: missing distances, bounce and roll, part swings and scatter.
       </p>
     </Group>
+    <Credits />
     <Group>
       <div className="row">
         <span className="row-text">Version</span>
@@ -198,16 +208,8 @@ function BackupSettings({ settings }: { settings: Settings }) {
   const save = async () => {
     setProblem('');
     const now = new Date();
-    const backup: Backup = {
-      app: BACKUP_APP,
-      version: BACKUP_VERSION,
-      exportedAt: now.toISOString(),
-      bags: await db.bags.toArray(),
-      clubs: await db.clubs.toArray(),
-      settings: await getSettings(),
-    };
     const day = now.toLocaleDateString('en-CA');
-    const f = new File([JSON.stringify(backup, null, 1)], `golf-caddie-backup-${day}.json`, { type: 'application/json' });
+    const f = new File([JSON.stringify(await makeBackup(now), null, 1)], `golf-caddie-backup-${day}.json`, { type: 'application/json' });
     // Installed iPhone apps can't download files, but they can share them to Files.
     if (isIPhone() && navigator.canShare?.({ files: [f] })) {
       try {
@@ -228,7 +230,7 @@ function BackupSettings({ settings }: { settings: Settings }) {
 
   return (
     <SubPage title="Backup">
-      <p className="lead">Your clubs live only on this phone. Save a copy somewhere safe.</p>
+      <p className="lead">Everything you put in lives only on this phone. Save a copy somewhere safe.</p>
       {problem && (
         <p className="warn" role="alert">
           {problem}
@@ -246,6 +248,16 @@ function BackupSettings({ settings }: { settings: Settings }) {
         </button>
         <LoadBackup />
       </Group>
+      <Group title="What’s in a backup" note="Downloaded courses aren’t in it, because you can download them again. Nor is your LINZ key.">
+        {['Your bags, clubs and settings', 'Scorecards you’ve entered', 'Changes you’ve made to courses', 'Your favourite courses'].map((what) => (
+          <div key={what} className="row check">
+            <span className="badge ok">
+              <Icon name="check" />
+            </span>
+            <span className="row-text">{what}</span>
+          </div>
+        ))}
+      </Group>
     </SubPage>
   );
 }
@@ -254,7 +266,7 @@ const CHECKS: [string, () => Promise<Check>][] = [
   ['Location', checkGps],
   ['Screen stays on', checkWakeLock],
   ['Works offline', checkOffline],
-  ['Clubs are kept', checkStorage],
+  ['Clubs and courses are kept', checkStorage],
 ];
 
 function PhoneCheck() {
@@ -289,6 +301,7 @@ function PhoneCheck() {
       <button className="btn" disabled={busy} onClick={() => void run()}>
         {busy ? 'Checking' : 'Check this phone'}
       </button>
+      <Credits />
     </SubPage>
   );
 }

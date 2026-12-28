@@ -31,7 +31,7 @@ const wait = (ms: number, signal?: AbortSignal): Promise<void> =>
  * One file, however patchy the signal. If the connection drops partway, it carries on from there
  * when the server allows that, and starts the file again when it doesn't.
  */
-async function getFile(url: URL, onBytes: (sofar: number) => void, signal?: AbortSignal): Promise<Uint8Array> {
+async function getFile(url: URL, onBytes: (sofar: number) => void, signal?: AbortSignal, gone = 'That course isn’t there to download at the moment. Update the app, then try again.'): Promise<Uint8Array> {
   let parts: Uint8Array[] = [];
   let size = 0;
   let tag: string | null = null;
@@ -50,8 +50,8 @@ async function getFile(url: URL, onBytes: (sofar: number) => void, signal?: Abor
       alive();
       const headers: Record<string, string> = size && tag ? { range: `bytes=${size}-`, 'if-range': tag } : {};
       const res = await fetch(url, { signal: stop.signal, cache: 'no-cache', headers });
-      if (res.status === 404 || res.status === 410) throw new CourseError('gone', 'That course isn’t there to download at the moment. Update the app, then try again.');
-      if (!res.ok || !res.body) throw new CourseError('busy', 'The course download isn’t answering. Try again in a few minutes.');
+      if (res.status === 404 || res.status === 410) throw new CourseError('gone', gone);
+      if (!res.ok || !res.body) throw new CourseError('busy', 'The download isn’t answering. Try again in a few minutes.');
       if (res.status !== 206 || !res.headers.get('content-range')?.startsWith(`bytes ${size}-`)) {
         parts = [];
         size = 0;
@@ -110,6 +110,6 @@ export const shippedCourses = (base: string): CourseProvider => ({
   },
   fetchPhoto(id, { onProgress, signal } = {}) {
     const total = LIST.find((x) => x.id === id)?.photo?.bytes ?? 0;
-    return getFile(new URL(`photos/${id}.photo`, base), (n) => onProgress?.(Math.min(n, total), total), signal);
+    return getFile(new URL(`photos/${id}.photo`, base), (n) => onProgress?.(Math.min(n, total), total), signal, 'It isn’t there to download at the moment.');
   },
 });
