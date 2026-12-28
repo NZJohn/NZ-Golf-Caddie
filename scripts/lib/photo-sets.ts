@@ -88,9 +88,8 @@ export function worth(s: PhotoSet): number {
   const middle = new Date((from + to) / 2).getUTCMonth() + 1;
   const coarse = s.detailM <= 0.1 ? 0 : s.detailM <= 0.15 ? 1 : s.detailM <= 0.2 ? 2 : s.detailM <= 0.25 ? 3 : 4;
   // Low winter sun hides greens in long shadows. A set flown over most of a year is judged by its age alone.
-  const winter = middle >= 5 && middle <= 8 && to - from < 150 * 86400_000 ? 1.5 : 0;
-  const disaster = /flood|earthquake/.test(s.id) ? 1 : 0;
-  return to / (365.25 * 86400_000) + 1970 - coarse - winter - disaster;
+  const winter = middle >= 5 && middle <= 8 && to - from < 150 * 86400_000 ? 2.5 : 0;
+  return to / (365.25 * 86400_000) + 1970 - coarse - winter;
 }
 
 /** Sets for one course, best first, stopping once they cover it. */

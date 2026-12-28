@@ -15,7 +15,7 @@ export interface PhotoMeta {
   year: string;
   /** LINZ's name for the photo set. */
   sets: string[];
-  /** Size of one pixel of the sharpest tiles, in metres. */
+  /** Finest detail to be seen, in metres: a pixel of the sharpest tiles, or of the photo itself when that is coarser. */
   detailM: number;
   attribution: string;
 }

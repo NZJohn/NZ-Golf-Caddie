@@ -3,10 +3,8 @@
  * never touched, and changes are a set: the order they are listed in doesn't matter.
  */
 import { centroid, dist, distanceM, distToPolygon, localFrame, nearestOnLine, type LngLat, type LocalFrame, type Polygon, type XY } from '../geo/geo.ts';
-import { toNZTM } from '../geo/nztm.ts';
 import { buildLoops, byNumber, GREEN_REACH, linkHoles, sameNumber, valueIssues, type HoleLine, type HoleLinks, type Linked } from './link.ts';
 import { isMine, mapLine, newTarget, TEE_COLOURS, type Change, type Course, type CourseEdit, type Scorecard, type TeeSpot } from './mine.ts';
-import { sampleTerrain, type Terrain } from './terrain.ts';
 import type { CourseFeature, CoursePack, Geometry, Green, Hole } from './types.ts';
 import { locate, mapMoved, newTwin } from './update.ts';
 
@@ -50,7 +48,8 @@ export function buildCourse(original: CoursePack, edits: CourseEdit[], cards: Sc
   const added = new Set(edits.flatMap((e) => (e.field === 'hole' && isMine(e.target) ? [e.target] : [])));
   /** Things on the map that the player had already drawn. Theirs shows until they have been asked. */
   const doubled = new Set<string>();
-  const placed = edits.map((edit): Placed => {
+  const byId = (a: CourseEdit, b: CourseEdit): number => (a.id < b.id ? -1 : 1);
+  const placed = [...edits].sort(byId).map((edit): Placed => {
     if (isMine(edit.target)) {
       if (edit.field !== 'shape' && !added.has(edit.target)) {
         course.orphans.push(edit);
@@ -102,9 +101,15 @@ function applyShapes(features: CourseFeature[], placed: Placed[], doubled: Set<s
 function applyHoles(original: CoursePack, placed: Placed[], doubled: Set<string>): Draft[] {
   const touched = new Set(placed.map((p) => p.id));
   const added = placed.flatMap((p) => (p.edit.field === 'hole' && p.id !== null && isMine(p.id) ? [p.id] : [])).sort();
+  // The 3rd and the 12th along one line share a green, so moving it for one moves it for both.
+  const greens = new Map<string, Of<'green'>>();
+  for (const { edit: e, id } of placed) {
+    if (e.field === 'green' && id !== null && e.updatedAt > (greens.get(mapLine(id))?.updatedAt ?? -Infinity)) greens.set(mapLine(id), e);
+  }
+  const greenOf = (id: string) => greens.get(mapLine(id)) ?? null;
   const draft = (id: string, map: Hole | null): Draft[] => {
     if (doubled.has(id)) return [];
-    if (map && !touched.has(id)) return [{ map, id, number: map.number, line: map.line, green: null }];
+    if (map && !touched.has(id)) return [{ map, id, number: map.number, line: map.line, green: greenOf(id) }];
     const whole = latest(placed, id, 'hole');
     if (whole ? !whole.value : !map) return [];
     // A whole hole and one part of it can both have been set. The later one counts, and the part if they came together.
@@ -117,7 +122,7 @@ function applyHoles(original: CoursePack, placed: Placed[], doubled: Set<string>
       id,
       number: pick(number, whole?.value?.number, map?.number ?? null),
       line: pick(line, whole?.value?.line, map?.line ?? []),
-      green: latest(placed, id, 'green'),
+      green: greenOf(id),
     }];
   };
   return [...original.holes.flatMap((h) => draft(h.id, h)), ...added.flatMap((id) => draft(id, null))];
@@ -147,10 +152,12 @@ function group(drafts: Draft[], f: LocalFrame, outlines: NewOutline[] = []): Gro
   for (const d of drafts) {
     const asMapped = !d.green && d.line === d.map?.line;
     const key = asMapped ? mapLine(d.id) : `${d.id} `;
+    // Tees on the map can be tagged with the map's hole number, so a new number mustn't pull them to another hole.
+    const tagged = d.map?.number ?? d.number;
     const g = out.get(key);
     if (g) {
       g.drafts.push(d);
-      if (d.number !== null) g.line.numbers.push(d.number);
+      if (tagged !== null) g.line.numbers.push(tagged);
       continue;
     }
     const line = d.line.map(f.toXY);
@@ -160,7 +167,7 @@ function group(drafts: Draft[], f: LocalFrame, outlines: NewOutline[] = []): Gro
       line: {
         id: d.id,
         twin: mapLine(d.id),
-        numbers: d.number === null ? [] : [d.number],
+        numbers: tagged === null ? [] : [tagged],
         line,
         ...(green ? { green } : {}),
         issues: d.line === d.map?.line && d.map.issues.includes('line-drawn-backwards') ? ['line-drawn-backwards'] : [],
@@ -287,7 +294,7 @@ function finish(d: Draft, line: HoleLine, link: HoleLinks, f: LocalFrame, origin
     fairwayIds: link.fairwayIds,
     bunkerIds: link.bunkerIds,
     waterIds: link.waterIds,
-    // A height belongs to a place. `withHeights` reads the new ones from the terrain.
+    // A height belongs to a place, so a new place has none until it is read from the terrain.
     teeElevationM: map && samePoint(map.line[0]!, ll[0]!) ? map.teeElevationM : null,
     greenElevationM: map && samePoint(map.green.centre, green.centre) ? map.greenElevationM : null,
     issues: [...link.issues, ...valueIssues(own)],
@@ -295,42 +302,8 @@ function finish(d: Draft, line: HoleLine, link: HoleLinks, f: LocalFrame, origin
   };
 }
 
-/** The other holes played along the same line, such as the 12th on a nine that is played twice. */
-export const twinsOf = (course: Course, holeId: string): string[] =>
-  course.pack.holes.filter((h) => h.id !== holeId && mapLine(h.id) === mapLine(holeId) && !isMine(h.id)).map((h) => h.id);
-
 const sameGreen = (a: Green, b: Green): boolean =>
   a.featureId === b.featureId && samePoint(a.centre, b.centre) && samePoint(a.front, b.front) && samePoint(a.back, b.back) && near(a.depthM, b.depthM);
 const sameHole = (a: Hole, b: Hole): boolean =>
   a.number === b.number && a.source === b.source && a.line === b.line && a.green === b.green && a.lineLengthM === b.lineLengthM &&
   [...LINKS, 'issues' as const].every((k) => sameList(a[k], b[k]));
-
-/** Average ground height within 3 m, so one odd spot doesn't matter. The pack's own heights are made the same way. */
-export function heightNear(t: Terrain, p: LngLat, radius = 3): number | null {
-  const [e, n] = toNZTM(p);
-  let sum = 0;
-  let k = 0;
-  for (let dy = -radius; dy <= radius; dy++)
-    for (let dx = -radius; dx <= radius; dx++) {
-      const v = dx * dx + dy * dy > radius * radius ? NaN : sampleTerrain(t, 'ground', e + dx, n + dy);
-      if (Number.isNaN(v)) continue;
-      sum += v;
-      k++;
-    }
-  return k ? Math.round((sum / k) * 10) / 10 : null;
-}
-
-/** Fills in the heights of tees and greens the player moved or added. */
-export function withHeights(course: Course, terrain: Terrain | null): Course {
-  if (!terrain || course.pack === course.original) return course;
-  let changed = false;
-  const holes = course.pack.holes.map((h) => {
-    if (h.teeElevationM !== null && h.greenElevationM !== null) return h;
-    const teeElevationM = h.teeElevationM ?? heightNear(terrain, h.line[0]!);
-    const greenElevationM = h.greenElevationM ?? heightNear(terrain, h.green.centre);
-    if (teeElevationM === h.teeElevationM && greenElevationM === h.greenElevationM) return h;
-    changed = true;
-    return { ...h, teeElevationM, greenElevationM };
-  });
-  return changed ? { ...course, pack: { ...course.pack, holes } } : course;
-}

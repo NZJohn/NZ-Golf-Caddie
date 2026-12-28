@@ -15,6 +15,7 @@ import { bare, listWords, locate, measure, resized, twinHole, twinShape } from '
 
 const APP = 'nz-golf-caddie';
 const VERSION = 1;
+/** Check a file's size against this before reading it. */
 export const MAX_FILE_BYTES = 10_000_000;
 const MAX_FEATURES = 20_000;
 const MAX_CHANGES = 5000;
@@ -149,7 +150,7 @@ export const exportName = (course: Course, what: 'course' | 'mine' = 'course'): 
 // ---- Reading one ----
 
 export interface Shared {
-  /** 'other' was made by, or changed in, another tool. */
+  /** 'other' was made by another tool, or changed in one after the app made it. */
   from: 'course' | 'mine' | 'other';
   /** For `saveEdits` and `saveCard`. None of these replace anything the player did. */
   changes: Change[];
@@ -195,7 +196,7 @@ export function readShared(text: string, course: Course): Shared {
     const ids = new Set(data.features.map((x) => (isObject(x) ? x.id : null)));
     const off = changes.filter((c) => c.value === null && (c.field === 'hole' || c.field === 'shape') && !ids.has(c.target)).map(copyChange);
     const missing = own.what === 'course' && own.mapDate === course.original.osmTimestamp ? course.original.features.filter((x) => !ids.has(x.id) && !off.some((c) => c.target === x.id)).length : 0;
-    const notes = ['The shapes were changed in another tool, so they were read as they are now.', ...(missing ? [`${count(missing, 'shape is', 'shapes are')} missing from the file. ${missing === 1 ? 'It stays' : 'They stay'} on this phone.`] : [])];
+    const notes = missing ? [`${count(missing, 'shape is', 'shapes are')} missing from the file. ${missing === 1 ? 'It stays' : 'They stay'} on this phone.`] : [];
     return compare(course, 'other', { changes: [...off, ...plain.changes], ignored: [...notes, ...plain.ignored] }, cards);
   }
   return compare(course, own.what === 'mine' ? 'mine' : 'course', { changes: changes.map(copyChange), ignored: [] }, cards);
@@ -376,13 +377,14 @@ function readPlain(list: unknown[], course: Course): Read {
       else leave('damaged');
       continue;
     }
-    if (!shapes.flatMap(corners).every(near)) {
+    const own = shapes.length === 1 ? known.get(id) : undefined;
+    const same = own?.kind === kind && sameGeometry(own.geometry, shapes[0]!);
+    if (!same && !shapes.flatMap(corners).every(near)) {
       far++;
       continue;
     }
     golf++;
-    const own = shapes.length === 1 ? known.get(id) : undefined;
-    if (own && own.kind === kind && sameGeometry(own.geometry, shapes[0]!)) continue;
+    if (same) continue;
 
     if (role || (kind === 'tee' && shapes[0]!.type === 'Point')) {
       const spot = shapes[0]!.type === 'Point' ? shapes[0]!.coordinates : null;
@@ -406,9 +408,9 @@ function readPlain(list: unknown[], course: Course): Read {
         continue;
       }
       const numbers = holeNumbers({ ref: tag('ref'), name: tag('name') });
-      const same = id ? pack.holes.filter((h) => h.id === id || mapLine(h.id) === id) : [];
+      const named = id ? pack.holes.filter((h) => h.id === id || mapLine(h.id) === id) : [];
       for (const number of numbers.length ? numbers : [null]) {
-        const h = same.find((y) => y.number === number) ?? (same.length === 1 && numbers.length < 2 ? same[0] : undefined) ?? twinHole(pack.holes, { number, line });
+        const h = named.find((y) => y.number === number) ?? (named.length === 1 && numbers.length < 2 ? named[0] : undefined) ?? twinHole(pack.holes, { number, line });
         if (!h) {
           changes.push({ field: 'hole', target: isMine(id) && numbers.length < 2 ? id : newTarget(), value: { number, line } });
           continue;
@@ -416,8 +418,8 @@ function readPlain(list: unknown[], course: Course): Read {
         const was: Geometry = { type: 'LineString', coordinates: h.line };
         const now: Geometry = { type: 'LineString', coordinates: line };
         // Someone else's line for the same hole is only worth having when it is really different.
-        const close = !same.length && sameLine(h.line, h.lineLengthM, line);
-        if (!close && !sameGeometry(was, now) && !(same.length && sameGeometry(was, { type: 'LineString', coordinates: [...line].reverse() }))) changes.push({ field: 'line', target: h.id, value: line });
+        const close = !named.length && sameLine(h.line, h.lineLengthM, line);
+        if (!close && !sameGeometry(was, now) && !(named.length && sameGeometry(was, { type: 'LineString', coordinates: [...line].reverse() }))) changes.push({ field: 'line', target: h.id, value: line });
         if (number !== null && h.number !== number) changes.push({ field: 'number', target: h.id, value: number });
       }
       continue;

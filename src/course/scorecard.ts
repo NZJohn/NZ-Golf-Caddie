@@ -36,7 +36,7 @@ type AnyField = MapField | 'strokeIndex9';
 
 const splitKey = (key: string): { gender: Gender | null; tee: string } => {
   const [first = '', ...rest] = key.toLowerCase().split(':');
-  return (first === 'men' || first === 'women') && rest.length ? { gender: first, tee: rest.join(':') } : { gender: null, tee: key.toLowerCase() };
+  return first === 'men' || first === 'women' ? { gender: first, tee: rest.join(':') } : { gender: null, tee: key.toLowerCase() };
 };
 
 /** Everything the map says about one value of a hole, by tee. */
@@ -52,7 +52,7 @@ function tagged(hole: Hole, field: AnyField): Variant[] {
       const same = new Set(keys.flatMap((o) => (o.tee === k.tee && o.gender ? [o.gender] : [])));
       if (same.size === 1) gender = [...same][0]!;
     }
-    return [{ gender, tee: k.tee, label: gender ? cardName({ tee: capital(k.tee), gender }) : capital(k.tee), value }];
+    return [{ gender, tee: k.tee, label: !gender ? capital(k.tee) : k.tee ? cardName({ tee: capital(k.tee), gender }) : GENDER_NAMES[gender], value }];
   });
 }
 
@@ -75,22 +75,24 @@ interface Player {
 }
 /** What the map says for one set of tees. Never another tee's stroke index, or the other gender's par. */
 function mapValue(hole: Hole, field: MapField, who: Player | null, nine: boolean): Fact {
-  const plain = hole[field];
-  if (plain.value !== null) return { value: plain.value, source: plain.source };
+  const plain: Fact = hole[field].value === null ? NONE : { value: hole[field].value, source: hole[field].source };
   let list = tagged(hole, field);
   // A round of nine has its own index on some courses. It means nothing in a round of 18.
   if (field === 'strokeIndex' && nine) {
     const short = tagged(hole, 'strokeIndex9');
     if (short.length) list = short;
   }
-  if (!who) return settle(list, 'osm');
-  const names = [who.tee.trim().toLowerCase(), who.colour];
+  if (!who) {
+    if (plain.value === null) return settle(list, 'osm');
+    return list.every((v) => v.value === plain.value) ? plain : settle([{ gender: null, tee: null, label: 'Other tees', value: plain.value }, ...list], 'osm');
+  }
+  const names = [who.tee.trim().toLowerCase(), who.colour, ''];
   const mine = list.filter((v) => v.gender === who.gender || v.gender === null);
   const tee = mine.filter((v) => names.includes(v.tee));
   if (tee.length) return settle(tee.some((v) => v.gender) ? tee.filter((v) => v.gender) : tee, 'osm');
   // Par is nearly always the same from every tee, so it holds if all of them agree. A stroke index isn't.
   const same = settle(mine, 'osm');
-  return field === 'par' && same.value !== null ? same : NONE;
+  return field === 'par' && same.value !== null ? same : plain;
 }
 
 const isNine = (course: Course, hole: Hole): boolean => {
@@ -163,13 +165,17 @@ export interface CardShape {
   id: string;
   loopId: string;
   name: string;
+  /** For a button. */
+  short: string;
   numbers: number[];
 }
 const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
 /** Likeliest first. A nine can have an 18-hole card, for going round twice. */
 export function cardShapes(course: Course): CardShape[] {
-  const make = (loopId: string, name: string, numbers: number[]): CardShape => ({ id: `${loopId}/${numbers.length}`, loopId, name, numbers });
   const twice = '18 holes, going round twice';
+  const make = (loopId: string, name: string, numbers: number[]): CardShape => ({
+    id: `${loopId}/${numbers.length}`, loopId, name, numbers, short: name === twice ? '18, twice round' : String(numbers.length),
+  });
   const { loops, holes } = course.pack;
   const whole = loops.filter((l) => l.holeIds.length === 9 || l.holeIds.length === 18);
   const from = whole.flatMap((l) => {
@@ -189,6 +195,7 @@ export function mapTees(course: Course): { tee: string; colour: TeeColour | null
   const found = new Map<string, Set<Gender>>();
   for (const h of course.pack.holes) {
     for (const { gender, tee } of Object.keys(h.byTee).map(splitKey)) {
+      if (!tee) continue;
       const set = found.get(tee) ?? new Set<Gender>();
       if (gender) set.add(gender);
       found.set(tee, set);
@@ -223,6 +230,18 @@ export function newCard(course: Course, { id, shape, tee, colour, gender, unit, 
   });
   return { ...card, holes };
 }
+/** After the tees or men's and women's change: what the player hasn't typed or checked comes from the map again. */
+export function remap(course: Course, card: Scorecard): Scorecard {
+  const fresh = newCard(course, { ...card, shape: { loopId: card.loopId, numbers: card.holes.map((h) => h.number) }, unit: card.unit ?? 'metres', now: card.updatedAt });
+  const holes = card.holes.map((h, i): ScorecardHole => {
+    const f = fresh.holes[i]!;
+    const take = (['par', 'strokeIndex'] as const).filter((x) => h[x] === null || h.fromMap?.includes(x));
+    const fromMap = take.filter((x) => f[x] !== null);
+    const { fromMap: _, ...own } = h;
+    return { ...own, ...Object.fromEntries(take.map((x) => [x, f[x]])), ...(fromMap.length ? { fromMap } : {}) };
+  });
+  return { ...card, holes };
+}
 /** Whether the map has a stroke index for this very tee, which beats copying another tee's. */
 export const mapHasIndex = (course: Course, start: CardStart): boolean => newCard(course, { ...start, like: null }).holes.some((h) => h.strokeIndex !== null);
 
@@ -245,7 +264,7 @@ export const confirmMap = (card: Scorecard, field: MapField): Scorecard =>
 export const unconfirmed = (card: Scorecard): MapField[] => (['par', 'strokeIndex'] as const).filter((f) => card.holes.some((h) => h.fromMap?.includes(f)));
 
 const PER_METRE = { metres: 1, yards: 1 / 0.9144 } as const;
-const unitOf = (card: Pick<Scorecard, 'unit'>): keyof typeof PER_METRE => card.unit ?? 'metres';
+const unitOf = (card: Pick<Scorecard, 'unit'>): keyof typeof PER_METRE => (card.unit === 'yards' ? 'yards' : 'metres');
 /** The number as printed on the card. */
 export const printed = (card: Pick<Scorecard, 'unit'>, metres: number): number => Math.round(metres * PER_METRE[unitOf(card)]);
 export const fromPrinted = (card: Pick<Scorecard, 'unit'>, n: number): number => n / PER_METRE[unitOf(card)];
@@ -282,8 +301,10 @@ export function totals(card: Scorecard): { out: Sum | null; in: Sum | null; tota
 
 export interface CardIssue {
   field: HoleField | 'rating' | 'slope' | 'unit';
-  /** Null when it is about the whole card. */
+  /** Where to look. Null when it is about the whole card. */
   number: number | null;
+  /** Every hole it involves, when that is more than one. */
+  holes?: number[];
   missing?: true;
   text: string;
 }
@@ -323,8 +344,10 @@ export function cardIssues(card: Scorecard, course?: Course | null): CardIssue[]
   const ratios = holes.flatMap((h) => ratio(h) ?? []);
   // Forward tees are shorter all the way round, so a hole only stands out against the rest of the card.
   const usual = ratios.length >= 6 ? median(ratios) : 1;
-  const yards = unitOf(card) === 'metres' && ratios.length >= 9 && usual > 1.06 && usual < 1.13;
+  // A yard card read as metres is 9% long on every hole. A back tee is long by a different amount on each.
+  const yards = unitOf(card) === 'metres' && ratios.length >= 9 && ratios.filter((r) => r > 1.05 && r < 1.14).length >= ratios.length * 0.75;
   if (yards) out.push({ field: 'unit', number: null, text: `These lengths come out about ${Math.round((usual - 1) * 100)}% longer than the map. Is the card in yards?` });
+  const far: CardIssue[] = [];
   for (const h of holes) {
     if (h.lengthM === null) continue;
     const [lo, hi] = (h.par !== null && LENGTHS[card.gender][h.par]) || [40, 800];
@@ -333,9 +356,13 @@ export function cardIssues(card: Scorecard, course?: Course | null): CardIssue[]
       const how = h.lengthM < lo ? 'short' : 'long';
       out.push({ field: 'lengthM', number: h.number, text: `Hole ${h.number}: ${say(h.lengthM)} is ${how} for a ${h.par === null ? 'golf hole' : `par ${h.par}`}.` });
     } else if (r !== null && Math.abs(r - 1) > 0.15 && Math.abs(r / usual - 1) > 0.15) {
-      out.push({ field: 'lengthM', number: h.number, text: `Hole ${h.number}: the map measures about ${say(map.get(h.number)!.lineLengthM)}, not ${say(h.lengthM)}. It may be a different tee.` });
+      far.push({ field: 'lengthM', number: h.number, text: `Hole ${h.number}: the map measures about ${say(map.get(h.number)!.lineLengthM)}, not ${say(h.lengthM)}. It may be a different tee.` });
     }
   }
+
+  // One or two may be slips. A lot of them means something is wrong with the whole card, so say that once.
+  if (far.length <= 3) out.push(...far);
+  else out.push({ field: 'lengthM', number: far[0]!.number, holes: far.map((i) => i.number!), text: `${far.length} lengths are a long way from what the map measures. Is it the right course, and the right column on the card?` });
 
   const [low, high] = n === 18 ? [55, 82] : [26, 42];
   if (card.rating !== null && (card.rating < low || card.rating > high)) out.push({ field: 'rating', number: null, text: `A rating of ${card.rating.toFixed(1)} is unusual for ${n} holes.` });
@@ -358,7 +385,7 @@ function indexIssues(holes: ScorecardHole[]): CardIssue[] {
   for (const v of twice) {
     const on = known.filter((h) => h.strokeIndex === v).map((h) => h.number);
     const spare = twice.length === 1 && unused.length === 1 ? ` No hole has ${unused[0]}.` : '';
-    out.push({ field: 'strokeIndex', number: on.at(-1)!, text: `Stroke index ${v} is on holes ${list(on)}.${spare}` });
+    out.push({ field: 'strokeIndex', number: on.at(-1)!, holes: on, text: `Stroke index ${v} is on holes ${list(on)}.${spare}` });
   }
   if (twice.length > 1 && unused.length) out.push({ field: 'strokeIndex', number: null, text: `No hole has stroke index ${list(unused)}.` });
 

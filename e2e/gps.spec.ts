@@ -321,7 +321,7 @@ test.describe('the dot on the map', () => {
     await expect(dot(page)).toHaveAccessibleName('You are here, to within 5 m');
     await expect(dot(page)).toHaveText('');
     await drawn(page);
-    await shot(page, 'me-good');
+    await shot(page, `me-good-${test.info().project.name}`);
 
     // So long after that the good readings no longer count.
     await page.evaluate(() => window.phone.later(15 * 60_000));
@@ -329,13 +329,16 @@ test.describe('the dot on the map', () => {
     await expect(dot(page)).toHaveText('±25 m');
     await expect(dot(page)).toHaveAccessibleName('You are here, to within 25 m');
     await drawn(page);
-    await shot(page, 'me-rough');
+    await shot(page, `me-rough-${test.info().project.name}`);
 
     await page.evaluate(() => window.phone.later(32_000));
     await expect(dot(page)).toHaveText('Old position');
     await expect(dot(page)).toHaveAccessibleName(/^Where you were/);
     await drawn(page);
-    await shot(page, 'me-old');
+    const note = (await dot(page).locator('span').boundingBox())!;
+    const credits = (await page.getByText(/OpenStreetMap contributors/).first().boundingBox())!;
+    expect(note.y + note.height, 'clear of the credits').toBeLessThanOrEqual(credits.y + 1);
+    await shot(page, `me-old-${test.info().project.name}`);
     await button(page, 'Show where I am').tap();
     await expect(dot(page)).toHaveCount(0);
   });
@@ -367,7 +370,18 @@ test.describe('the dot on the map', () => {
     await drawn(page);
     const box = (await dot(page).boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.locator('.reading')).toContainText('To the spot');
+    await expect(page.locator('.reading')).toContainText('On to the green');
+  });
+
+  test('shows up on an aerial photo', async ({ page }) => {
+    const QUEENSTOWN = 'queenstown-golf-club';
+    await openMap(page, QUEENSTOWN, 1, { photo: true, records: { settings: [{ id: 'app', units: 'yards', theme: 'outdoor', activeBagId: 'bag', courseLook: 'photo' }] } });
+    await button(page, 'Show where I am').tap();
+    const [lng, lat] = holeOf(QUEENSTOWN, 1).green.centre;
+    await say(page, { lng, lat, accuracy: 18 });
+    await expect(dot(page)).toHaveText('±20 yd');
+    await drawn(page);
+    await shot(page, `me-photo-${test.info().project.name}`);
   });
 
   test('explains itself when location is turned off', async ({ page }) => {

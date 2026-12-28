@@ -78,8 +78,10 @@ const index = packs
   .map(({ p, size, version }) => ({
     id: p.id,
     name: p.name,
+    area: p.terrain?.ground.surveys[0]?.replace(/ \(.*/, '') ?? null,
     centre: p.centre,
     holes: p.holes.length,
+    numbered: p.holes.filter((h) => h.number !== null).length,
     withPar: p.holes.filter((h) => has(h, 'no-par')).length,
     withStrokeIndex: p.holes.filter((h) => has(h, 'no-stroke-index')).length,
     withGreen: p.holes.filter((h) => h.green.featureId !== null).length,

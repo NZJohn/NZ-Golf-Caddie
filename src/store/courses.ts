@@ -4,12 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildCourse } from '../course/edits.ts';
 import { editId, type Change, type Course, type MyCourse, type Scorecard } from '../course/mine.ts';
 import { readPhoto, type PhotoPack } from '../course/photo.ts';
-import { linzTileUrl } from '../course/linz.ts';
+import { checkLinzKey, keyAge, linzTileUrl, type KeyCheck } from '../course/linz.ts';
 import type { Terrain } from '../course/terrain.ts';
 import type { CoursePack } from '../course/types.ts';
 import { stamp } from '../course/update.ts';
 import { unpackTerrain } from '../worker/terrain.ts';
-import { db } from './db.ts';
+import { db, getSettings, saveSettings } from './db.ts';
 
 export {
   cancelDownload, downloadCourse, downloadMany, needsUpdate, photoMissing, provider, removeDownload, sayBytes, startDownload, useDownload, useRunning, useSavedCourses,
@@ -75,10 +75,34 @@ function useFile<T>(id: string, version: 'version' | 'photoVersion', load: (id: 
 export const usePhoto = (id: string): PhotoPack | null | undefined => useFile(id, 'photoVersion', loadPhoto);
 export const useTerrain = (id: string): Terrain | null | undefined => useFile(id, 'version', loadTerrain);
 
-/** The player's own LINZ Basemaps key, and the tile address to give the map. Null without one. */
+/** Asks LINZ about a key and remembers what it said, if it is still the one in use. */
+export async function askAboutKey(key: string): Promise<KeyCheck> {
+  const says = await checkLinzKey(key);
+  if (says === 'offline' || says === 'busy') return says;
+  await db.transaction('rw', db.settings, async () => {
+    if ((await getSettings()).linzKey === key) await saveSettings({ linzKeyState: says });
+  });
+  return says;
+}
+let asked = '';
+/**
+ * The player's own LINZ Basemaps key, and the tile address to give the map. Null without one, and
+ * null once LINZ has turned it down, so the map doesn't ask for hundreds of photos it won't get.
+ * A key that hasn't been checked, or is near its end, is checked once each time the app is opened.
+ */
 export function useLinz(): { key: string; url: string } | null {
-  const key = useLiveQuery(async () => (await db.settings.get('app'))?.linzKey ?? null, []) ?? null;
-  return useMemo(() => (key ? { key, url: linzTileUrl(key) } : null), [key]);
+  const s = useLiveQuery(getSettings, []);
+  const key = s?.linzKey ?? null;
+  const state = s?.linzKeyState ?? null;
+  const at = s?.linzKeyAt ?? null;
+  useEffect(() => {
+    if (!key || asked === key || !navigator.onLine) return;
+    if (state === null || (state === 'ok' && keyAge(key, at, Date.now()).state !== 'fine')) {
+      asked = key;
+      void askAboutKey(key);
+    }
+  }, [key, state, at]);
+  return useMemo(() => (key && state !== 'expired' && state !== 'wrong' ? { key, url: linzTileUrl(key) } : null), [key, state]);
 }
 
 export async function saveMyCourse(id: string, change: Partial<Omit<MyCourse, 'id' | 'updatedAt'>>): Promise<void> {

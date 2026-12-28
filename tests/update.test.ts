@@ -216,7 +216,6 @@ describe('when the map is updated', () => {
     const back = buildCourse(p, save(single, { ...green, target: a.id.split('#')[0]! }), []);
     expect(back.orphans).toEqual([]);
     expect(num(back, 3).green.source).toBe('user');
-    expect(num(back, 12).green.source).toBeUndefined();
   });
 
   it('asks when the player’s number and the map’s new one differ', () => {

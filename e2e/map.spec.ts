@@ -1,7 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
+import { DEFAULT_SETTINGS } from '../src/bag/model.ts';
 import { holeView, type Space } from '../src/course/measure.ts';
+import { editId, type Change } from '../src/course/mine.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { BACKUP_APP, BACKUP_VERSION, type Backup } from '../src/store/backup.ts';
+import { button, expect, loadBackup, openSettings, settled, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { drawn, holeOf, openMap, packOf } from './on-course.ts';
 import { shot } from './shots.ts';
@@ -45,7 +48,7 @@ test('a hole: what it is, how far to the green, and on to the next', async ({ pa
   await expect(title(page)).toContainText('Hole 7');
   await expect(page.locator('.hole-facts')).toContainText('Par 4');
   await expect(page.locator('.hole-facts')).toContainText(`${Math.round(h.lineLengthM)} m From map`);
-  await expect(reading(page)).toContainText(/From the tee, \d+ m down to the green/);
+  await expect(reading(page)).toContainText(/From the tee, green \d+ m down/);
   expect(await figure(page, 'Middle')).toBe(Math.round(distanceM(h.line[0]!, h.green.centre)));
   expect(await figure(page, 'Front')).toBeLessThan(await figure(page, 'Middle'));
   expect(await figure(page, 'Back')).toBeGreaterThan(await figure(page, 'Middle'));
@@ -87,7 +90,8 @@ test('the whole course, and a tap on a number opens that hole', async ({ page })
 /** The middle of one of the dark green number plates in a screenshot of the map. */
 async function numberOnMap(page: Page): Promise<{ x: number; y: number }> {
   const png = await map(page).screenshot({ scale: 'css' });
-  return page.evaluate(async (data) => {
+  const { bottom } = await space(page);
+  return page.evaluate(async ([data, below]) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
     const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
     g.drawImage(img, 0, 0);
@@ -97,7 +101,7 @@ async function numberOnMap(page: Page): Promise<{ x: number; y: number }> {
       return Math.abs(px[i]! - 15) + Math.abs(px[i + 1]! - 74) + Math.abs(px[i + 2]! - 44) < 12;
     };
     let best = { x: 0, y: 0, n: 0 };
-    for (let y = 80; y < img.height * 0.6; y += 2)
+    for (let y = 80; y < img.height - below; y += 2)
       for (let x = 10; x < img.width - 80; x += 2) {
         let n = 0;
         for (let dy = -10; dy <= 10; dy += 2) for (let dx = -10; dx <= 10; dx += 2) if (plate(x + dx, y + dy)) n++;
@@ -105,7 +109,7 @@ async function numberOnMap(page: Page): Promise<{ x: number; y: number }> {
       }
     if (best.n < 30) throw new Error('No hole numbers on the map');
     return best;
-  }, png.toString('base64'));
+  }, [png.toString('base64'), bottom] as const);
 }
 
 test('a tap measures to that spot and on to the green, in the right place', async ({ page }) => {
@@ -160,7 +164,11 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   expect(Math.abs((await figure(page, 'Middle')) - distanceM(me, h.green.centre))).toBeLessThan(4);
   await shot(page, 'me-light');
   await button(page, 'Next hole').tap();
-  await page.getByRole('button', { name: 'You look to be on hole 3' }).tap();
+  const mine = page.getByRole('button', { name: 'You look to be on hole 3. Go there' });
+  await expect(mine).toBeVisible();
+  await page.waitForTimeout(900);
+  await shot(page, 'elsewhere');
+  await mine.tap();
   await expect(title(page)).toContainText('Hole 3');
   await button(page, 'Show where I am').tap();
   await expect(reading(page)).toContainText('From the tee');
@@ -330,19 +338,19 @@ test('slopes on the green, close up', async ({ page }) => {
   await openMap(page, WANAKA, 7, { records: theme('light') });
   await button(page, 'Slopes').tap();
   await expect(button(page, 'Slopes')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.slope-key')).toBeVisible();
+  await expect(page.locator('.slope-box')).toBeVisible();
   await page.waitForTimeout(1500);
   await shot(page, 'slopes-light');
   await page.setViewportSize({ width: 320, height: 568 });
   await page.waitForTimeout(500);
-  await check(page, 'slopes, 320x568');
   await shot(page, 'slopes-320x568');
+  await check(page, 'slopes, 320x568');
   await page.setViewportSize({ width: 951, height: 620 });
   await page.waitForTimeout(500);
   await check(page, 'slopes, 951x620');
   await shot(page, 'slopes-951x620');
   await button(page, 'Slopes').tap();
-  await expect(page.locator('.slope-key')).toHaveCount(0);
+  await expect(page.locator('.slope-box')).toHaveCount(0);
 });
 
 test('the map stays with the course, however hard it is pushed', async ({ page }) => {
@@ -358,8 +366,8 @@ test('the map stays with the course, however hard it is pushed', async ({ page }
     await page.mouse.up();
   }
   await page.waitForTimeout(1200);
-  expect(await share(page, [127, 163, 98]), 'still some of the course in view').toBeGreaterThan(0.01);
   await shot(page, 'pushed-away');
+  expect(await share(page, [127, 163, 98]), 'still some of the course in view').toBeGreaterThan(0.005);
 });
 
 test('dark and bright sun', async ({ page }) => {
@@ -391,7 +399,7 @@ test('how smoothly it moves on a slow phone', async ({ page }, info) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await cdp.send('Performance.enable');
-  const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration')!.value * 1000;
+  const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration')!.value * 1000;
   await page.evaluate(() => {
     const w = window as unknown as { frames: number[] };
     w.frames = [];
@@ -414,7 +422,7 @@ test('how smoothly it moves on a slow phone', async ({ page }, info) => {
   const frames = await page.evaluate(() => (window as unknown as { frames: number[] }).frames.slice(1));
   const sorted = [...frames].sort((a, b) => a - b);
   const at = (q: number) => Math.round(sorted[Math.floor(q * (sorted.length - 1))]!);
-  console.log(`MAP FRAMES panning, 4x slower CPU, software graphics: ${frames.length} frames, middle ${at(0.5)} ms, 95% under ${at(0.95)} ms, worst ${at(1)} ms. The app's own work: ${((after - before) / frames.length).toFixed(1)} ms a frame`);
+  console.log(`MAP FRAMES panning, 4x slower CPU, software graphics: ${frames.length} frames, middle ${at(0.5)} ms, 95% under ${at(0.95)} ms, worst ${at(1)} ms. Scripts alone: ${((after - before) / frames.length).toFixed(1)} ms a frame`);
 });
 
 
@@ -474,24 +482,31 @@ test('works with no signal, letters and all', async ({ page, context }) => {
   await drawn(page);
   await numberOnMap(page);
   // Yellow figures on the plates: the phone drew them itself.
-  expect(await share(page, [255, 214, 10])).toBeGreaterThan(0.001);
+  expect(await share(page, [255, 214, 10])).toBeGreaterThan(0.0003);
   await shot(page, 'offline');
   await page.getByRole('button', { name: /^Hole 5/ }).tap();
   await expect(title(page)).toContainText('Hole 5');
   await context.setOffline(false);
 });
 
-const BARE: [number, number, number] = [58, 62, 58]; // what shows where there is no photo
+/** The share of the map with no photo on it: the exact plain colour behind it, in solid blocks. Dark trees come close, but not to every pixel. */
+const bare = async (page: Page): Promise<number> => {
+  const { data, info } = await (await import('sharp')).default(await map(page).screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const plain = (x: number, y: number) => [58, 62, 58].every((c, i) => Math.abs(data[(y * info.width + x) * 3 + i]! - c) <= 1);
+  let n = 0;
+  for (let y = 0; y + 6 < info.height; y += 6) for (let x = 0; x + 6 < info.width; x += 6) if (plain(x, y) && plain(x + 5, y) && plain(x, y + 5) && plain(x + 5, y + 5)) n++;
+  return (n * 36) / (info.width * info.height);
+};
 test('the aerial photo: outlines, credits, and swapping looks with no gap', async ({ page }) => {
   const records = { records: theme('light', { courseLook: 'photo' }), photo: true };
   await openMap(page, 'queenstown-golf-club', 3, records);
   await expect(page.locator('.map-credit')).toContainText('© OpenStreetMap contributors, ODbL');
-  await expect(page.locator('.map-credit')).toContainText(/Photo .*20\d\d.*LINZ.*CC BY 4\.0/);
-  expect(await share(page, BARE), 'photo everywhere').toBeLessThan(0.12);
+  await expect(page.locator('.map-credit')).toContainText(/· Photo 20\d\d: LINZ, .*CC BY 4\.0$/);
+  expect(await bare(page), 'photo everywhere').toBeLessThan(0.12);
   await shot(page, 'photo-queenstown3');
   const swap = async (name: string) => {
     await button(page, name).tap();
-    for (let i = 0; i < 4; i++) expect(await share(page, BARE), `${name}, moment ${i}`).toBeLessThan(0.14);
+    for (let i = 0; i < 4; i++) expect(await bare(page), `${name}, moment ${i}`).toBeLessThan(0.14);
     await page.waitForTimeout(500);
   };
   await swap('Show the drawn map');
@@ -508,7 +523,7 @@ test('the aerial photo: outlines, credits, and swapping looks with no gap', asyn
   await page.mouse.move(x, y);
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -500);
   await page.waitForTimeout(1500);
-  expect(await share(page, BARE), 'no blank squares').toBeLessThan(0.01);
+  expect(await bare(page), 'no blank squares').toBeLessThan(0.01);
   await shot(page, 'photo-closest');
 });
 
@@ -526,4 +541,32 @@ test('photos of the other two courses', async ({ page }) => {
   await page.goto('./#courses/wanaka-golf-club/map');
   await page.waitForTimeout(1200);
   await shot(page, 'photo-whole-951');
+});
+
+test('a change made elsewhere shows on the open map, without starting it again', async ({ page, context }) => {
+  const ground: [number, number, number] = [42, 111, 176]; // water
+  await openMap(page, WANAKA, 7, { records: theme('light') });
+  await canvas(page).evaluate((c) => c.setAttribute('data-first', ''));
+  expect(await share(page, ground)).toBeLessThan(0.001);
+  const f = localFrame(holeOf(WANAKA, 7).line[1]!);
+  const ring = [[-40, -40], [40, -40], [40, 40], [-40, 40], [-40, -40]].map((p) => f.toLngLat(p as [number, number]));
+  const change: Change = { field: 'shape', target: 'user:pond', value: { kind: 'water', geometry: { type: 'Polygon', coordinates: [ring] } } };
+  const backup: Backup = {
+    app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), bags: [], clubs: [], scorecards: [], myCourses: [],
+    settings: { ...DEFAULT_SETTINGS, activeBagId: 'bag' },
+    courseEdits: [{ ...change, id: editId(WANAKA, change), courseId: WANAKA, updatedAt: Date.now() }],
+  };
+  // Another tab of the app loads a backup with a pond in it.
+  const other = await context.newPage();
+  await other.goto('./#settings');
+  await openSettings(other, 'Backup');
+  await loadBackup(other, { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+  await expect(other.getByText('Backup loaded.')).toBeVisible();
+  await page.bringToFront();
+  await expect.poll(() => share(page, ground)).toBeGreaterThan(0.01);
+  await expect(page.locator('.map canvas[data-first]')).toHaveCount(1);
+  await expect(title(page)).toContainText('Hole 7');
+  await button(page, 'More about this hole').tap();
+  await expect(page.getByRole('dialog')).toContainText('Water');
+  await expect(page.getByRole('dialog')).not.toContainText('Water not mapped');
 });

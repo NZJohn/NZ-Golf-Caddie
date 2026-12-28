@@ -14,8 +14,9 @@ export const SLOPE_COLOURS = ['#fdfaf0', '#f9d24a', '#f08c22', '#c93024', '#560d
 export const UNKNOWN = '#8b8f94';
 export const INK = '#111111';
 
-const WORDS = ['Near flat', 'Gentle', 'Clear', 'Steep', 'Very steep'];
-const RANGES = [`under ${BAND_EDGES[0]}%`, ...BAND_EDGES.slice(1).map((to, i) => `${BAND_EDGES[i]} to ${to}%`), `over ${BAND_EDGES.at(-1)}%`];
+const WORDS = ['Near flat', 'Gentle', 'Clear', 'Steep', 'Severe'];
+/** Short enough for five across the smallest phone. */
+const RANGES = [`0–${BAND_EDGES[0]}%`, ...BAND_EDGES.slice(1).map((to, i) => `${BAND_EDGES[i]}–${to}%`), `${BAND_EDGES.at(-1)}%+`];
 
 /** Points up, one unit long, around its middle. */
 export const ARROW = 'M0-.5.36-.04.13-.04.13.5-.13.5-.13-.04-.36-.04Z';
@@ -39,8 +40,8 @@ export function SlopeKey({ course }: { course?: Course }) {
       <ul aria-label="What the slope colours mean">
         {SLOPE_COLOURS.map((colour, band) => (
           <li key={colour}>
-            <svg viewBox="-10 -5.5 20 11" preserveAspectRatio="xMidYMid slice" style={{ background: colour }} aria-hidden="true">
-              {band === 0 ? <circle r="1.7" className="slope-dot" /> : <path d={ARROW} className="slope-arrow" transform={`scale(${8.4 * ARROW_SIZE[band]!})`} />}
+            <svg viewBox="-6 -6 12 12" style={{ background: colour }} aria-hidden="true">
+              {band === 0 ? <circle r="1.7" className="slope-dot" /> : <path d={ARROW} className="slope-arrow" transform={`scale(${9 * ARROW_SIZE[band]!})`} />}
             </svg>
             <b>{WORDS[band]}</b>
             <span>{RANGES[band]}</span>
@@ -48,7 +49,7 @@ export function SlopeKey({ course }: { course?: Course }) {
         ))}
       </ul>
       <figcaption>
-        Arrows point downhill. A ring means flat, or too small to tell. Shows the general tilt, not the break of a putt. {course ? surveyWords(course) : 'From a laser survey.'}
+        Arrows point downhill. A ring is flat, or too small to tell. Shows the general tilt, not the break of a putt. {course ? surveyWords(course) : 'From a laser survey.'}
       </figcaption>
     </figure>
   );

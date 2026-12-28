@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react';
 import type { Course } from '../../course/mine.ts';
-import { approach, arrows, NO_SLOPE_WORDS, slopeOfHole, slopeWords, summary } from '../../course/slope.ts';
+import { approach, arrows, hasSlopes, NO_SLOPE_WORDS, slopeOfHole, slopeWords, summary } from '../../course/slope.ts';
 import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
 import { boxOf, chordThrough, dist, distanceM, type XY } from '../../geo/geo.ts';
@@ -25,8 +25,9 @@ export function GreenCloseUp({ course, terrain, hole: id, units, noKey }: Props)
   const view = useMemo(() => (hole && terrain ? look(course, terrain, hole) : null), [course.pack, terrain, id]);
   const clip = useId();
   if (!hole) return null;
-  if (typeof view === 'string') return <p className="note">{view}</p>;
-  if (!view) return <div className="green-close" aria-busy="true" />;
+  if (!hasSlopes(course)) return <p className="green-close">{NO_SLOPE_WORDS['no-survey']}</p>;
+  if (typeof view === 'string') return <p className="green-close">{view}</p>;
+  if (!view) return <p className="green-close" aria-busy="true">Working out the slopes…</p>;
   const { picture, words, depthM, widthM } = view;
   const [x, y, w, h] = picture.box;
   return (
@@ -82,6 +83,8 @@ export function GreenCloseUp({ course, terrain, hole: id, units, noKey }: Props)
 }
 
 const MARGIN = 3;
+/** What lies beside the green shows out to the edges of the card, which can be this much further. */
+const BESIDE = 60;
 
 /** Everything on the picture in metres, turned so the player comes in from the bottom. Or why there isn't one. */
 function look(course: Course, terrain: Terrain, hole: Hole) {
@@ -120,7 +123,7 @@ function look(course: Course, terrain: Terrain, hole: Hole) {
         if (!kind || f.geometry.type !== 'Polygon') return [];
         const rings = f.geometry.coordinates.map((r) => r.map(toNZTM));
         const b = boxOf(rings[0]!.map(seen));
-        const touches = b.maxX > box.minX - MARGIN && b.minX < box.maxX + MARGIN && b.maxY > box.minY - MARGIN && b.minY < box.maxY + MARGIN;
+        const touches = b.maxX > box.minX - BESIDE && b.minX < box.maxX + BESIDE && b.maxY > box.minY - MARGIN && b.minY < box.maxY + MARGIN;
         return touches ? [{ id: f.id, kind, d: path(rings) }] : [];
       }),
     },

@@ -118,15 +118,20 @@ const metres = (m: number, least = 0) => {
   return ['interpolate', ['exponential', 2], ['zoom'], 12, Math.max(least, px(12)), 22, px(22)] as never;
 };
 
+/** Smaller when a whole course is squeezed onto a small phone, so the numbers don't pile up. */
+const bySpace = (least: number, most: number) => ['interpolate', ['linear'], ['zoom'], 13.6, least, 14.8, most] as never;
+
 interface Options {
   look: Look;
   theme: Theme;
   /** The hole that fills the screen, or null when the whole course does. */
   hole: string | null;
+  /** Only its green is in view, so the way there is left out. */
+  close?: boolean;
 }
 
 /** Every layer of the map in drawing order, apart from the photos, which go under them all. */
-export function layers({ look, theme, hole }: Options): LayerSpecification[] {
+export function layers({ look, theme, hole, close }: Options): LayerSpecification[] {
   const c = COLOURS[theme];
   const drawn = look === 'drawn' ? 1 : 0;
   const photo = look === 'photo' ? 1 : 0;
@@ -210,8 +215,8 @@ export function layers({ look, theme, hole }: Options): LayerSpecification[] {
 
     line('holes-under', all(['==', ['get', 'kind'], 'hole'], others), photo ? ON_PHOTO.edge : c.lineEdge, width(2.4, 3), hole ? 0 : 0.8),
     line('holes', all(['==', ['get', 'kind'], 'hole'], others), photo ? '#ffffff' : c.line, width(1, 1.4), hole ? 0.4 : 0.9),
-    line('hole-under', all(['==', ['get', 'kind'], 'hole'], active), photo ? ON_PHOTO.edge : c.lineEdge, width(3.4, 4.6), 0.8),
-    line('hole', all(['==', ['get', 'kind'], 'hole'], active), photo ? '#ffffff' : c.line, width(1.6, 2.2), 1, [3, 2]),
+    line('hole-under', all(['==', ['get', 'kind'], 'hole'], active), photo ? ON_PHOTO.edge : c.lineEdge, width(3.4, 4.6), close ? 0 : 0.8),
+    line('hole', all(['==', ['get', 'kind'], 'hole'], active), photo ? '#ffffff' : c.line, width(1.6, 2.2), close ? 0 : 1, [3, 2]),
     {
       id: 'green-centre',
       type: 'circle',
@@ -225,7 +230,7 @@ export function layers({ look, theme, hole }: Options): LayerSpecification[] {
       source,
       filter: all(['==', ['get', 'kind'], 'number'], others),
       paint: {
-        'circle-radius': hole ? 10 : 13,
+        'circle-radius': hole ? 10 : bySpace(8.5, 13),
         'circle-color': theme === 'outdoor' ? '#000000' : '#0f4a2c',
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 1.5,
@@ -240,7 +245,7 @@ export function layers({ look, theme, hole }: Options): LayerSpecification[] {
       layout: {
         'text-field': ['get', 'label'],
         'text-font': FONT,
-        'text-size': hole ? 12 : 15,
+        'text-size': hole ? 12 : bySpace(11, 15),
         'text-allow-overlap': true,
         'text-ignore-placement': true,
         'text-rotation-alignment': 'viewport',

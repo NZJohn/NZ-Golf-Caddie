@@ -168,7 +168,6 @@ describe('a file changed in another tool', () => {
       course(wanaka),
     );
     expect(got.from).toBe('other');
-    expect(got.ignored[0]).toBe('The shapes were changed in another tool, so they were read as they are now.');
     const now = take(course(wanaka), got.changes, got.cards);
     const like = take(mate, got.changes.filter((c) => c.target === b2 || (c.field === 'shape' && c.target.startsWith('user:') && c.target !== 'user:b')));
     const key = (x: Course) => x.pack.holes.map((y) => [y.id, y.number, y.green.featureId, y.bunkerIds.length, Math.round(y.lineLengthM), Math.round(y.green.depthM ?? 0)]);
@@ -177,7 +176,7 @@ describe('a file changed in another tool', () => {
   });
   it('takes nothing off because it is missing', () => {
     const got = readShared(edited((f) => void (f.features = f.features.filter((x) => x.properties!.golf !== 'fairway'))), course(wanaka));
-    expect(got.ignored[1]).toMatch(/^\d+ shapes are missing from the file\. They stay on this phone\.$/);
+    expect(got.ignored[0]).toMatch(/^\d+ shapes are missing from the file\. They stay on this phone\.$/);
     expect(got.changes.filter((c) => c.value === null)).toHaveLength(2);
   });
 });
