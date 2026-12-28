@@ -202,7 +202,7 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
 /** The reason is on each course's own screen, with a way to try again. */
 async function get(ids: string[]): Promise<void> {
   const { failed } = await downloadMany(ids);
-  if (failed.length) toast(failed.length === 1 ? '1 course didn’t come. Open it to see why.' : `${failed.length} courses didn’t come. Open one to see why.`);
+  if (failed.length) toast(failed.length === 1 ? '1 course didn’t fully download. Open it to see why.' : `${failed.length} courses didn’t fully download. Open one to see why.`);
 }
 
 const letterOf = (c: CourseSummary): string => {

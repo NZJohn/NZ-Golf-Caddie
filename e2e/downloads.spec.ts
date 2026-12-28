@@ -450,7 +450,7 @@ test('favourites that don’t download say so', async ({ page, context, watch })
   await go(page, 'courses', 'Courses');
   await context.setOffline(true);
   await button(page, 'Download 2 favourites').tap();
-  await expect(page.getByText('2 courses didn’t come. Open one to see why.')).toBeVisible();
+  await expect(page.getByText('2 courses didn’t fully download. Open one to see why.')).toBeVisible();
 });
 
 test('courses with no name can be told apart, and an old photo isn’t given the new one’s year', async ({ page }) => {
