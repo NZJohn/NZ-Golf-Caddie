@@ -54,7 +54,7 @@ export function usePractice({ state, course, terrain, hole, bag, clubs, windGrow
   const flag = useMemo(() => course && hole && flagAt(course, hole, state.pins[state.hole]), [course, hole, state.pins, state.hole]);
   const ball = useMemo(() => {
     if (!on || !course || !hole || !flag) return null;
-    const setup: PracticeSetup = { course, terrain, bag, clubs, firmness: 'normal', windGrowsWithHeight, lie: () => ({ distance: 1, spread: 1 }) };
+    const setup: PracticeSetup = { course, terrain, bag, clubs, firmness: 'normal', windGrowsWithHeight };
     return practiceBall(state, hole, flag, setup);
   }, [on, state, course, terrain, hole, flag, bag, clubs, windGrowsWithHeight]);
 
