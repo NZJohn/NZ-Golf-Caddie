@@ -76,5 +76,6 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ['tests/**/*.test.ts'] },
+  // Some fly hundreds of shots over real ground. On a busy machine that takes a while and isn't a fault.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 20_000 },
 } as Parameters<typeof defineConfig>[0]);

@@ -70,6 +70,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   const before = await plays(page);
   await button(page, 'Heavy rough').tap();
   await expect(board(page)).toContainText('from heavy rough');
+  await expect(board(page).locator('.est')).toHaveText('est.');
   await expect.poll(() => plays(page)).toBeGreaterThan(before + 15);
   await expect(button(page, 'Heavy rough')).toHaveAttribute('aria-pressed', 'true');
   await shot(page, `advice-rough-${test.info().project.name}`);
@@ -78,6 +79,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   await expect(board(page)).toContainText('from heavy rough');
   await button(page, 'Fairway').tap();
   await expect.poll(() => plays(page)).toBeLessThan(before + 5);
+  await expect(board(page).locator('.est')).toHaveCount(0);
 
   // The working adds up.
   let sheet = await openSheet(page);

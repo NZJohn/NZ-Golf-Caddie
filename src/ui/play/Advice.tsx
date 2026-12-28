@@ -176,11 +176,13 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
   }
   const { answer } = advice;
   const { best, longer, shorter, verdict } = answer;
+  // What a lie does is a guess until the player puts in their own figures.
+  const guessed = best.estimate || (!s.effect && s.lie !== 'tee' && s.lie !== 'fairway');
   const notes = [...advice.missing, ...(old ? [old] : []), ...(s.wind?.source === 'player' ? ['Using the wind you set'] : [])];
   return (
     <>
       <p className="sign-swing">
-        {SWING_WORDS[best.size]}. <b>{aimWords(best.drift, u)}.</b> {best.estimate && <Estimate>est.</Estimate>}
+        {SWING_WORDS[best.size]}. <b>{aimWords(best.drift, u)}.</b> {guessed && <Estimate>est.</Estimate>}
       </p>
       <p className="sign-plays">
         <b>
