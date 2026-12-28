@@ -1,14 +1,8 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/model.ts';
 import { measuredAir, refreshEstimates } from '../bag/estimate.ts';
-import type { Conditions } from '../caddie/calculator.ts';
 import { mergeClub, newerOnly, type Backup } from './backup.ts';
 
-/** Small things worth keeping across a reload, such as what was last typed into the calculator. */
-interface Saved {
-  key: 'shot';
-  value: Conditions;
-}
 /** Ids of deleted records. Nothing reads them yet: a future sync would need them. */
 interface Deleted {
   id: string;
@@ -20,10 +14,9 @@ export const db = new Dexie('golf-caddie') as Dexie & {
   bags: EntityTable<Bag, 'id'>;
   clubs: EntityTable<Club, 'id'>;
   settings: EntityTable<Settings, 'id'>;
-  saved: EntityTable<Saved, 'key'>;
   deleted: EntityTable<Deleted, 'id'>;
 };
-db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', saved: 'key', deleted: 'id' });
+db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', deleted: 'id' });
 
 export const newId = (): string => crypto.randomUUID();
 
@@ -58,8 +51,12 @@ async function refresh(bagId: string): Promise<void> {
 
 export const saveClubs = (bagId: string, changed: Club[]): Promise<void> =>
   db.transaction('rw', db.bags, db.clubs, async () => {
+    if (!(await db.bags.get(bagId))) return; // the bag was deleted while a message still offered to save this
     const now = Date.now();
-    await db.clubs.bulkPut(changed.map((c) => ({ ...c, updatedAt: now })));
+    const here = new Map((await bagClubs(bagId)).map((c) => [c.id, c]));
+    // Shuffling the list moves every club along. That alone mustn't make them all look newer than a backup.
+    const onlyMoved = (c: Club) => JSON.stringify({ ...here.get(c.id), order: 0 }) === JSON.stringify({ ...c, order: 0 });
+    await db.clubs.bulkPut(changed.map((c) => (onlyMoved(c) ? c : { ...c, updatedAt: now })));
     await refresh(bagId);
   });
 
@@ -78,6 +75,7 @@ export const deleteClub = (club: Club): Promise<void> =>
   });
 export const undeleteClub = (club: Club): Promise<void> =>
   db.transaction('rw', db.bags, db.clubs, db.deleted, async () => {
+    if (!(await db.bags.get(club.bagId))) return; // its bag has gone too
     await db.clubs.put(club);
     await db.deleted.delete(club.id);
     await refresh(club.bagId);

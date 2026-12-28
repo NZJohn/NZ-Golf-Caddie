@@ -3,7 +3,6 @@ import type { Bag, Club, Settings } from '../bag/model.ts';
 import type { Answer, Conditions, Option, PlaysLike, Result } from '../caddie/calculator.ts';
 import { aimWords, finishWords, reasonWords, SWING_WORDS } from '../caddie/words.ts';
 import { windWords } from '../caddie/wind.ts';
-import { db } from '../store/db.ts';
 import { useAsk } from '../worker/client.ts';
 import { announce } from './announce.tsx';
 import { Choice, Estimate, Icon, Stepper } from './controls.tsx';
@@ -25,37 +24,39 @@ export const FIRST_SHOT: Conditions = {
   windGrowsWithHeight: false,
 };
 
+/**
+ * What was last typed, kept through a reload or the app being closed. This is in localStorage and
+ * not the database because it is written at once: a database write may not finish as the app closes.
+ */
+const SHOT = 'golf-caddie-shot';
+function lastShot(): Conditions {
+  try {
+    return { ...FIRST_SHOT, ...(JSON.parse(localStorage.getItem(SHOT) ?? '{}') as Partial<Conditions>) };
+  } catch {
+    return FIRST_SHOT;
+  }
+}
+function keepShot(c: Conditions): void {
+  try {
+    localStorage.setItem(SHOT, JSON.stringify(c));
+  } catch {
+    // Storage is full or blocked. The calculator still works, it just won't remember.
+  }
+}
+
 interface Props {
   bag: Bag;
   clubs: Club[];
   settings: Settings;
-  saved: Conditions | undefined;
   units: Units;
   /** Answer on one half, controls on the other. */
   wide: boolean;
 }
 
-export function ShotScreen({ bag, clubs, settings, saved, units: u, wide }: Props) {
-  const [c, setC] = useState<Conditions>({ ...FIRST_SHOT, ...saved });
+export function ShotScreen({ bag, clubs, settings, units: u, wide }: Props) {
+  const [c, setC] = useState<Conditions>(lastShot);
   const set = (change: Partial<Conditions>) => setC((old) => ({ ...old, ...change }));
-  useEffect(() => {
-    const t = setTimeout(() => void db.saved.put({ key: 'shot', value: c }), 300);
-    return () => clearTimeout(t);
-  }, [c]);
-  // Leaving within that pause still keeps the last change.
-  const latest = useRef(c);
-  latest.current = c;
-  useEffect(() => {
-    const keep = () => void db.saved.put({ key: 'shot', value: latest.current });
-    const hidden = () => document.visibilityState === 'hidden' && keep();
-    document.addEventListener('visibilitychange', hidden);
-    window.addEventListener('pagehide', keep);
-    return () => {
-      document.removeEventListener('visibilitychange', hidden);
-      window.removeEventListener('pagehide', keep);
-      keep();
-    };
-  }, []);
+  useEffect(() => keepShot(c), [c]);
   const conditions = { ...c, windGrowsWithHeight: settings.windGrowsWithHeight };
   const { reply, failed } = useAsk<'answer'>({ kind: 'answer', bag, clubs, conditions });
   const height = u.show(c.height);
@@ -84,12 +85,12 @@ export function ShotScreen({ bag, clubs, settings, saved, units: u, wide }: Prop
 
       <div className="inputs">
         <Group className="shot-group">
-          <Stepper size="big" typed label="Distance" unit={u.short} value={u.show(c.distance)} min={1} max={600} onChange={(v) => set({ distance: u.metres(v) })} />
+          <Stepper size="big" typed label="Distance" unit={u.short} value={u.show(c.distance)} min={1} max={u.show(600)} onChange={(v) => set({ distance: u.metres(v) })} />
           <Stepper
             label="Height"
             value={height}
-            min={-80}
-            max={80}
+            min={-u.show(80)}
+            max={u.show(80)}
             show={(v) =>
               v === 0 ? (
                 'Level'
@@ -128,7 +129,7 @@ export function ShotScreen({ bag, clubs, settings, saved, units: u, wide }: Prop
           </button>
         </Group>
         <Group>
-          <button className="row action" onClick={() => setC({ ...FIRST_SHOT, distance: c.distance, tempC: c.tempC, altitudeM: c.altitudeM })}>
+          <button className="row action" onClick={() => set({ height: 0, windKmh: 0, windFromDeg: 0 })}>
             Clear wind and height
           </button>
         </Group>

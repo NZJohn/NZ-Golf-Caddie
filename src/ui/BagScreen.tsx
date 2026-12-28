@@ -26,7 +26,7 @@ export function BagScreen({ bag, bags, clubs, units: u, wide, current }: Props) 
   const view = wide ? 'clubs' : chosen;
   const { reply: flights } = useAsk<'flights'>({ kind: 'flights', bag, clubs });
   const inBag = clubs.filter((c) => c.enabled).length;
-  const estimates = clubs.filter((c) => c.enabled && c.carry?.estimate).length;
+  const estimates = clubs.filter((c) => c.enabled && c.kind !== 'putter' && c.carry?.estimate).length;
   const [moving, setMoving] = useState(false);
   return (
     <Screen
@@ -128,14 +128,14 @@ function ClubList({ bag, clubs, current, moving, inBag, estimates, u }: { bag: B
         ) : (
           <a key={c.id} className={c.enabled ? 'row club' : 'row club off'} href={`#bag/club/${c.id}`} aria-current={c.id === current || undefined}>
             <ClubName c={c} />
-            {c.carry?.estimate && <Estimate />}
+            {c.kind !== 'putter' && c.carry?.estimate && <Estimate />}
             <span className="club-carry">
-              {c.carry ? (
+              {c.kind === 'putter' ? null : c.carry ? (
                 <>
                   {u.show(c.carry.metres)}
                   <small>{u.short}</small>
                 </>
-              ) : c.kind === 'putter' ? null : (
+              ) : (
                 <small>No distance</small>
               )}
             </span>

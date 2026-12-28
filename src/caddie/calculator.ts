@@ -75,6 +75,8 @@ export const airFor = (c: Pick<Conditions, 'tempC' | 'altitudeM' | 'windKmh' | '
 
 /** A part swing has to be this much closer to beat a full one. They are harder to judge. */
 const PART_SWING_COST = 3;
+/** Metres of height to spare over a target above the ball. Less than this is a gamble. */
+const BARELY_CLEARS = 2;
 /** Further than this from the longest or shortest swing and the honest answer is "out of range". */
 const OUT_OF_RANGE = 8;
 
@@ -115,9 +117,9 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions): Result {
     });
   }
   // A long club that only just climbs to a high target can land short of a shorter, higher one. Nobody
-  // should be told to hit it: a slightly thin strike never gets there.
+  // should be told to hit it: a slightly thin strike never gets there. One that clears it is fine.
   const outdone = (x: (typeof all)[number]) =>
-    c.height > 0 && x.o.size === 'full' && all.some((y) => y.o.size === 'full' && y.t.carry < x.t.carry && y.o.carry >= x.o.carry);
+    c.height > 0 && x.o.apex - c.height < BARELY_CLEARS && x.o.size === 'full' && all.some((y) => y.o.size === 'full' && y.t.carry < x.t.carry && y.o.carry >= x.o.carry);
   const options = all.filter((x) => !outdone(x));
   if (!options.length) return { problem: 'cannot-reach-height' };
 

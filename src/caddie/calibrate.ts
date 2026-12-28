@@ -1,4 +1,4 @@
-import type { Bag, Club } from '../bag/model.ts';
+import { usesPartSwings, type Bag, type Club } from '../bag/model.ts';
 import { partSwing, speedForCarry, swingFor, type ClubKind, type Swing } from '../flight/clubs.ts';
 import { measuredAir } from '../bag/estimate.ts';
 import { simulate, type Flight, type Launch } from '../flight/physics.ts';
@@ -49,7 +49,7 @@ export function tuneClub(club: Club, bag: Bag): TunedSwing[] {
   ];
   for (const size of ['threeQuarter', 'half'] as const) {
     const d = club[size];
-    if (!d) continue;
+    if (!d || !usesPartSwings(club)) continue; // a loft change can hide part swings the player once set
     const part = partSwing(launch);
     const v = speedForCarry(part, d.metres, air);
     const l = v === null ? null : simulate(part(v), air).landing;

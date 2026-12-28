@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateCarry, estimateSpread } from '../src/bag/estimate.ts';
+import { estimateCarry, estimateSpread, refreshEstimates } from '../src/bag/estimate.ts';
 import { CATALOGUE, newClub, usesPartSwings, type Bag, type Club } from '../src/bag/model.ts';
 import { recommend, tuneBag, type Answer, type Conditions } from '../src/caddie/calculator.ts';
 import { tuneClub } from '../src/caddie/calibrate.ts';
@@ -132,6 +132,22 @@ describe('recommendation', () => {
     const a = ask({ distance: 48 }, wedges);
     expect([a.best.clubId, a.best.size]).toEqual(['sw', 'half']);
     expect([a.longer!.clubId, a.longer!.size]).toEqual(['sw', 'full']);
+  });
+  it('keeps a long club that clears a high target with room to spare', () => {
+    // The 5-wood lands level with the 3-wood up here, but the 3-wood clears the height easily and runs on.
+    const known: Record<string, number> = { driver: 200, '7i': 130, pw: 95 };
+    const list = refreshEstimates(
+      CATALOGUE.filter((k) => k.common || k.key === '5w').map((k, i) => ({ ...newClub('b', k, i, k.key, 0), carry: known[k.key] ? { metres: known[k.key]!, estimate: false } : null })),
+    );
+    for (const [distance, height] of [[185, 15], [190, 10]] as const) {
+      const a = ask({ distance, height, aimFor: 'stop' }, list);
+      expect([a.verdict, a.best.clubId]).toEqual(['ok', '3w']);
+    }
+  });
+  it('forgets a part swing once the club no longer offers them', () => {
+    const eight = { ...clubs.find((k) => k.id === '8i')!, threeQuarter: { metres: 104, estimate: true } };
+    expect(tuneClub(eight, bag).length).toBe(2);
+    expect(tuneClub({ ...eight, loft: 36 }, bag).length).toBe(1);
   });
   it('judges the wind by height above the slope, not above the ball', () => {
     // 20 m below is still 20 m of air to fall through, all of it windy.

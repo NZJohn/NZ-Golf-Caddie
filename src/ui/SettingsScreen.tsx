@@ -150,8 +150,12 @@ function BagSettings({ bag, bags }: { bag: Bag; bags: Bag[] }) {
             autoComplete="off"
             enterKeyHint="done"
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => (name.trim() ? void saveBag(bag.id, { name: name.trim() }) : setName(bag.name))}
+            onChange={(e) => {
+              // Saved as it's typed: folding the phone or going back gives no other chance.
+              setName(e.target.value);
+              if (e.target.value.trim()) void saveBag(bag.id, { name: e.target.value.trim() });
+            }}
+            onBlur={() => setName(bag.name)}
           />
         </label>
         <NumberRow id="hcp" label="Handicap" hint="Used to guess your scatter" unit="" decimals min={0} max={54} value={bag.handicap} onChange={(handicap) => void saveBag(bag.id, { handicap })} />

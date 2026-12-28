@@ -88,7 +88,6 @@ LINZ LiDAR ────┼─ scripts ─ packs ─ web ─┼─ round engine (
 | `bags` | Name, handicap, and the temperature and altitude the distances were measured at. A mate gets their own bag |
 | `clubs` | Clubs with carry, total, part swings, trajectory, shape and miss. Each carry is marked confirmed or estimated |
 | `settings` | Units, theme, wind setting, bag in use, last backup |
-| `saved` | The last shot typed into the calculator |
 | `deleted` | Ids of deleted bags and clubs, for a future sync |
 
 **On your phone, later:**

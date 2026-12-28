@@ -6,7 +6,7 @@ import { naturalShot } from '../flight/clubs.ts';
 import { deleteClub, newId, saveClubs, undeleteClub } from '../store/db.ts';
 import { Choice, Estimate, Icon, NumberInput, Select, Stepper, Switch } from './controls.tsx';
 import { BackButton, Group, Screen } from './layout.tsx';
-import { back, go } from './route.ts';
+import { back, go, swap } from './route.ts';
 import { toast } from './toast.tsx';
 import type { Units } from './units.ts';
 
@@ -25,7 +25,7 @@ export function AddClub({ bag, clubs }: { bag: Bag; clubs: Club[] }) {
     if (from.kind !== 'putter' && place >= 0) list.splice(place, 0, club);
     else list.push(club);
     await saveClubs(bag.id, list.map((c, order) => ({ ...c, order })));
-    location.replace(`#bag/club/${club.id}`);
+    swap(`bag/club/${club.id}`);
   };
   const groups: [string, CatalogueClub[]][] = [
     ['Woods', CATALOGUE.filter((c) => c.kind === 'driver' || c.kind === 'wood')],
@@ -52,8 +52,11 @@ export function AddClub({ bag, clubs }: { bag: Bag; clubs: Club[] }) {
 }
 
 export function ClubEditor({ club, clubs, bag, units: u }: { club: Club; clubs: Club[]; bag: Bag; units: Units }) {
-  const [c, setC] = useState(club);
-  const set = (change: Partial<Club>) => setC((old) => ({ ...old, ...change }));
+  // Only the edits are kept here, over the club as stored. A change made elsewhere while this is
+  // open, such as a new place in the list, then shows up here and isn't undone by Save.
+  const [edits, setEdits] = useState<Partial<Club>>({});
+  const c = { ...club, ...edits };
+  const set = (change: Partial<Club>) => setEdits((old) => ({ ...old, ...change }));
   const hits = c.kind !== 'putter';
   const [lo, hi] = LOFTS[c.kind];
   const fromSpeed = carryFromSpeed(c, measuredAir(bag));

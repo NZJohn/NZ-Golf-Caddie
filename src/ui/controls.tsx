@@ -134,6 +134,18 @@ interface NumberInputProps {
 /** Keeps what is being typed as typed. Only numbers in range are passed on. */
 export function NumberInput({ label, value, onChange, min, max, placeholder, decimals, id }: NumberInputProps) {
   const [text, setText] = useState<string | null>(null);
+  // iPhones leave the box focused when a plus or minus is tapped. What was typed has to give way
+  // to the new number, or the box would show one distance and the answer be for another.
+  const [seen, setSeen] = useState(value);
+  const sent = useRef(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== sent.current) setText(null);
+  }
+  const send = (v: number | null) => {
+    sent.current = v;
+    onChange(v);
+  };
   const shown = text ?? (value === null ? '' : String(value));
   const typed = shown.trim() === '' ? null : Number(shown.replace(',', '.'));
   const bad = typed !== null && !(typed >= min && typed <= max);
@@ -164,10 +176,10 @@ export function NumberInput({ label, value, onChange, min, max, placeholder, dec
       onChange={(e) => {
         const next = e.target.value.replace(decimals ? /[^\d.,]/g : /\D/g, '').slice(0, 6);
         setText(next);
-        if (next === '') return onChange(null);
+        if (next === '') return send(null);
         const n = Number(next.replace(',', '.'));
         // Too big counts as the most allowed. Ignoring it would leave the answer on the digits typed so far.
-        if (n >= min) onChange(Math.min(n, max));
+        if (n >= min) send(Math.min(n, max));
       }}
     />
   );

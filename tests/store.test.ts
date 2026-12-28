@@ -119,6 +119,18 @@ describe('clubs kept on the phone', () => {
     await loadBackup(other);
     expect(await carries()).toEqual({ '7i': sure(140), '8i': sure(118) });
   });
+  it('does not call clubs newer because they moved in the list', async () => {
+    await db.bags.put(bag);
+    await saveClubs('b', [on('7i', sure(130)), on('8i', sure(120))]);
+    const start = await bagClubs('b');
+    await saveClubs('b', start.map((c, i) => ({ ...c, order: 5 - i })));
+    expect((await bagClubs('b')).map((c) => [c.id, c.updatedAt])).toEqual([['8i', start[1]!.updatedAt], ['7i', start[0]!.updatedAt]]);
+  });
+  it('never puts a club back into a bag that has gone', async () => {
+    await undeleteClub(on('7i', sure(130)));
+    await saveClubs('b', [on('8i', sure(120))]);
+    expect(await db.clubs.count()).toBe(0);
+  });
   it('becomes the backup when the phone has no clubs yet', async () => {
     await db.bags.put({ ...bag, id: 'empty', updatedAt: 99 });
     await db.deleted.put({ id: '7i', table: 'clubs', at: 1 });

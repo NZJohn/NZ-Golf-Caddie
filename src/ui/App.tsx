@@ -29,7 +29,6 @@ export function App() {
       bag,
       bags: await db.bags.toArray(),
       clubs: bag ? await bagClubs(bag.id) : [],
-      shot: (await db.saved.get('shot'))?.value,
     };
   }, []);
   const [tab = 'shot', sub, id] = useRoute();
@@ -56,7 +55,7 @@ export function App() {
   }, [tab, sub, id, !data]);
 
   if (!data) return null;
-  const { settings, bag, bags, clubs, shot } = data;
+  const { settings, bag, bags, clubs } = data;
   const units = UNITS[settings.units];
 
   let screen;
@@ -83,7 +82,7 @@ export function App() {
       const right = open ?? (wide ? <ChartsScreen bag={bag} clubs={clubs} units={units} /> : null);
       screen = <Panes wide={wide} left={wide || !open ? list : null} right={right} />;
     }
-  } else screen = <ShotScreen bag={bag} clubs={clubs} settings={settings} saved={shot} units={units} wide={wide} />;
+  } else screen = <ShotScreen bag={bag} clubs={clubs} settings={settings} units={units} wide={wide} />;
 
   return (
     <>
