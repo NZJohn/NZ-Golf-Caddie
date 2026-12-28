@@ -184,6 +184,11 @@ for (const apart of [120, 260, 420]) {
       window.addEventListener('click', (e) => void taps.push(Math.round(e.timeStamp)), true);
     });
     const shots = async () => (await eventsOf(page)).filter((e) => e.kind === 'shot').length;
+    await bounce(page, 'More', apart);
+    await page.waitForTimeout(700);
+    await expect(page.getByRole('dialog', { name: 'Hole 1' })).toBeVisible();
+    await expect(page.getByRole('timer')).toHaveCount(0);
+    await button(page, 'Done').tap();
     // Opening the score saves nothing, though the big button comes up right under the thumb.
     await bounce(page, 'Score', apart);
     await page.waitForTimeout(700);

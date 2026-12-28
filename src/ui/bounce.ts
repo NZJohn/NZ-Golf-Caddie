@@ -1,6 +1,6 @@
 /**
  * A cold thumb or a glove can tap one spot twice. When the first tap changed what is there, the second must not count: Save
- * turns into Mark shot, and Mark shot into "Mark shot here".
+ * turns into Mark shot, and a sheet comes up under the thumb with something else to tap.
  */
 type Click = Pick<MouseEvent, 'timeStamp' | 'clientX' | 'clientY'>;
 let before: Click | null = null;
