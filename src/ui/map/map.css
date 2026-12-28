@@ -527,6 +527,13 @@
     color: var(--est-ink);
   }
 }
+/* A small phone on its side: the slope key needs all the width there is for its words. */
+@media (min-width: 520px) and (max-width: 699px) and (orientation: landscape) {
+  .slope-box {
+    margin-inline: -12px;
+    padding: 8px 10px;
+  }
+}
 /* The most room for the map on the smallest screens. */
 @media (max-height: 420px) {
   .hole-board header {
