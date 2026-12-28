@@ -223,7 +223,7 @@ export function adviseShot(q: ShotQuestion, bag: Bag, tuned: TunedBag): ShotAdvi
 
 /** Kept for the next question, which is nearly always from the same bag and the same lie. `of` is the very swings it came from. */
 let kept: { key: string; of: TunedBag; from: TunedBag } | null = null;
-function fromHere(tuned: TunedBag, effect: LieEffect, bag: Bag): TunedBag {
+export function fromHere(tuned: TunedBag, effect: LieEffect, bag: Bag): TunedBag {
   if (effect.carry === 1 && effect.spin === 1) return tuned;
   const key = JSON.stringify([effect, bag]);
   if (kept?.key !== key || kept.of.length !== tuned.length || kept.of.some((x, i) => x.t !== tuned[i]!.t)) {

@@ -78,3 +78,14 @@
   color: var(--tint);
   font-weight: 500;
 }
+
+.row.pick .icon {
+  flex: none;
+  color: var(--tint);
+}
+.row.pick[aria-pressed='true'] {
+  font-weight: 600;
+}
+.row.pick small {
+  font-weight: 400;
+}
