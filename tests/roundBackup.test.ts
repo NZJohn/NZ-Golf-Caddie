@@ -5,7 +5,7 @@ import type { EventBody, Round, RoundEvent } from '../src/round/types.ts';
 import { BACKUP_APP, BACKUP_VERSION, mergeEvents, parseBackup, type Backup } from '../src/store/backup.ts';
 import { db, eventsOf, loadBackup, makeBackup, makeRoundsFile } from '../src/store/db.ts';
 import { deleteRound, openRound, record, startRound } from '../src/store/rounds.ts';
-import { hit, round, shot, SmallStore } from './aRound.ts';
+import { hit, round, shot, SmallStore } from './phoneRound.ts';
 
 const bag: Bag = { id: 'b', name: 'Mine', handicap: 18, measuredTempC: 15, measuredAltitudeM: 0, updatedAt: 1 };
 const club = { ...newClub('b', CATALOGUE.find((c) => c.key === '7i')!, 0, 'seven', 1), carry: { metres: 130, estimate: false } };

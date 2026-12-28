@@ -26,17 +26,19 @@ export interface Draft {
 }
 
 const KEY = 'new-round/';
-export function recall(courseId: string): Draft | null {
+/** `place` is the address of the setup screen, so practice and real rounds keep theirs apart. */
+export function recall(place: string): Draft | null {
   try {
-    return JSON.parse(sessionStorage.getItem(KEY + courseId) ?? 'null') as Draft | null;
+    const d = JSON.parse(sessionStorage.getItem(KEY + place) ?? 'null') as Draft | null;
+    return Array.isArray(d?.players) && d.players.length ? d : null;
   } catch {
     return null;
   }
 }
-export function remember(courseId: string, d: Draft | null): void {
+export function remember(place: string, d: Draft | null): void {
   try {
-    if (d) sessionStorage.setItem(KEY + courseId, JSON.stringify(d));
-    else sessionStorage.removeItem(KEY + courseId);
+    if (d) sessionStorage.setItem(KEY + place, JSON.stringify(d));
+    else sessionStorage.removeItem(KEY + place);
   } catch {
     // Private browsing can refuse. The choices then last only as long as the screen.
   }
@@ -84,7 +86,9 @@ export function settle(course: Course, d: Draft, people: Known[]): { list: Run[]
     const tee = all.find((t) => t.id === player.tee) ?? usualTee(all, player.tee ? parse(player.tee) : (who ?? people.find((k) => k.me)));
     const exact = courseHandicap(player.index, tee.card).eighteen;
     const worked = exact === null ? null : roundHandicap(exact);
-    return { player, tee, worked, rough: worked === null && player.strokes === null && player.index !== null, strokes: player.strokes ?? worked ?? (player.index === null ? null : roundHandicap(player.index)) };
+    // In Ambrose it is the team's handicap, as they typed it. Nobody's own counts.
+    const strokes = d.format === 'ambrose' ? player.strokes : (player.strokes ?? worked ?? (player.index === null ? null : roundHandicap(player.index)));
+    return { player, tee, worked, rough: worked === null && player.strokes === null && player.index !== null, strokes };
   });
   return { list, run, start: (run.holes.find((h) => h.key === d.start) ?? run.holes[0]!).key, tees: all, seats };
 }

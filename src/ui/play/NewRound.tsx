@@ -6,7 +6,7 @@ import { FORMATS, type Round } from '../../round/types.ts';
 import { provider, sayBytes, useCourse, useDownload } from '../../store/courses.ts';
 import { newId } from '../../store/db.ts';
 import { record, startRound, useRounds } from '../../store/rounds.ts';
-import { Choice, Icon, Select, Stepper, Switch } from '../controls.tsx';
+import { Choice, Icon, NumberInput, Select, Switch } from '../controls.tsx';
 import { Alert, BackButton, Group, Screen, Sheet } from '../layout.tsx';
 import { coursePath, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
@@ -30,7 +30,7 @@ export function NewRound({ courseId, practice = false, ...area }: Props) {
       </Screen>
     );
   }
-  return <ForCourse key={courseId} {...area} rounds={rounds} courseId={courseId} practice={practice} root={root} />;
+  return <ForCourse key={`${root}/${courseId}`} {...area} rounds={rounds} courseId={courseId} practice={practice} root={root} />;
 }
 
 type ForCourseProps = PlayProps & { rounds: Round[]; courseId: string; practice: boolean; root: string };
@@ -98,15 +98,17 @@ function ForCourse(props: ForCourseProps) {
 }
 
 function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: ForCourseProps & { course: Course }) {
+  const place = `${root}/${course.id}`;
   const people = useMemo(() => known(rounds.filter((r) => !r.practice), course.id), [rounds, course.id]);
-  const [d, setDraft] = useState<Draft>(() => recall(course.id) ?? freshDraft(course, rounds, bag));
+  const [d, setDraft] = useState<Draft>(() => recall(place) ?? freshDraft(course, rounds, bag));
   const [editing, setEditing] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [toCheck, setToCheck] = useState(0);
   const busy = useRef(false);
   const set = (change: Partial<Draft>) => {
     const next = { ...d, ...change };
     setDraft(next);
-    remember(course.id, next);
+    remember(place, next);
   };
   const setPlayer = (id: string, change: Partial<DraftPlayer>) => set({ players: d.players.map((p) => (p.id === id ? { ...p, ...change } : p)) });
 
@@ -135,7 +137,7 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
       for (const r of going) await record(r.id, { kind: 'finish' });
       const plan = { course, run: s.run, start: s.start, format: d.format, net: d.net, players: s.seats.map(toPlayer), bagId: bag?.id ?? null, competition: d.competition, practice };
       const id = await startRound(makeRound(plan, newId(), Date.now()));
-      remember(course.id, null);
+      remember(place, null);
       void navigator.storage?.persist?.();
       swap(`play/${id}`);
     } catch (e) {
@@ -155,7 +157,7 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
           <div className="row">
             <span className="row-text">
               Tees
-              {me.tee.from === 'map' && <small>From the map, not checked</small>}
+              {me.tee.from === 'map' && <small>From the map</small>}
             </span>
             <TeeSelect label="Tees" tees={s.tees} tee={me.tee} onChange={(id) => setPlayer(me.player.id, { tee: id })} />
           </div>
@@ -188,7 +190,12 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
             </div>
             <Switch label="Count handicaps" hint={handicaps(s.seats, d, team)} value={d.net} onChange={(net) => set({ net })} />
             {team && d.net && (
-              <Stepper label="Team handicap" value={me.player.strokes ?? 0} min={-10} max={72} show={(v) => (me.player.strokes === null ? 'None' : sayHandicap(v))} onChange={(strokes) => setPlayer(me.player.id, { strokes })} />
+              <label className="row" htmlFor="team-handicap">
+              <span className="row-text">
+                Team handicap<small>For this round, as the club works it out</small>
+              </span>
+              <NumberInput id="team-handicap" label="Team handicap" decimals min={0} max={72} value={me.player.strokes} onChange={(strokes) => setPlayer(me.player.id, { strokes })} />
+            </label>
             )}
           </Group>
         )}
@@ -223,7 +230,7 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
               )}
             </Group>
           )}
-          <Checks course={course} run={s.run} bag={bag} clubs={clubs} settings={settings} units={units} practice={practice} rounds={rounds} />
+          <Checks course={course} run={s.run} bag={bag} clubs={clubs} settings={settings} units={units} practice={practice} rounds={rounds} onProblems={setToCheck} />
           {strict ? (
             <p className="warn">
               You have a competition round going. <a href={`#play/${strict.id}`}>Finish it first</a>
@@ -271,7 +278,10 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
       </Screen>
       <div className="start-bar">
         <button className="btn" disabled={!!strict} onClick={() => (going.length ? setAsking(true) : void start())}>
-          {practice ? 'Start practising' : 'Start round'}
+          <span>
+            {practice ? 'Start practising' : 'Start round'}
+            {toCheck > 0 && !practice && <small>{toCheck === 1 ? '1 thing to check above' : `${toCheck} things to check above`}</small>}
+          </span>
         </button>
       </div>
     </>

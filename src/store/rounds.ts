@@ -6,7 +6,7 @@ import { allowed, HIDDEN } from '../round/competition.ts';
 import { replay } from '../round/replay.ts';
 import type { EventBody, Round, RoundEvent, RoundState } from '../round/types.ts';
 import { competitionUnderWay } from './competition.ts';
-import { db, eventsOf, newId } from './db.ts';
+import { db, eventsOf, newId, unfinished } from './db.ts';
 import { outOfRoom } from './downloads.ts';
 import { asEvent, held, hold, isStuck, letGo, stuckChanges, withStuck, type Tap } from './held.ts';
 
@@ -18,7 +18,7 @@ export interface OpenRound {
 /** Gives the id of the round to open: the first one, if Start was tapped twice. */
 export const startRound = (round: Round): Promise<string> =>
   db.transaction('rw', db.rounds, async () => {
-    const going = await db.rounds.filter((r) => r.finishedAt === null).toArray();
+    const going = await unfinished();
     const twin = going.find((r) => r.courseId === round.courseId && Math.abs(r.startedAt - round.startedAt) < 1500);
     if (twin) return twin.id;
     if (going.some((r) => r.competition)) throw new Error('Finish your competition round first.');
@@ -128,7 +128,7 @@ export function useRound(id: string): OpenRound | null | undefined {
 }
 
 /** The round being played, if there is one. The app opens on it. */
-export const currentRound = async (): Promise<Round | null> => (await db.rounds.orderBy('startedAt').reverse().filter((r) => r.finishedAt === null).first()) ?? null;
+export const currentRound = async (): Promise<Round | null> => (await unfinished()).sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
 export const useCurrentRound = (): Round | null | undefined => useLiveQuery(currentRound, []);
 export const useRounds = (): Round[] | undefined => useLiveQuery(() => db.rounds.orderBy('startedAt').reverse().toArray(), []);
 

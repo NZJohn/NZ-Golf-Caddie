@@ -94,8 +94,9 @@ export function known(rounds: Round[], courseId: string): Known[] {
   for (const r of [...rounds].sort((a, b) => b.startedAt - a.startedAt)) {
     for (const p of r.players) {
       const tee = r.cards.find((c) => c.id === p.cardId)?.tee ?? null;
+      const courseHandicap = r.format === 'ambrose' ? null : p.courseHandicap; // the team's, not their own
       const old = out.find((k) => (p.me && k.me) || (!p.me && !k.me && sameName(k.name, p.name)));
-      if (!old) out.push({ name: p.name, me: p.me, gender: p.gender, handicapIndex: p.handicapIndex, courseHandicap: p.courseHandicap, cardId: r.courseId === courseId ? p.cardId : null, tee, at: r.startedAt });
+      if (!old) out.push({ name: p.name, me: p.me, gender: p.gender, handicapIndex: p.handicapIndex, courseHandicap, cardId: r.courseId === courseId ? p.cardId : null, tee, at: r.startedAt });
       else if (old.cardId === null && r.courseId === courseId && p.cardId) Object.assign(old, { cardId: p.cardId, tee });
     }
   }
