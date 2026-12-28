@@ -285,4 +285,7 @@ test('how long the smart club takes to come', async ({ page, context, watch }) =
     console.log(`On to hole ${number}, ms: ${up}. Asked and answered: ${log}`);
   }
   console.log(`From the plain club to the smart one, ms. Opened again: ${waits.join(', ')}. The next holes: ${next.join(', ')}`);
+  // The club on a browser with no graphics chip to help it. Slower than this and people would have put the phone away.
+  expect(Math.min(...waits)).toBeLessThan(2000);
+  expect(Math.min(...next)).toBeLessThan(1500);
 });
