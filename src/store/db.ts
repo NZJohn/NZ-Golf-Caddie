@@ -37,7 +37,8 @@ interface PackFile {
   bytes: Uint8Array;
 }
 
-export const db = new Dexie('golf-caddie') as Dexie & {
+// 'strict' waits until the phone has really written it down, so a flat battery loses nothing that was shown as saved.
+export const db = new Dexie('golf-caddie', { chromeTransactionDurability: 'strict' }) as Dexie & {
   bags: EntityTable<Bag, 'id'>;
   clubs: EntityTable<Club, 'id'>;
   settings: EntityTable<Settings, 'id'>;
