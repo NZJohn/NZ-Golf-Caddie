@@ -367,9 +367,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   }, [unsure]);
   const clubName = clubs.find((c) => c.id === club?.id)?.name ?? null;
 
-  // Opened again in the middle of a hole, the club comes first. The ground round the hole and the map keep the phone busy, so they wait for it.
-  const clubUp = !!advice || strict || !bag || !hole;
-  const scene = useScene(course, heights, hole?.id ?? null, clubUp && !strict && !!bag && clubs.length > 0);
+  // Asked for right after the plain club and made beside it, so that the smart one can follow straight away.
+  const scene = useScene(course, heights, hole?.id ?? null, !strict && !!bag && clubs.length > 0);
   const picked = !!(drag ?? next.target);
   /** What is drawn as the target. When the shot isn't at the flag, it is where the smart caddie would put the ball. */
   const ring: Aim | null = aim && shown?.goes && !picked ? { at: shown.goes, onTheWay: true } : aim;
@@ -584,7 +583,9 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     return { key: `${stage.current.n}`, points: [from.at, ...(aim ? [aim.at] : []), ...green], up: headingTo(from.at, hole.green.centre) };
   }, [stage.current.n, hole]);
 
+  // Opened again in the middle of a hole, the club comes first and then the map, which keeps the phone busy for a second or two.
   const [showMap, setShowMap] = useState(false);
+  const clubUp = !!advice || strict || !bag || !hole;
   useEffect(() => {
     if (showMap) return;
     const t = window.setTimeout(() => setShowMap(true), clubUp ? 0 : 2500);
@@ -814,10 +815,10 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
           </div>
         ) : state.paused ? null : measure ? (
           <div className="round-strip spread">
-            <button className="btn small on-board" onClick={() => (setNext({ target: to! }), setSpot(null))}>
+            <button className="btn small on-board" onClick={() => (setNext({ target: to! }), setSpot(null), setShown(null))}>
               Aim here
             </button>
-            <button className="btn small on-board" onClick={() => (practice ? practice.goTo(to!) : setNext({ ball: to!, ballGps: gps.fix?.at ?? null }), setSpot(null))}>
+            <button className="btn small on-board" onClick={() => (practice ? practice.goTo(to!) : setNext({ ball: to!, ballGps: gps.fix?.at ?? null }), setSpot(null), setShown(null))}>
               {practice ? 'Stand there' : 'My ball is here'}
             </button>
             <button className="btn small on-board" onClick={() => setSpot(null)}>

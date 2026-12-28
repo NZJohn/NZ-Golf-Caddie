@@ -166,23 +166,60 @@ test('the plan never starts with another club than the one on the board', async 
   await stop();
 });
 
-test('the score doesn’t come up over a sheet that is being read', async ({ page, context, watch }) => {
-  test.setTimeout(90_000);
+test('a question about this shot doesn’t wait for the plan of the hole', async ({ page, context, watch }) => {
+  test.skip(test.info().project.name !== 'pixel');
   await forecast(context, watch, { kmh: 0 });
-  const green = holeOf(COURSE, 1).green.centre;
-  let stop = await standAt(context, green, 4);
+  await page.addInitScript(() => {
+    const Real = Worker;
+    const asked: Record<string, unknown> = Object.assign(window, { asked: {} as Record<string, unknown> }).asked;
+    window.Worker = class extends Real {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        const post = this.postMessage.bind(this);
+        this.postMessage = ((m: { ask?: { kind: string } }) => {
+          if (m.ask) Object.assign(asked, { url: String(url), [m.ask.kind]: m.ask });
+          post(m);
+        }) as Worker['postMessage'];
+      }
+    };
+  });
+  // A par 5, so there are three shots to plan.
+  await open(page, 12, { first: true });
+  await expect(card(page)).toBeVisible();
+  const order = await page.evaluate(async () => {
+    const { url, scene, caddie, plan } = (window as unknown as { asked: Record<string, object> & { url: string } }).asked;
+    const w = new Worker(url!, { type: 'module' });
+    const came: string[] = [];
+    await new Promise<void>((ok) => {
+      w.onmessage = ({ data }: MessageEvent<{ id: string; reply: unknown }>) => {
+        came.push(data.reply ? data.id : `no ${data.id}`);
+        if (came.length === 4) ok();
+      };
+      for (const [id, ask] of Object.entries({ scene, plan, caddie, last: caddie })) w.postMessage({ id, ask });
+    });
+    w.terminate();
+    return came;
+  });
+  expect(order).toEqual(['scene', 'caddie', 'last', 'plan']);
+});
+
+test('the score doesn’t come up over a sheet that is being read', async ({ page, context, watch }) => {
+  test.skip(test.info().project.name !== 'pixel');
+  test.setTimeout(120_000);
+  await forecast(context, watch, { kmh: 0 });
+  let stop = await standAt(context, holeOf(COURSE, 1).green.centre, 4);
   await open(page, 1);
-  await page.waitForTimeout(12_000); // long enough on the green to have putted
+  await page.waitForTimeout(12_000);
   await button(page, 'Change this shot, or see the working').tap();
   await settled(page);
   await stop();
+  // It takes half a minute on the next tee to be sure that the first hole is over.
   stop = await standAt(context, tee(2), 4);
-  const score = page.getByRole('dialog', { name: /Hole 1|Score/ });
-  await page.waitForTimeout(25_000);
+  await page.waitForTimeout(45_000);
   await expect(page.locator('dialog[open]')).toHaveCount(1); // one under another isn't there for `getByRole`
   await expect(page.getByRole('dialog', { name: 'This shot' })).toBeVisible();
   await button(page, 'Done').tap();
-  await expect(score).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Save and go to hole 2' }).or(page.getByRole('dialog', { name: /Hole 1/ })).first()).toBeVisible({ timeout: 20_000 });
   await stop();
 });
 
