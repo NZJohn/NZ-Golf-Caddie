@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import type { Bag, Club, Settings } from '../../bag/model.ts';
 import { STRATEGIES, type CaddieAnswer, type CaddieQuestion, type Choice as Shot } from '../../caddie/caddie.ts';
 import type { Scene } from '../../caddie/scene.ts';
+import { lineOf } from '../../caddie/shot.ts';
 import { stanceAt } from '../../caddie/stance.ts';
 import { besideWords, confidenceWords, STRATEGY_WORDS, SWING_WORDS, whereWords } from '../../caddie/words.ts';
 import { saveSettings } from '../../store/db.ts';
@@ -23,9 +24,9 @@ interface Props {
   clubs: Club[];
 }
 export function WhySheet({ smart, asked, scene, settings, units: u, bag, clubs }: Props) {
-  const { from, lie, accuracyM } = asked.setup;
+  const { from, target, lie, accuracyM } = asked.setup;
   const { reply: trees } = useAsk<'trees'>(scene.known.trees === 'none' ? null : { kind: 'trees', bag, clubs, question: asked });
-  const stance = useMemo(() => stanceAt(scene, from, smart.best.lands.bearing, { lie, accuracyM: accuracyM ?? null }), [scene, from, lie, accuracyM, smart]);
+  const stance = useMemo(() => stanceAt(scene, from, lineOf(from, target), { lie, accuracyM: accuracyM ?? null }), [scene, from, target, lie, accuracyM]);
   const { best, others } = smart;
   const strategy = settings.strategy ?? 'normal';
   return (

@@ -135,6 +135,7 @@ describe('why a shot plays as it does', () => {
   it('is one short sentence of what matters', () => {
     expect(say({ climbM: 6, windKmh: 20 })).toBe('Uphill 6 m and into the wind.');
     expect(say({ climbM: -8.4, windKmh: 12, windFromDeg: 180, lie: 'heavyRough' }, 2)).toBe('Downhill 8 m, downwind, from heavy rough and in heavy, cold air.');
+    expect(say({ climbM: 6, slope: 'off a side slope' })).toBe('Uphill 6 m and off a side slope.');
     expect(say({})).toBe('Level.');
     expect(say({ climbM: null })).toBe('');
     expect(say({ climbM: null, lie: 'fairwayBunker' })).toBe('Out of sand.');

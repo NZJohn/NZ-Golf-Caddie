@@ -6,7 +6,7 @@ import type { Course } from '../course/mine.ts';
 import type { Terrain } from '../course/terrain.ts';
 import type { CourseFeature, CoursePack, Hole } from '../course/types.ts';
 import type { Ground } from '../flight/physics.ts';
-import { boxOf, localFrame, type LngLat, type LocalFrame, type XY } from '../geo/geo.ts';
+import { boxOf, localFrame, nearestOnLine, type LngLat, type LocalFrame, type XY } from '../geo/geo.ts';
 import { toNZTM } from '../geo/nztm.ts';
 
 /** Where a ball can finish. The order is the number kept in the grid. */
@@ -82,6 +82,7 @@ export function buildScene(course: Course, terrain: Terrain | null, holeId: stri
   const laser = terrain?.meta.ground.source === 'lidar-1m' ? terrain : null;
   const ground = laser && heights(laser, grid, f, line[0]!, green);
   const canopy = terrain?.canopy ? trees(terrain, grid, f) : null;
+  if (canopy) clearWayOut(canopy, grid, line, (course.teeSpots[hole.id] ?? []).map((t) => f.toXY(t.point)));
   const surface = paint(pack, grid, f, canopy);
   const has = (...kinds: string[]) => pack.features.some((x) => kinds.includes(x.kind));
   return {
@@ -307,6 +308,32 @@ function trees(t: Terrain, g: Grid, f: LocalFrame): Float32Array {
     }
   }
   return out;
+}
+
+/** Metres in front of a tee, and to each side of the way out from it. */
+const WAY_OUT = { long: 80, wide: 12 };
+/**
+ * Nobody builds a tee behind a tree. What the survey saw this near in front of one, on the line of the hole, has gone since, or
+ * the markers aren't quite where the map has them. Left in, it would have the caddie hit a wedge off a long hole.
+ */
+function clearWayOut(canopy: Float32Array, g: Grid, line: XY[], tees: XY[]): void {
+  let [left, out] = [WAY_OUT.long, line.at(-1)!];
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1]!, line[i]!];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d >= left) {
+      out = [a[0] + ((b[0] - a[0]) * left) / d, a[1] + ((b[1] - a[1]) * left) / d];
+      break;
+    }
+    left -= d;
+  }
+  for (const from of [line[0]!, ...tees]) {
+    const box = boxOf([from, out]);
+    const r = WAY_OUT.wide;
+    for (let row = Math.max(0, Math.floor((box.minY - r - g.south) / g.stepM)); row < Math.min(g.rows, (box.maxY + r - g.south) / g.stepM); row++)
+      for (let col = Math.max(0, Math.floor((box.minX - r - g.west) / g.stepM)); col < Math.min(g.columns, (box.maxX + r - g.west) / g.stepM); col++)
+        if (nearestOnLine([g.west + (col + 0.5) * g.stepM, g.south + (row + 0.5) * g.stepM], [from, out]).distance <= r) canopy[row * g.columns + col] = 0;
+  }
 }
 
 // ---- Reading it ----
