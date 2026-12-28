@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { guessLie, LIE_NAMES } from '../../caddie/lies.ts';
+import type { ShortShot } from '../../caddie/short.ts';
 import type { ShotAdvice } from '../../caddie/shot.ts';
 import { whereOnCourse, type Position } from '../../course/fix.ts';
 import { climb, goodHeights, holeBearing } from '../../course/measure.ts';
@@ -140,6 +141,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** The plain advice, which is what the target and Mark shot wait for. `shown` is the club on the board, and may be the smart caddie's. */
   const [advice, setAdvice] = useState<ShotAdvice | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
+  const [short, setShort] = useState<ShortShot | null>(null);
   const [said, setSaid] = useState<{ shot: string } | null>(null);
   const [recentred, setRecentred] = useState(0);
   const side = useMedia(SIDE);
@@ -345,12 +347,13 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const forecast = useWeather(course ? round.courseId : null);
   const wind: Wind | null = state.wind ?? (forecast.now && { kmh: forecast.now.windKmh, fromDeg: forecast.now.windFromDeg, source: 'forecast' });
 
-  const suggested = shown && !strict ? { id: shown.best.clubId, size: shown.best.size } : lie === 'green' && !strict ? putter(clubs) : null;
+  // A chip is no measure of how far the club goes, so it is saved with no size of swing.
+  const suggested = short && !strict ? { id: short.clubId, size: null } : shown && !strict ? { id: shown.best.clubId, size: shown.best.size } : lie === 'green' && !strict ? putter(clubs) : null;
   const club = next.club ?? suggested;
   /** The answer is for where they stand now. It takes a moment to come after a jump. */
   const answered = strict || !bag || !course || !hole || !from || !aim || (!!advice && (next.laserM !== null || Math.abs(advice.distanceM - distanceM(from.at, aim.at)) < 10));
   useEffect(() => {
-    if (unsure) (setAdvice(null), setShown(null));
+    if (unsure) (setAdvice(null), setShown(null), setShort(null));
   }, [unsure]);
   const clubName = clubs.find((c) => c.id === club?.id)?.name ?? null;
 
@@ -578,6 +581,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     setSaid(null);
     setAdvice(null); // or a hole that isn't on the map would be marked with the last one's club
     setShown(null);
+    setShort(null);
   }, [rh.key]);
 
   const to = spot?.hole === rh.key && !placing ? spot.at : null;
@@ -626,7 +630,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
   if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `The screen may turn off. ${screenOff.replace('The phone refused. ', '')}`, warn: true });
   if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
-  if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.`, quiet: true });
+  const fromLast = here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15 ? `${units.say(distanceM(here.at, lastShot.from))} from your last shot` : null;
+  if (fromLast) notes.push({ text: `${fromLast}.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   const note = notes[0];
   // The figures in it change at every step, and nobody wants that read out. What it is about is worth a word.
@@ -677,6 +682,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                 {...{ course, photo, look, sharper, state, shots, placing, flag, practice, units, fit }}
                 aim={ring}
                 plan={!drag && plan && plan.shots.length > 1 ? plan : null}
+                land={!strict && !drag && short && short.kind !== 'putt' ? short.land : null}
                 smart={!strict && !drag ? (shown?.smart?.best ?? null) : null}
                 hole={hole?.id ?? null}
                 padding={room}
@@ -717,7 +723,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
               (unsure ? (
                 <Reading title="From you" figures={(hasEdges(course, hole) ? ['Front', 'Middle', 'Back'] : ['Middle of the green']).map((label) => [label, null, ''])} unit={units.short} />
               ) : (
-                <Greens course={course} hole={hole} from={from.at} units={units} title={`${FROM[from.how]}${from.accuracyM === null ? '' : ` (±${units.say(from.accuracyM)})`}`} />
+                <Greens course={course} hole={hole} from={from.at} units={units} aside={fromLast ?? undefined} title={`${FROM[from.how]}${from.accuracyM === null ? '' : ` (±${units.say(from.accuracyM)})`}`} />
               ))}
             {placing || state.paused ? null : unsure && hole ? (
               <section className="sign advice" aria-busy>
@@ -765,6 +771,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                   picked={picked}
                   onAdvice={setAdvice}
                   onShown={setShown}
+                  hole={hole}
+                  onShort={setShort}
                 />
               )
             )}

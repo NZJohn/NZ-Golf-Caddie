@@ -1,1 +1,1 @@
-plan.spec.ts
+e2e/plan.spec.ts

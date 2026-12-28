@@ -9,12 +9,12 @@ const STEPS_M = 12;
 /** And metres the target can be moved from where it was, over and above that. */
 const NUDGE_M = 5;
 
-/** Everything about a question but where the ball and the target are, what the ground is like in between, and what was said before. */
-const rest = ({ setup: { from: _, target: __, accuracyM: ___, ...setup }, flag, scene, strategy, strokes, favouriteM, picked }: CaddieQuestion): string =>
-  JSON.stringify([setup, flag, scene, strategy, strokes, favouriteM, picked ?? false]);
+/** What only the player changes. A new forecast can wait a second for its answer, but a tap has to show at once. */
+const rest = ({ setup: s, flag, scene, strategy, strokes, favouriteM, picked }: CaddieQuestion): string =>
+  JSON.stringify([s.lie, s.effect, s.laserM, s.firmness, s.windGrowsWithHeight, s.competition, s.wind?.source === 'player' ? s.wind : null, flag, scene, strategy, strokes, favouriteM, picked ?? false]);
 /**
- * Whether an answer to `was` still does for `now`: the same shot, give or take a few steps. While someone walks to their
- * ball the last answer stays up until the next one comes, or the club would change to the plain one and back at every step.
+ * Whether an answer to `was` can stay up until the one to `now` comes: the same shot, give or take a few steps. Without this
+ * the club would change to the plain one and back at every step someone takes towards their ball.
  */
 export function stillHolds(was: CaddieQuestion, now: CaddieQuestion): boolean {
   const walked = distanceM(was.setup.from, now.setup.from);
