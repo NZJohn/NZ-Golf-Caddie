@@ -1,7 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
+import { DEFAULT_SETTINGS } from '../src/bag/model.ts';
 import { holeView, type Space } from '../src/course/measure.ts';
+import { editId } from '../src/course/mine.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { BACKUP_APP, BACKUP_VERSION, type Backup } from '../src/store/backup.ts';
+import { button, expect, loadBackup, openSettings, settled, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { drawn, holeOf, openMap, packOf } from './on-course.ts';
 import { shot } from './shots.ts';
@@ -161,8 +164,11 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   expect(Math.abs((await figure(page, 'Middle')) - distanceM(me, h.green.centre))).toBeLessThan(4);
   await shot(page, 'me-light');
   await button(page, 'Next hole').tap();
+  const mine = page.getByRole('button', { name: 'You look to be on hole 3. Go there' });
+  await expect(mine).toBeVisible();
+  await page.waitForTimeout(900);
   await shot(page, 'elsewhere');
-  await page.getByRole('button', { name: 'You look to be on hole 3. Go there' }).tap();
+  await mine.tap();
   await expect(title(page)).toContainText('Hole 3');
   await button(page, 'Show where I am').tap();
   await expect(reading(page)).toContainText('From the tee');
@@ -535,4 +541,32 @@ test('photos of the other two courses', async ({ page }) => {
   await page.goto('./#courses/wanaka-golf-club/map');
   await page.waitForTimeout(1200);
   await shot(page, 'photo-whole-951');
+});
+
+test('a change made elsewhere shows on the open map, without starting it again', async ({ page, context }) => {
+  const ground: [number, number, number] = [42, 111, 176]; // water
+  await openMap(page, WANAKA, 7, { records: theme('light') });
+  await canvas(page).evaluate((c) => c.setAttribute('data-first', ''));
+  expect(await share(page, ground)).toBeLessThan(0.001);
+  const f = localFrame(holeOf(WANAKA, 7).line[1]!);
+  const ring = [[-40, -40], [40, -40], [40, 40], [-40, 40], [-40, -40]].map((p) => f.toLngLat(p as [number, number]));
+  const change = { field: 'shape', target: 'user:pond', value: { kind: 'water', geometry: { type: 'Polygon', coordinates: [ring] } } } as const;
+  const backup: Backup = {
+    app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), bags: [], clubs: [], scorecards: [], myCourses: [],
+    settings: { ...DEFAULT_SETTINGS, activeBagId: 'bag' },
+    courseEdits: [{ ...change, id: editId(WANAKA, change), courseId: WANAKA, updatedAt: Date.now() }],
+  };
+  // Another tab of the app loads a backup with a pond in it.
+  const other = await context.newPage();
+  await other.goto('./#settings');
+  await openSettings(other, 'Backup');
+  await loadBackup(other, { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+  await other.getByRole('dialog').or(other.getByRole('alertdialog')).getByRole('button').last().tap({ timeout: 2000 }).catch(() => {}); // if it asks first
+  await page.bringToFront();
+  await expect.poll(() => share(page, ground)).toBeGreaterThan(0.01);
+  await expect(page.locator('.map canvas[data-first]')).toHaveCount(1);
+  await expect(title(page)).toContainText('Hole 7');
+  await button(page, 'More about this hole').tap();
+  await expect(page.getByRole('dialog')).toContainText('Water');
+  await expect(page.getByRole('dialog')).not.toContainText('Water not mapped');
 });
