@@ -45,7 +45,6 @@ function sameTap(last: RoundEvent, t: Tap): boolean {
   return JSON.stringify(old) === JSON.stringify(body);
 }
 
-
 /** What can end a round, or start it again. */
 const ends = (e: RoundEvent): boolean => e.kind === 'finish' || e.kind === 'resume' || e.kind === 'undo';
 

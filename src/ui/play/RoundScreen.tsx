@@ -496,7 +496,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     };
     notes.push(saidNote);
   }
-  if (phoneFull) notes.push({ text: 'This phone is full. Your round is safe so far, but free some space soon.', warn: true });
+  if (phoneFull) notes.push({ text: 'This phone looks full. Your round is safe so far, but free some space soon.', warn: true });
   if (spare) notes.push({ text: 'Is the first ball found?', actions: [['Found', () => void save({ kind: 'provisional', hole: rh.key, use: 'leave' })], ['Lost', () => void save({ kind: 'provisional', hole: rh.key, use: 'keep' })]] });
   if (!course) notes.push({ text: 'This course isn’t on this phone any more, so there are no distances. You can still mark shots and keep score.', actions: [['Get it', () => go(coursePath(round.courseId))]] });
   else if (!hole) notes.push({ text: `Hole ${rh.number} isn’t on the map. You can still mark shots and keep score.` });
