@@ -276,8 +276,8 @@ test.describe('fits every screen', () => {
         await putRounds(page, [roundOf('now')], [], { settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', theme }] });
         await openRound(page);
         await expect(big(page)).toHaveText(/\w/);
-        await check(page, `${theme}: playing`);
         if (theme === 'light' || width === 390) await shot(page, `fit-${width}-${theme}`);
+        await check(page, `${theme}: playing`);
         await markButton(page).tap();
         await expect(strip(page)).toContainText('saved');
         await check(page, `${theme}: just marked`);

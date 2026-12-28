@@ -161,7 +161,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   }, []);
 
   const place = useMemo(() => (gps.fix && course ? whereOnCourse(gps.fix.at, course.pack, hole?.id) : null), [gps.fix, course, hole?.id]);
-  const here = gps.fix && place && (place.distanceM <= OFF_COURSE_M || round.practice) ? gps.fix : null;
+  const here = gps.fix && (!course || round.practice || (place && place.distanceM <= OFF_COURSE_M)) ? gps.fix : null;
   const tee = hole?.line[0] ?? null;
   const lastShot = shots.findLast((s) => !s.dead && !s.provisional) ?? null;
   const spare = shots.some((s) => s.provisional && !s.dead);
@@ -268,7 +268,6 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
 
   const tapped = useRef(0);
   const markAt = async (at: LngLat, accuracyM: number | null) => {
-    if (!course) return;
     tapped.current = Date.now();
     const shot: Shot = {
       ...plain(rh.key, at, accuracyM), lie, clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
@@ -458,7 +457,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     });
   }
   if (spare) notes.push({ text: 'Is the first ball found?', actions: [['Found', () => void save({ kind: 'provisional', hole: rh.key, use: 'leave' })], ['Lost', () => void save({ kind: 'provisional', hole: rh.key, use: 'keep' })]] });
-  if (!course) notes.push({ text: 'This course isn’t on this phone any more, so there are no distances. You can still keep score.', actions: [['Get it', () => go(coursePath(round.courseId))]] });
+  if (!course) notes.push({ text: 'This course isn’t on this phone any more, so there are no distances. You can still mark shots and keep score.', actions: [['Get it', () => go(coursePath(round.courseId))]] });
   else if (!hole) notes.push({ text: `Hole ${rh.number} isn’t on the map. You can still mark shots and keep score.` });
   if (on && gps.finding) notes.push({ text: 'Finding you…' });
   if (from?.how === 'shot' && !round.practice) notes.push({ text: 'Where is your ball now?', actions: [...(on || allowed === 'no' ? [] : [['Use GPS', () => setAsked(true)] as [string, () => void]]), ['Put it on the map', () => setPlacing({ what: 'ball', at: from.at, mark: false })]] });
@@ -646,7 +645,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
                 {after ? `Hole ${after.number}` : 'Finish'}
               </button>
             ) : (
-              <button className="mark" disabled={!course || (round.practice && (!practice || !!practice.walking))} onClick={() => void mark()}>
+              <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onClick={() => void mark()}>
                 {waiting ? 'Finding you…' : round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
                 <small>{waiting ? 'Tap again to use the map' : `${shots.length + 1}${clubName ? `, ${clubName}` : ''}`}</small>
               </button>
