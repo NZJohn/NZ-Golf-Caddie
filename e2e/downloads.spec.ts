@@ -122,11 +122,9 @@ test('no signal says so and keeps nothing, then works once there is some', async
   await openCourse(page, WANAKA);
   await context.setOffline(true);
   await downloadButton(page).tap();
-  await coursesPage(page);
-  await expect(row(page, WANAKA[1])).toHaveCount(0);
+  await expect(page.getByText(/No signal, so the download stopped/).first()).toBeVisible();
   expect((await stored(page)).downloads).toEqual([]);
   await context.setOffline(false);
-  await openCourse(page, WANAKA);
   await page.getByRole('button', { name: /^(Download|Try again)/ }).first().tap();
   await coursesPage(page);
   await expect(remove(page, WANAKA[1])).toBeVisible();
@@ -145,7 +143,7 @@ test('a dropped connection picks itself up without the player doing anything', a
 });
 
 test('an old copy says so, updates without fetching the heights again, and stays usable if the update fails', async ({ page, watch }) => {
-  watch.expected.push(/503/);
+  watch.expected.push(/503/, /^request failed: .*wanaka-golf-club\.json/);
   await setUp(page);
   for (const c of [WANAKA, CROMWELL]) {
     await openCourse(page, c);
@@ -291,33 +289,61 @@ test('a key that has run out or is wrong is not saved, and one LINZ can’t be a
   await expect(button(page, 'Remove key')).toBeVisible();
 });
 
-test('Settings warns when the key is close to running out, and after', async ({ page }) => {
-  await setUp(page);
-  for (const [days, note, words] of [[10, 'With your key', null], [82, 'Key runs out soon', 'Your key runs out soon.'], [95, 'Key has run out', 'yours has probably run out.']] as const) {
-    await page.evaluate(
-      ([key, at]) =>
-        new Promise<void>((done) => {
-          const open = indexedDB.open('golf-caddie');
-          open.onsuccess = () => {
-            const t = open.result.transaction('settings', 'readwrite');
-            const s = t.objectStore('settings');
-            const ask = s.get('app');
-            ask.onsuccess = () => s.put({ ...ask.result, linzKey: key, linzKeyAt: at });
-            t.oncomplete = () => {
-              open.result.close();
-              done();
-            };
+/** A key that was pasted in some days ago. */
+const putKey = (page: Page, days: number, state: 'ok' | null): Promise<void> =>
+  page.evaluate(
+    (key) =>
+      new Promise<void>((done) => {
+        const open = indexedDB.open('golf-caddie');
+        open.onsuccess = () => {
+          const t = open.result.transaction('settings', 'readwrite');
+          const s = t.objectStore('settings');
+          const ask = s.get('app');
+          ask.onsuccess = () => s.put({ ...ask.result, ...key });
+          t.oncomplete = () => {
+            open.result.close();
+            done();
           };
-        }),
-      [FAKE_KEY, Date.now() - days * 86_400_000] as const,
-    );
+        };
+      }),
+    { linzKey: FAKE_KEY, linzKeyAt: Date.now() - days * 86_400_000, linzKeyState: state },
+  );
+
+test('Settings warns when the key is close to running out, and after', async ({ page, watch }) => {
+  watch.expected.push(/^request to another host: basemaps/, /^400: .*basemaps/, /status of 400/);
+  await setUp(page);
+  await page.route(LINZ, (route) =>
+    late ? route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, body: 'API Key Invalid: expired' })
+    : route.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: PICTURE }));
+  let late = false;
+  for (const [days, note, words] of [[10, 'With your key', null], [82, 'Key runs out soon', 'Your key runs out soon.'], [95, 'Key has run out', 'Your key has run out.']] as const) {
+    late = days > 90;
+    await putKey(page, days, 'ok');
     await page.reload();
     await openSettings(page);
     await expect(page.getByRole('link', { name: /^Aerial photos/ })).toContainText(note);
     await page.getByRole('link', { name: /^Aerial photos/ }).tap();
     if (words) await expect(page.getByText(words)).toBeVisible();
-    else await expect(page.getByText('run out', { exact: false }).filter({ hasText: 'probably' })).toHaveCount(0);
+    else await expect(page.getByText(/key (runs|has|have).* out/i)).toHaveCount(0);
   }
+});
+
+test('a key LINZ has stopped accepting is noticed without pressing Check', async ({ page, watch }) => {
+  watch.expected.push(/^request to another host: basemaps/, /^400: .*basemaps/, /status of 400/);
+  await setUp(page);
+  let asked = 0;
+  await page.route(LINZ, (route) => {
+    asked++;
+    return route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, body: 'API Key Invalid: expired' });
+  });
+  await putKey(page, 85, 'ok');
+  await page.reload();
+  await photosPage(page);
+  await expect(page.getByText('Your key has run out.')).toBeVisible();
+  await openSettings(page);
+  await expect(page.getByRole('link', { name: /^Aerial photos/ })).toContainText('Key has run out');
+  await photosPage(page);
+  expect(asked).toBe(1);
 });
 
 // ---- Every size and every screen colour ----

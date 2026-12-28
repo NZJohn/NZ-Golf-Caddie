@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Settings } from '../../bag/model.ts';
 import { checkLinzKey, keyAge, LINZ_HOST, type KeyCheck } from '../../course/linz.ts';
-import { provider, useSavedCourses } from '../../store/courses.ts';
+import { askAboutKey, provider, useLinz, useSavedCourses } from '../../store/courses.ts';
 import { saveSettings } from '../../store/db.ts';
 import { Alert, Group } from '../layout.tsx';
 import { toast } from '../toast.tsx';
@@ -19,8 +19,10 @@ export function photoYears(years: string[]): string | null {
 }
 
 /** For the list of settings, so a key that has run out is seen without opening this page. */
-export function keyNote({ linzKey, linzKeyAt }: Settings, now = Date.now()): string {
+export function keyNote({ linzKey, linzKeyAt, linzKeyState }: Settings, now = Date.now()): string {
   if (!linzKey) return '';
+  if (linzKeyState === 'expired') return 'Key has run out';
+  if (linzKeyState === 'wrong') return 'Key isn’t working';
   return { fine: 'With your key', soon: 'Key runs out soon', over: 'Key has run out' }[keyAge(linzKey, linzKeyAt, now).state];
 }
 
@@ -38,8 +40,15 @@ export function PhotosPage({ settings }: { settings: Settings }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ of: 'typed' | 'saved'; check: KeyCheck } | null>(null);
   const [asking, setAsking] = useState(false);
+  useLinz(); // checks a key that is near its end
   const key = settings.linzKey;
   const age = key ? keyAge(key, settings.linzKeyAt, Date.now()) : null;
+  const trouble =
+    settings.linzKeyState === 'expired' ? 'Your key has run out. Get a new one with the steps below, then paste it here.'
+    : settings.linzKeyState === 'wrong' ? SAYS.wrong
+    : age?.state === 'soon' ? 'Your key runs out soon. Get a new one with the steps below.'
+    : age?.state === 'over' && settings.linzKeyState !== 'ok' ? 'LINZ keys last 90 days, so yours has probably run out. Get a new one with the steps below.'
+    : null;
   const years = photoYears(list.flatMap((c) => c.photo?.year ?? []));
   const here = saved?.flatMap((s) => {
     const c = list.find((x) => x.id === s.id);
@@ -50,11 +59,11 @@ export function PhotosPage({ settings }: { settings: Settings }) {
     const k = of === 'typed' ? typed.trim() : key!;
     setBusy(true);
     setResult(null);
-    const answer = await checkLinzKey(k);
+    const answer = await (of === 'saved' ? askAboutKey(k) : checkLinzKey(k));
     setBusy(false);
     // One that LINZ couldn't be asked about is kept, or it would have to be pasted again.
     if (of === 'typed' && (answer === 'ok' || answer === 'offline' || answer === 'busy')) {
-      await saveSettings({ linzKey: k, linzKeyAt: Date.now() });
+      await saveSettings({ linzKey: k, linzKeyAt: Date.now(), linzKeyState: answer === 'ok' ? 'ok' : null });
       setTyped('');
       toast(answer === 'ok' ? 'Key saved. It works.' : 'Key saved, but not checked yet.');
       setResult({ of: 'saved', check: answer });
@@ -106,12 +115,12 @@ export function PhotosPage({ settings }: { settings: Settings }) {
             </div>
           )}
           <div className="row">
-            <span className="row-text">{age.state === 'over' ? 'Should have run out' : 'Runs out about'}</span>
+            <span className="row-text">{age.state === 'over' ? 'Due to run out' : 'Runs out about'}</span>
             <span className="row-value">{day(age.endsAt)}</span>
           </div>
-          {age.state !== 'fine' && result?.of !== 'saved' && (
+          {trouble && result?.of !== 'saved' && (
             <p className="row problem" role="status">
-              {age.state === 'soon' ? 'Your key runs out soon. Get a new one with the steps below.' : 'LINZ keys last 90 days, so yours has probably run out. Get a new one with the steps below.'}
+              {trouble}
             </p>
           )}
           {said('saved')}
@@ -179,7 +188,7 @@ export function PhotosPage({ settings }: { settings: Settings }) {
         onAction={() => {
           setAsking(false);
           setResult(null);
-          void saveSettings({ linzKey: null, linzKeyAt: null }).then(() => toast('Key removed.'));
+          void saveSettings({ linzKey: null, linzKeyAt: null, linzKeyState: null }).then(() => toast('Key removed.'));
         }}
       />
     </SubPage>
