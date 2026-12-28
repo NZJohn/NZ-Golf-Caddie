@@ -1,4 +1,5 @@
 import type { ClubKind } from './clubs.ts';
+import type { Ground } from './physics.ts';
 
 export type Firmness = 'soft' | 'normal' | 'firm';
 /** Estimates. */
@@ -40,4 +41,22 @@ export function roll({ base, baseLandingDeg, landingDeg, firmness, slope }: Roll
   const usual = Math.max(8, baseLandingDeg);
   const factor = Math.pow(Math.tan(usual * DEG) / Math.tan(Math.min(80, meets) * DEG), 1.2);
   return Math.max(0, base) * FIRMNESS[firmness] * Math.min(3, factor);
+}
+
+/** Estimates. A slope this steep down keeps a ball rolling on fairway, and the same up halves its run. */
+const HOLDS = 0.3;
+/** However steep the way down, grass takes at least this share of what it does on the level. */
+const LEAST = 0.35;
+
+/** How far a ball that would run `run` metres on the level goes over real ground, from where it lands. */
+export function runOut(ground: Ground, x: number, y: number, run: number): number {
+  let left = run;
+  let gone = 0;
+  while (left > 0) {
+    const cost = Math.max(LEAST, 1 + (ground(x + gone + 1, y) - ground(x + gone, y)) / HOLDS);
+    if (left < cost) return gone + left / cost;
+    left -= cost;
+    gone++;
+  }
+  return gone;
 }
