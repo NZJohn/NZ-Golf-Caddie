@@ -208,8 +208,8 @@ test('the smart answer comes within a second on a slow phone', async ({ page, co
   await expect(chance(page)).toBeVisible();
   await page.waitForTimeout(1500);
   const ms = await page.evaluate(async () => {
-    const asked = (window as unknown as { asked: { url: string; scene: object; caddie: { ask: object } } }).asked;
-    const out = { scene: [] as number[], first: [] as number[], again: [] as number[] };
+    const asked = (window as unknown as { asked: { url: string; flights: object; scene: object; caddie: object } }).asked;
+    const out = { start: [] as number[], scene: [] as number[], first: [] as number[], again: [] as number[] };
     for (let i = 0; i < 3; i++) {
       const w = new Worker(asked.url, { type: 'module' });
       const time = async (m: object) => {
@@ -220,6 +220,8 @@ test('the smart answer comes within a second on a slow phone', async ({ page, co
         });
         return Math.round(performance.now() - began);
       };
+      // The app starts it and gives it the bag while the course opens.
+      out.start.push(await time(asked.flights));
       out.scene.push(await time(asked.scene));
       out.first.push(await time(asked.caddie));
       out.again.push(await time(asked.caddie));
@@ -227,7 +229,7 @@ test('the smart answer comes within a second on a slow phone', async ({ page, co
     }
     return out;
   });
-  console.log(`The hole made with starting the worker, ms: ${ms.scene.join(', ')}. First answer: ${ms.first.join(', ')}. The next: ${ms.again.join(', ')}`);
+  console.log(`Started, ms: ${ms.start.join(', ')}. The hole made: ${ms.scene.join(', ')}. First answer: ${ms.first.join(', ')}. The next: ${ms.again.join(', ')}`);
   // As for the plain club: a phone six times slower is allowed for here.
   expect(Math.min(...ms.again) * 6).toBeLessThan(1000);
 });
