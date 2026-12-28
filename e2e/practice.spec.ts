@@ -48,7 +48,7 @@ test('nine holes from a chair, by tapping the big button', async ({ page, contex
   await shot(page, `practice-tee-${phone}`);
 
   // Being shown the hole first changes nothing.
-  await button(page, 'Show me the hole').tap();
+  await button(page, 'Show hole').tap();
   await expect(bar(page)).toContainText('Walking the hole');
   await button(page, 'Stop').tap();
   await expect(bar(page)).toContainText('On the tee');
@@ -109,7 +109,7 @@ test('a tap on the map moves the player, and the ball stays where it is', async 
   await expect(page.locator('.hole-board')).toContainText('From you');
   await expect(page.getByRole('img', { name: 'Your ball' })).toBeVisible();
   await shot(page, `practice-moved-${test.info().project.name}`);
-  await button(page, 'Back to the ball').tap();
+  await button(page, 'To my ball').tap();
   await expect(page.getByRole('img', { name: 'Your ball' })).toHaveCount(0);
   // Practice never asks the phone where it is.
   expect(await page.evaluate(async () => (await navigator.permissions.query({ name: 'geolocation' })).state)).not.toBe('granted');
@@ -131,7 +131,7 @@ for (const [i, [width, height, what]] of [...SIZES, [412, 839, 'an ordinary Andr
     const over = (await bar(page).boundingBox())!;
     expect(credit.y >= over.y + over.height || credit.y + credit.height <= over.y || credit.x >= over.x + over.width || credit.x + credit.width <= over.x).toBe(true);
     if (width === 320 || width === 951 || width === 852) await shot(page, `practice-${width}`);
-    await button(page, 'Show me the hole').tap();
+    await button(page, 'Show hole').tap();
     await expect(said(page)).toContainText('Walking the hole');
     await button(page, 'Stop').tap();
     for (let n = 0; n < 20 && !(await big(page).innerText()).includes('Putt out'); n++) {
