@@ -111,8 +111,8 @@ export type EventBody =
   | { kind: 'shotDelete'; shot: string }
   /** 'lost' and 'outOfBounds' are for stroke and distance. With a provisional down, that ball is then in play, as in the Rules.
       `shot` says which ball it was. Left out, it is the last one hit there.
-      Once saved, `at` is the time, as for every event, and the place is in `place`. */
-  | { kind: 'penalty'; hole: string; why: PenaltyKind; strokes: number; at: LngLat | null; shot?: string; place?: LngLat | null }
+      Once saved, the place is in `place`, because every event keeps its time in `at`. */
+  | { kind: 'penalty'; hole: string; why: PenaltyKind; strokes: number; at: LngLat | null; place?: LngLat | null; shot?: string }
   /** The provisional ball is in play now ('keep', which brings its penalty stroke), or the first was found ('leave'). */
   | { kind: 'provisional'; hole: string; use: 'keep' | 'leave' }
   /** Null takes a score back off. */
