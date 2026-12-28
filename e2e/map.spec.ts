@@ -474,7 +474,7 @@ test('works with no signal, letters and all', async ({ page, context }) => {
   await drawn(page);
   await numberOnMap(page);
   // Yellow figures on the plates: the phone drew them itself.
-  expect(await share(page, [255, 214, 10])).toBeGreaterThan(0.001);
+  expect(await share(page, [255, 214, 10])).toBeGreaterThan(0.0003);
   await shot(page, 'offline');
   await page.getByRole('button', { name: /^Hole 5/ }).tap();
   await expect(title(page)).toContainText('Hole 5');

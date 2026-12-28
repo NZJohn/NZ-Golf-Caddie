@@ -364,6 +364,17 @@
   [data-measuring] .slope-box {
     display: none;
   }
+  [data-sloping] .hole-facts {
+    min-height: 0;
+    max-height: 1.3em;
+    overflow: hidden;
+  }
+  [data-sloping] header {
+    padding: 8px 4px 6px;
+  }
+  .slope-box {
+    padding: 8px 10px 6px;
+  }
 }
 .hole-nav {
   flex: none;
