@@ -9,7 +9,7 @@ import type { Course } from '../src/course/mine.ts';
 import { decodeTerrain, type Terrain } from '../src/course/terrain.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
 import { toNZTM } from '../src/geo/nztm.ts';
-import type { Lie } from '../src/round/types.ts';
+import { LIES, type Lie } from '../src/round/types.ts';
 import { readPack } from './packs.ts';
 
 const bag: Bag = { id: 'b', name: 'Test', handicap: 18, measuredTempC: 15, measuredAltitudeM: 0, updatedAt: 0 };
@@ -288,6 +288,40 @@ describe('real courses', () => {
       expect(a.climbM).not.toBeNull();
       expect(a.answer.verdict === 'ok' ? Math.abs(a.answer.best.past) : 0).toBeLessThan(12);
     }
+  });
+  it('anywhere to anywhere, in any weather, from any lie: real numbers or a plain no', () => {
+    const { course, terrain } = load('queenstown-golf-club');
+    let a = 7;
+    const n = (lo: number, hi: number) => {
+      a = (a * 1103515245 + 12345) & 0x7fffffff;
+      return lo + ((hi - lo) * a) / 0x7fffffff;
+    };
+    const f = localFrame(course.pack.centre);
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      // Some are off the course, off the edge of the heights, or on top of each other.
+      const from: [number, number] = [n(-900, 900), n(-900, 900)];
+      const [far, way] = [n(0, 1) < 0.1 ? 0 : n(0, 330), n(0, 7)];
+      const some = <T,>(v: T): T | null => (n(0, 1) < 0.2 ? null : v);
+      const setup: ShotSetup = {
+        from: f.toLngLat(from), target: f.toLngLat([from[0] + far * Math.sin(way), from[1] + far * Math.cos(way)]), lie: LIES[Math.floor(n(0, 8.99))]!,
+        wind: some({ kmh: n(0, 80), fromDeg: n(0, 360), source: 'forecast' as const }), tempC: some(n(-5, 35)), pressureHpa: some(n(900, 1030)), firmness: (['soft', 'normal', 'firm'] as const)[Math.floor(n(0, 2.99))]!,
+        windGrowsWithHeight: n(0, 1) < 0.5, laserM: n(0, 1) < 0.2 ? n(5, 300) : null, competition: false, accuracyM: some(n(3, 60)),
+      };
+      const got = adviseShot(shotQuestion(course, n(0, 1) < 0.1 ? null : terrain, setup), bag, tuned);
+      seen.add(got.kind === 'advice' ? got.answer.verdict : got.kind === 'problem' ? got.problem : got.kind);
+      const numbers = (v: unknown): number[] => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(numbers) : []);
+      expect(numbers(got).every(Number.isFinite), JSON.stringify(setup)).toBe(true);
+      if (got.kind !== 'advice') continue;
+      const { best, longer, shorter, playsLike: p, verdict } = got.answer;
+      expect(best.finish).toBeGreaterThanOrEqual(best.carry);
+      expect(best.finish).toBeLessThan(420);
+      if (longer) expect(longer.past).toBeGreaterThan(best.past);
+      if (shorter) expect(shorter.past).toBeLessThan(best.past);
+      if (verdict === 'ok') expect(p, JSON.stringify(setup)).not.toBeNull();
+      if (p) expect(got.distanceM + p.lie + p.elevation + p.wind + p.air).toBeCloseTo(p.total, 5);
+    }
+    for (const kind of ['ok', 'too-far', 'short']) expect(seen).toContain(kind);
   });
   /**
    * Worked out apart from the app: its own map projection and reading of the height files, and its own flight in 2 ms
