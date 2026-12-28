@@ -122,10 +122,21 @@ export function twinHole(holes: Hole[], mine: { number: number | null; line: Lng
 }
 
 /** Something the player added that the map has gained since. */
-export function newTwin(original: CoursePack, e: CourseEdit): Hole | CourseFeature | undefined {
+export function newTwin(original: CoursePack, e: CourseEdit, edits: CourseEdit[]): Hole | CourseFeature | undefined {
   if (!e.was || e.was.map === original.osmTimestamp || e.was.at || !e.value) return undefined;
   if (e.field === 'shape') return twinShape(original.features, e.value);
-  return e.field === 'hole' ? twinHole(original.holes, e.value) : undefined;
+  return e.field === 'hole' ? twinHole(original.holes, addedHole(e, edits)!) : undefined;
+}
+type HoleEdit = Extract<CourseEdit, { field: 'hole' }>;
+/** A hole the player added, with the number and the line they gave it after that. */
+function addedHole(e: HoleEdit, edits: CourseEdit[]): HoleEdit['value'] {
+  const value = e.value && { ...e.value };
+  for (const x of edits) {
+    if (!value || x.target !== e.target || x.updatedAt < e.updatedAt) continue;
+    if (x.field === 'number') value.number = x.value;
+    if (x.field === 'line') value.line = x.value;
+  }
+  return value;
 }
 
 // ---- Asking the player ----
@@ -192,7 +203,7 @@ function askShape(course: Course, e: Extract<CourseEdit, { field: 'shape' }>): Q
   });
   const keep: Choice = { label: 'Keep mine', save: [bare(e)], drop: [] };
   if (isMine(e.target)) {
-    const twin = newTwin(original, e)!;
+    const twin = newTwin(original, e, course.edits)!;
     keep.save.push({ field: 'shape', target: twin.id, value: null });
     return ask(`You drew ${thing}, and now the map has one there too.`, keep);
   }
@@ -211,16 +222,19 @@ function askShape(course: Course, e: Extract<CourseEdit, { field: 'shape' }>): Q
 function askHole(course: Course, e: CourseEdit): Question {
   const { original, edits } = course;
   if (isMine(e.target)) {
-    const v = (e as Extract<CourseEdit, { field: 'hole' }>).value!;
-    const twin = newTwin(original, e)!;
+    const v = addedHole(e as HoleEdit, edits)!;
+    const twin = newTwin(original, e, edits)!;
+    // All in one, or saving the hole again would take it back to how it was first drawn.
+    const keep: Change = { field: 'hole', target: e.target, value: v };
+    const parts = edits.filter((x) => x.target === e.target && (x.field === 'number' || x.field === 'line')).map((x) => x.id);
     return {
       id: e.id,
       hole: v.number,
       at: v.line[0]!,
       text: `You added ${v.number === null ? 'a hole' : `hole ${v.number}`}, and now the map has it too.`,
-      mine: { label: 'Keep mine', save: [bare(e), { field: 'hole', target: twin.id, value: null }], drop: [] },
+      mine: { label: 'Keep mine', save: [keep, { field: 'hole', target: twin.id, value: null }], drop: parts },
       map: { label: 'Use the map’s', save: [], drop: edits.filter((x) => x.target === e.target).map((x) => x.id) },
-      both: { label: 'Keep both', save: [bare(e)], drop: [] },
+      both: { label: 'Keep both', save: [keep], drop: parts },
     };
   }
   const now = locate(original, e) as Hole;

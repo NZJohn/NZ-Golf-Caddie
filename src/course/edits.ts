@@ -55,7 +55,7 @@ export function buildCourse(original: CoursePack, edits: CourseEdit[], cards: Sc
         course.orphans.push(edit);
         return { edit, id: null };
       }
-      const twin = newTwin(original, edit);
+      const twin = newTwin(original, edit, edits);
       if (twin) {
         doubled.add(twin.id);
         course.orphans.push(edit);

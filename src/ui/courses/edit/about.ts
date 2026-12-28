@@ -157,6 +157,12 @@ export function greenEdit(course: Pick<Course, 'edits'>, holeId: string): GreenE
 export const alike = (course: Pick<Course, 'pack'>, hole: Hole): Hole[] =>
   course.pack.holes.filter((h) => h.id !== hole.id && mapLine(h.id) === mapLine(hole.id) && JSON.stringify(h.line) === JSON.stringify(hole.line));
 
+/** The change itself and, on a nine played twice, the same one to the other hole along that line. */
+export const sameAs = (course: Course, edit: CourseEdit): string[] =>
+  course.edits.flatMap((e) =>
+    e.id === edit.id || (edit.field === 'line' && e.field === 'line' && mapLine(e.target) === mapLine(edit.target) && JSON.stringify(e.value) === JSON.stringify(edit.value)) ? [e.id] : [],
+  );
+
 /** The holes a shape counts on. */
 export const holesWith = (course: Pick<Course, 'pack'>, id: string): Hole[] =>
   course.pack.holes.filter((h) => h.green.featureId === id || [h.teeIds, h.bunkerIds, h.waterIds, h.fairwayIds].some((l) => l.includes(id)));

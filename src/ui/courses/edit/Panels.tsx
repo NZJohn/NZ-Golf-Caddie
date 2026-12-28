@@ -8,7 +8,7 @@ import { Alert } from '../../layout.tsx';
 import { coursePath } from '../../route.ts';
 import type { Units } from '../../units.ts';
 import {
-  aboutHole, capital, greenEdit, holeName, inOrder, isMine, nameOf, NAMES, nextNumber, ownEdits, partOf, partOfEdit, onHole, placeWords, shapesOf, shapeWords, teesOf, type About,
+  aboutHole, capital, greenEdit, holeName, inOrder, isMine, nameOf, NAMES, nextNumber, ownEdits, partOf, partOfEdit, onHole, placeWords, sameAs, shapesOf, shapeWords, teesOf, type About,
   type Part, type ShapePart, type State, type Tee,
 } from './about.ts';
 import type { Tool } from './tools.ts';
@@ -216,11 +216,6 @@ function TeePanel({ hole, acts, up }: PartProps) {
   );
 }
 
-/** The change itself and, on a nine played twice, the same one to the other hole along that line. */
-const sameAs = (course: Course, edit: CourseEdit): string[] =>
-  course.edits.flatMap((e) =>
-    e.id === edit.id || (edit.field === 'line' && e.field === 'line' && mapLine(e.target) === mapLine(edit.target) && JSON.stringify(e.value) === JSON.stringify(edit.value)) ? [e.id] : [],
-  );
 const PutBack = ({ acts, edit, what }: { acts: Acts; edit: CourseEdit; what: string }) => (
   <button className="row action" onClick={() => void acts.commit({ changes: [], drops: sameAs(acts.course, edit) }, `${what} put back`)}>
     <Icon name="undo" />
