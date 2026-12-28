@@ -230,6 +230,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
       saw.current = p;
       if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
       const { offer: now } = watcher.current.see(p, known);
+      ((window as unknown as { spy?: unknown[] }).spy ??= []).push([p.at, p.accuracyM, p.time, p.still, known.hole, known.touched, known.done.length, now && `${now.kind} ${now.hole}`]); // TEMPORARY
       setOffered((was) => (was?.on === known.hole && was.offer.kind === now?.kind && was.offer.hole === now.hole ? was : now && { on: known.hole, offer: now }));
     };
     if (saw.current) follow.current(saw.current); // what they just did can change what the same place means
