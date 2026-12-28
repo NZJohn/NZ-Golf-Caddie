@@ -48,6 +48,7 @@ for (const [width, height, what] of [...SIZES, [412, 839, 'an ordinary Android p
         await check(page, 'Play, no rounds');
         await open(page, 'play/new', 'Which course?');
         await check(page, 'Which course');
+        if (info.project.name === 'pixel' && width === 951 && theme === 'light') await shot(page, 'pick-951');
         await page.getByRole('searchbox').fill('queenstown');
         await check(page, 'Which course, searching');
         await open(page, `play/new/${WANAKA}`, 'Wanaka Golf Club');
