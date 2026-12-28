@@ -1,3 +1,2 @@
 e2e/competition.spec.ts
 e2e/recovery.spec.ts
-e2e/units-and-screen.spec.ts

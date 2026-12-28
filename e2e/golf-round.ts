@@ -170,7 +170,6 @@ export class Golfer {
     this.waited.push(this.outing.seconds - began);
     if (!(await this.scoreSheet.isVisible())) {
       await shot(this.page, `no-score-${this.played.at(-1)!.number}`);
-      console.log('SEEN', JSON.stringify(await this.page.evaluate(() => (window as unknown as { seen: unknown[] }).seen)));
       console.log(`Hole ${this.played.at(-1)!.number}: the board says "${(await this.page.locator('.hole-panel').innerText()).replace(/\s+/g, ' ')}"`);
     }
     await expect(this.scoreSheet, `the score for hole ${this.played.at(-1)!.number} is offered by itself`).toBeVisible();

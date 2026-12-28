@@ -45,7 +45,6 @@ export class Outing {
           random: number;
         }
         const RealDate = Date;
-        (window as unknown as { seen: unknown[] }).seen = []; // TEMPORARY
         const key = 'outing';
         const kept: Kept = JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? { ahead: clock - RealDate.now(), at: first, error: [0, 0], random: s };
         const keep = () => sessionStorage.setItem(key, JSON.stringify(kept));
