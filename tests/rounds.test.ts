@@ -140,6 +140,23 @@ describe('saving what happens in a round', () => {
     expect((await kept()).map((e) => [e.n, e.kind])).toEqual([[1, 'shot'], [2, 'shot']]);
     expect(held()).toHaveLength(0);
   });
+  it('a tap that bounced stays gone, even if the app was killed before it was tidied up and something else came after it', async () => {
+    await startRound(round());
+    const water: EventBody = { kind: 'penalty', hole: 'h1', why: 'water', strokes: 1, at: null };
+    const real = small.removeItem;
+    small.removeItem = () => {}; // phones write this store down a few seconds late
+    vi.useFakeTimers({ toFake: ['Date'], now: 50_000 });
+    await record('r', water);
+    vi.setSystemTime(50_200);
+    await record('r', water);
+    vi.setSystemTime(53_000);
+    await record('r', hit());
+    vi.useRealTimers();
+    small.removeItem = real;
+    await saveHeld();
+    expect((await kept()).map((e) => e.kind)).toEqual(['penalty', 'shot']);
+    expect(held()).toHaveLength(0);
+  });
   it('says so when there is no room anywhere', async () => {
     await startRound(round());
     const stop = refuse(noRoom);

@@ -47,8 +47,10 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     const added: RoundEvent[] = [];
     for (const t of taps) {
       const there = await db.roundEvents.get(t.id); // saved already, and only the tidying up was cut short
-      if (there || (last && sameTap(last, t))) {
-        became.set(t.id, there ?? last!);
+      // One that bounced can turn up again in the same way, with more saved since.
+      const before = last && t.at < last.at ? (await eventsOf(roundId)).findLast((e) => e.at <= t.at) : last;
+      if (there || (before && sameTap(before, t))) {
+        became.set(t.id, there ?? before!);
         continue;
       }
       last = asEvent(t, round, (last?.n ?? 0) + 1);
