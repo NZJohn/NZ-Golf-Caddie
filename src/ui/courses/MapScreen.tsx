@@ -14,8 +14,8 @@ import { Estimate, Icon, type IconName } from '../controls.tsx';
 import { useGps } from '../gps.ts';
 import { BackButton, Group, Sheet } from '../layout.tsx';
 import CourseMap, { useMap, type Edges } from '../map/CourseMap.tsx';
-import { GreenCloseUp } from '../map/GreenCloseUp.tsx';
 import { GreenSlopes, hasSlopes, SlopeKey } from '../map/GreenSlopes.tsx';
+import { GreenCloseUp } from '../map/GreenCloseUp.tsx';
 import { HoleDetails, sayClimb, Sources } from '../map/HoleDetails.tsx';
 import { Pin, Shapes } from '../map/overlays.tsx';
 import { WhereAmI } from '../map/WhereAmI.tsx';
@@ -86,7 +86,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
   const to = hole && spot?.hole === hole.id ? spot.at : null;
   const sloping = slopes && !!hole && hasSlopes(course);
-  const terrain = useHeights(course, !!to || slopes || side || open === 'details' || (!!hole && (hole.teeElevationM === null || hole.greenElevationM === null)));
+  const terrain = useHeights(course, !!to || slopes || (hasSlopes(course) && (side || open === 'details')) || (!!hole && (hole.teeElevationM === null || hole.greenElevationM === null)));
 
   // Distances start from the player if they are out there, or else from the tee.
   const place = useMemo(() => (gps.fix ? whereOnCourse(gps.fix.at, pack) : null), [gps.fix, pack]);
@@ -152,9 +152,16 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
   const details = hole && info && (
     <HoleDetails course={course} hole={hole} info={info} climbM={rise} photo={photo} units={units}>
-      <Group title="Slopes on this green">
-        <GreenCloseUp course={course} terrain={terrain} hole={hole.id} units={units} />
-      </Group>
+      {hasSlopes(course) ? (
+        <section className="section">
+          <h2>Slope of the green</h2>
+          <GreenCloseUp course={course} terrain={terrain} hole={hole.id} units={units} noKey={sloping && side} />
+        </section>
+      ) : (
+        <Group title="Slope of the green">
+          <div className="row prose">No laser survey here, so no slope map.</div>
+        </Group>
+      )}
     </HoleDetails>
   );
   const origin = here ? `From ${gps.old ? 'where you were' : 'you'}, within ${units.say(gps.fix!.accuracyM)}` : 'From the tee, in a straight line';
@@ -211,7 +218,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
       <section className="hole-panel" ref={panel} aria-label={hole ? 'Hole' : 'Course'}>
         {hole && info ? (
           <>
-            <div className="hole-scroll">
+            <div className="hole-scroll" data-sloping={sloping || undefined} data-measuring={!!measure || undefined}>
               <div className="hole-board">
                 <header>
                   <span className="hole-sign" aria-hidden>
@@ -257,7 +264,11 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
                   <Greens course={course} hole={hole} from={from!} units={units} title={origin} />
                 )}
               </div>
-              {sloping && <SlopeKey course={course} />}
+              {sloping && (
+                <div className="slope-box">
+                  <SlopeKey course={course} />
+                </div>
+              )}
               {side && <div className="hole-more">{details}</div>}
             </div>
             <nav className="hole-nav" aria-label="Holes">
