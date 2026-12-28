@@ -171,9 +171,10 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Gro
   const furthest = Math.max(...options.map((x) => x.o.past));
   const nearest = Math.min(...options.map((x) => x.o.past));
   if (ground && furthest < -OUT_OF_RANGE) {
-    // On real ground a ball that can't get up there stops against the hill. The height is to blame if some club could fly that far, and none that could gets up that high.
-    const could = all.filter((x) => (simulate(x.t.launch, air).landing?.carry ?? 0) >= c.distance);
-    if (could.length && could.every((x) => x.o.apex < c.height)) return { problem: 'cannot-reach-height' };
+    // On real ground a ball that can't get up there stops against the hill. The height is to blame if some club could fly
+    // that far on the level and none of those gets that high. Otherwise it is out of reach, and the best of them is still worth knowing.
+    const could = all.map((x) => simulate(x.t.launch, air)).filter((f) => (f.landing?.carry ?? 0) >= c.distance);
+    if (could.length && could.every((f) => f.apex < c.height)) return { problem: 'cannot-reach-height' };
   }
   return {
     problem: null,
@@ -249,6 +250,8 @@ export function playsLike(swings: TunedSwing[], bag: Bag, c: Conditions, air: Ai
   const up = flatFor(base, there);
   const windy = air.windAlong || air.windAcross ? flatFor({ ...air, density: base.density }, there) : up;
   const all = flatFor(air, there, known);
+  // A bank can stop a club that is swung harder to get a little further. Then the height is all that counts.
+  if (ground && (up === null || windy === null || all === null)) return playsLike(swings, bag, c, air);
   if (still === null || up === null || windy === null || all === null) return null;
   return { total: all, lie: still - c.distance, elevation: up - still, wind: windy - up, air: all - windy };
 }

@@ -1,8 +1,9 @@
 import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/model.ts';
 import { isCourseEdit, isMyCourse, isObject, isNumber, isScorecard } from '../course/check.ts';
 import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
+import type { LieChanges } from '../caddie/lies.ts';
 import { isRound, isRoundEvent } from '../round/check.ts';
-import type { Round, RoundEvent } from '../round/types.ts';
+import { LIES, type Round, type RoundEvent } from '../round/types.ts';
 
 export const BACKUP_APP = 'nz-golf-caddie';
 /** 1: clubs and settings. 2: scorecards, course changes and stars as well. 3: rounds as well. */
@@ -62,7 +63,16 @@ function readSettings(v: unknown): Settings {
     linzKey: null,
     linzKeyAt: null,
     linzKeyState: null,
+    ...(isObject(s.lies) && { lies: readLies(s.lies) }),
+    ...(oneOf(s.firmness, ['soft', 'normal', 'firm'] as const) && { firmness: s.firmness }),
   };
+}
+function readLies(v: Record<string, unknown>): LieChanges {
+  const share = (x: unknown): x is number => isNumber(x) && x > 0.1 && x < 5;
+  return Object.fromEntries(LIES.flatMap((lie) => {
+    const e = v[lie];
+    return isObject(e) && share(e.carry) && share(e.spin) && share(e.spread) ? [[lie, { carry: e.carry, spin: e.spin, spread: e.spread }]] : [];
+  }));
 }
 
 /** Reads a backup file, or throws a message fit to show the player. Nothing is saved until all of it checks out. */

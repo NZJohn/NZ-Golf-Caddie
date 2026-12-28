@@ -235,7 +235,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const lie = next.lie ?? guess;
   const flag = useMemo(() => (course && hole ? (placing?.what === 'flag' ? placing.at : flagAt(course, hole, state.pins[rh.key])) : null), [course, hole, state.pins, rh.key, placing]);
   // In a competition the app may not suggest a line, so it measures to the flag until the player picks something else.
-  const far = useMemo(() => (strict ? null : reach(clubs, lie)), [clubs, lie, strict]);
+  const far = useMemo(() => (strict ? null : reach(clubs, lie, settings.lies)), [clubs, lie, settings.lies, strict]);
   const aim = useMemo(() => {
     if (!hole || !from || !flag) return null;
     if (drag ?? next.target) return { at: (drag ?? next.target)!, onTheWay: true };
@@ -536,13 +536,19 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
                   settings={settings}
                   units={units}
                   from={from.at}
+                  accuracyM={from.accuracyM}
                   target={aim.at}
+                  onTheWay={aim.onTheWay}
                   lie={lie ?? 'fairway'}
                   onLie={(l) => setNext({ lie: l })}
                   weather={forecast.now}
                   weatherAgeMs={forecast.ageMs}
                   wind={state.wind}
                   onWind={(w) => void save({ kind: 'wind', wind: w })}
+                  laserM={next.laserM}
+                  onLaser={(laserM) => setNext({ laserM })}
+                  club={next.club}
+                  onClub={(club) => setNext({ club })}
                   competition={strict}
                   onAdvice={setAdvice}
                 />
