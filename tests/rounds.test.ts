@@ -157,6 +157,18 @@ describe('saving what happens in a round', () => {
     expect((await kept()).map((e) => e.kind)).toEqual(['penalty', 'shot']);
     expect(held()).toHaveLength(0);
   });
+  it('two tabs tapped at one moment make one shot, whichever is saved first', async () => {
+    await startRound(round());
+    vi.useFakeTimers({ toFake: ['Date'], now: 50_000 });
+    await record('r', hit());
+    const from: Shot['from'] = [169.1, -44.7];
+    vi.setSystemTime(60_001);
+    await record('r', hit({ from }));
+    vi.setSystemTime(60_000);
+    await record('r', hit({ from }));
+    vi.useRealTimers();
+    expect(await kept()).toHaveLength(2);
+  });
   it('says so when there is no room anywhere', async () => {
     await startRound(round());
     const stop = refuse(noRoom);
