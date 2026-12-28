@@ -60,7 +60,8 @@ describe('the smart club on the plain board', () => {
   });
   it('measures from where the club goes, on a hole out of reach', () => {
     const goes = at([0, 125]);
-    const got = withSmart(plain, answer(choice('8i', -5), [choice('7i', 5)]), ask(), goes);
+    const to = (m: number) => ({ lands: { at: at([0, m]), alongM: 11, acrossM: 8, bearing: 0 } });
+    const got = withSmart(plain, answer(choice('8i', -2, to(125)), [choice('7i', 9, to(135))]), ask(), goes);
     expect(got.answer.best.past).toBeCloseTo(0, 1);
     expect(got.answer.longer!.past).toBeCloseTo(10, 1);
   });
