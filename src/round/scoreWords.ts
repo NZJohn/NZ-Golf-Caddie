@@ -3,7 +3,7 @@ import { sayHandicap, span } from './handicap.ts';
 import { cardOf, join, scoreHole, sideName, type HoleResult, type PlayerScore, type RoundScore } from './scoring.ts';
 import type { Format, Round, RoundHole, RoundState } from './types.ts';
 
-const repeats = (round: Round, hole: RoundHole): boolean => hole.lap === 2 && round.holes.some((h) => h !== hole && h.number === hole.number);
+const repeats = (round: Round, hole: RoundHole): boolean => hole.lap === 2 && round.holes.some((h) => h.key !== hole.key && h.number === hole.number);
 /** "Hole 7", or "Hole 7, second time" when the card has the same numbers both times round. */
 export const holeLabel = (round: Round, hole: RoundHole): string => `Hole ${hole.number}${repeats(round, hole) ? ', second time' : ''}`;
 /** "Holes 3, 7 and 12" */
@@ -60,6 +60,9 @@ export function standings(state: RoundState, score: RoundScore): Standing[] {
   });
 }
 
+/** You and more than one person take the other form of a verb: "you lead", "Ana leads". */
+const verb = (names: string[], one: string, many: string): string => (names.length > 1 || names[0] === 'You' ? many : one);
+
 const over = (state: RoundState, score: RoundScore): boolean => state.finished || !score.left.length;
 
 /** Who is ahead, in a sentence. Null when there is nobody to compare, or they haven't played the same holes. */
@@ -85,7 +88,7 @@ export function headline(state: RoundState, score: RoundScore): string | null {
   const top = players.filter((_, i) => values[i] === best);
   if (top.length > 1) return over(state, score) ? `Tied between ${join(top.map((p) => p.name))}` : `${join(top.map((p) => p.name))} are level`;
   const gap = Math.min(...(values as number[]).filter((v) => v !== best)) - best;
-  return `${top[0]!.name} ${over(state, score) ? 'won' : 'leads'} by ${plural(gap, format === 'stableford' ? 'point' : 'stroke')}`;
+  return `${top[0]!.name} ${over(state, score) ? 'won' : verb([top[0]!.name], 'leads', 'lead')} by ${plural(gap, format === 'stableford' ? 'point' : 'stroke')}`;
 }
 
 export const UNOFFICIAL = 'Handicaps, net scores and points here are unofficial.';
@@ -116,7 +119,7 @@ export function cardNotes(state: RoundState, score: RoundScore): string[] {
   }
   if (round.net) {
     const none = score.players.filter((p) => p.handicap === null).map((p) => p.name);
-    if (none.length && score.format !== 'ambrose') out.push(`${join(none)} ${none.length > 1 ? 'have' : 'has'} no handicap, so ${none.length > 1 ? 'play' : 'plays'} without strokes.`);
+    if (none.length && score.format !== 'ambrose') out.push(`${join(none)} ${verb(none, 'has', 'have')} no handicap, so ${none.length > 1 ? 'they play' : none[0] === 'You' ? 'you play' : `${none[0]} plays`} without strokes.`);
     if (none.length && score.format === 'ambrose') out.push('The team has no handicap, so there’s no net score.');
   }
   if (score.format === 'stroke' || score.format === 'ambrose') {

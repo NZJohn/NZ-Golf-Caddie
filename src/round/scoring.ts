@@ -29,7 +29,11 @@ export const playerHole = (state: RoundState, playerId: string, hole: RoundHole)
 export const scorers = (round: Round): Player[] => (round.format === 'ambrose' ? round.players.slice(0, 1) : round.players);
 
 export const join = (words: (string | number)[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
-const nameOf = (round: Round, p: Player): string => p.name.trim() || (p.me ? 'You' : `Player ${round.players.indexOf(p) + 1}`);
+const nameOf = (round: Round, p: Player): string => {
+  const name = p.name.trim();
+  if (p.me && (!name || /^(me|you)$/i.test(name))) return 'You';
+  return name || `Player ${round.players.indexOf(p) + 1}`;
+};
 /** The player, or the whole team in Ambrose. */
 export const sideName = (round: Round, player: Player): string => (round.format === 'ambrose' ? join(round.players.map((p) => nameOf(round, p))) : nameOf(round, player));
 

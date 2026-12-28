@@ -2,4 +2,3 @@ e2e/competition.spec.ts
 e2e/recovery.spec.ts
 e2e/two-tabs.spec.ts
 e2e/backup.spec.ts
-e2e/start.spec.ts
