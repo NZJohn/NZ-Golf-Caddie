@@ -237,8 +237,8 @@ function askHole(course: Course, e: CourseEdit): Question {
   if (e.field === 'green') q.text = `You moved the green on ${name}, but the map now has a new one.`;
   else if (e.field === 'line') q.text = `You changed the line of ${name}, but the map now draws it differently.`;
   else if (e.field === 'number') {
-    const says = now.number === null ? 'has no number for it' : `says it is hole ${now.number}`;
-    q.text = `You ${e.value === null ? `took the number off ${name}` : `made ${name} hole ${e.value}`}, but the map now ${says}.`;
+    const did = e.value === null ? `took the number off ${name}` : hole === null ? `numbered a hole ${e.value}` : `changed the number of ${name} to ${e.value}`;
+    q.text = `You ${did}, but the map now ${now.number === null ? 'has no number for it' : `says ${now.number}`}.`;
   } else {
     q.text = `You took off ${name}, but the map has changed it since.`;
     q.mine!.label = 'Leave it off';

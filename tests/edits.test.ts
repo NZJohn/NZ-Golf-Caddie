@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { isCourseEdit } from '../src/course/check.ts';
-import { addHoleChange, buildCourse, editsOn, heightNear, twinsOf, withHeights } from '../src/course/edits.ts';
+import { addHoleChange, buildCourse, heightNear, twinsOf, withHeights } from '../src/course/edits.ts';
 import { editId, type Change, type Course, type CourseEdit } from '../src/course/mine.ts';
 import { decodeTerrain } from '../src/course/terrain.ts';
 import type { CoursePack, FeatureKind, Geometry, Hole } from '../src/course/types.ts';
@@ -207,17 +207,6 @@ describe('shapes', () => {
     expect(now.geometry).toEqual(x.geometry);
     const owner = wanaka.holes.find((y) => y.bunkerIds.includes(x.id))!;
     expect(c.pack.holes.find((y) => y.id === owner.id)!.waterIds).toContain(x.id);
-  });
-  it('finds every change on one hole, so that they can all be put back', () => {
-    const c = on(
-      wanaka,
-      { field: 'line', target: h.id, value: [step(h.line[0]!, 3, 0), ...h.line.slice(1)] },
-      shape('user:b', 'bunker', square(step(h.green.centre, 14, 0), 3)),
-      { field: 'shape', target: h.green.featureId!, value: null },
-      { field: 'number', target: at(2).id, value: 20 },
-    );
-    expect(editsOn(c, h.id)).toHaveLength(3);
-    expect(buildCourse(wanaka, c.edits.filter((e) => !editsOn(c, h.id).includes(e)), []).pack.holes.find((x) => x.id === h.id)).toBe(h);
   });
 });
 

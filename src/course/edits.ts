@@ -295,19 +295,6 @@ function finish(d: Draft, line: HoleLine, link: HoleLinks, f: LocalFrame, origin
   };
 }
 
-/**
- * Every change to one hole: to the hole itself, and to the shapes that belong to it now or did on the map.
- * Dropping them all puts the hole back to how the map had it.
- */
-export function editsOn(course: Course, holeId: string): CourseEdit[] {
-  const ids = new Set([holeId, mapLine(holeId)]);
-  for (const pack of [course.pack, course.original]) {
-    const h = pack.holes.find((x) => x.id === holeId);
-    if (h) for (const id of [h.green.featureId, ...LINKS.flatMap((k) => h[k])]) if (id) ids.add(id);
-  }
-  return course.edits.filter((e) => ids.has(e.target));
-}
-
 /** The other holes played along the same line, such as the 12th on a nine that is played twice. */
 export const twinsOf = (course: Course, holeId: string): string[] =>
   course.pack.holes.filter((h) => h.id !== holeId && mapLine(h.id) === mapLine(holeId) && !isMine(h.id)).map((h) => h.id);
