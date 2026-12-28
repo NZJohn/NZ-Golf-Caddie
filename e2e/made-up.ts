@@ -9,26 +9,40 @@ export interface Says {
   afterMs: number;
   /** Metres right of the target it aims. */
   aimM: number;
+  /** Metres past the target it finishes. */
+  pastM: number;
+  /** How much longer than a real one the plain club takes, and a real plan. */
+  plainMs: number;
+  planMs: number;
 }
-export const USUAL_WORD: Says = { does: 'answer', club: '6i', name: '6-iron', afterMs: 300, aimM: -6 };
+export const USUAL_WORD: Says = { does: 'answer', club: '6i', name: '6-iron', afterMs: 300, aimM: -6, pastM: -2, plainMs: 0, planMs: 0 };
 
 /** From before the page opens. What it says can be changed later with `say`. Everything asked is kept in `window.askedSmart`. */
 export async function smartSays(page: Page, says: Partial<Says>): Promise<void> {
   await page.addInitScript((first) => {
-    const w = window as unknown as { smartSays: Says; askedSmart: string[] };
+    const w = window as unknown as { smartSays: Says; askedSmart: string[]; saidBefore: [told: string | null, said: string | null][] };
     w.smartSays = first;
     w.askedSmart = [];
+    w.saidBefore = [];
+    let said: string | null = null;
     const Real = Worker;
     window.Worker = class extends Real {
       constructor(url: string | URL, options?: WorkerOptions) {
         super(url, options);
         const post = this.postMessage.bind(this);
-        const reply = (id: number, reply: unknown, ms: number) => setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: { id, reply } })), ms);
+        const reply = (id: number, reply: ReturnType<typeof answer> | null, ms: number) =>
+          setTimeout(() => {
+            if (reply) said = reply.best.option.clubId;
+            this.dispatchEvent(new MessageEvent('message', { data: { id, reply } }));
+          }, ms);
         this.postMessage = ((m: { id: number; ask?: { kind: string; question?: Question } }) => {
           const kind = m.ask?.kind ?? '';
+          if (kind === 'shot' && w.smartSays.plainMs) return void setTimeout(post, w.smartSays.plainMs, m);
           if (!['scene', 'caddie', 'plan', 'trees'].includes(kind)) return post(m);
           w.askedSmart.push(kind);
           const s = w.smartSays;
+          if (kind === 'caddie') w.saidBefore.push([m.ask!.question!.was?.clubId ?? null, said]);
+          if (kind === 'plan' && s.does === 'real' && s.planMs) return void setTimeout(post, s.planMs, m);
           if (s.does === 'real' || (['scene', 'trees'].includes(kind) && s.does !== 'quiet' && s.does !== 'falls over')) return post(m);
           if (s.does === 'falls over') return void setTimeout(() => this.dispatchEvent(new ErrorEvent('error', { message: 'made to fall over' })), s.afterMs);
           if (s.does === 'nothing' || (s.does === 'answer' && kind === 'plan')) return reply(m.id, null, s.afterMs);
@@ -36,7 +50,7 @@ export async function smartSays(page: Page, says: Partial<Says>): Promise<void> 
         }) as Worker['postMessage'];
       }
     };
-    interface Question { distanceM: number; flag: [number, number]; setup: { from: [number, number]; target: [number, number] } }
+    interface Question { was?: { clubId: string }; distanceM: number; flag: [number, number]; setup: { from: [number, number]; target: [number, number] } }
     function answer(q: Question, s: Says) {
       const { from, target } = q.setup;
       const perLat = 111_200;
@@ -52,7 +66,7 @@ export async function smartSays(page: Page, says: Partial<Says>): Promise<void> 
         strokes, trees: { verdict: 'clear', at: null }, layUp: false, risk,
       });
       return {
-        best: one(s.club, s.name, -2, 'Front bunker in play', 3.1),
+        best: one(s.club, s.name, s.pastM, 'Front bunker in play', 3.1),
         others: [one('7i', '7-iron', -12, 'Front bunker in play', 3.3), one('5i', '5-iron', 9, null, 3.2)].filter((c) => c.option.clubId !== s.club),
         confidence: 'medium', why: 'Leaves the most room at the front bunker.', missing: [],
       };
@@ -61,3 +75,5 @@ export async function smartSays(page: Page, says: Partial<Says>): Promise<void> 
 }
 export const say = (page: Page, says: Partial<Says>): Promise<void> => page.evaluate((more) => void Object.assign((window as unknown as { smartSays: Says }).smartSays, more), says);
 export const askedSmart = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { askedSmart: string[] }).askedSmart);
+/** For each question: the club it says was advised a moment ago, and the one that really was. */
+export const saidBefore = (page: Page): Promise<[string | null, string | null][]> => page.evaluate(() => (window as unknown as { saidBefore: [string | null, string | null][] }).saidBefore);
