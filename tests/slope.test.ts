@@ -3,11 +3,11 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { Course } from '../src/course/mine.ts';
 import {
-  approach, arrows, bandOf, greenSlope, groundCheck, hasSlopes, slopeOfHole, slopeWords, summary, surveyWords, type GreenSlope,
+  approach, arrows, bandOf, greenSlope, groundCheck, hasSlopes, slopeOfHole, slopeWords, steeperThan, summary, surveyWords, type GreenSlope,
 } from '../src/course/slope.ts';
 import { decodeTerrain, type Terrain } from '../src/course/terrain.ts';
 import type { CoursePack, Hole } from '../src/course/types.ts';
-import type { LngLat, Polygon, XY } from '../src/geo/geo.ts';
+import { pointInRing, type LngLat, type Polygon, type XY } from '../src/geo/geo.ts';
 import { fromNZTM, toNZTM } from '../src/geo/nztm.ts';
 
 // A made-up 100 m square near Wānaka, with a round green 24 m across in the middle.
@@ -104,6 +104,38 @@ describe('slope of one green', () => {
     expect(s.steepEdge).toBe(true);
     expect(s.averagePct).toBeLessThan(3.5);
     expect(slopeWords(s, m).join(' ')).toMatch(/bank beside the green/);
+  });
+});
+
+describe('outlines of the bands', () => {
+  /** Even-odd area of a set of rings, by how deep each is nested. */
+  const inRings = (rings: XY[][], p: XY): boolean => rings.reduce((n, r) => n + (pointInRing(p, r) ? 1 : 0), 0) % 2 === 1;
+  it('match the grid everywhere on a real-looking green', () => {
+    const g = of(land((e, n) => 0.3 * Math.sin(e / 2.5) * Math.cos(n / 3) + ramp(2, 30)(e, n)));
+    for (const t of [1.5, 3, 5, 7]) {
+      const rings = steeperThan(g, t);
+      let wrong = 0;
+      for (const i of cells(g)) {
+        if (Math.abs(g.slope[i]! - t) < 0.05) continue;
+        const p: XY = [g.originE + ((i % g.width) + 0.5) * g.stepM, g.originN - (Math.floor(i / g.width) + 0.5) * g.stepM];
+        if (inRings(rings, p) !== g.slope[i]! >= t) wrong++;
+      }
+      expect(wrong).toBe(0);
+      expect(rings.length).toBeGreaterThan(0);
+    }
+  });
+  it('draw a circle on a dome, where the slope passes 4%', () => {
+    const rings = steeperThan(of(land((e, n) => -0.004 * (e * e + n * n))), 4);
+    const circle = rings.find((r) => r.every((p) => Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - 5) < 0.15));
+    expect(circle!.length).toBeGreaterThan(20);
+  });
+  it('mark the part with no heights', () => {
+    const g = of(land((e, n) => (e > 4 ? NaN : ramp(4, 90)(e, n))));
+    const none = steeperThan(g, null);
+    expect(inRings(none, [C[0] + 9, C[1]])).toBe(true);
+    expect(inRings(none, [C[0] - 5, C[1]])).toBe(false);
+    expect(inRings(steeperThan(g, 3), [C[0] + 9, C[1]])).toBe(false);
+    expect(steeperThan(of(land(ramp(4, 90))), null)).toEqual([]);
   });
 });
 

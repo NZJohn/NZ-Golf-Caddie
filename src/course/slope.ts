@@ -5,7 +5,7 @@
  * at once, by laying a weighted flat plate on the heights around each spot, gives the same answer
  * and stays right beside a gap in the survey, where plain smoothing would flatten the ground.
  */
-import { bearing, boxOf, dist, distanceM, distToPolygon, nearestOnLine, polygonArea, type LngLat, type Polygon, type XY } from '../geo/geo.ts';
+import { bearing, boxOf, dist, distanceM, distToPolygon, polygonArea, type LngLat, type Polygon, type XY } from '../geo/geo.ts';
 import { fromNZTM, toNZTM } from '../geo/nztm.ts';
 import type { Course } from './mine.ts';
 import type { Terrain } from './terrain.ts';
@@ -53,7 +53,8 @@ export interface GreenSlope {
   covered: number;
 }
 
-const MAX_CELLS = 60_000;
+/** Fine enough to draw smooth edges, since the smoothed ground hardly bends in this distance. */
+const STEP_M = 0.5;
 
 /** Null when there aren't the heights to show it. */
 export function greenSlope(outline: Polygon<LngLat>, terrain: Terrain): GreenSlope | null {
@@ -63,7 +64,7 @@ export function greenSlope(outline: Polygon<LngLat>, terrain: Terrain): GreenSlo
   const w = box.maxX - box.minX + 2;
   const h = box.maxY - box.minY + 2;
   if (!(polygonArea(poly) > 1)) return null;
-  const stepM = Math.max(0.25, Math.ceil(Math.sqrt((w * h) / MAX_CELLS) * 8) / 8);
+  const stepM = STEP_M;
   const width = Math.ceil(w / stepM);
   const height = Math.ceil(h / stepM);
   const originE = box.minX - 1;
@@ -107,7 +108,19 @@ function within(poly: Polygon<XY>, originE: number, originN: number, step: numbe
   }
   return out;
 }
-const toEdge = (p: XY, poly: Polygon<XY>): number => Math.min(...poly.map((ring) => nearestOnLine(p, ring).distance));
+function toEdge([x, y]: XY, poly: Polygon<XY>): number {
+  let best = Infinity;
+  for (const ring of poly) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, ay] = ring[j]!;
+      const dx = ring[i]![0] - ax;
+      const dy = ring[i]![1] - ay;
+      const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, (x - ax - k * dx) ** 2 + (y - ay - k * dy) ** 2);
+    }
+  }
+  return Math.sqrt(best);
+}
 
 /**
  * The weighted plate at every point of a fine grid. The bell curve splits into an east part and a
@@ -238,17 +251,76 @@ export function groundCheck(outline: Polygon<LngLat>, t: Terrain): { roughM: num
 const ROUGH_M = 0.05;
 const TREED = 0.3;
 
-const metre = (g: GreenSlope): number => Math.max(1, Math.round(1 / g.stepM));
 const spot = (g: GreenSlope, i: number): XY => [g.originE + ((i % g.width) + 0.5) * g.stepM, g.originN - (Math.floor(i / g.width) + 0.5) * g.stepM];
 /** About one point to the square metre, which is as much as the survey knows. */
 function points(g: GreenSlope): number[] {
-  const step = metre(g);
+  const step = Math.round(1 / g.stepM);
   const out: number[] = [];
   for (let y = step >> 1; y < g.height; y += step) {
     for (let x = step >> 1; x < g.width; x += step) {
       const i = y * g.width + x;
       if (g.inside[i] && !Number.isNaN(g.slope[i]!)) out.push(i);
     }
+  }
+  return out;
+}
+
+const [T, R, B, L] = [0, 1, 2, 3] as const;
+/** How an outline crosses a square, by which corners are steep: 1 top left, 2 top right, 4 bottom right, 8 bottom left. The steep side is on the left. */
+const CUTS: Record<number, [from: number, to: number]> = {
+  1: [L, T], 2: [T, R], 3: [L, R], 4: [R, B], 6: [T, B], 7: [L, B], 8: [B, L], 9: [B, T], 11: [B, R], 12: [R, L], 13: [R, T], 14: [T, L],
+};
+/**
+ * The outlines, in EPSG:2193, of everywhere at least this steep. Filled by the even-odd rule, and
+ * reaching past the edge of the green, so cut them to its outline. `null` gives the parts with no heights.
+ */
+export function steeperThan(g: GreenSlope, pct: number | null): XY[][] {
+  if (pct === null && g.covered === 1) return [];
+  // One more row and column all round, always below, so every outline closes.
+  const w = g.width + 2;
+  const h = g.height + 2;
+  const v = new Float32Array(w * h).fill(-1);
+  for (let y = 0; y < g.height; y++) {
+    for (let x = 0; x < g.width; x++) {
+      const s = g.slope[y * g.width + x]!;
+      v[(y + 1) * w + x + 1] = pct === null ? (Number.isNaN(s) ? 1 : 0) : Number.isNaN(s) ? -1 : s;
+    }
+  }
+  const t = pct ?? 0.5;
+  // Every crossing sits on one side of one square. Sides are numbered: even runs east, odd runs south.
+  const next = new Map<number, number>();
+  for (let y = 0; y + 1 < h; y++) {
+    for (let x = 0; x + 1 < w; x++) {
+      const i = y * w + x;
+      const [a, b, c, d] = [v[i]!, v[i + 1]!, v[i + w + 1]!, v[i + w]!];
+      const code = (a >= t ? 1 : 0) | (b >= t ? 2 : 0) | (c >= t ? 4 : 0) | (d >= t ? 8 : 0);
+      if (code === 0 || code === 15) continue;
+      const [top, right, bottom, left] = [2 * i, 2 * (i + 1) + 1, 2 * (i + w), 2 * i + 1];
+      const side = [top, right, bottom, left];
+      const go = (from: number, to: number) => next.set(side[from]!, side[to]!);
+      const joined = (a + b + c + d) / 4 >= t;
+      for (const [from, to] of code === 5 ? (joined ? [[R, T], [L, B]] : [[L, T], [R, B]]) : code === 10 ? (joined ? [[T, L], [B, R]] : [[T, R], [B, L]]) : [CUTS[code]!]) go(from!, to!);
+    }
+  }
+  const place = (side: number): XY => {
+    const i = side >> 1;
+    const j = side % 2 ? i + w : i + 1;
+    const f = (t - v[i]!) / (v[j]! - v[i]!);
+    const x = (i % w) - 0.5 + (side % 2 ? 0 : f);
+    const y = Math.floor(i / w) - 0.5 + (side % 2 ? f : 0);
+    return [g.originE + x * g.stepM, g.originN - y * g.stepM];
+  };
+  const out: XY[][] = [];
+  while (next.size) {
+    const start = next.keys().next().value!;
+    const ring: XY[] = [];
+    for (let at: number | undefined = start; at !== undefined; ) {
+      ring.push(place(at));
+      const to: number | undefined = next.get(at);
+      next.delete(at);
+      at = to;
+    }
+    if (ring.length > 3) out.push(ring);
   }
   return out;
 }
@@ -278,9 +350,8 @@ export function arrows(g: GreenSlope, spacingM: number, facing: number): Arrow[]
   const mid: XY = [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2];
   const a = (facing * Math.PI) / 180;
   const net = new Map<string, { n: number; e: number; y: number; ge: number; gn: number }>();
-  const stride = Math.max(1, Math.round(0.5 / g.stepM));
-  for (let y = 0; y < g.height; y += stride) {
-    for (let x = 0; x < g.width; x += stride) {
+  for (let y = 0; y < g.height; y++) {
+    for (let x = 0; x < g.width; x++) {
       const i = y * g.width + x;
       if (!g.inside[i] || Number.isNaN(g.slope[i]!)) continue;
       const p = spot(g, i);
@@ -291,7 +362,7 @@ export function arrows(g: GreenSlope, spacingM: number, facing: number): Arrow[]
       net.set(key, { n: s.n + 1, e: s.e + p[0], y: s.y + p[1], ge: s.ge + g.east[i]!, gn: s.gn + g.north[i]! });
     }
   }
-  const whole = (spacingM / (g.stepM * stride)) ** 2;
+  const whole = (spacingM / g.stepM) ** 2;
   const out: Arrow[] = [];
   for (const s of net.values()) {
     if (s.n < whole * 0.55) continue; // a corner of a square, too close to the edge for an arrow
