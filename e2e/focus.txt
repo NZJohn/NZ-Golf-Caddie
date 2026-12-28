@@ -1,3 +1,4 @@
 e2e/update.spec.ts
 --project=pixel
---max-failures=6
+--grep=TEMPORARY|halfway
+--workers=1

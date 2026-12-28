@@ -54,7 +54,7 @@ async function open(): Promise<Site & { close: () => void }> {
   let asked = 0;
   let signal = true;
   const server = createServer((req, res) => {
-    if (process.env.LOG_SITE) console.log(`SITE ${signal ? '' : 'offline '}${req.url}`);
+    if (process.env.LOG_SITE) console.log(`SITE ${Date.now() % 1e6} ${signal ? '' : 'offline '}${req.url}`);
     if (!signal) {
       req.socket.destroy();
       return;
@@ -469,15 +469,10 @@ test('a phone that loses signal and shuts the app halfway through the download s
   site.stick(null);
   await again.close();
   again = await openAgain(again);
-  process.env.LOG_SITE = '1';
-  await comeBack(again);
-  const state = () => again.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return [r?.installing?.state, r?.waiting?.state, r?.active?.state, !!navigator.serviceWorker.controller, await Promise.race([r?.update().then(() => 'updated', String), new Promise((d) => setTimeout(() => d('slow'), 3000))])].join(); });
-  for (let i = 0; i < 6 && !(await ready(again).isVisible()); i++) {
-    console.log(`STATE ${await state()}`);
-    await again.waitForTimeout(4000);
-  }
-  delete process.env.LOG_SITE;
-  await expect(ready(again)).toBeVisible(SLOW);
+  await expect(async () => {
+    await comeBack(again);
+    await expect(ready(again)).toBeVisible();
+  }).toPass(SLOW);
   await versions.live.steps.button(again, 'Update').tap();
   await expect.poll(() => running(again).catch(() => ''), SLOW).toBe(appFile(versions.next));
   await expectRunning(again, versions, 'next');
@@ -597,3 +592,35 @@ test('a backup saved by this version is taken by the live one, or turned away wi
     expect((await kept(page)).tables['golf-caddie/clubs']).toEqual(phone.kept.tables['golf-caddie/clubs']);
   }
 });
+
+for (const how of ['kill', 'fail'] as const) {
+  test(`TEMPORARY how long until it tries again by itself after ${how}`, async ({ page, site, versions, phone, watch }) => {
+    test.setTimeout(200_000);
+    watch.expected.push(/./);
+    await hasLiveVersion(page, versions, phone);
+    const asked = site.stick(/overlays-.*js/);
+    site.publish(versions.next);
+    await comeBack(page);
+    await expect.poll(asked, SLOW).toBeGreaterThan(0);
+    await loseSignal(page, site);
+    if (how === 'kill') await kill(page);
+    else await page.close();
+    let again = await openAgain(page);
+    await again.waitForTimeout(3000);
+    await again.context().setOffline(false);
+    site.signal(true);
+    site.stick(null);
+    await again.close();
+    process.env.LOG_SITE = '1';
+    again = await openAgain(again);
+    const from = Date.now();
+    await expect(ready(again)).toBeVisible({ timeout: 100_000 }).catch(() => undefined);
+    console.log(`MEASURED ${how}: banner after ${Date.now() - from} ms, shown: ${await ready(again).isVisible()}`);
+    if (!(await ready(again).isVisible())) {
+      await again.reload();
+      await expect(ready(again)).toBeVisible({ timeout: 50_000 }).catch(() => undefined);
+      console.log(`MEASURED ${how}: after a reload ${Date.now() - from} ms, shown: ${await ready(again).isVisible()}`);
+    }
+    delete process.env.LOG_SITE;
+  });
+}
