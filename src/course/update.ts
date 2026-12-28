@@ -43,7 +43,7 @@ export function stamp(pack: CoursePack, c: Change): Was {
   return h ? { ...was, hole: h.number, at: h.line[0]!, to: h.green.centre, size: h.lineLengthM } : was;
 }
 
-function resized(a: number, b: number): boolean {
+export function resized(a: number, b: number): boolean {
   return Math.abs(a - b) > RESIZED * Math.max(a, b);
 }
 
@@ -100,7 +100,7 @@ export function mapMoved(now: Hole | CourseFeature, e: CourseEdit): boolean {
 }
 
 /** A shape of the same kind in the same place. */
-function twinShape(features: CourseFeature[], mine: { kind: CourseFeature['kind']; geometry: Geometry }): CourseFeature | undefined {
+export function twinShape(features: CourseFeature[], mine: { kind: CourseFeature['kind']; geometry: Geometry }): CourseFeature | undefined {
   if (mine.geometry.type !== 'Polygon') return undefined;
   const f = localFrame(mine.geometry.coordinates[0]![0]!);
   const poly = mine.geometry.coordinates.map((r) => r.map(f.toXY));
@@ -112,7 +112,7 @@ function twinShape(features: CourseFeature[], mine: { kind: CourseFeature['kind'
   });
 }
 /** A hole on the map in the same place as one the player added. */
-function twinHole(holes: Hole[], mine: { number: number | null; line: LngLat[] }): Hole | undefined {
+export function twinHole(holes: Hole[], mine: { number: number | null; line: LngLat[] }): Hole | undefined {
   return holes.find((h) => {
     if (h.number !== null && h.number !== mine.number) return false;
     const start = distanceM(h.line[0]!, mine.line[0]!);
@@ -158,8 +158,9 @@ const THING: Partial<Record<FeatureKind, string>> = {
 };
 export const kindWords = (k: FeatureKind | undefined): string => (k && THING[k]) ?? 'something';
 
-const listWords = (l: string[]): string => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
-const bare = (e: CourseEdit): Change => {
+export const listWords = (l: string[]): string => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
+/** The change by itself, without what was saved about it. */
+export const bare = (e: CourseEdit): Change => {
   const { id: _, courseId: __, updatedAt: ___, was: ____, ...change } = e;
   return change as Change;
 };
@@ -237,8 +238,8 @@ function askHole(course: Course, e: CourseEdit): Question {
   if (e.field === 'green') q.text = `You moved the green on ${name}, but the map now has a new one.`;
   else if (e.field === 'line') q.text = `You changed the line of ${name}, but the map now draws it differently.`;
   else if (e.field === 'number') {
-    const says = now.number === null ? 'has no number for it' : `says it is hole ${now.number}`;
-    q.text = `You ${e.value === null ? `took the number off ${name}` : `made ${name} hole ${e.value}`}, but the map now ${says}.`;
+    const did = e.value === null ? `took the number off ${name}` : hole === null ? `numbered a hole ${e.value}` : `changed the number of ${name} to ${e.value}`;
+    q.text = `You ${did}, but the map now ${now.number === null ? 'has no number for it' : `says ${now.number}`}.`;
   } else {
     q.text = `You took off ${name}, but the map has changed it since.`;
     q.mine!.label = 'Leave it off';
