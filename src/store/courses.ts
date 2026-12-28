@@ -1,41 +1,18 @@
 /** Downloaded courses, and what the player adds to them. */
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useMemo, useState } from 'react';
 import { buildCourse } from '../course/edits.ts';
 import { editId, type Change, type Course, type MyCourse, type Scorecard } from '../course/mine.ts';
 import { readPhoto, type PhotoPack } from '../course/photo.ts';
-import type { FetchOptions } from '../course/provider.ts';
-import { shippedCourses } from '../course/shipped.ts';
-import { decodeTerrain, type Terrain } from '../course/terrain.ts';
+import { linzTileUrl } from '../course/linz.ts';
+import type { Terrain } from '../course/terrain.ts';
+import { unpackTerrain } from '../worker/terrain.ts';
 import { db } from './db.ts';
 
-export const provider = shippedCourses(document.baseURI);
-
-export async function downloadCourse(id: string, options: FetchOptions = {}): Promise<void> {
-  const c = provider.list().find((x) => x.id === id);
-  const files = await provider.fetch(id, options);
-  await db.transaction('rw', db.packs, db.packFiles, async () => {
-    await db.packFiles.where('courseId').equals(id).delete();
-    for (const kind of ['terrain', 'photo'] as const) {
-      const bytes = files[kind];
-      if (bytes) await db.packFiles.put({ id: `${id}/${kind}`, courseId: id, bytes });
-    }
-    await db.packs.put({
-      id,
-      pack: files.pack,
-      version: c?.version ?? '',
-      photoVersion: files.photo ? (c?.photo?.version ?? '') : null,
-      bytes: (c?.bytes ?? 0) + (files.photo?.length ?? 0),
-      downloadedAt: Date.now(),
-    });
-  });
-}
-
-/** Frees the space. Scorecards, changes and stars stay. */
-export const removeDownload = (id: string): Promise<void> =>
-  db.transaction('rw', db.packs, db.packFiles, async () => {
-    await db.packs.delete(id);
-    await db.packFiles.where('courseId').equals(id).delete();
-  });
+export {
+  cancelDownload, downloadCourse, downloadMany, needsUpdate, photoMissing, provider, removeDownload, startDownload, useDownload, useRunning, useSavedCourses,
+  type Download,
+} from './downloads.ts';
 
 export async function getCourse(id: string): Promise<Course | null> {
   const saved = await db.packs.get(id);
@@ -47,37 +24,55 @@ export async function getCourse(id: string): Promise<Course | null> {
 /** Undefined while loading, null when the course isn't on this phone. Updates itself after every change. */
 export const useCourse = (id: string): Course | null | undefined => useLiveQuery(() => getCourse(id), [id]);
 
-const open = new Map<string, { version: string; terrain?: Promise<Terrain | null>; photo?: Promise<PhotoPack | null> }>();
-/** Keeps only the newest course in memory: a big one is tens of megabytes unpacked. */
-async function files(id: string) {
-  const saved = await db.packs.get(id);
-  const version = saved ? `${saved.version}/${saved.photoVersion}/${saved.downloadedAt}` : '';
-  let mine = open.get(id);
-  if (!mine || mine.version !== version) {
-    open.clear();
-    open.set(id, (mine = { version }));
+/** Only the newest course is kept in memory: a big one is tens of megabytes unpacked. */
+let open: { id: string; terrain?: [version: string, Promise<Terrain | null>]; photo?: [version: string, Promise<PhotoPack | null>] } = { id: '' };
+async function once<K extends 'terrain' | 'photo'>(id: string, kind: K, version: string, load: () => Promise<unknown>): Promise<never> {
+  if (open.id !== id) open = { id };
+  const mine = open;
+  if (mine[kind]?.[0] !== version) {
+    const loading = load();
+    mine[kind] = [version, loading] as never;
+    // Don't remember a failure, so that looking again can work.
+    loading.catch(() => mine[kind]?.[1] === loading && delete mine[kind]);
   }
-  return { mine, saved };
+  return mine[kind]![1] as Promise<never>;
 }
 
+/** Null when there are no heights for this course, or it isn't on this phone. */
 export async function loadTerrain(id: string): Promise<Terrain | null> {
-  const { mine, saved } = await files(id);
-  return (mine.terrain ??= (async () => {
-    const f = await db.packFiles.get(`${id}/terrain`);
-    if (!f || !saved?.pack.terrain) return null;
-    return decodeTerrain(await gunzip(f.bytes), saved.pack.terrain);
-  })());
+  const saved = await db.downloads.get(id);
+  return once(id, 'terrain', saved?.version ?? '', async () => {
+    const meta = (await db.packs.get(id))?.pack.terrain;
+    const file = meta && (await db.packFiles.get(`${id}/terrain`));
+    return file ? unpackTerrain(file.bytes, meta) : null;
+  });
 }
+/** Null when the phone has no photo of this course. */
 export async function loadPhoto(id: string): Promise<PhotoPack | null> {
-  const { mine } = await files(id);
-  return (mine.photo ??= db.packFiles.get(`${id}/photo`).then((f) => (f ? readPhoto(f.bytes) : null)));
+  const saved = await db.downloads.get(id);
+  return once(id, 'photo', saved?.photoVersion ?? '', async () => {
+    const file = await db.packFiles.get(`${id}/photo`);
+    return file ? readPhoto(file.bytes) : null;
+  });
 }
+/** Undefined while loading. Changes by itself when a download finishes or the course is updated. */
+function useFile<T>(id: string, version: 'version' | 'photoVersion', load: (id: string) => Promise<T | null>): T | null | undefined {
+  const now = useLiveQuery(async () => (await db.downloads.get(id))?.[version] ?? '', [id]);
+  const [got, setGot] = useState<{ id: string; file: T | null }>();
+  useEffect(() => {
+    let here = true;
+    if (now !== undefined) void load(id).catch(() => null).then((file) => here && setGot({ id, file }));
+    return () => void (here = false);
+  }, [id, now]);
+  return got?.id === id ? got.file : undefined;
+}
+export const usePhoto = (id: string): PhotoPack | null | undefined => useFile(id, 'photoVersion', loadPhoto);
+export const useTerrain = (id: string): Terrain | null | undefined => useFile(id, 'version', loadTerrain);
 
-/** Some servers unzip a .gz file on the way, so look before unzipping it here. */
-async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
-  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
-  const out = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(out).arrayBuffer());
+/** The player's own LINZ Basemaps key, and the tile address to give the map. Null without one. */
+export function useLinz(): { key: string; url: string } | null {
+  const key = useLiveQuery(async () => (await db.settings.get('app'))?.linzKey ?? null, []) ?? null;
+  return useMemo(() => (key ? { key, url: linzTileUrl(key) } : null), [key]);
 }
 
 export async function saveMyCourse(id: string, change: Partial<Omit<MyCourse, 'id' | 'updatedAt'>>): Promise<void> {
