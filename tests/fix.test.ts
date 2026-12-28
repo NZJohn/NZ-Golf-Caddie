@@ -215,6 +215,9 @@ describe('jumps and old readings', () => {
     for (let t = 0; t < 20; t++) filter.add({ at: there, accuracyM: 5, time: START + 81_000 + t * 1000 });
     const near = filter.add({ at: ground.toLngLat([83, 0]), accuracyM: 5, time: START + 130_000 })!;
     expect(distanceM(near.at, there)).toBeLessThan(0.5);
+    // Even somewhere nobody could have got to: it was the old place that was wrong, or they drove.
+    const town = ground.toLngLat([5000, 0]);
+    expect(distanceM(filter.add({ at: town, accuracyM: 5, time: START + 150_000 })!.at, town)).toBeLessThan(0.1);
   });
   it('moves straight away from a rough first guess to a good one', () => {
     const filter = positionFilter();
