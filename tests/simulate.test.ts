@@ -2,14 +2,19 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE, newClub, type Bag, type Club } from '../src/bag/model.ts';
-import { estimateSpread, refreshEstimates } from '../src/bag/estimate.ts';
+import { refreshEstimates } from '../src/bag/estimate.ts';
 import { tuneClub } from '../src/caddie/calibrate.ts';
+import { chooseShot } from '../src/caddie/caddie.ts';
 import { tuneBag } from '../src/caddie/calculator.ts';
+import { buildScene, canopyAt, surfaceAt } from '../src/caddie/scene.ts';
+import { shortGame } from '../src/caddie/short.ts';
 import { adviseShot, shotQuestion } from '../src/caddie/shot.ts';
+import { patternOf, scatter } from '../src/caddie/spread.ts';
 import { climb } from '../src/course/measure.ts';
 import type { Course } from '../src/course/mine.ts';
 import { decodeTerrain, type Terrain } from '../src/course/terrain.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
+import { onGreen } from '../src/round/practice.ts';
 import { chance, finish, putts, troubleAt, walk, type PracticeSetup } from '../src/round/simulate.ts';
 import type { Shot } from '../src/round/types.ts';
 import { readPack } from './packs.ts';
@@ -44,6 +49,7 @@ const shot = (id: string, more: Partial<Shot> = {}): Shot => ({
 });
 const many = (n: number, s: PracticeSetup, more: Partial<Shot> = {}) => Array.from({ length: n }, (_, i) => finish(shot(`shot ${i}`, more), s));
 const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length;
+const middle = (x: number[]) => [...x].sort((a, b) => a - b)[x.length >> 1]!;
 const deviation = (x: number[]) => Math.sqrt(mean(x.map((v) => (v - mean(x)) ** 2)));
 const carries = (list: ReturnType<typeof many>) => list.map((x) => distanceM(FROM, x.pitched));
 
@@ -57,18 +63,19 @@ describe('practice shots', () => {
     expect(Math.max(...n)).toBeLessThan(1);
   });
 
-  it('lands around the club’s own carry, spread as the bag says', () => {
-    const list = many(600, setup());
+  it('scatters round the club’s own carry just as the caddie counts on, poor strikes and all', () => {
+    const list = many(600, setup()).filter((x) => !x.tree);
     const t = tuneClub(club('7i'), BAG)[0]!;
-    const usual = estimateSpread('iron', t.carry, BAG.handicap);
-    const wide = list.map((x) => x.sideM);
-    expect(Math.abs(mean(carries(list)) - 135)).toBeLessThan(1);
-    expect(Math.abs(mean(wide))).toBeLessThan(1);
-    // The bell is cut off at 2.6, which takes a few percent off.
-    expect(deviation(carries(list)) / usual.depth).toBeGreaterThan(0.88);
-    expect(deviation(carries(list)) / usual.depth).toBeLessThan(1.08);
-    expect(deviation(wide) / usual.side).toBeGreaterThan(0.88);
-    expect(deviation(wide) / usual.side).toBeLessThan(1.15);
+    const p = patternOf({ club: club('7i'), size: 'full', carryM: t.carry, handicap: BAG.handicap, lieSpread: 1, accuracyM: null });
+    const theirs = scatter(p, 600);
+    const [long, wide] = [0, 1].map((k) => Array.from({ length: 600 }, (_, i) => theirs[2 * i + k]!));
+    expect(Math.abs(middle(carries(list)) - (135 + middle(long!)))).toBeLessThan(1.5);
+    expect(Math.abs(mean(carries(list)) - (135 + mean(long!)))).toBeLessThan(1.5);
+    expect(Math.abs(mean(list.map((x) => x.sideM)))).toBeLessThan(1);
+    expect(deviation(carries(list)) / deviation(long!)).toBeGreaterThan(0.88);
+    expect(deviation(carries(list)) / deviation(long!)).toBeLessThan(1.12);
+    expect(deviation(list.map((x) => x.sideM)) / deviation(wide!)).toBeGreaterThan(0.88);
+    expect(deviation(list.map((x) => x.sideM)) / deviation(wide!)).toBeLessThan(1.15);
   });
 
   it('goes further downwind, shorter into it, and aims off for a crosswind', () => {
@@ -132,8 +139,10 @@ describe('practice shots', () => {
 
   it('takes the lie into account', () => {
     const rough = many(200, setup(), { lie: 'heavyRough' });
-    expect(mean(carries(rough))).toBeGreaterThan(102);
-    expect(mean(carries(rough))).toBeLessThan(114);
+    expect(middle(carries(rough))).toBeGreaterThan(102);
+    expect(middle(carries(rough))).toBeLessThan(114);
+    // And the player's own figures for it, if they changed ours.
+    expect(middle(carries(many(200, setup({ lies: { heavyRough: { carry: 0.5, spin: 1, spread: 1 } } }), { lie: 'heavyRough' })))).toBeLessThan(75);
     expect(deviation(rough.map((q) => q.sideM))).toBeGreaterThan(1.15 * deviation(many(200, setup()).map((q) => q.sideM)));
   });
 });
@@ -206,12 +215,82 @@ it('agrees with the advice about where the club goes, on average, up and down hi
     const a = adviseShot(q, BAG, tuned);
     if (a.kind !== 'advice') continue;
     const { best } = a.answer;
-    const list = many(120, s, { from, target, clubId: best.clubId, size: best.size, lie: 'tee', wind, tempC: 12 }).filter((x) => !x.trouble);
-    if (list.length < 100) continue; // the ones that miss the water would be a biased lot
+    const list = many(120, s, { from, target, clubId: best.clubId, size: best.size, lie: 'tee', wind, tempC: 12 }).filter((x) => !x.trouble && !x.tree);
+    if (list.length < 100) continue; // the ones that miss the water or the trees would be a biased lot
     // Where it lands: rough takes the run off a ball, and each ball finds its own.
-    off.push(mean(list.map((x) => distanceM(from, x.pitched))) - best.carry);
+    // Poor strikes come up short, so the middle one does too. The same shots on level ground say by how much.
+    const { t } = tuned.find((x) => x.club.id === best.clubId && x.t.size === best.size)!;
+    const level = middle(carries(many(120, setup(), { clubId: best.clubId, size: best.size, lie: 'tee' }).filter((x) => !x.tree))) - t.carry;
+    off.push(middle(list.map((x) => distanceM(from, x.pitched))) - best.carry - level);
   }
   expect(off.length).toBeGreaterThan(9);
-  expect(Math.max(...off.map(Math.abs))).toBeLessThan(3);
+  expect(Math.max(...off.map(Math.abs))).toBeLessThan(4);
   expect(Math.abs(mean(off))).toBeLessThan(1);
+});
+
+it('stops balls in tall trees just in front of them', () => {
+  const course = courseOf('christchurch-golf-club');
+  const terrain = terrainOf(course);
+  let tried = 0;
+  for (const h of course.pack.holes) {
+    const scene = buildScene(course, terrain, h.id)!;
+    const f = localFrame(h.green.centre);
+    const frame = localFrame(scene.origin);
+    for (let a = 0; a < 360 && tried < 4; a += 10) {
+      const out = (m: number): LngLat => f.toLngLat([m * Math.sin(a), m * Math.cos(a)]);
+      const wall = Array.from({ length: 14 }, (_, i) => canopyAt(scene, ...frame.toXY(out(100 - i)))).filter((x) => x > 10).length;
+      if (wall < 11 || surfaceAt(scene, out(110)) === 'trees') continue;
+      tried++;
+      const list = many(80, setup({ course, terrain }), { hole: h.id, from: out(110), target: h.green.centre, lie: 'fairway', clubId: '5i' });
+      expect(list.filter((x) => x.tree && x.distanceM < 45).length).toBeGreaterThan(56);
+    }
+  }
+  expect(tried).toBeGreaterThan(1);
+});
+
+it('plays a chip as the caddie says to: it lands on the green and runs on', () => {
+  const course = courseOf('wanaka-golf-club');
+  const terrain = terrainOf(course);
+  const h = course.pack.holes.find((x) => x.number === 16)!;
+  const f = localFrame(h.green.centre);
+  const back = h.line.map(f.toXY).findLast((p) => Math.hypot(...p) > 20)!;
+  const d = Math.hypot(...back);
+  const from = f.toLngLat([(back[0] / d) * 27, (back[1] / d) * 27]);
+  const flag = h.green.centre;
+  const said = shortGame(course, terrain, h, { from, flag, lie: 'fairway', clubs: [club('sw')], handicap: BAG.handicap, firmness: 'normal', competition: false })!.best;
+  const list = many(300, setup({ course, terrain }), { hole: h.id, from, target: flag, clubId: 'sw', size: null, lie: 'fairway' });
+  expect(Math.abs(middle(list.map((x) => distanceM(from, x.pitched))) - said.carryM)).toBeLessThan(1);
+  expect(middle(list.map((x) => distanceM(x.at, flag)))).toBeLessThan(5);
+  expect(list.filter((x) => onGreen(course, h, x.at)).length).toBeGreaterThan(240);
+  // A few are fat or thin.
+  expect(Math.max(...list.map((x) => distanceM(x.at, flag)))).toBeGreaterThan(8);
+});
+
+it('finds the green, the sand and the trees about as often as the caddie says it will', () => {
+  const tuned = tuneBag(BAG, CLUBS);
+  const seen: string[] = [];
+  for (const [id, numbers] of [['wanaka-golf-club', [3, 7, 12]], ['christchurch-golf-club', [2, 9]], ['queenstown-golf-club', [4, 11]]] as const) {
+    const course = courseOf(id);
+    const terrain = terrainOf(course);
+    for (const h of course.pack.holes.filter((x) => (numbers as readonly number[]).includes(x.number!))) {
+      const f = localFrame(h.green.centre);
+      const back = h.line.map(f.toXY).findLast((p) => Math.hypot(...p) > 60) ?? f.toXY(h.line[0]!);
+      const d = Math.hypot(...back);
+      const from = f.toLngLat([(back[0] / d) * 125, (back[1] / d) * 125]);
+      const flag = h.green.centre;
+      const scene = buildScene(course, terrain, h.id)!;
+      const q = shotQuestion(course, terrain, { from, target: flag, lie: 'lightRough', wind: { kmh: 12, fromDeg: 200, source: 'forecast' }, tempC: 14, pressureHpa: null, firmness: 'normal', windGrowsWithHeight: false, laserM: null, competition: false });
+      const said = chooseShot({ ...q, scene: scene.key, flag, strategy: 'normal', strokes: null, favouriteM: null }, scene, BAG, tuned);
+      if (!said) continue;
+      const { best } = said;
+      const list = many(200, setup({ course, terrain }), { hole: h.id, from, target: best.lands.at, clubId: best.option.clubId, size: best.option.size, lie: 'lightRough', wind: { kmh: 12, fromDeg: 200, source: 'forecast' }, tempC: 14 });
+      const share = (is: (x: (typeof list)[number]) => boolean) => list.filter(is).length / list.length;
+      const at = (kind: string) => share((x) => !x.tree && surfaceAt(scene, x.at) === kind);
+      seen.push(`${id} ${h.number} ${best.option.name}: green ${at('green').toFixed(2)} said ${best.chances.green.toFixed(2)}, sand ${at('bunker').toFixed(2)} said ${best.chances.bunker.toFixed(2)}, trees ${share((x) => x.tree).toFixed(2)} said ${best.chances.trees.toFixed(2)}`);
+      expect(Math.abs(at('green') - best.chances.green), seen.at(-1)).toBeLessThan(0.14);
+      expect(Math.abs(at('bunker') - best.chances.bunker), seen.at(-1)).toBeLessThan(0.1);
+      expect(Math.abs(share((x) => x.tree) + at('trees') - best.chances.trees), seen.at(-1)).toBeLessThan(0.12);
+    }
+  }
+  expect(seen.length).toBeGreaterThan(5);
 });

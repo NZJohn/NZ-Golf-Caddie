@@ -10,19 +10,23 @@ import { LoadBackup } from './LoadBackup.tsx';
 import { checkGps, checkOffline, checkStorage, checkWakeLock, installPrompt, isInstalled, isIPhone, type Check } from './phone.ts';
 import { go } from './route.ts';
 import { saveBackup, saveRounds } from './saveFile.ts';
+import { CaddiePage, caddieNote } from './settings/CaddiePage.tsx';
 import { CoursesPage } from './settings/CoursesPage.tsx';
 import { Credits } from './settings/Credits.tsx';
 import { LiesPage, liesNote } from './settings/LiesPage.tsx';
 import { keyNote, PhotosPage } from './settings/PhotosPage.tsx';
 import { SubPage } from './settings/SubPage.tsx';
 import { toast } from './toast.tsx';
+import type { Units } from './units.ts';
 
-const COLOURS = { bag: '#2a9d4e', wind: '#1c93a8', lies: '#6b7a1f', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', info: '#7a7a80' };
+const COLOURS = { bag: '#2a9d4e', caddie: '#14763b', wind: '#1c93a8', lies: '#6b7a1f', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', info: '#7a7a80' };
 
-export function SettingsPage({ settings, bag, bags, page }: { settings: Settings; bag: Bag; bags: Bag[]; page: string }) {
+export function SettingsPage({ settings, bag, bags, units, page }: { settings: Settings; bag: Bag; bags: Bag[]; units: Units; page: string }) {
   switch (page) {
     case 'wind':
       return <WindSettings settings={settings} />;
+    case 'caddie':
+      return <CaddiePage settings={settings} bag={bag} units={units} />;
     case 'lies':
       return <LiesPage settings={settings} />;
     case 'courses':
@@ -63,6 +67,7 @@ export function SettingsScreen({ settings, bag, page }: { settings: Settings; ba
         </div>
       </Group>
       <Group>
+        <LinkRow href="#settings/caddie" current={page === 'caddie'} icon="shot" colour={COLOURS.caddie} label="Caddie" value={caddieNote(settings)} />
         <LinkRow href="#settings/wind" current={page === 'wind'} icon="wind" colour={COLOURS.wind} label="Wind" value={settings.windGrowsWithHeight ? 'Stronger up high' : 'Steady'} />
         <LinkRow href="#settings/lies" current={page === 'lies'} icon="slope" colour={COLOURS.lies} label="Lies" value={liesNote(settings)} />
       </Group>
@@ -101,7 +106,7 @@ const About = () => (
         from published LPGA and PGA Tour averages.
       </p>
       <p className="row prose">
-        Anything marked “Estimate” is a guess until you replace it: missing distances, bounce and roll, part swings, scatter and what a poor lie does.
+        Anything marked “Estimate” is a guess until you replace it: missing distances, bounce and roll, part swings, scatter, what a poor lie does, and how many strokes it takes from each place.
       </p>
     </Group>
     <Credits />

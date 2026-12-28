@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/model.ts';
 import { isCourseEdit, isMyCourse, isObject, isNumber, isScorecard } from '../course/check.ts';
 import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
+import { STRATEGIES, type StrokesTable } from '../caddie/caddie.ts';
 import type { LieChanges } from '../caddie/lies.ts';
 import { isRound, isRoundEvent } from '../round/check.ts';
 import { LIES, type Round, type RoundEvent } from '../round/types.ts';
@@ -65,8 +66,18 @@ function readSettings(v: unknown): Settings {
     linzKeyState: null,
     ...(isObject(s.lies) && { lies: readLies(s.lies) }),
     ...(oneOf(s.firmness, ['soft', 'normal', 'firm'] as const) && { firmness: s.firmness }),
+    ...(oneOf(s.strategy, STRATEGIES) && { strategy: s.strategy }),
+    ...(isStrokes(s.strokes) && { strokes: s.strokes }),
+    ...(isNumber(s.favouriteM, 1, 500) && { favouriteM: s.favouriteM }),
   };
 }
+/** All of it or none: a table with a place missing would leave the caddie nothing to go by. */
+const isStrokes = (v: unknown): v is StrokesTable =>
+  isObject(v) &&
+  (['tee', 'fairway', 'rough', 'sand', 'recovery', 'green'] as const).every((place) => {
+    const row = v[place];
+    return Array.isArray(row) && row.length > 1 && row.length < 100 && row.every((x) => Array.isArray(x) && isNumber(x[0], 0, 1000) && isNumber(x[1], 0.5, 15));
+  });
 function readLies(v: Record<string, unknown>): LieChanges {
   const share = (x: unknown): x is number => isNumber(x) && x > 0.1 && x < 5;
   return Object.fromEntries(LIES.flatMap((lie) => {

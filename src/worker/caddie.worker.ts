@@ -3,25 +3,32 @@ import { recommend, tuneBag, type Conditions, type Result, type TunedBag } from 
 import { flatFlight, type ClubFlight } from '../caddie/calibrate.ts';
 import { chooseShot, type CaddieAnswer, type CaddieQuestion } from '../caddie/caddie.ts';
 import { planHole, type HolePlan } from '../caddie/plan.ts';
-import type { Scene } from '../caddie/scene.ts';
+import { buildScene, type Scene } from '../caddie/scene.ts';
 import { adviseShot, type ShotAdvice, type ShotQuestion } from '../caddie/shot.ts';
+import { treeAdvice, type TreeAdvice } from '../caddie/ways.ts';
+import type { Course } from '../course/mine.ts';
+import type { Terrain } from '../course/terrain.ts';
 
 export type Ask =
   | { kind: 'answer'; bag: Bag; clubs: Club[]; conditions: Conditions }
   | { kind: 'flights'; bag: Bag; clubs: Club[] }
   /** `tries` only makes a question that failed a new one. */
   | { kind: 'shot'; bag: Bag; clubs: Club[]; question: ShotQuestion; tries?: number }
-  /** Sent once for a hole. The questions after it name the scene by its key. */
-  | { kind: 'scene'; bag: Bag; clubs: Club[]; scene: Scene }
+  /** Asked once for a hole, and kept here. The questions after it name the scene by its key. */
+  | { kind: 'scene'; course: Course; terrain: Terrain | null; holeId: string }
   | { kind: 'caddie'; bag: Bag; clubs: Club[]; question: CaddieQuestion; tries?: number }
+  /** What to do about trees in the way, for the same question. */
+  | { kind: 'trees'; bag: Bag; clubs: Club[]; question: CaddieQuestion }
   | { kind: 'plan'; bag: Bag; clubs: Club[]; question: CaddieQuestion; tries?: number };
 export interface Replies {
   answer: Result;
   flights: ClubFlight[];
   shot: ShotAdvice;
-  scene: null;
-  /** Null when the scene isn't here any more, and it has to be sent again, or can't support an answer. */
+  /** Null for a hole with too little on the map to make one. */
+  scene: Scene | null;
+  /** Null when the scene can't support an answer. */
   caddie: CaddieAnswer | null;
+  trees: TreeAdvice | null;
   plan: HolePlan | null;
 }
 
@@ -40,13 +47,13 @@ let scene: Scene | null = null;
 
 function answer(ask: Ask): Replies[Ask['kind']] {
   if (ask.kind === 'scene') {
-    scene = ask.scene;
-    return null;
+    scene = buildScene(ask.course, ask.terrain, ask.holeId);
+    return scene;
   }
   const t = tuned(ask.bag, ask.clubs);
-  if (ask.kind === 'caddie' || ask.kind === 'plan') {
+  if (ask.kind === 'caddie' || ask.kind === 'plan' || ask.kind === 'trees') {
     if (ask.question.setup.competition || scene?.key !== ask.question.scene) return null;
-    return (ask.kind === 'caddie' ? chooseShot : planHole)(ask.question, scene, ask.bag, t);
+    return { caddie: chooseShot, plan: planHole, trees: treeAdvice }[ask.kind](ask.question, scene, ask.bag, t);
   }
   if (ask.kind === 'answer') return recommend(ask.bag, t, ask.conditions);
   if (ask.kind === 'shot') return adviseShot(ask.question, ask.bag, t);
@@ -55,5 +62,11 @@ function answer(ask: Ask): Replies[Ask['kind']] {
 
 self.onmessage = (e: MessageEvent<{ id: number; ask: Ask }>) => {
   const { id, ask } = e.data;
-  self.postMessage({ id, reply: answer(ask) });
+  try {
+    self.postMessage({ id, reply: answer(ask) });
+  } catch (why) {
+    // One question it can't do mustn't cost the hole it has made, or the questions behind it.
+    console.error(why);
+    self.postMessage({ id, failed: String(why) });
+  }
 };

@@ -1,7 +1,9 @@
 /** The map in the round, and what is drawn on it. Loaded by itself, after the distances and the club are already up. */
 import { useMemo, type ComponentProps } from 'react';
 import type { Feature, FeatureCollection } from 'geojson';
-import { distanceM, type LngLat } from '../../geo/geo.ts';
+import type { Choice } from '../../caddie/caddie.ts';
+import type { HolePlan } from '../../caddie/plan.ts';
+import { distanceM, localFrame, type LngLat } from '../../geo/geo.ts';
 import type { Aim } from '../../round/aim.ts';
 import { finishOf } from '../../round/holes.ts';
 import type { RoundState, Shot } from '../../round/types.ts';
@@ -11,7 +13,9 @@ import CourseMap, { type CourseMapProps } from '../map/CourseMap.tsx';
 import { Pin, Shapes } from '../map/overlays.tsx';
 import { WhereAmI } from '../map/WhereAmI.tsx';
 import type { Units } from '../units.ts';
+import { PlanOnMap } from './PlanOnMap.tsx';
 import type { Practice } from './Practice.tsx';
+import { LandingSpot } from './ShortMark.tsx';
 
 /** Something being put on the map: the ball (and then marked, or not), the flag, where a shot was hit from, or one nobody marked. */
 export type Placing = { what: 'ball'; at: LngLat; mark: boolean } | { what: 'flag'; at: LngLat } | { what: 'shot'; id: string; at: LngLat } | { what: 'forgotten'; at: LngLat };
@@ -24,6 +28,12 @@ interface Props extends Pick<CourseMapProps, 'course' | 'photo' | 'look' | 'shar
   from: LngLat | null;
   aim: Aim | null;
   flag: LngLat | null;
+  /** The smart caddie's club: where it says to aim, and where those shots finish. Null in a competition, and until there is one. */
+  smart: Choice | null;
+  /** The shots after this one. Null in a competition, and when this one gets there. */
+  plan: HolePlan | null;
+  /** Where to land a chip or a pitch. */
+  land: LngLat | null;
   /** Null while the GPS is off. */
   gps: Gps | null;
   /** A ball put on the map by hand, and a spot being measured to. */
@@ -35,15 +45,18 @@ interface Props extends Pick<CourseMapProps, 'course' | 'photo' | 'look' | 'shar
   onTarget: (at: LngLat) => void;
   onDrag: (at: LngLat) => void;
 }
-export default function RoundMap({ state, shots, placing, from, aim, flag, gps, ball, spot, practice, units, onTap, onTarget, onDrag, ...map }: Props) {
+export default function RoundMap({ state, shots, placing, from, aim, flag, smart, plan, land, gps, ball, spot, practice, units, onTap, onTarget, onDrag, ...map }: Props) {
   const left = aim && flag ? distanceM(aim.at, flag) : 0;
   return (
     <CourseMap {...map} brief onTap={onTap}>
       <Trail state={state} shots={shots} skip={placing?.what === 'shot' ? placing.id : undefined} />
+      {smart && from && aim && !placing && <Finishes {...smart.lands} />}
+      {plan && !placing && <PlanOnMap plan={plan} units={units} />}
       {from && aim && flag && !placing && (
-        <AimLine from={from} target={aim.at} flag={flag} onTheWay={aim.onTheWay} then={left > distanceM(from, aim.at) * 0.3 ? units.say(left) : null} onMove={onTarget} onDrag={onDrag} />
+        <AimLine from={from} target={aim.at} towards={smart?.aim ?? null} flag={flag} onTheWay={aim.onTheWay} planned={!!plan} then={left > distanceM(from, aim.at) * 0.3 ? units.say(left) : null} onMove={onTarget} onDrag={onDrag} />
       )}
       {flag && <FlagPin at={flag} onMove={placing?.what === 'flag' ? onTap : undefined} />}
+      {land && from && !placing && <LandingSpot at={land} />}
       {gps?.fix && <WhereAmI gps={gps} units={units} />}
       {placing && placing.what !== 'flag' ? <BallPin at={placing.at} onMove={onTap} /> : ball && <BallPin at={ball} />}
       {spot && <BallPin at={spot} />}
@@ -102,27 +115,50 @@ const AIM = [
   { type: 'line', filter: ['get', 'on'], layout: ROUND, paint: { 'line-color': '#ffe600', 'line-width': 3.5, 'line-dasharray': [0.2, 2.2] } },
 ] as unknown as Layers;
 
+const FINISHES = [
+  { type: 'fill', paint: { 'fill-color': '#ffe600', 'fill-opacity': 0.2 } },
+  { type: 'line', layout: ROUND, paint: { 'line-color': '#000000', 'line-width': 5, 'line-opacity': 0.6 } },
+  { type: 'line', layout: ROUND, paint: { 'line-color': '#ffffff', 'line-width': 2.5 } },
+] as unknown as Layers;
+/** The ring about two shots in three finish inside. */
+function Finishes({ at, alongM, acrossM, bearing }: Choice['lands']) {
+  const data = useMemo(() => {
+    const f = localFrame(at);
+    const turn = (bearing * Math.PI) / 180;
+    const ring = Array.from({ length: 49 }, (_, i): LngLat => {
+      const [along, across] = [alongM * Math.cos((i * Math.PI) / 24), acrossM * Math.sin((i * Math.PI) / 24)];
+      return f.toLngLat([along * Math.sin(turn) + across * Math.cos(turn), along * Math.cos(turn) - across * Math.sin(turn)]);
+    });
+    return collect([{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }]);
+  }, [at[0], at[1], alongM, acrossM, bearing]);
+  return <Shapes id="finishes" data={data} layers={FINISHES} />;
+}
+
 interface AimProps {
   from: LngLat;
   target: LngLat;
+  /** Where to send it, when that isn't straight at the target. */
+  towards: LngLat | null;
   flag: LngLat;
   /** The target is somewhere short of the flag. */
   onTheWay: boolean;
+  /** The plan draws the way on from there. */
+  planned: boolean;
   /** How far is left from the target to the flag, in words. Null when there's no room for it. */
   then: string | null;
   onMove: (to: LngLat) => void;
   onDrag: (to: LngLat) => void;
 }
 /** From the ball to the target, and on to the flag. The target can be dragged. */
-function AimLine({ from, target, flag, onTheWay, then, onMove, onDrag }: AimProps) {
+function AimLine({ from, target, towards, flag, onTheWay, planned, then, onMove, onDrag }: AimProps) {
   const data = useMemo(
-    () => collect([line([from, target], { on: false }), ...(onTheWay ? [line([target, flag], { on: true })] : [])]),
-    [from[0], from[1], target[0], target[1], flag[0], flag[1], onTheWay],
+    () => collect([line([from, towards ?? target], { on: false }), ...(onTheWay && !planned ? [line([target, flag], { on: true })] : [])]),
+    [from[0], from[1], target[0], target[1], towards?.[0], towards?.[1], flag[0], flag[1], onTheWay, planned],
   );
   return (
     <>
       <Shapes id="aim" data={data} layers={AIM} />
-      {onTheWay && then && (
+      {onTheWay && !planned && then && (
         <Pin at={half(target, flag)} passive>
           <span className="map-label" aria-hidden>
             {then}

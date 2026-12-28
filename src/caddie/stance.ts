@@ -25,6 +25,8 @@ export const LEVEL: Stance = { upPct: 0, rightPct: 0 };
 export const STANCE_PCT = 2.5 * TOO_SMALL_PCT;
 /** The bell curve the ground is averaged with, about as wide as a stance. */
 const SMOOTH_M = 1.5;
+/** A slope has to be this many times bigger than how much it changes over the few metres the ball could be in. */
+const STEADY = 1.5;
 /** Steeper than this and it is a wall, a ditch or the lip of something, and nobody is standing on it. */
 const WALL_PCT = 60;
 
@@ -50,7 +52,7 @@ export function stanceAt(scene: Scene, from: LngLat, bearing: number, { lie = 'f
     const all = about.map((p) => 100 * (p[0] * e + p[1] * n));
     const mean = all.reduce((s, v) => s + v, 0) / all.length;
     const wobble = Math.sqrt(all.reduce((s, v) => s + (v - mean) ** 2, 0) / all.length);
-    return Math.abs(mean) < STANCE_PCT || Math.abs(mean) < wobble || Math.abs(mean) > WALL_PCT ? 0 : mean;
+    return Math.abs(mean) < STANCE_PCT || Math.abs(mean) < STEADY * wobble || Math.abs(mean) > WALL_PCT ? 0 : mean;
   };
   return { upPct: part(ux, uy), rightPct: part(uy, -ux) };
 }
