@@ -37,7 +37,13 @@ import { clock, sayEvent, sayShot, sayStrokes } from './say.ts';
 import './round.css';
 import { useWakeLock } from './wakelock.ts';
 
-const loadMap = () => import('./RoundMap.tsx');
+/** Browsers remember a file that didn't arrive and won't ask for it again, so only opening the app again helps. The round is all saved. */
+let missing = false;
+const loadMap = () =>
+  import('./RoundMap.tsx').catch((e: unknown) => {
+    missing = true;
+    throw e;
+  });
 let RoundMap = lazy(loadMap);
 
 export default function RoundScreen(props: RoundProps) {
@@ -565,6 +571,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         {course && opened !== undefined && showMap && (
           <MapSafety
             onRetry={() => {
+              if (missing) return location.reload();
               RoundMap = lazy(loadMap); // the old one remembers that it failed
               setRecentred((n) => n + 1);
             }}
