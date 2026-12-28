@@ -36,7 +36,7 @@ type AnyField = MapField | 'strokeIndex9';
 
 const splitKey = (key: string): { gender: Gender | null; tee: string } => {
   const [first = '', ...rest] = key.toLowerCase().split(':');
-  return (first === 'men' || first === 'women') && rest.length ? { gender: first, tee: rest.join(':') } : { gender: null, tee: key.toLowerCase() };
+  return first === 'men' || first === 'women' ? { gender: first, tee: rest.join(':') } : { gender: null, tee: key.toLowerCase() };
 };
 
 /** Everything the map says about one value of a hole, by tee. */
@@ -52,7 +52,7 @@ function tagged(hole: Hole, field: AnyField): Variant[] {
       const same = new Set(keys.flatMap((o) => (o.tee === k.tee && o.gender ? [o.gender] : [])));
       if (same.size === 1) gender = [...same][0]!;
     }
-    return [{ gender, tee: k.tee, label: gender ? cardName({ tee: capital(k.tee), gender }) : capital(k.tee), value }];
+    return [{ gender, tee: k.tee, label: !gender ? capital(k.tee) : k.tee ? cardName({ tee: capital(k.tee), gender }) : GENDER_NAMES[gender], value }];
   });
 }
 
@@ -75,22 +75,24 @@ interface Player {
 }
 /** What the map says for one set of tees. Never another tee's stroke index, or the other gender's par. */
 function mapValue(hole: Hole, field: MapField, who: Player | null, nine: boolean): Fact {
-  const plain = hole[field];
-  if (plain.value !== null) return { value: plain.value, source: plain.source };
+  const plain: Fact = hole[field].value === null ? NONE : { value: hole[field].value, source: hole[field].source };
   let list = tagged(hole, field);
   // A round of nine has its own index on some courses. It means nothing in a round of 18.
   if (field === 'strokeIndex' && nine) {
     const short = tagged(hole, 'strokeIndex9');
     if (short.length) list = short;
   }
-  if (!who) return settle(list, 'osm');
-  const names = [who.tee.trim().toLowerCase(), who.colour];
+  if (!who) {
+    if (plain.value === null) return settle(list, 'osm');
+    return list.every((v) => v.value === plain.value) ? plain : settle([{ gender: null, tee: null, label: 'Other tees', value: plain.value }, ...list], 'osm');
+  }
+  const names = [who.tee.trim().toLowerCase(), who.colour, ''];
   const mine = list.filter((v) => v.gender === who.gender || v.gender === null);
   const tee = mine.filter((v) => names.includes(v.tee));
   if (tee.length) return settle(tee.some((v) => v.gender) ? tee.filter((v) => v.gender) : tee, 'osm');
   // Par is nearly always the same from every tee, so it holds if all of them agree. A stroke index isn't.
   const same = settle(mine, 'osm');
-  return field === 'par' && same.value !== null ? same : NONE;
+  return field === 'par' && same.value !== null ? same : plain;
 }
 
 const isNine = (course: Course, hole: Hole): boolean => {
@@ -193,6 +195,7 @@ export function mapTees(course: Course): { tee: string; colour: TeeColour | null
   const found = new Map<string, Set<Gender>>();
   for (const h of course.pack.holes) {
     for (const { gender, tee } of Object.keys(h.byTee).map(splitKey)) {
+      if (!tee) continue;
       const set = found.get(tee) ?? new Set<Gender>();
       if (gender) set.add(gender);
       found.set(tee, set);
