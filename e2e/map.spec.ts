@@ -480,3 +480,50 @@ test('works with no signal, letters and all', async ({ page, context }) => {
   await expect(title(page)).toContainText('Hole 5');
   await context.setOffline(false);
 });
+
+const BARE: [number, number, number] = [58, 62, 58]; // what shows where there is no photo
+test('the aerial photo: outlines, credits, and swapping looks with no gap', async ({ page }) => {
+  const records = { records: theme('light', { courseLook: 'photo' }), photo: true };
+  await openMap(page, 'queenstown-golf-club', 3, records);
+  await expect(page.locator('.map-credit')).toContainText('© OpenStreetMap contributors, ODbL');
+  await expect(page.locator('.map-credit')).toContainText(/Photo .*20\d\d.*LINZ.*CC BY 4\.0/);
+  expect(await share(page, BARE), 'photo everywhere').toBeLessThan(0.12);
+  await shot(page, 'photo-queenstown3');
+  const swap = async (name: string) => {
+    await button(page, name).tap();
+    for (let i = 0; i < 4; i++) expect(await share(page, BARE), `${name}, moment ${i}`).toBeLessThan(0.14);
+    await page.waitForTimeout(500);
+  };
+  await swap('Show the drawn map');
+  expect(await share(page, [127, 163, 98])).toBeGreaterThan(0.2);
+  await expect(page.locator('.map-credit')).not.toContainText('LINZ');
+  await swap('Show the aerial photo');
+  expect(await share(page, [127, 163, 98])).toBeLessThan(0.1);
+  await page.reload();
+  await drawn(page);
+  await expect(page.locator('.map-credit')).toContainText('LINZ'); // remembered
+
+  // Closest photos are only near greens and tees. In between, the ones above stretch with no blank squares.
+  const [x, y] = await onScreen(page, 'queenstown-golf-club', 3, holeOf('queenstown-golf-club', 3).line[1]!);
+  await page.mouse.move(x, y);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -500);
+  await page.waitForTimeout(1500);
+  expect(await share(page, BARE), 'no blank squares').toBeLessThan(0.01);
+  await shot(page, 'photo-closest');
+});
+
+test('photos of the other two courses', async ({ page }) => {
+  await openMap(page, WANAKA, 7, { records: theme('auto', { courseLook: 'photo' }), photo: true });
+  await shot(page, 'photo-wanaka7');
+  await tapGround(page, WANAKA, 7, holeOf(WANAKA, 7).line[1]!);
+  await page.waitForTimeout(400);
+  await shot(page, 'photo-measured');
+  await button(page, 'Clear').tap();
+  await button(page, 'Slopes').tap();
+  await page.waitForTimeout(1800);
+  await shot(page, 'photo-slopes');
+  await page.setViewportSize({ width: 951, height: 620 });
+  await page.goto('./#courses/wanaka-golf-club/map');
+  await page.waitForTimeout(1200);
+  await shot(page, 'photo-whole-951');
+});

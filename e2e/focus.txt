@@ -1,2 +1,6 @@
+<<<<<<< HEAD
 e2e/map.spec.ts
+=======
+e2e/install.spec.ts
+>>>>>>> p2-photos
 --project=pixel
