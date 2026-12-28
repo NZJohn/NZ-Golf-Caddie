@@ -769,8 +769,8 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     if (!inReach) return held ? 'As much club as this downhill lie allows' : 'Gets you furthest up the hole';
     if (!scene.known.greenOutline) return 'Finishes nearest the flag';
     if (greens(best) > 0.05 && looked.every((x) => greens(x) <= greens(best))) return 'Best chance of the green';
-    // Between clubs that are as good, the one that suits the distance is put first.
-    return looked.every((x) => x.strokes > best.strokes - 0.005) ? 'Fewest strokes on average' : 'Little between the clubs, and this one suits the distance';
+    // A near tie goes to the club anyone would expect, or to the one that was on the board a moment ago.
+    return looked.every((x) => x.strokes > best.strokes - 0.005) ? 'Fewest strokes on average' : 'As good as any club from here';
   }
   return { here: c, swings, lines, anyWay, closer, choice, why, byDistance, air, ball, flagM, targetM, reachM };
 }
