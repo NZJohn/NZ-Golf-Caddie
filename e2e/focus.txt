@@ -1,0 +1,5 @@
+e2e/play.spec.ts
+e2e/in-between.spec.ts
+e2e/smart.spec.ts
+e2e/advice.spec.ts
+e2e/practice.spec.ts
