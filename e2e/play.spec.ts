@@ -279,6 +279,7 @@ test.describe('fits every screen', () => {
         await putRounds(page, [roundOf('now')], [], { settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', theme }] });
         await openRound(page);
         await expect(big(page)).toHaveText(/\w/);
+        await expect(markButton(page)).toContainText('light rough'); // the lie it will save, even where the rest has to scroll
         if (theme === 'light' || width === 390) await shot(page, `fit-${width}-${theme}`);
         await check(page, `${theme}: playing`);
         await markButton(page).tap();

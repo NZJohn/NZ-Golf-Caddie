@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { guessLie } from '../../caddie/lies.ts';
+import { guessLie, LIE_NAMES } from '../../caddie/lies.ts';
 import type { ShotAdvice } from '../../caddie/shot.ts';
 import { whereOnCourse, type Position } from '../../course/fix.ts';
 import { climb, goodHeights, holeBearing } from '../../course/measure.ts';
@@ -712,7 +712,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             ) : (
               <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onClick={() => void mark()}>
                 {waiting ? 'Finding you…' : round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
-                <small>{waiting ? 'Tap again to use the map' : `${shots.length + 1}${clubName ? `, ${clubName}` : ''}`}</small>
+                <small>{waiting ? 'Tap again to use the map' : [shots.length + 1, clubName, lie && lie !== 'tee' && LIE_NAMES[lie].toLowerCase()].filter(Boolean).join(', ')}</small>
               </button>
             )}
             <button className="side-btn" onClick={() => setOpen('score')}>
