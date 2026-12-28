@@ -15,7 +15,7 @@ import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../r
 import { useCourse, useLinz, usePhoto, useTerrain } from '../../store/courses.ts';
 import { useCompetition } from '../../store/competition.ts';
 import { newId, saveSettings } from '../../store/db.ts';
-import { oldNotes, record, useRound } from '../../store/rounds.ts';
+import { oldNotes, record, useRound, useWaiting } from '../../store/rounds.ts';
 import { useWeather } from '../../store/weather.ts';
 import { announce } from '../announce.tsx';
 import { Estimate, Icon } from '../controls.tsx';
@@ -100,6 +100,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const { round } = state;
   // Another round can be opened while a competition is on, and the same rules hold there.
   const strict = useCompetition() || round.competition;
+  const phoneFull = useWaiting() > 0;
   const me = round.players.find((p) => p.me) ?? round.players[0]!;
   const rh = roundHole(state) ?? round.holes[0]!;
   const hole = course && mapHoleOf(course, rh);
@@ -208,12 +209,14 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const unscored = state.skipped.includes(rh.key) ? [] : scorers(round).filter((p) => !state.scores[p.id]?.[rh.key]);
   const after = nextHole(state, rh.key);
   const watcher = useRef<{ course: Course; see: HoleWatcher['see'] } | null>(null);
-  const [offer, setOffer] = useState<Offer | null>(null);
+  /** With the hole it was made on. For a moment after moving on, the last one is still here. */
+  const [offered, setOffered] = useState<{ on: string; offer: Offer } | null>(null);
+  const offer = offered?.on === rh.key ? offered.offer : null;
   useEffect(() => {
     if (!course || !here || gps.old || round.practice) return;
     if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
     const { offer: now } = watcher.current.see({ ...here, still: gps.still }, told(state, kept.stay ?? 0));
-    setOffer((was) => (was?.kind === now?.kind && was?.hole === now?.hole ? was : now));
+    setOffered((was) => (was?.on === rh.key && was.offer.kind === now?.kind && was.offer.hole === now.hole ? was : now && { on: rh.key, offer: now }));
   }, [here, state, kept.stay]);
   // Nothing slides up or changes hole while someone is in the middle of something.
   const touchedAt = useRef(0);
@@ -224,7 +227,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   }, []);
   useEffect(() => {
     if (!offer || offer.kind === 'other' || open || placing || spot || Date.now() - touchedAt.current < 3000) return;
-    if (unscored.length && !kept.later.includes(rh.key)) return setOpen('score');
+    if (unscored.length && !kept.later.includes(`${rh.key}/${offer.kind}`)) return setOpen('score');
     if (done && offer.kind === 'next') void goTo(offer.hole, 'auto');
   }, [offer, here, open, placing, spot, done, unscored.length]);
 
@@ -270,6 +273,12 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // ---- What the buttons do ----
 
   const tapped = useRef(0);
+  /** The big button changes under the thumb in practice, so a tap that bounces must not press the next thing too. */
+  const once = (run: () => void) => {
+    if (Date.now() - tapped.current < 400) return;
+    tapped.current = Date.now();
+    run();
+  };
   const markAt = async (at: LngLat, accuracyM: number | null) => {
     tapped.current = Date.now();
     const shot: Shot = {
@@ -352,7 +361,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   };
   const scoreDone = async (finished: boolean) => {
     if (!finished) {
-      keep((k) => ({ later: [...new Set([...k.later, rh.key])], stay: Date.now() }));
+      keep((k) => ({ later: [...new Set([...k.later, `${rh.key}/score`, ...(offer ? [`${rh.key}/${offer.kind}`] : [])])], stay: Date.now() }));
       return setOpen(null);
     }
     const key = rh.key;
@@ -445,20 +454,23 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const notes: Note[] = [];
   const number = (key: string) => roundHole(state, key)?.number ?? '';
-  if (offer?.kind === 'other') notes.push({ text: `You look to be on hole ${number(offer.hole)}.`, actions: [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)], ['No', () => (keep(() => ({ stay: Date.now() })), setOffer(null))]] });
+  if (offer?.kind === 'other') notes.push({ text: `You look to be on hole ${number(offer.hole)}.`, actions: [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)], ['No', () => (keep(() => ({ stay: Date.now() })), setOffered(null))]] });
   else if (offer && !done) {
     notes.push({ text: `Hole ${rh.number} has no score yet.`, actions: [['Score', () => setOpen('score')], ...(offer.kind === 'next' ? [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)] as [string, () => void]] : [])] });
   } else if (done && after) notes.push({ text: `You have a score for hole ${rh.number}.`, actions: [[`Go to hole ${after.number}`, () => void goTo(after.key, 'auto')]] });
   const saidShot = said && shots.find((s) => s.id === said.shot);
+  let saidNote: Note | null = null;
   if (saidShot) {
     const n = shots.indexOf(saidShot);
     const before = shots[n - 1];
     const went = before && shotLength(state, before);
-    notes.push({
+    saidNote = {
       text: `${saidShot.provisional ? 'Provisional' : `Shot ${n + 1}`} saved: ${sayShot(saidShot)}.${went ? ` The one before went ${units.say(went)}.` : ''}`,
       actions: [[saidShot.clubName ? 'Change' : 'Add club', () => setOpen({ shot: saidShot.id })]],
-    });
+    };
+    notes.push(saidNote);
   }
+  if (phoneFull) notes.push({ text: 'This phone is full. Your round is safe so far, but free some space soon.', warn: true });
   if (spare) notes.push({ text: 'Is the first ball found?', actions: [['Found', () => void save({ kind: 'provisional', hole: rh.key, use: 'leave' })], ['Lost', () => void save({ kind: 'provisional', hole: rh.key, use: 'keep' })]] });
   if (!course) notes.push({ text: 'This course isn’t on this phone any more, so there are no distances. You can still mark shots and keep score.', actions: [['Get it', () => go(coursePath(round.courseId))]] });
   else if (!hole) notes.push({ text: `Hole ${rh.number} isn’t on the map. You can still mark shots and keep score.` });
@@ -474,11 +486,16 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     notes.push({ text: `The tee is ${units.say(toTee)}${facing === null ? ' away' : `, ${whichWay(headingTo(here.at, tee), facing)}`}.` });
   }
   if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
-  if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `The screen may turn off while you play. ${screenOff}`, warn: true });
+  if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `The screen may turn off. ${screenOff.replace('The phone refused. ', '')}`, warn: true });
   if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
   if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.` });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   const note = notes[0];
+  // The figures in it change at every step, and nobody wants that read out. What it is about is worth a word.
+  const about = note && note !== saidNote && (note.warn || note.actions?.length) ? note.text.replace(/\d+/g, '') : '';
+  useEffect(() => {
+    if (about) announce(note!.text);
+  }, [about]);
 
   const facts = (
     <header>
@@ -605,7 +622,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             </button>
           </div>
         ) : (
-            <div className="round-strip" data-warn={note?.warn || undefined} role="status">
+            <div className="round-strip" data-warn={note?.warn || undefined}>
               <span>{note?.text ?? (shots.length || rh !== round.holes[0] ? sayRoundTime(time) : round.practice ? 'Tap Hit it, and see where the ball goes.' : 'Tap Mark shot at your ball, before you hit it.')}</span>
               {note?.actions?.map(([label, run]) => (
                 <button key={label} className="btn small on-board" onClick={run}>
@@ -637,11 +654,11 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
               Undo
             </button>
             {practice?.instead ? (
-              <button className="mark" onClick={practice.instead.run}>
+              <button className="mark" onClick={() => once(practice.instead!.run)}>
                 {practice.instead.label}
               </button>
             ) : practice?.holed ? (
-              <button className="mark" onClick={() => (after ? void goTo(after.key) : setOpen('finish'))}>
+              <button className="mark" onClick={() => once(() => (after ? void goTo(after.key) : setOpen('finish')))}>
                 {after ? `Hole ${after.number}` : 'Finish'}
               </button>
             ) : (

@@ -9,8 +9,11 @@ import { shot } from './shots.ts';
 const NINE = 'frankton-golf-centre';
 const big = (page: Page) => page.locator('.round-do .mark');
 const bar = (page: Page) => page.getByRole('region', { name: 'Practice' });
+/** What it says, without its button. */
+const said = (page: Page) => bar(page).getByRole('paragraph');
 
 async function startPractice(page: Page, id: string, extras: Parameters<typeof putCourse>[2] = {}): Promise<void> {
+  page.setDefaultTimeout(10_000);
   await putCourse(page, id, { ...extras, records: { clubs: CLUBS, ...extras.records } });
   await page.goto(`./#play/practice/${id}`);
   await page.reload();
@@ -24,17 +27,18 @@ async function playHole(page: Page): Promise<number> {
     await expect(big(page)).toBeEnabled({ timeout: 6000 });
     const says = await big(page).innerText();
     if (/^(Hole \d+|Finish)$/.test(says.trim())) return hits;
-    const before = await bar(page).innerText();
+    const before = await said(page).innerText();
+    await page.waitForTimeout(400); // nobody taps faster, and a bounce is ignored
     await big(page).tap();
     if (/^Hit it/.test(says)) hits++;
-    await expect(bar(page)).not.toHaveText(before.replace(/\n/g, ' '));
+    await expect(said(page)).not.toHaveText(before);
     await expect(big(page)).toBeEnabled({ timeout: 6000 });
   }
   throw new Error('The hole never ended');
 }
 
 test('nine holes from a chair, by tapping the big button', async ({ page, context, watch }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(120_000);
   watch.expected.push(/GPU stall due to ReadPixels/);
   await forecast(context, watch);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -50,27 +54,30 @@ test('nine holes from a chair, by tapping the big button', async ({ page, contex
 
   await big(page).tap();
   await expect(bar(page)).toContainText(/went \d+ m/);
-  const lies = await bar(page).innerText();
+  const lies = await said(page).innerText();
   await shot(page, `practice-hit-${phone}`);
   // The ball is still where it finished after a reload.
   await page.reload();
-  await expect(bar(page)).toHaveText(lies.replace(/\n/g, ' '));
+  await expect(said(page)).toHaveText(lies);
   // Undo puts it back on the tee, and putting it back gives the very same shot.
   await page.getByRole('button', { name: /^Undo shot 1/ }).tap();
   await expect(bar(page)).toContainText('On the tee');
   await button(page, 'Put back').tap();
-  await expect(bar(page)).toHaveText(lies.replace(/\n/g, ' '));
+  await expect(said(page)).toHaveText(lies);
 
   const hits = [1 + (await playHole(page))];
   await shot(page, `practice-holed-${phone}`);
   for (let n = 2; n <= 9; n++) {
+    await page.waitForTimeout(400);
     await button(page, `Hole ${n}`).tap();
     await expect(bar(page)).toContainText('On the tee');
     hits.push(await playHole(page));
   }
+  await page.waitForTimeout(400);
   await button(page, 'Finish').tap();
   await button(page, 'Finish the round').tap();
   await expect(page).toHaveURL(/\/summary$/);
+  await expect(page.getByRole('main')).toContainText('Practice');
   await shot(page, `practice-summary-${phone}`);
 
   const { rounds: [round], events } = await savedRounds(page);

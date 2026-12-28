@@ -1,10 +1,10 @@
 /* The hole being played: what the player holds on the course. */
 .round .hole-panel {
-  max-height: 62%;
+  max-height: 66%;
 }
 /* With advice on it the board keeps one height, or the map would move every time the words changed. */
 .round .hole-panel[data-full] {
-  height: 60%;
+  height: 64%;
 }
 .round .hole-scroll {
   flex: 1;
