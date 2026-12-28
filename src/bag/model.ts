@@ -55,6 +55,8 @@ export interface Settings {
   courseLook: 'photo' | 'drawn';
   /** The player's own LINZ Basemaps key. It stays on this phone and is left out of backups. */
   linzKey: string | null;
+  /** When it was pasted in. They run out after 90 days. */
+  linzKeyAt: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -66,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: null,
   courseLook: 'photo',
   linzKey: null,
+  linzKeyAt: null,
 };
 
 export const MAX_CLUBS = 14;

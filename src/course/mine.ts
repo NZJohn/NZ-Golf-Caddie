@@ -56,7 +56,21 @@ export interface TeeSpot {
   accuracyM: number | null;
 }
 
-export type CourseEdit = Change & { id: string; courseId: string; updatedAt: number };
+/** What the map showed when the player made a change, so that newer map data can be compared with it. */
+export interface Was {
+  /** Date of the map data. */
+  map: string;
+  /** The hole's number on the map, or for a shape the number of the hole it belongs to. */
+  hole: number | null;
+  /** The middle of an outline, or the tee end of a hole. Null for something that wasn't on the map. */
+  at: LngLat | null;
+  /** The green end of a hole. */
+  to: LngLat | null;
+  /** Square metres of an outline, metres of a line. */
+  size: number | null;
+}
+
+export type CourseEdit = Change & { id: string; courseId: string; updatedAt: number; was?: Was };
 
 /** The same thing changed twice is one record, on this phone and in every backup. */
 export const editId = (courseId: string, c: Pick<Change, 'field' | 'target'> & { key?: string }): string =>
@@ -80,6 +94,9 @@ export interface Course {
   teeSpots: Record<string, TeeSpot[]>;
   cards: Scorecard[];
   edits: CourseEdit[];
-  /** Changes to things that have since gone from the map. The player is asked what to do. */
+  /**
+   * Changes the map has moved on from: the thing has gone from the map, or the map now draws it differently.
+   * The player is asked what to do. See `questions` in edits.ts.
+   */
   orphans: CourseEdit[];
 }
