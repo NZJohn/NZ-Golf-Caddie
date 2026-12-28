@@ -275,7 +275,7 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
         <button className="btn" disabled={!!strict} onClick={() => (going.length ? setAsking(true) : void start())}>
           <span>
             {practice ? 'Start practising' : 'Start round'}
-            {toCheck > 0 && !practice && <small>{toCheck === 1 ? '1 thing to check above' : `${toCheck} things to check above`}</small>}
+            {toCheck > 0 && !practice && <small>{toCheck === 1 ? '1 thing to check first' : `${toCheck} things to check first`}</small>}
           </span>
         </button>
       </div>

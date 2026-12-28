@@ -19,7 +19,7 @@ const roundOn = (course: Course): Round => ({
   players: [{ id: 'me', name: 'Sam', me: true, gender: 'men', cardId: null, handicapIndex: null, courseHandicap: null }],
   cards: [], format: 'stroke', net: false, bagId: null, competition: false, practice: true, startedAt: 0, finishedAt: null, updatedAt: 0,
 });
-const setupOf = (course: Course): PracticeSetup => ({ course, terrain: null, bag: null, clubs: [], firmness: 'normal', windGrowsWithHeight: false, lie: () => ({ distance: 1, spread: 1 }) });
+const setupOf = (course: Course): PracticeSetup => ({ course, terrain: null, bag: null, clubs: [], firmness: 'normal', windGrowsWithHeight: false });
 
 /** Plays a hole or a round the way the screens do: one event for each tap, and everything read back from them. */
 function player(course: Course) {
@@ -123,7 +123,8 @@ describe('a practice round', () => {
         const { s, ball, flag } = g.now();
         const strokes = s.shots.filter((x) => x.hole === keyOf(h.id)).length;
         const penalties = s.penalties.filter((p) => p.hole === keyOf(h.id)).length;
-        const score = puttOut(s, ball, flag, 18, { strokes: strokes + penalties, penalties });
+        const score = puttOut(s, ball, flag, 18);
+        expect(score.strokes).toBe(strokes + penalties + score.putts!);
         expect(score.strokes).toBeGreaterThan(score.putts!);
         most = Math.max(most, score.strokes!);
         g.add({ kind: 'score', hole: keyOf(h.id), player: 'me', score });

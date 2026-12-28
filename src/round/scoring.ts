@@ -1,6 +1,6 @@
 /** Who has what so far, for every way of scoring. Pure. What can't be worked out is null, and `cardNotes` says why. */
 import type { Scorecard } from '../course/mine.ts';
-import { courseHandicap, roundHandicap, shareOut } from './handicap.ts';
+import { courseHandicap, roundHandicap, shareOut, span } from './handicap.ts';
 import type { Format, HoleScore, Player, Round, RoundHole, RoundState } from './types.ts';
 
 /** What the card says about a hole for one player: men and women can have different pars. */
@@ -28,17 +28,20 @@ export const playerHole = (state: RoundState, playerId: string, hole: RoundHole)
 /** The players who have a score each. In Ambrose the team has one between them, kept under the first player. */
 export const scorers = (round: Round): Player[] => (round.format === 'ambrose' ? round.players.slice(0, 1) : round.players);
 
-const join = (words: (string | number)[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
-/** The whole team in Ambrose. */
-export const sideName = (round: Round, player: Player): string => (round.format === 'ambrose' && round.players.length > 1 ? join(round.players.map((p) => p.name)) : player.name);
+export const join = (words: (string | number)[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+const nameOf = (round: Round, p: Player): string => {
+  const name = p.name.trim();
+  if (p.me && (!name || /^(me|you)$/i.test(name))) return 'You';
+  return name || `Player ${round.players.indexOf(p) + 1}`;
+};
+/** The player, or the whole team in Ambrose. */
+export const sideName = (round: Round, player: Player): string => (round.format === 'ambrose' ? join(round.players.map((p) => nameOf(round, p))) : nameOf(round, player));
 
 /** Strokes over this round before anyone else's are looked at. Half the index counts over nine holes. */
 function ownHandicap(round: Round, player: Player | undefined): number | null {
   if (!round.net || !player || player.courseHandicap === null) return null;
   if (round.format === 'ambrose') return player.courseHandicap;
-  const n = round.holes.length;
-  if (n === 18) return roundHandicap(player.courseHandicap);
-  if (n !== 9) return roundHandicap((player.courseHandicap * n) / 18);
+  if (span(round.holes.length) === 18) return roundHandicap(player.courseHandicap);
   // Halving a figure that is already rounded can be a stroke out, so go back to the index unless they typed their own figure.
   const exact = courseHandicap(player.handicapIndex, cardOf(round, player.id));
   const same = exact.eighteen !== null && roundHandicap(exact.eighteen) === roundHandicap(player.courseHandicap);
@@ -157,10 +160,13 @@ function sumUp(results: HoleResult[]): Sum {
 
 /** As printed on a card, whichever hole they started from. */
 export const cardOrder = (holes: RoundHole[]): RoundHole[] => [...holes].sort((a, b) => a.lap - b.lap || a.number - b.number);
-/** Out and in, where there are 18. */
+/** Out and in, in a round of 18, even with a hole or two missing. */
 export function halves(holes: RoundHole[]): RoundHole[][] {
   const all = cardOrder(holes);
-  return all.length === 18 ? [all.slice(0, 9), all.slice(9)] : [all];
+  if (all.length <= 9) return [all];
+  if (all.length === 18) return [all.slice(0, 9), all.slice(9)];
+  const first = all.filter((h) => h.lap === 1 && h.number <= 9);
+  return first.length && first.length <= 9 && all.length - first.length <= 9 ? [first, all.slice(first.length)] : [all];
 }
 
 export interface PlayerScore {
@@ -169,7 +175,7 @@ export interface PlayerScore {
   handicap: number | null;
   /** By the hole's key. */
   holes: Record<string, HoleResult>;
-  /** Null unless there are 18 holes. */
+  /** Null in a round of nine. */
   out: Sum | null;
   in: Sum | null;
   total: Sum;
@@ -181,7 +187,7 @@ export function scorePlayer(state: RoundState, player: Player): PlayerScore {
   const total = sumUp(round.holes.map((h) => holes[h.key]!));
   const handicap = handicapHere(round, player.id);
   // Over a whole round it doesn't matter which holes the strokes fall on.
-  if (round.net && total.whole && total.net === null) {
+  if (round.net && total.whole && total.net === null && round.holes.length === span(round.holes.length)) {
     total.net = total.gross! - (handicap ?? 0);
     total.netToPar = total.par === null ? null : total.net - total.par;
   }

@@ -1,8 +1,8 @@
 import type { Bag, Club } from '../bag/model.ts';
 import { estimateSpread, measuredAir, type Spread } from '../bag/estimate.ts';
-import { speedForCarry } from '../flight/clubs.ts';
-import { airDensity, pressureAt, simulate, type Air, type Flight, type Ground } from '../flight/physics.ts';
-import { roll, runOut, type Firmness } from '../flight/roll.ts';
+import { speedToReach } from '../flight/clubs.ts';
+import { airDensity, pressureAt, simulate, type Air, type Flight, type Ground, type Launch, type SimOptions } from '../flight/physics.ts';
+import { FIRMNESS, roll, runOut, type Firmness } from '../flight/roll.ts';
 import { tuneClub, type SwingSize, type TunedSwing } from './calibrate.ts';
 import { windParts } from './wind.ts';
 
@@ -34,7 +34,7 @@ export interface Option {
   finish: number;
   /** Past the target is positive, short is negative. */
   past: number;
-  /** Where the ball drifts to, positive right. Aim the other way. */
+  /** How far the wind takes it by the time it is level with the target, positive right. Aim that far the other way. */
   drift: number;
   apex: number;
   landingDeg: number;
@@ -89,30 +89,32 @@ export type TunedBag = { club: Club; t: TunedSwing }[];
 export const tuneBag = (bag: Bag, clubs: Club[]): TunedBag =>
   clubs.filter((k) => k.enabled).flatMap((club) => tuneClub(club, bag).map((t) => ({ club, t })));
 
-interface Landed {
-  flight: Flight;
-  carry: number;
-  run: number;
-  drift: number;
-  landingDeg: number;
+const RAD = Math.PI / 180;
+
+/**
+ * A shot aimed off into the wind so that it comes down on the line to the target. It is flown at the target first, to see
+ * how far the wind takes it, then again from the corrected aim: into the wind it also goes a little less far.
+ */
+function flyAimed(launch: Launch, air: Air, options: SimOptions): { flight: Flight; startDeg: number } {
+  let startDeg = 0;
+  let flight = simulate(launch, air, options);
+  for (let i = 0; i < 2 && air.windAcross && flight.landing; i++) {
+    const off = Math.atan2(flight.landing.side, flight.landing.carry) / RAD;
+    if (Math.abs(off) < 0.3) break; // under a metre at 170 m
+    startDeg -= off;
+    flight = simulate({ ...launch, startDeg }, air, options);
+  }
+  return { flight, startDeg };
 }
-function landOnLevel(t: TunedSwing, air: Air, c: Conditions): Landed | null {
-  const flight = simulate(t.launch, air, { targetHeight: c.height, targetDistance: c.distance, pathStep: 0.12 });
-  if (!flight.landing) return null;
-  const { carry, side, landingDeg } = flight.landing;
-  return { flight, carry, run: roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg, firmness: c.firmness, slope: 0 }), drift: side, landingDeg };
-}
-/** Flown twice: once at the target to see where the wind takes it, then aimed off by that much, over the ground it really crosses. */
-function landOnGround(t: TunedSwing, air: Air, c: Conditions, ground: Ground): Landed | null {
-  const first = simulate(t.launch, air, { ground }).landing;
-  if (!first) return null;
-  const startDeg = (-Math.atan2(first.side, first.carry) * 180) / Math.PI;
-  const flight = simulate({ ...t.launch, startDeg }, air, { ground, pathStep: 0.12 });
-  if (!flight.landing) return null;
-  const { carry, side, landingDeg, hitWhileRising } = flight.landing;
-  const slope = (ground(carry + 2, side) - ground(carry - 2, side)) / 4;
-  const run = hitWhileRising ? 0 : runOut(ground, carry, side, roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg, firmness: c.firmness, slope }));
-  return { flight, carry, run, drift: first.side, landingDeg };
+
+const placeOf = (c: Conditions, ground?: Ground): SimOptions => (ground ? { ground } : { targetHeight: c.height, targetDistance: c.distance });
+
+function runFor(t: TunedSwing, { landing }: Flight, firmness: Firmness, ground?: Ground): number {
+  if (!landing || landing.hitWhileRising) return 0; // stopped dead by a bank
+  const { carry: x, side: y, landingDeg } = landing;
+  const slope = ground ? (ground(x + 2, y) - ground(x - 2, y)) / 4 : 0;
+  const run = roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg, firmness, slope });
+  return ground ? runOut(ground, x, y, run) : run;
 }
 
 /** With `ground`, over the real ground from the ball to the target and beyond. Without, to a level spot `c.height` up or down. */
@@ -123,10 +125,10 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Gro
   const air = airFor(c);
   const all: { o: Option; club: Club; t: TunedSwing }[] = [];
   for (const { club, t } of tuned) {
-    const got = ground ? landOnGround(t, air, c, ground) : landOnLevel(t, air, c);
-    if (!got) continue;
-    const { flight: f, carry, landingDeg } = got;
-    const finish = carry + got.run;
+    const { flight: f, startDeg } = flyAimed(t.launch, air, { ...placeOf(c, ground), pathStep: 0.12 });
+    if (!f.landing) continue;
+    const { carry, landingDeg } = f.landing;
+    const finish = carry + runFor(t, f, c.firmness, ground);
     const path: [number, number][] = [];
     for (let i = 0; i < f.path.length; i += 3) path.push([f.path[i]!, f.path[i + 2]!]);
     all.push({
@@ -139,7 +141,7 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Gro
         carry,
         finish,
         past: (c.aimFor === 'stop' ? finish : carry) - c.distance,
-        drift: got.drift,
+        drift: -c.distance * Math.tan(startDeg * RAD) || 0,
         apex: f.apex,
         landingDeg,
         estimate: t.carryIsEstimate,
@@ -168,9 +170,11 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Gro
 
   const furthest = Math.max(...options.map((x) => x.o.past));
   const nearest = Math.min(...options.map((x) => x.o.past));
-  // On real ground a ball that can't get up there stops against the hill, and only the height is to blame if it could fly that far on the level.
-  const farOnLevel = (t: TunedSwing) => (simulate(t.launch, air).landing?.carry ?? 0) >= c.distance;
-  if (ground && c.height > 0 && furthest < -OUT_OF_RANGE && tuned.some(({ t }) => farOnLevel(t))) return { problem: 'cannot-reach-height' };
+  if (ground && furthest < -OUT_OF_RANGE) {
+    // On real ground a ball that can't get up there stops against the hill. The height is to blame if some club could fly that far, and none that could gets up that high.
+    const could = all.filter((x) => (simulate(x.t.launch, air).landing?.carry ?? 0) >= c.distance);
+    if (could.length && could.every((x) => x.o.apex < c.height)) return { problem: 'cannot-reach-height' };
+  }
   return {
     problem: null,
     verdict: furthest < -OUT_OF_RANGE ? 'too-far' : nearest > OUT_OF_RANGE ? 'too-close' : 'ok',
@@ -178,52 +182,73 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Gro
     spread: estimateSpread(best.club.kind as Exclude<Club['kind'], 'putter'>, best.o.carry, bag.handicap),
     longer,
     shorter,
-    playsLike: playsLike(tuned.map((x) => x.t), bag, c, air),
+    playsLike: playsLike(options.map((x) => x.t), bag, c, air, ground, new Map(all.map((x) => [x.t, x.o.past + c.distance]))),
   };
 }
 
+/** How far swings already flown in these conditions got, to save flying them again. */
+type Known = Map<TunedSwing, number>;
 interface Mark {
   t: TunedSwing;
-  /** Where it comes down in the conditions being asked about. */
-  lands: number;
+  /** Where it finishes in the conditions being asked about. */
+  gets: number;
 }
 
 /**
- * The flat, still carry that gives the same result. It is read off between the two full swings
- * that land either side of the target in these conditions, so it always agrees with the club that
+ * The flat, still distance that gives the same result. It is read off between the two full swings
+ * that finish either side of the target in these conditions, so it always agrees with the club that
  * gets there and never jumps from one metre to the next. Past either end of the bag, the end club
  * is swung harder or softer. With one club that is the whole calculation, as in the brief's table.
  *
+ * It is judged as the clubs are, by where the ball stops or by where it lands. A shot to a high green
+ * comes in flat and runs on, so a club that lands well short can still be the right one, and a number
+ * that only looked at landings would argue with it.
+ *
  * Parts are added one at a time in a fixed order (lie, height, wind, air), so they always sum.
  */
-export function playsLike(swings: TunedSwing[], bag: Bag, c: Conditions, air: Air): PlaysLike | null {
+export function playsLike(swings: TunedSwing[], bag: Bag, c: Conditions, air: Air, ground?: Ground, known?: Known): PlaysLike | null {
   const base = measuredAir(bag);
-  const full = swings.filter((t) => t.size === 'full').sort((x, y) => x.carry - y.carry);
-  const flatFor = (a: Air, height = c.height): number | null => {
-    const target = { targetHeight: height, targetDistance: c.distance };
-    // Shortest club first. One that lands no further than a shorter club, such as a 3-wood that only
+  const there = placeOf(c, ground);
+  const level = { targetHeight: 0, targetDistance: c.distance };
+  const stops = c.aimFor === 'stop';
+  /** Where a swing with this usual carry finishes on level ground on a still day. */
+  const usual = (t: TunedSwing, carry: number) => carry + (stops ? t.roll * FIRMNESS[c.firmness] : 0);
+  // No wind or slope lets a club go nearly twice its distance, so the very short ones needn't be flown. The last one always is.
+  const full = swings
+    .filter((t) => t.size === 'full')
+    .sort((x, y) => x.carry - y.carry)
+    .filter((t, i, all) => i === all.length - 1 || usual(t, t.carry) > 0.55 * c.distance);
+  const gets = (t: TunedSwing, launch: Launch, a: Air, where: SimOptions): number => {
+    const { flight } = flyAimed(launch, a, where);
+    return flight.landing ? flight.landing.carry + (stops ? runFor(t, flight, c.firmness, where.ground) : 0) : -1;
+  };
+  const flatFor = (a: Air, where: SimOptions, known?: Known): number | null => {
+    // Shortest club first. One that gets no further than a shorter club, such as a 3-wood that only
     // just climbs to a high target, would make the scale run backwards, so it is left out.
     let under: Mark | null = null;
     let over: Mark | null = null;
     for (const t of full) {
-      const lands = simulate(t.launch, a, target).landing?.carry;
-      if (lands === undefined || lands <= (under?.lands ?? 0)) continue;
-      if (lands <= c.distance) under = { t, lands };
+      const g = known?.get(t) ?? gets(t, t.launch, a, where);
+      if (g <= (under?.gets ?? 0)) continue;
+      if (g <= c.distance) under = { t, gets: g };
       else {
-        over = { t, lands };
+        over = { t, gets: g };
         break;
       }
     }
-    if (under && over) return under.t.carry + ((c.distance - under.lands) / (over.lands - under.lands)) * (over.t.carry - under.t.carry);
+    if (under && over) {
+      const [from, to] = [usual(under.t, under.t.carry), usual(over.t, over.t.carry)];
+      return from + ((c.distance - under.gets) / (over.gets - under.gets)) * (to - from);
+    }
     const end = (under ?? over)?.t;
-    const v = end ? speedForCarry(end.swing, c.distance, a, height) : null;
+    const v = end ? speedToReach(c.distance, (speed) => gets(end, end.swing(speed), a, where)) : null;
     const flat = v === null ? undefined : simulate(end!.swing(v), base).landing?.carry;
-    return flat === undefined ? null : flat / (end!.lie ?? 1);
+    return flat === undefined ? null : usual(end!, flat / (end!.lie ?? 1));
   };
-  const still = full.some((t) => t.lie !== undefined) ? flatFor(base, 0) : c.distance;
-  const up = flatFor(base);
-  const windy = flatFor({ ...air, density: base.density });
-  const all = flatFor(air);
+  const still = full.some((t) => t.lie !== undefined) ? flatFor(base, level) : c.distance;
+  const up = flatFor(base, there);
+  const windy = air.windAlong || air.windAcross ? flatFor({ ...air, density: base.density }, there) : up;
+  const all = flatFor(air, there, known);
   if (still === null || up === null || windy === null || all === null) return null;
   return { total: all, lie: still - c.distance, elevation: up - still, wind: windy - up, air: all - windy };
 }

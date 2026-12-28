@@ -1,10 +1,10 @@
 /** Whether a competition round is under way, which locks the caddie everywhere in the app until it ends. */
 import { liveQuery } from 'dexie';
 import { useSyncExternalStore } from 'react';
-import { db } from './db.ts';
+import { unfinished } from './db.ts';
 
 /** Asks the phone. Any unfinished one counts, however many rounds have been started since. */
-export const competitionUnderWay = async (): Promise<boolean> => (await db.rounds.filter((r) => r.competition && r.finishedAt === null).count()) > 0;
+export const competitionUnderWay = async (): Promise<boolean> => (await unfinished()).some((r) => r.competition);
 
 /** Locked until the phone has answered, so nothing shows for a moment that shouldn't. */
 let locked = true;

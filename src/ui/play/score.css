@@ -113,3 +113,208 @@
   padding: 8px 16px calc(env(safe-area-inset-bottom) + 14px);
   background: var(--page);
 }
+
+/* Who stands where */
+.stand li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 6px 0;
+}
+.stand li + li,
+.stand .sign-title + ul li {
+  border-top: var(--hair) solid var(--board-line);
+}
+.stand span {
+  flex: 1;
+  min-width: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.stand small {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+}
+.stand b {
+  color: var(--letter);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The card */
+.round-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.card-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px 44px repeat(var(--players), minmax(0, 1fr));
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 6px 0 10px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.card-line + .card-line {
+  border-top: var(--hair) solid var(--line);
+}
+button.card-line:active {
+  background: var(--press);
+}
+.card-line > b {
+  font-size: 19px;
+  text-align: left;
+}
+.card-line[aria-current] > b {
+  justify-self: start;
+  min-width: 30px;
+  padding: 4px 5px;
+  margin-left: -5px;
+  border-radius: 10px;
+  text-align: center;
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.card-par {
+  color: var(--soft);
+  line-height: 1.15;
+}
+.card-line small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--soft);
+}
+.card-line.head {
+  min-height: 48px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.head > :first-child {
+  text-align: left;
+}
+.card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.card-score {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.card-score b {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 30px;
+  font-size: 22px;
+  line-height: 1;
+}
+.card-score .none {
+  color: var(--soft);
+  font-size: 17px;
+  font-weight: 500;
+}
+.card-score i {
+  position: absolute;
+  top: -2px;
+  left: calc(50% + 17px);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.card-score :is(.under, .over) {
+  height: 28px;
+  min-width: 28px;
+  border: 1.5px solid currentColor;
+}
+.card-score .under {
+  border-radius: 14px;
+}
+.card-score .two {
+  outline: 1.5px solid currentColor;
+  outline-offset: 1.5px;
+}
+.card-skipped {
+  grid-column: 3 / -1;
+  color: var(--soft);
+}
+.card-line.sum {
+  background: var(--fill);
+}
+.sum .part b {
+  font-weight: 400;
+}
+.card-notes {
+  display: grid;
+  gap: 10px;
+}
+[data-theme='outdoor'] .card-line.sum {
+  background: #ffe94d;
+}
+/* The end of a round */
+.finish {
+  display: grid;
+  gap: 10px;
+}
+.shot-map {
+  height: min(60dvh, 460px);
+}
+.shot-map .map-gl {
+  pointer-events: none;
+}
+.shot-number {
+  padding: 1px 7px;
+  margin-bottom: 7px;
+  font-size: 15px;
+}
+.shot-step {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  align-items: center;
+  min-height: 58px;
+  text-align: center;
+}
+.shot-step button {
+  display: grid;
+  place-items: center;
+  min-height: 58px;
+}
+.shot-step .icon {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  color: var(--ink);
+}
+.shot-list {
+  padding: 0;
+  list-style: none;
+}
+.shot-list .row {
+  border-top: var(--hair) solid var(--line);
+}
+.shot-n {
+  min-width: 22px;
+  color: var(--soft);
+  font-weight: 700;
+}
+.row.fact b {
+  text-align: right;
+}

@@ -149,22 +149,36 @@ export function partSwing(full: Launch): Swing {
 const MIN_SPEED = 12;
 const MAX_SPEED = 230;
 
+/** Ball speed that gets exactly `target` metres, or null when none does. `far` is how far a speed gets, or −1 for nowhere. */
+export function speedToReach(target: number, far: (ballSpeedMph: number) => number): number | null {
+  let [lo, hi] = [MIN_SPEED, MAX_SPEED];
+  let [short, long] = [far(lo) - target, far(hi) - target];
+  if (long < 0) return null;
+  if (short > 0) return short < 0.5 ? lo : null;
+  let last = 0;
+  for (let i = 0; i < 40; i++) {
+    // Down the straight line between the two, which is quick because distance grows evenly with speed. Halving
+    // the gap instead now and then gets past the jump at a height it can only just reach.
+    const mid = i % 4 === 3 || short <= -target ? (lo + hi) / 2 : hi - (long * (hi - lo)) / (long - short);
+    const off = far(mid) - target;
+    if (Math.abs(off) < 0.004) return mid;
+    if (hi - lo < 0.002) break;
+    const side = off > 0 ? 1 : -1;
+    if (side > 0) [hi, long] = [mid, off];
+    else [lo, short] = [mid, off];
+    // The end that hasn't moved twice running counts for half, or it would hold the line back.
+    if (side === last) side > 0 ? (short /= 2) : (long /= 2);
+    last = side;
+  }
+  // Just above and below a carry limit (a high target) the answer can jump. Refuse to fudge it.
+  return Math.abs(far(hi) - target) < 0.5 ? hi : null;
+}
+
 /**
  * Ball speed that carries exactly `target` metres, or null when no speed can. The target may
  * be above or below the ball.
  */
-export function speedForCarry(swing: Swing, target: number, air: Air = STILL_AIR, targetHeight = 0): number | null {
-  const carry = (v: number): number => simulate(swing(v), air, { targetHeight, targetDistance: target }).landing?.carry ?? -1;
-  let lo = MIN_SPEED;
-  let hi = MAX_SPEED;
-  if (carry(hi) < target) return null;
-  for (let i = 0; i < 40 && hi - lo > 0.002; i++) {
-    const mid = (lo + hi) / 2;
-    if (carry(mid) >= target) hi = mid;
-    else lo = mid;
-  }
-  // Just above and below a carry limit (a high target) the answer can jump. Refuse to fudge it.
-  return Math.abs(carry(hi) - target) < 0.5 ? hi : null;
-}
+export const speedForCarry = (swing: Swing, target: number, air: Air = STILL_AIR, targetHeight = 0): number | null =>
+  speedToReach(target, (v) => simulate(swing(v), air, { targetHeight, targetDistance: target }).landing?.carry ?? -1);
 
 export const speedMs = (mph: number): number => mph * MPH;

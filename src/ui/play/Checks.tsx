@@ -100,7 +100,7 @@ function mapLine(course: Course, { holes, unmapped }: Run): Line {
   if (noGreen.length) lacks.push(`No green outline on ${which(noGreen)}, so there’s no true front and back there.`);
   if (!pack.features.some((f) => f.kind === 'bunker')) lacks.push('Bunkers aren’t mapped, so you won’t be told about them.');
   const mine = !!lacks.length;
-  const ground = pack.terrain?.ground.source;
+  const ground = course.heightsHidden ? course.heightsHidden.ground : pack.terrain?.ground.source;
   if (ground !== 'lidar-1m') lacks.push(ground ? 'Heights here are too rough for plays-like distances.' : 'There are no heights here, so no plays-like distances.');
   return { id: 'map', name, ok: !lacks.length, text: lacks.join(' ') || `All ${holes.length} holes are ready.`, ...(mine && { fix }) };
 }

@@ -64,6 +64,12 @@ describe('sharing strokes out', () => {
     // Seven strokes: 1 and 1 again, 2 and 2, 3 and 3, then the first 4.
     expect(shares(7, [...index, ...index], (i) => (i < 9 ? 1 : 2))).toEqual([1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0]);
   });
+  it('keeps the place of a hole that isn’t in the round', () => {
+    // 17 holes of 18: the one with index 7 isn't on the map. Ten strokes still go to 1 to 10, and one of them is lost with it.
+    expect(shares(10, INDEX.slice(1))).toEqual(INDEX.slice(1).map((v) => (v <= 10 ? 1 : 0)));
+    // Eight holes of nine: 1 is first or second, so it gets one of three. 5 could be third or fourth.
+    expect(shares(3, [1, 15, 11, 5, 3, 17, 9, 13])).toEqual([1, 0, 0, null, 1, 0, 0, 0]);
+  });
   it('leaves a hole open only where a missing index matters', () => {
     const gaps = INDEX.map((v) => (v === 7 || v === 12 ? null : v));
     // The other 16 are different numbers from 1 to 18, so their places are certain.

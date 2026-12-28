@@ -26,7 +26,7 @@ const club = (key: string): Club => CLUBS.find((c) => c.id === key)!;
 const alexandra = courseOf('alexandra-golf-club');
 const heights = terrainOf(alexandra);
 const setup = (more: Partial<PracticeSetup> = {}): PracticeSetup => ({
-  course: alexandra, terrain: null, bag: BAG, clubs: CLUBS, firmness: 'normal', windGrowsWithHeight: false, lie: () => ({ distance: 1, spread: 1 }), ...more,
+  course: alexandra, terrain: null, bag: BAG, clubs: CLUBS, firmness: 'normal', windGrowsWithHeight: false, ...more,
 });
 const HOLE = alexandra.pack.holes.find((h) => h.number === 1)!;
 const FROM = HOLE.line[0]!;
@@ -129,10 +129,10 @@ describe('practice shots', () => {
   });
 
   it('takes the lie into account', () => {
-    const rough = many(200, setup({ lie: () => ({ distance: 0.8, spread: 2 }) }));
+    const rough = many(200, setup(), { lie: 'heavyRough' });
     expect(mean(carries(rough))).toBeGreaterThan(102);
     expect(mean(carries(rough))).toBeLessThan(114);
-    expect(deviation(rough.map((q) => q.sideM))).toBeGreaterThan(1.4 * deviation(many(200, setup()).map((q) => q.sideM)));
+    expect(deviation(rough.map((q) => q.sideM))).toBeGreaterThan(1.15 * deviation(many(200, setup()).map((q) => q.sideM)));
   });
 });
 

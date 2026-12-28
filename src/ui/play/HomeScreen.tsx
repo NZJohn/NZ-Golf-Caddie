@@ -116,7 +116,11 @@ function Going({ round }: { round: Round }) {
         open={asking}
         onClose={() => setAsking(false)}
         title="Finish this round?"
-        text="It goes with your past rounds. You can open it again if there’s more to add."
+        text={
+          round.competition
+            ? 'Heights and club advice come back on. Only do this once you’ve played your last hole: if you carry on with the round later, its card will say so.'
+            : 'It goes with your past rounds. You can open it again if there’s more to add.'
+        }
         action="Finish"
         onAction={() => {
           setAsking(false);

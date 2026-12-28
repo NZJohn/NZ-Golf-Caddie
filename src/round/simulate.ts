@@ -6,7 +6,8 @@
  */
 import type { Bag, Club } from '../bag/model.ts';
 import { estimateSpread, measuredAir } from '../bag/estimate.ts';
-import { tuneClub, type TunedSwing } from '../caddie/calibrate.ts';
+import { fromLie, tuneClub, type TunedSwing } from '../caddie/calibrate.ts';
+import { effectOf } from '../caddie/lies.ts';
 import { relativeWind, windParts } from '../caddie/wind.ts';
 import { goodHeights } from '../course/measure.ts';
 import type { Course } from '../course/mine.ts';
@@ -17,7 +18,7 @@ import { airDensity, pressureAt, simulate, type Air, type Ground } from '../flig
 import { roll, type Firmness } from '../flight/roll.ts';
 import { bearing, dist, distToPolygon, localFrame, nearestOnLine, pointInPolygon, type LngLat, type XY } from '../geo/geo.ts';
 import { toNZTM } from '../geo/nztm.ts';
-import type { Lie, Shot } from './types.ts';
+import type { Shot } from './types.ts';
 
 // ---- Chance ----
 
@@ -42,7 +43,9 @@ function bell(next: () => number): number {
 
 // ---- The ground ----
 
-/** Heights along a line of play from `from`, and which way the line runs. The last known height carries on past the edge. */
+/** A bank this close in front doesn't stop the ball: the advice leaves it out as well. */
+const CLEAR_START = 15;
+/** Heights along a line of play. The last known height carries on past the edge of the survey. */
 function groundFrom(course: Course, terrain: Terrain | null, from: LngLat, along: XY): { ground: Ground; seaLevelM: number | null } {
   const level = { ground: () => 0, seaLevelM: null };
   if (!terrain || !goodHeights(course.pack)) return level;
@@ -61,7 +64,8 @@ function groundFrom(course: Course, terrain: Terrain | null, from: LngLat, along
     seaLevelM: base,
     ground: (x, y) => {
       const h = sampleTerrain(terrain, 'ground', e + x * on[0] + y * right[0], n + x * on[1] + y * right[1]) - base;
-      return Number.isNaN(h) ? last : (last = h);
+      if (!Number.isNaN(h)) last = h;
+      return x < CLEAR_START ? Math.min(0, last) : last;
     },
   };
 }
@@ -105,12 +109,6 @@ function findTrouble(pack: CoursePack): (at: LngLat) => Trouble | null {
 
 // ---- A shot ----
 
-export interface Ability {
-  /** Share of the usual carry. */
-  distance: number;
-  /** Times the usual spread. */
-  spread: number;
-}
 export interface PracticeSetup {
   course: Course;
   terrain: Terrain | null;
@@ -118,8 +116,6 @@ export interface PracticeSetup {
   clubs: Club[];
   firmness: Firmness;
   windGrowsWithHeight: boolean;
-  /** What a lie does to a shot. */
-  lie: (lie: Lie | null) => Ability;
 }
 export interface Finish {
   at: LngLat;
@@ -165,10 +161,13 @@ export function finish(shot: Pick<Shot, 'id' | 'from' | 'target' | 'clubId' | 's
   const wide = bell(next);
 
   const club = s.clubs.find((c) => c.id === shot.clubId);
-  const swings = club && s.bag ? tuned(club, s.bag) : [];
-  const t = swings.find((x) => x.size === (shot.size ?? 'full'));
-  const lie = s.lie(shot.lie);
-  const byFeel = !t || !club || club.kind === 'putter' || !s.bag || (shot.lie !== 'tee' && wanted < TOUCH_M && wanted < t.carry * lie.distance);
+  const { bag } = s;
+  const swings = club && bag ? tuned(club, bag) : [];
+  const usual = swings.find((x) => x.size === (shot.size ?? 'full'));
+  const lie = effectOf(shot.lie ?? 'fairway');
+  const t = usual && bag ? (fromLie(usual, lie, bag) ?? usual) : null;
+  const reach = t ? t.carry * (t.lie ?? 1) : 0;
+  const byFeel = !t || !club || club.kind === 'putter' || !bag || (shot.lie !== 'tee' && wanted < TOUCH_M && wanted < reach);
 
   let down: XY;
   let end: XY;
@@ -182,18 +181,17 @@ export function finish(shot: Pick<Shot, 'id' | 'from' | 'target' | 'clubId' | 's
     const { ground, seaLevelM } = groundFrom(s.course, s.terrain, shot.from, along);
     const w = shot.wind ? windParts(shot.wind.kmh, relativeWind(shot.wind.fromDeg, bearing([0, 0], to))) : { along: 0, across: 0 };
     const air: Air = {
-      density: airDensity(shot.tempC ?? s.bag!.measuredTempC, pressureAt(seaLevelM ?? s.bag!.measuredAltitudeM)),
+      density: airDensity(shot.tempC ?? bag.measuredTempC, pressureAt(seaLevelM ?? bag.measuredAltitudeM)),
       windAlong: w.along,
       windAcross: w.across,
       windGrowsWithHeight: s.windGrowsWithHeight,
     };
-    const usual = t.carry * lie.distance;
-    const spread = estimateSpread(kind, usual, s.bag!.handicap);
+    const spread = estimateSpread(kind, reach, bag.handicap);
     const miss = { none: [0, 0], left: [0, -0.5], right: [0, 0.5], short: [-0.5, 0], long: [0.5, 0] }[club.miss] as XY;
-    const carry = Math.max(5, usual + (long + miss[0]) * spread.depth * lie.spread);
+    const carry = Math.max(5, reach + (long + miss[0]) * spread.depth * lie.spread);
     const side = (wide + miss[1]) * spread.side * lie.spread;
     const swing = (v: number) => ({ ...t.launch, ballSpeedMph: v });
-    const speed = speedForCarry(swing, carry, measuredAir(s.bag!)) ?? (t.launch.ballSpeedMph * carry) / t.carry;
+    const speed = speedForCarry(swing, carry, measuredAir(bag)) ?? (t.launch.ballSpeedMph * carry) / reach;
     const straight = simulate(swing(speed), air, { ground }).landing;
     const aim = straight ? -Math.atan2(straight.side, straight.carry) : 0;
     const startDeg = ((aim + Math.atan2(side, carry)) * 180) / Math.PI;
