@@ -664,7 +664,9 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     const [kind, t] = [...x.trouble].filter(([, t]) => t.n > 0.05 * x.n).sort((a, b) => b[1].cost - a[1].cost)[0] ?? [];
     if (kind === undefined || !t || t.cost < 0.03) return null;
     const [along, right] = [t.along / t.n - (forFlag(x) ? flagM : x.finish), t.right / t.n];
-    return { kind: SURFACES[kind]!, way: Math.abs(right) > Math.abs(along) * 0.7 ? (right > 0 ? 'right' : 'left') : along > 0 ? 'long' : 'short' };
+    // Water right across is as much one side as the other, and calling it left or right would send the player the wrong way.
+    const sideways = Math.abs(right) > Math.max(Math.abs(along) * 0.7, 0.4 * x.swing.pattern.sideM);
+    return { kind: SURFACES[kind]!, way: sideways ? (right > 0 ? 'right' : 'left') : along > 0 ? 'long' : 'short' };
   }
   function riskOf(x: Tried): string | null {
     const w = worst(x);
