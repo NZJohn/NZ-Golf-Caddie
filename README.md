@@ -73,6 +73,7 @@ Other things you may need:
 - **The GPS is wrong or missing:** tap **•••**, then **Put my ball on the map**.
 - **You lost a ball:** tap **•••** for the 3-minute clock, a provisional ball, and penalties.
 - **It's on the wrong hole:** tap the hole number and pick the right one.
+- **Bunkers and water ahead:** tap the button with two sliders on the green board. It gives the distance to reach each one and to carry it, for those on the map.
 
 A round can be stroke play, Stableford, match play, skins or Ambrose, for up to four players. Handicaps are worked out by the app and aren't official.
 
@@ -80,7 +81,7 @@ A downloaded course needs no signal. The app keeps the screen on during a round,
 
 ### Wind and weather
 
-The wind is a forecast from Open-Meteo for the area, not a measurement at the course, and trees and hills can shelter a hole. To change it, tap the button with two sliders on the green board. There you can also type in a laser distance.
+The wind is a forecast from Open-Meteo for the area, not a measurement at the course, and trees and hills can shelter a hole. To change it, tap the button with two sliders. You can type in a laser distance there too.
 
 The app looks for a new forecast once the last one is half an hour old, if there's a signal. With no forecast, it leaves wind out and says so. It sends Open-Meteo only the course's place, to about a kilometre.
 

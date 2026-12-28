@@ -24,8 +24,8 @@ The real gaps are:
 
 | Gap | Size | Effect |
 |---|---|---|
-| Stroke index | Missing on 89% of holes | No net scoring until entered |
-| Tee lengths, rating, slope | Missing everywhere | No course handicap until entered |
+| Stroke index | Missing on 89% of holes | The app can't say which holes a player gets a stroke on until entered |
+| Tee lengths, rating, slope | Missing everywhere | No course handicap until entered, so the handicap index stands in for it, marked "about" |
 | Tees | Mapped on about half of holes, and only about a quarter of those tees say which colour they are | The app often cannot know which tee is yours |
 | Bunkers | 131 courses have none mapped | The app must say "bunkers not mapped" |
 | No LiDAR | 18 courses, including Cromwell, Lake Hāwea and Tarras | No trustworthy elevation |
@@ -67,7 +67,7 @@ These wait for later phases:
 2. **Support men's and women's scorecards.** Done. Wānaka is par 70 for men and 72 for women, with different stroke indexes by tee. Each card is for one set of tees, for men or for women, with its own par, stroke index, lengths, rating and slope.
 3. **Let you set a tee by standing on it.** Done, for tees, greens and anything else you draw. Wānaka's tees are nearly all labelled already. Otago's are not.
 4. **Define "plays like" precisely.** The brief's test values come out within 0.4 m if launch and spin follow the same club between the LPGA and PGA columns, extended past both ends, as ball speed changes. Holding launch and spin fixed misses two of the seven by up to 3 m. The first method is the rule, and Phase 1 is built on it. The main flight test table comes out within the brief's 1 m.
-5. **Turn elevation off by default on the 18 courses without LiDAR.** The fallback model is typically 4 to 5 m out on a hole's climb, which is about half a club. On the map those courses show no climb at all. There is no switch to turn it on yet.
+5. **Turn elevation off by default on the 18 courses without LiDAR.** The fallback model is typically 4 to 5 m out on a hole's climb, which is about half a club. On the map those courses show no climb at all, and in a round the club advice leaves hills out and says so. There is no switch to turn it on yet.
 6. **Download packs one course at a time.** Done. The 164 South Island packs total 77 MB and their photos 262 MB. The app ships a small index and fetches a course when you choose it: about 2 MB on average with its photo, and 7 MB for the biggest, Jacks Point.
 7. **Allow forecast wind in competition mode.** Settled and done. The R&A's own Rule 4 page, read on 28 December 2026, allows wind from a forecast and not wind measured at the course. See 75 to 79 in `DECISIONS.md`.
 
@@ -163,7 +163,7 @@ What you're in the middle of is kept apart, in the browser's small storage, so a
 None of these holds up Phase 4. Your first rounds will answer most of them.
 
 1. **Are the estimates about right for you?** What each lie does to a shot, how far a ball runs, and the usual time for a round. You can change the lies in Settings.
-2. **Does the app follow you from hole to hole on your own course?** It was tuned on simulated walks. The hole number is always at the top of the screen, so watch whether it asks too often or gets one wrong, most of all if you miss out some holes.
+2. **Does the app follow you from hole to hole on your own course?** It was tuned on simulated walks. The hole number is always on the screen, so watch whether it asks too often or gets one wrong, most of all if you miss out some holes.
 3. **Does a plays-like number that goes by where the ball stops feel right up a steep hill?** That is where it differs most from the version before.
 4. **Is the screen readable in full sun?** The "Bright sun" theme has only been seen on a computer.
 
