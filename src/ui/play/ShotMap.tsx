@@ -17,7 +17,7 @@ const EDGES = { top: 46, right: 30, bottom: 46, left: 30 };
 const tag = (s: Shot): string => (s.provisional ? (s.dead ? 'provisional, not used' : 'provisional') : s.dead ? 'ball lost or not used' : '');
 
 /** Every shot that was marked, over the course. It stays still, so a thumb on it scrolls the page. */
-export default function ShotMap({ course, state, units }: { course: Course; state: RoundState; units: Units }) {
+export default function ShotMap({ course, state, units, look }: { course: Course; state: RoundState; units: Units; look: 'photo' | 'drawn' }) {
   const photo = usePhoto(course.id);
   const holes = useMemo(() => cardOrder(state.round.holes).filter((h) => shotsOn(state, h.key).length), [state]);
   const [at, setAt] = useState(-1);
@@ -50,7 +50,7 @@ export default function ShotMap({ course, state, units }: { course: Course; stat
       <h2>Your shots</h2>
       <div className="group">
         <div className="shot-map">
-          <CourseMap course={course} photo={photo} look={photo ? 'photo' : 'drawn'} hole={hole?.holeId ?? null} padding={EDGES} label={`Shots on ${say(hole).toLowerCase()}`}>
+          <CourseMap course={course} photo={photo} look={photo ? look : 'drawn'} hole={hole?.holeId ?? null} padding={EDGES} label={`Shots on ${say(hole).toLowerCase()}`}>
             <Shapes
               id="shots"
               data={data}

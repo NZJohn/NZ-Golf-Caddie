@@ -17,7 +17,7 @@ import { ScoreEntry } from './ScoreEntry.tsx';
 
 const ShotMap = lazy(() => import('./ShotMap.tsx'));
 
-export default function SummaryScreen({ roundId, units }: RoundProps) {
+export default function SummaryScreen({ roundId, units, settings }: RoundProps) {
   const open = useRound(roundId);
   const course = useCourse(open?.state.round.courseId ?? '');
   const [editing, setEditing] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
         <Notes notes={cardNotes(state, score)} net={round.net || round.format === 'stableford'} />
         {review && course && state.shots.length > 0 && (
           <Suspense fallback={null}>
-            <ShotMap course={course} state={state} units={units} />
+            <ShotMap course={course} state={state} units={units} look={settings.courseLook} />
           </Suspense>
         )}
       </div>

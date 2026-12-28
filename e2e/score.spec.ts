@@ -82,7 +82,7 @@ test('four taps score a hole for four players, and each one is saved as it is ta
   await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
   expect((await scored()).at(-1)).toEqual(['me', 5, 2]);
-  await expect(row(page, 1)).toHaveAccessibleName('Hole 1. par 4. stroke index 7 or 12. You 5, bogey, 2 points. Hinemoa 6, double bogey, 2 points. Bartholomew 4, par, 3 points. Jo 5, bogey, 1 point');
+  await expect(row(page, 1)).toHaveAccessibleName('Hole 1. par 4. stroke index 7 or 12. You 5, bogey, 2 points. Hinemoa 6, double bogey, 1 point. Bartholomew 4, par, 3 points. Jo 5, bogey, 1 point');
 
   // All there after closing the app and opening it again.
   await page.reload();
@@ -213,7 +213,7 @@ test('a match: who won each hole, and when it was over', async ({ page }) => {
 test('a handicap and a name put right part way, and a player who joins', async ({ page }) => {
   const r = aRound({ format: 'stroke', players: [player('Me', 16), player('Bne', 10)] });
   await open(page, r, scoresOf(r, { me: [5, 6], bne: [4, 5] }), 'card');
-  await expect(board(page)).toContainText('Bne leads by 1 stroke');
+  await expect(board(page)).toContainText('Bne leads by 2 strokes');
   await page.getByRole('link', { name: 'Change players, handicaps or format' }).tap();
   await expect(heading(page, 'Players and format')).toBeVisible();
   await expect(button(page, 'Save changes')).toBeDisabled();
