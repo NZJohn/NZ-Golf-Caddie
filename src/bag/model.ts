@@ -1,3 +1,4 @@
+import type { StrokesTable, Strategy } from '../caddie/caddie.ts';
 import type { LieChanges } from '../caddie/lies.ts';
 import type { ClubKind, LaunchMonitor, Trajectory } from '../flight/clubs.ts';
 import type { Firmness } from '../flight/roll.ts';
@@ -65,6 +66,12 @@ export interface Settings {
   lies?: LieChanges;
   /** How the course is running. Normal if they haven't said. */
   firmness?: Firmness;
+  /** How much risk the caddie takes. Normal if they haven't said. */
+  strategy?: Strategy;
+  /** Average strokes from each place, where the player changed our estimates. */
+  strokes?: StrokesTable;
+  /** What the player likes to have left after a lay-up, metres. */
+  favouriteM?: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
