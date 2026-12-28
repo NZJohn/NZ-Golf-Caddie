@@ -114,8 +114,13 @@ test('moving the target plans the rest again from there', async ({ page, context
   await page.mouse.move(x + (x - b.x) * 0.2, y + (y - b.y) * 0.35, { steps: 6 });
   await page.mouse.up();
   await expect.poll(() => line(page, /whole plan/).getAttribute('aria-label')).not.toBe(before);
-  const first = (await club(page).innerText()).trim();
-  await expect(line(page, new RegExp(`^${first}, `))).toBeVisible();
+  // Both settle on the same club, once the smart caddie has answered for the new spot.
+  await expect
+    .poll(async () => {
+      const [says, first] = [await line(page, /whole plan/).getAttribute('aria-label'), (await club(page).innerText()).trim()];
+      return says!.startsWith(`${first}, `) || `${first} on the board, and the plan says: ${says}`;
+    })
+    .toBe(true);
   await shot(page, `plan-moved-${test.info().project.name}`);
   await stop();
 });
@@ -154,6 +159,10 @@ test('in practice it goes under the words about the ball', async ({ page, contex
   await shot(page, `plan-practice-${test.info().project.name}`);
   await page.locator('.round-do .mark').tap();
   await expect(card(page)).toHaveCount(0);
+  // With no plan either, those words stay beside Back and off the Flag button.
+  const [bar, flag] = [(await page.locator('.practice-bar').boundingBox())!, (await page.locator('.map-tools .tool').first().boundingBox())!];
+  expect(bar.y).toBeLessThan(20);
+  expect(bar.y + bar.height <= flag.y || bar.x + bar.width <= flag.x).toBe(true);
 });
 
 test.describe('every size', () => {
