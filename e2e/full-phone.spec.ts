@@ -20,7 +20,6 @@ async function limit(page: Page): Promise<(bytes: number) => Promise<void>> {
 
 test('setting up on a full phone says so and keeps what was typed, then Done makes one whole bag', async ({ page }) => {
   const room = await limit(page);
-  // Enough for the bag, but not for the clubs in it.
   await room(2000);
   await page.goto('./');
   await button(page, 'Next').tap();
@@ -66,13 +65,30 @@ test('a course that runs out of room partway through being saved leaves nothing 
   expect(await kept()).toEqual([1, 1, 2]);
 });
 
-/** The same answer to every save, from now on or no longer. */
-const fill = (page: Page, full: boolean): Promise<void> =>
-  page.evaluate((on) => {
+/** Turns away every save from now on, or only those to one table, or none. */
+const fill = (page: Page, full: boolean | string): Promise<void> =>
+  page.evaluate((what) => {
     const store = IDBObjectStore.prototype as IDBObjectStore & { real?: IDBObjectStore['put'] };
-    store.real ??= store.put;
-    store.put = on ? () => { throw new DOMException('No room', 'QuotaExceededError'); } : store.real;
+    const real = (store.real ??= store.put);
+    store.put = function (this: IDBObjectStore, ...a) {
+      if (what === true || what === this.name) throw new DOMException('No room', 'QuotaExceededError');
+      return real.apply(this, a);
+    };
   }, full);
+
+test('running out of room between the bag and its clubs keeps what was typed, not an empty bag', async ({ page }) => {
+  await page.goto('./');
+  await button(page, 'Next').tap();
+  for (const [club, metres] of Object.entries(KNOWN)) await carryBox(page, club).fill(String(metres));
+  await fill(page, 'clubs');
+  await button(page, 'Done').tap();
+  await expect(noRoom(page)).toBeVisible();
+  await expect(carryBox(page, 'Driver')).toHaveValue('200');
+  await fill(page, false);
+  await button(page, 'Done').tap();
+  await expect(heading(page, 'My bag')).toBeVisible();
+  expect(await readBag(page)).toHaveLength(12);
+});
 
 test('a club that can’t be saved says so, keeps what was typed, and saves once there is room', async ({ page }) => {
   await setUp(page);
