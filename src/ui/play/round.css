@@ -197,14 +197,6 @@ button.hole-sign {
   color: #000;
 }
 
-.practice-here {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 64px);
-  left: 10px;
-  right: 10px;
-  max-width: 460px;
-  margin: 0 auto;
-}
 .search-clock {
   display: flex;
   align-items: center;
@@ -351,9 +343,6 @@ button.hole-sign {
   [data-theme='outdoor'] .round-do .side-btn {
     background: #fff;
     border-color: #000;
-  }
-  .practice-here {
-    right: 24px;
   }
 }
 @media (max-height: 420px) {
