@@ -65,7 +65,12 @@ export interface SheetsProps {
 /** Everything on the round screen that slides up from the bottom. */
 export function RoundSheets(p: SheetsProps) {
   const { open, setOpen, state, rh } = p;
-  const close = () => setOpen(null);
+  // One sheet can lead to another. The first one saying that it has shut mustn't shut the second.
+  const latest = useRef(open);
+  latest.current = open;
+  const shut = (name: 'shot' | Exclude<Open, object>) => () => {
+    if ((typeof latest.current === 'object' && latest.current ? 'shot' : latest.current) === name) setOpen(null);
+  };
   const shot = typeof open === 'object' && open ? (p.shots.find((s) => s.id === open.shot) ?? null) : null;
   const title = `Hole ${rh.number}`;
   if (open === 'score') {
@@ -82,31 +87,31 @@ export function RoundSheets(p: SheetsProps) {
   }
   return (
     <>
-      <Sheet open={open === 'holes'} onClose={close} title="Holes">
+      <Sheet open={open === 'holes'} onClose={shut('holes')} title="Holes">
         <Holes {...p} />
       </Sheet>
-      <Sheet open={open === 'more'} onClose={close} title={title}>
+      <Sheet open={open === 'more'} onClose={shut('more')} title={title}>
         <More {...p} />
       </Sheet>
-      <Sheet open={open === 'shots'} onClose={close} title={`Shots on hole ${rh.number}`}>
+      <Sheet open={open === 'shots'} onClose={shut('shots')} title={`Shots on hole ${rh.number}`}>
         <Shots {...p} />
       </Sheet>
-      <Sheet open={!!shot} onClose={close} title={shot ? `Shot ${p.shots.indexOf(shot) + 1}` : ''}>
+      <Sheet open={!!shot} onClose={shut('shot')} title={shot ? `Shot ${p.shots.indexOf(shot) + 1}` : ''}>
         {shot && <EditShot {...p} shot={shot} />}
       </Sheet>
-      <Sheet open={open === 'penalty'} onClose={close} title="Penalty or drop">
+      <Sheet open={open === 'penalty'} onClose={shut('penalty')} title="Penalty or drop">
         <Penalty {...p} />
       </Sheet>
-      <Sheet open={open === 'flag'} onClose={close} title="Where’s the flag?">
+      <Sheet open={open === 'flag'} onClose={shut('flag')} title="Where’s the flag?">
         <Flag {...p} />
       </Sheet>
-      <Sheet open={open === 'note'} onClose={close} title={`Note for hole ${rh.number}`}>
+      <Sheet open={open === 'note'} onClose={shut('note')} title={`Note for hole ${rh.number}`}>
         <Note key={rh.key} {...p} />
       </Sheet>
-      <Sheet open={open === 'hole' && !!p.hole} onClose={close} title={title}>
+      <Sheet open={open === 'hole' && !!p.hole} onClose={shut('hole')} title={title}>
         <Details {...p} />
       </Sheet>
-      <Sheet open={open === 'finish'} onClose={close} title="Finish the round?">
+      <Sheet open={open === 'finish'} onClose={shut('finish')} title="Finish the round?">
         <Finish {...p} />
       </Sheet>
     </>

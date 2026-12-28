@@ -233,6 +233,7 @@ test('the screen stays on, and it says so when it can’t', async ({ page, conte
     const w = window as unknown as { locks: number; lock: (EventTarget & { released: boolean }) | null };
     w.locks = 0;
     Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
       value: {
         request: async () => {
           w.locks++;
