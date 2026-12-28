@@ -100,14 +100,17 @@ test('with the round open in two tabs, taps in both are kept in one order and sh
   await other.goto('./#play/now');
   await playing(other, 1);
   await page.waitForTimeout(1500);
-  // At the same moment, from code, because a finger can only be in one tab.
-  const tapBoth = [page, other].map((p) => p.evaluate(() => (document.querySelector<HTMLElement>('button.mark, .round-actions button, button[data-mark]') ?? [...document.querySelectorAll('button')].find((b) => /^Mark shot/.test(b.innerText))!).click()));
-  await Promise.all(tapBoth);
+  // Both at once, from code, because a finger can only be in one tab. Then again a while later.
+  const tapBoth = () => Promise.all([page, other].map((p) => p.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^Mark shot/.test(b.innerText))!.click())));
+  await tapBoth();
+  await page.waitForTimeout(4000);
+  await tapBoth();
   await page.waitForTimeout(1500);
   await expectWhole(page);
-  // The same shot from the same spot, so one of them counts.
-  expect(await shots(page)).toHaveLength(1);
+  // Marked from one spot at one moment, so each pair is one shot.
+  expect(await shots(page)).toHaveLength(2);
   expect(await eventsOf(other)).toEqual(await eventsOf(page));
+  for (const p of [page, other]) await expect(mark(p)).toContainText('3');
 });
 
 /** Turns away every save to the database from now on, or lets them in again. The browser's small store still has room. */

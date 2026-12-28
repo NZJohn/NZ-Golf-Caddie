@@ -14,8 +14,12 @@ export interface Run extends HoleSet {
 /** What can be played here, likeliest first. */
 export function runs(course: Course): Run[] {
   const shapes = cardShapes(course);
+  // With no holes on the map it may well be a course of nine, which has no front or back.
+  const outline = !course.pack.holes.length;
   return holeSets(course).flatMap((set): Run[] => {
     const part = set.id.endsWith('/front') ? 'Front 9' : set.id.endsWith('/back') ? 'Back 9' : null;
+    if (outline && part === 'Back 9') return [];
+    if (outline && part) return [{ ...set, name: '9 holes', card: shapes.find((s) => s.numbers.length === 9)!, short: '9' }];
     const card = shapes.find((s) => s.id === set.id.replace(/\/(front|back)$/, ''));
     return card ? [{ ...set, card, short: part ?? card.short }] : [];
   });

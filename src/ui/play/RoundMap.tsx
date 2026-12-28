@@ -81,7 +81,8 @@ export function AimLine({ from, target, flag, onTheWay, then, onMove, onDrag }: 
         </Pin>
       )}
       <Pin at={target} onMove={onMove} onDrag={onDrag} passive={!onMove}>
-        <span className="aim-pin" role="img" aria-label={onTheWay ? 'Where to aim. Drag it, or tap the map, to change it.' : 'Aiming at the flag. Drag this to aim somewhere else.'} />
+        {/* At the flag it would hide the green, so there it is only something to take hold of. */}
+        <span className={onTheWay ? 'aim-pin' : 'aim-pin bare'} role="img" aria-label={onTheWay ? 'Where to aim. Drag it, or tap the map, to change it.' : 'Aiming at the flag. Drag this to aim somewhere else.'} />
       </Pin>
     </>
   );

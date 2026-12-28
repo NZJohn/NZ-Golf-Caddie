@@ -181,7 +181,6 @@ function More({ state, course, hole, shots, next, setNext, setOpen, place, searc
   const { round } = state;
   return (
     <>
-      {time}
       <Group>
         <Action icon="shot" label="Shots on this hole" value={String(shots.length)} onClick={() => setOpen('shots')} />
         <Action icon="card" colour="#b0561c" label="Scorecard" onClick={() => go(`play/${round.id}/card`)} />
@@ -205,6 +204,7 @@ function More({ state, course, hole, shots, next, setNext, setOpen, place, searc
         <Action icon="pause" colour="#5a5a60" label="Pause the round" hint="Turns off the GPS and stops the clock" onClick={() => void save({ kind: 'pause' }).then(() => setOpen(null))} />
         <Action icon="check" colour="#5a5a60" label="Finish the round" onClick={() => setOpen('finish')} />
       </Group>
+      {time}
       {screenOff && (
         <Group title="The screen may turn off">
           <p className="row prose">{screenOff}</p>

@@ -45,6 +45,8 @@ export interface CourseMapProps {
   onHole?: ((id: string) => void) | undefined;
   /** Address of sharper photos, with {z}, {x} and {y} in it. Used only with signal, and only closer in than the course's own photo. */
   sharper?: string | null | undefined;
+  /** One short line of credits, where the full ones are a tap away. */
+  brief?: boolean | undefined;
   /** What a screen reader calls the map. */
   label?: string | undefined;
 }
@@ -53,7 +55,7 @@ const CLEAR: Edges = { top: 40, right: 40, bottom: 40, left: 40 };
 const FADE = 220;
 
 export default function CourseMap(props: CourseMapProps) {
-  const { course, photo, look, hole, padding = CLEAR, close = false, fit = null, sharper = null, label = 'Course map', children } = props;
+  const { course, photo, look, hole, padding = CLEAR, close = false, fit = null, sharper = null, brief = false, label = 'Course map', children } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -253,7 +255,7 @@ export default function CourseMap(props: CourseMapProps) {
           </button>
         </div>
       ) : (
-        <p className="map-credit">{credit(look === 'photo' ? photo : null, look === 'photo' && !!sharper)}</p>
+        <p className="map-credit">{(brief ? briefCredit : credit)(look === 'photo' ? photo : null, look === 'photo' && !!sharper)}</p>
       )}
     </div>
   );
@@ -291,6 +293,8 @@ function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'photo-far' | 'sharpe
 /** The credits the map has to show. The photo's own names its year. */
 export const credit = (photo: PhotoPack | null, sharper: boolean): string =>
   ['© OpenStreetMap contributors, ODbL', photo?.meta.attribution ?? (sharper && 'Photo: LINZ, CC BY 4.0')].filter(Boolean).join(' · ');
+
+const briefCredit = (photo: PhotoPack | null, sharper: boolean): string => `© OpenStreetMap${photo || sharper ? ' · Photo LINZ, CC BY 4.0' : ''}`;
 
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 

@@ -3,6 +3,7 @@ import { positionFilter, type Position } from '../src/course/fix.ts';
 import type { Course } from '../src/course/mine.ts';
 import { boxOf, dist, lineLength, localFrame, nearestOnLine, pointInPolygon, type Polygon, type XY } from '../src/geo/geo.ts';
 import { mapHoleOf } from '../src/round/holes.ts';
+import { holeWatcher } from '../src/round/detect.ts';
 import type { RoundHole } from '../src/round/types.ts';
 import { dice, START } from './round.ts';
 import { gpsError, noise } from './sky.ts';
@@ -175,4 +176,79 @@ export function phone(course: Course, moments: Moment[], seed: number, { accurac
     if (pocket && !out) return null;
     return filter.add({ at: frame.toLngLat([p[0] + e[0], p[1] + e[1]]), accuracyM, time: START + t * 1000, speed: null });
   });
+}
+
+export interface Followed {
+  tees: number;
+  /** The app was on the right hole by the time the tee shot was hit. */
+  right: number;
+  /** Seconds after the tee shot, when it wasn't. */
+  late: number[];
+  /** Still not there when they left the hole. */
+  never: number;
+  /** Offers to go to a hole they weren't on or walking to. */
+  wrong: { second: number; really: number; offered: number }[];
+  /** Asked for the score with the hole still being played. */
+  early: number;
+  /** Moved to a wrong hole without asking. */
+  strayed: number;
+}
+/**
+ * Does what the app does with the offers. The score goes in 20 seconds after it is asked for on two holes in three, and
+ * otherwise only at the next tee. Someone asked too soon, or offered the wrong hole, says "Not yet".
+ */
+export function follow(course: Course, holes: RoundHole[], moments: Moment[], seen: (Position | null)[], trouble: Record<number, Trouble> = {}, start = 0): Followed {
+  const watcher = holeWatcher(course, holes);
+  const out: Followed = { tees: 0, right: 0, late: [], never: 0, wrong: [], early: 0, strayed: 0 };
+  const done = new Set<number>();
+  const told = new Set<string>();
+  const once = (what: string): boolean => !told.has(what) && !!told.add(what);
+  let now = start;
+  let saveAt = Infinity;
+  let touched = 0;
+  let owed: { hole: number; since: number } | null = null;
+  moments.forEach((m, t) => {
+    const p = seen[t];
+    const offer = p ? watcher.see(p, { hole: holes[now]!.key, done: [...done].map((i) => holes[i]!.key), touched }).offer : null;
+    if (offer?.kind === 'score') {
+      if (m.hole === now && m.doing !== 'walk') {
+        if (once(`early ${now}`)) out.early++;
+        touched = t;
+      } else if (now % 3 && saveAt === Infinity) saveAt = t + 20;
+    } else if (offer) {
+      const to = holes.findIndex((h) => h.key === offer.hole);
+      const going = m.doing === 'walk' && holes.findIndex((h, i) => i > m.hole + (trouble[m.hole] === 'cut' ? 2 : 0) && mapHoleOf(course, h) !== null) === to;
+      if (m.hole === to || going) {
+        if (offer.kind === 'next' || m.hole === to) {
+          done.add(now);
+          now = to;
+          saveAt = Infinity;
+        }
+      } else {
+        if (once(`${now} ${offer.hole}`)) out.wrong.push({ second: t, really: m.hole, offered: to });
+        if (offer.kind === 'next' && done.has(now)) {
+          out.strayed++;
+          now = to;
+        } else touched = t;
+      }
+    }
+    if (t >= saveAt) {
+      done.add(now);
+      saveAt = Infinity;
+    }
+    if (owed && now === owed.hole) {
+      out.late.push(t - owed.since);
+      owed = null;
+    } else if (owed && m.hole !== owed.hole) {
+      out.never++;
+      owed = null;
+    }
+    if (m.hit) {
+      out.tees++;
+      if (now === m.hole) out.right++;
+      else owed = { hole: m.hole, since: t };
+    }
+  });
+  if (owed) out.never++;
+  return out;
 }

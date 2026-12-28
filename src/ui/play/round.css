@@ -136,7 +136,9 @@ button.hole-sign {
   filter: brightness(1.2);
 }
 .round-do button:disabled {
-  opacity: 0.5;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  opacity: 0.6;
 }
 [data-theme='outdoor'] .round-do .side-btn {
   background: #000;
@@ -174,6 +176,9 @@ button.hole-sign {
   background:
     radial-gradient(circle, #000 0 3px, transparent 3.5px),
     radial-gradient(circle, transparent 11px, #000 11.5px 13px, #ffe600 13.5px 17px, #000 17.5px 19px, transparent 19.5px);
+}
+.aim-pin.bare {
+  background: none;
 }
 .flag-pin {
   display: block;
@@ -371,7 +376,8 @@ button.hole-sign {
     background: var(--solid);
     color: var(--on-solid);
   }
-  .round-do .side-btn {
+  .round-do .side-btn,
+  .round-do button:disabled {
     background: var(--fill);
     color: var(--ink);
   }

@@ -96,11 +96,12 @@ test('by hand with no GPS: the ball goes on the map', async ({ page, context, wa
   await expect(strip(page)).toContainText('Turn on location');
   await markButton(page).tap();
   await expect(markButton(page)).toContainText('2');
-  // Nobody knows where it went, so it asks.
+  // Nobody knows where it went, so it asks. A second tap straight away would count as the same one.
+  await page.waitForTimeout(1300);
   await markButton(page).tap();
   await expect(strip(page)).toContainText('Tap where your ball is');
   const map = (await page.locator('.map-gl').boundingBox())!;
-  await page.touchscreen.tap(map.x + map.width / 2, map.y + 200);
+  await page.touchscreen.tap(map.x + map.width / 2, map.y + 150);
   await shot(page, `round-by-hand-${test.info().project.name}`);
   await button(page, 'Mark shot here').tap();
   await expect(markButton(page)).toContainText('3');
@@ -129,16 +130,17 @@ test('the flag, the target and any spot on the map', async ({ page, context, wat
   await button(page, 'Put it here').tap();
   await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'pin', pin: { where: 'placed' } });
 
-  await page.touchscreen.tap(map.x + map.width / 2 - 30, map.y + 230);
+  await page.touchscreen.tap(map.x + map.width / 2 - 30, map.y + 160);
   await expect(page.getByText('On to the flag')).toBeVisible();
   await shot(page, `round-measure-${test.info().project.name}`);
   await button(page, 'Aim here').tap();
   await expect(page.getByText('On to the flag')).toBeHidden();
-  await expect(page.locator('.map-label')).toHaveText(/\d+ m/);
+  const target = page.getByRole('img', { name: /^Where to aim/ });
+  await expect(target).toBeVisible();
   // Set for this shot, and still there after the app is closed.
   await page.reload();
   await drawn(page);
-  await expect(page.locator('.map-label')).toHaveText(/\d+ m/);
+  await expect(target).toBeVisible();
   await stop();
 });
 
@@ -218,7 +220,7 @@ test('holes by hand: any hole, one skipped, a pause, a note, and the end', async
   await expect(page.getByText('Paused.')).toBeHidden();
 
   await button(page, 'Score').tap();
-  await page.getByRole('group', { name: 'Score for Me' }).getByRole('button', { name: /^4/ }).tap();
+  await page.getByRole('group', { name: /^Score for/ }).getByRole('button', { name: /^4/ }).tap();
   await button(page, 'Save').tap();
   await expect(page.getByRole('dialog')).toContainText('16 holes have no score');
   await button(page, 'Finish the round').tap();
@@ -274,13 +276,13 @@ test.describe('fits every screen', () => {
         await putRounds(page, [roundOf('now')], [], { settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', theme }] });
         await openRound(page);
         await expect(big(page)).toHaveText(/\w/);
-        await check(page, `${theme}: playing`);
         if (theme === 'light' || width === 390) await shot(page, `fit-${width}-${theme}`);
+        await check(page, `${theme}: playing`);
         await markButton(page).tap();
         await expect(strip(page)).toContainText('saved');
         await check(page, `${theme}: just marked`);
         if (theme === 'dark') continue;
-        for (const [name, open] of [['more', () => button(page, 'More').tap()], ['holes', () => page.getByRole('button', { name: /Choose another hole/ }).tap()], ['flag', () => button(page, 'Where the flag is').tap()], ['change', () => strip(page).getByRole('button', { name: 'Change' }).tap()]] as const) {
+        for (const [name, open] of [['change', () => strip(page).getByRole('button', { name: 'Change' }).tap()], ['more', () => button(page, 'More').tap()], ['holes', () => page.getByRole('button', { name: /Choose another hole/ }).tap()], ['flag', () => button(page, 'Where the flag is').tap()]] as const) {
           await open();
           await settled(page);
           await check(page, `${theme}: ${name}`);
@@ -290,4 +292,67 @@ test.describe('fits every screen', () => {
       await stop();
     });
   }
+});
+
+test('a hole that isn’t on the map, and a course that has gone from the phone, can still be scored', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  const stop = await standAt(context, along(1, 0.3));
+  const round = roundOf('now');
+  round.holes[0] = { key: 'card:1', holeId: 'card:1', lap: 1, number: 1 };
+  await putRounds(page, [round]);
+  await openRound(page);
+  await expect(strip(page)).toContainText('Hole 1 isn’t on the map');
+  await shot(page, `round-unmapped-${test.info().project.name}`);
+  await markButton(page).tap();
+  await expect.poll(async () => (await eventsOf(page)).length).toBe(1);
+  await page.evaluate(
+    () =>
+      new Promise<void>((ok) => {
+        const open = indexedDB.open('golf-caddie');
+        open.onsuccess = () => {
+          const t = open.result.transaction('packs', 'readwrite');
+          t.objectStore('packs').clear();
+          t.oncomplete = () => (open.result.close(), ok());
+        };
+      }),
+  );
+  await page.reload();
+  await expect(strip(page)).toContainText('isn’t on this phone any more');
+  await shot(page, `round-no-course-${test.info().project.name}`);
+  await button(page, 'Score').tap();
+  await page.getByRole('group', { name: /^Score for/ }).getByRole('button', { name: /^5/ }).tap();
+  await button(page, 'Save, next hole').tap();
+  await expect(page.locator('.map-screen')).toHaveAttribute('data-hole', holeOf(COURSE, 2).id);
+  await stop();
+});
+
+test('straight out of the pocket: a tap before the GPS has caught up is marked where the player is now', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  let stop = await standAt(context, along(1, 0));
+  await putRounds(page, [roundOf('now')]);
+  await page.addInitScript(() => {
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    Object.defineProperty(document, 'visibilityState', { get: () => (hidden ? 'hidden' : 'visible') });
+    (window as unknown as { pocket: (h: boolean) => void }).pocket = (h) => {
+      hidden = h;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+  await openRound(page);
+  await expect(markButton(page)).toContainText('Mark shot');
+  await markButton(page).tap();
+  await expect(markButton(page)).toContainText('2');
+  const pocket = (h: boolean) => page.evaluate((x) => (window as unknown as { pocket: (h: boolean) => void }).pocket(x), h);
+  await pocket(true);
+  await stop();
+  await page.waitForTimeout(11_000);
+  await pocket(false);
+  await markButton(page).tap();
+  await expect(markButton(page)).toContainText('Finding you…');
+  stop = await standAt(context, along(1, 0.5));
+  await expect(markButton(page)).toContainText('3', { timeout: 15_000 });
+  const second = (await eventsOf(page))[1]!;
+  expect(second.kind === 'shot' && Math.hypot((second.shot.from[0] - along(1, 0.5)[0]) * 79_000, (second.shot.from[1] - along(1, 0.5)[1]) * 111_200)).toBeLessThan(12);
+  await stop();
 });
