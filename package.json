@@ -28,6 +28,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "build-region": "tsx scripts/build-region.ts",
+    "build-photos": "tsx scripts/build-photos.ts",
+    "publish-photos": "tsx scripts/publish-photos.ts",
     "check-packs": "tsx scripts/check-packs.ts",
     "dev": "vite --host",
     "build": "tsc -p . && vite build",

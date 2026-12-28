@@ -4,7 +4,8 @@ import { button, choose, expect, heading, loadBackup, openSettings, saveBackup, 
 import { shot as take } from './shots.ts';
 
 const WANAKA = ['wanaka-golf-club', 'Wanaka Golf Club'] as const;
-const CROMWELL = ['cromwell-golf-club', 'Cromwell Golf Club'] as const;
+/** Like Wānaka, one of the few with a photo kept in `e2e/photos`. */
+const QUEENSTOWN = ['queenstown-golf-club', 'Queenstown Golf Club'] as const;
 const LINZ = 'https://basemaps.linz.govt.nz/**';
 /** Plainly made up, in the shape LINZ uses. */
 const FAKE_KEY = 'c00FAKEFAKEFAKEFAKEFAKEFAKE';
@@ -92,7 +93,37 @@ test('a download carries on while the player looks at other screens, and shows u
   await expect(row(page, WANAKA[1])).toContainText(/\d(\.\d)? MB, \d+ \w+ 20\d\d/);
   const kept = await stored(page);
   expect(kept.downloads).toEqual([WANAKA[0]]);
-  expect(kept.packFiles).toContain(`${WANAKA[0]}/terrain`);
+  expect(kept.packFiles).toEqual([`${WANAKA[0]}/photo`, `${WANAKA[0]}/terrain`]);
+  await photosPage(page);
+  await expect(page.getByText(/^20\d\d( to 20\d\d)?$/).last()).toBeVisible();
+});
+
+test('the course can be used while its photo is still coming, and a photo that fails can be fetched on its own', async ({ page, watch }) => {
+  watch.expected.push(/^503: .*photo/, /status of 503/, /^request failed: .*photo/);
+  await setUp(page);
+  let letGo = () => {};
+  const gate = new Promise<void>((r) => (letGo = r));
+  await page.route('**/*.photo', async (route) => {
+    await gate;
+    await route.fulfill({ status: 503, body: '' });
+  });
+  await openCourse(page, WANAKA);
+  await downloadButton(page).tap();
+  await expect(page.getByRole('link', { name: /^Map/ }).first()).toBeVisible();
+  await coursesPage(page);
+  await expect(row(page, WANAKA[1])).toContainText(/Downloading, \d+%/);
+  letGo();
+  await expect(row(page, WANAKA[1])).toContainText('The course is on your phone, but its photo didn’t come.');
+  await shot(page, 'storage-courses-no-photo-390-light');
+  // Closed and opened again, it still knows what is missing.
+  await page.reload();
+  await expect(row(page, WANAKA[1])).toContainText('No photo yet');
+  await page.unroute('**/*.photo');
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(new URL(r.url()).pathname.split('/').pop()!));
+  await button(page, `Update ${WANAKA[1]}`).tap();
+  await expect(page.getByText('Everything is up to date.')).toBeVisible();
+  expect(asked.filter((f) => f.includes(WANAKA[0]))).toEqual([`${WANAKA[0]}.photo`]);
 });
 
 test('cancelling leaves nothing behind, and it can be downloaded after that', async ({ page, watch }) => {
@@ -145,16 +176,16 @@ test('a dropped connection picks itself up without the player doing anything', a
 test('an old copy says so, updates without fetching the heights again, and stays usable if the update fails', async ({ page, watch }) => {
   watch.expected.push(/503/, /^request failed: .*wanaka-golf-club\.json/);
   await setUp(page);
-  for (const c of [WANAKA, CROMWELL]) {
+  for (const c of [WANAKA, QUEENSTOWN]) {
     await openCourse(page, c);
     await downloadButton(page).tap();
     await coursesPage(page);
     await expect(remove(page, c[1])).toBeVisible();
   }
-  for (const [id] of [WANAKA, CROMWELL]) await makeOld(page, id);
+  for (const [id] of [WANAKA, QUEENSTOWN]) await makeOld(page, id);
   await page.reload();
   await expect(row(page, WANAKA[1])).toContainText('Update available');
-  await expect(row(page, CROMWELL[1])).toContainText('Update available');
+  await expect(row(page, QUEENSTOWN[1])).toContainText('Update available');
   await expect(button(page, 'Update 2 courses')).toBeVisible();
   await shot(page, 'storage-courses-old-390-light');
 
@@ -164,9 +195,9 @@ test('an old copy says so, updates without fetching the heights again, and stays
   await button(page, 'Update 2 courses').tap();
   await expect(row(page, WANAKA[1])).toContainText('isn’t answering');
   await expect(row(page, WANAKA[1])).toContainText('5 Jan 2026');
-  await expect(row(page, CROMWELL[1])).not.toContainText('Update available');
+  await expect(row(page, QUEENSTOWN[1])).not.toContainText('Update available');
   await shot(page, 'storage-courses-failed-390-light');
-  expect(asked.filter((f) => f.endsWith('.gz'))).toEqual([]);
+  expect(asked.filter((f) => /\.(gz|photo)$/.test(f))).toEqual([]);
   // The old one still opens.
   await openCourse(page, WANAKA);
   await expect(page.getByRole('link', { name: /^Map/ }).first()).toBeVisible();
