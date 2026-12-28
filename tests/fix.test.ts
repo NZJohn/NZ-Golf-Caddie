@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { averageSpot, freshness, isRough, onCourse, positionFilter, type Position, type Reading } from '../src/course/fix.ts';
+import { averageSpot, freshness, isRough, positionFilter, whereOnCourse, type Position, type Reading } from '../src/course/fix.ts';
 import { distanceM, localFrame, type LngLat, type XY } from '../src/geo/geo.ts';
+import type { CoursePack } from '../src/course/types.ts';
 
 const TEE: LngLat = [169.14, -44.69];
 const ground = localFrame(TEE);
@@ -271,5 +273,39 @@ describe('marking a spot by standing on it', () => {
     expect(distanceM(fix.at, TEE)).toBeLessThan(0.01);
     expect(isRough(fix)).toBe(true);
     expect(isRough({ accuracyM: 8 })).toBe(false);
+  });
+});
+
+describe('which course and which hole', () => {
+  const pack = JSON.parse(readFileSync(new URL('../data/courses/wanaka-golf-club.json', import.meta.url), 'utf8')) as CoursePack;
+  const beside = (p: LngLat): LngLat => localFrame(p).toLngLat([4, 3]);
+  it('knows someone is there, nearby or nowhere near', () => {
+    expect(whereOnCourse(pack.holes[4]!.line[0]!, pack)).toMatchObject({ distanceM: 0, near: true, hole: pack.holes[4]!.id });
+    const [lng, lat] = pack.centre;
+    expect(whereOnCourse([lng, lat + 0.015], pack)).toMatchObject({ near: true, hole: null });
+    expect(whereOnCourse([170.5, -45.87], pack)).toMatchObject({ near: false, hole: null });
+  });
+  it('guesses the hole from a tee or a green on nearly every hole there is', () => {
+    let holes = 0;
+    let tees = 0;
+    let greens = 0;
+    const folder = new URL('../data/courses/', import.meta.url);
+    for (const file of readdirSync(folder)) {
+      if (!file.endsWith('.json') || ['index.json', 'photos.json'].includes(file)) continue;
+      const p = JSON.parse(readFileSync(new URL(file, folder), 'utf8')) as CoursePack;
+      const line = (id: string | null) => JSON.stringify(p.holes.find((h) => h.id === id)?.line); // one line can be two holes
+      for (const h of p.holes) {
+        holes++;
+        if (line(whereOnCourse(beside(h.line[0]!), p).hole) === line(h.id)) tees++;
+        if (line(whereOnCourse(beside(h.green.centre), p).hole) === line(h.id)) greens++;
+      }
+    }
+    console.log(`hole guessed right on ${tees} of ${holes} tees and ${greens} greens`);
+    expect(tees / holes).toBeGreaterThan(0.98);
+    expect(greens / holes).toBeGreaterThan(0.88);
+  });
+  it('copes with a course that has no holes', () => {
+    const bare = { ...pack, holes: [] };
+    expect(whereOnCourse(pack.centre, bare)).toMatchObject({ near: true, hole: null });
   });
 });

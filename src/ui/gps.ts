@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { averageSpot, freshness, isRough, positionFilter, type Fix, type Position, type Reading } from '../course/fix.ts';
+import { averageSpot, freshness, isRough, positionFilter, type Fix, type Reading } from '../course/fix.ts';
 import { distanceM } from '../geo/geo.ts';
 import { isInstalled, isIPhone } from './phone.ts';
 
@@ -67,18 +67,15 @@ function take({ coords, timestamp }: GeolocationPosition): void {
   if (!isFresh(r, heard)) return;
   for (const f of readings) f(r);
   const p = filter.add(r);
+  if (!p) return;
+  // Drawing takes battery, so the place only changes by an amount someone could see.
+  const was = gps.fix;
+  const same = was && distanceM(p.at, was.at) < 0.5 && Math.abs(p.accuracyM - was.accuracyM) < 1;
+  if (same && !gps.old && !gps.problem && p.still === gps.still && heard - was.time < QUIET_MS) return;
   // Stamped with the phone's own clock, so its age comes out right even when that clock is wrong.
-  if (p && worthShowing(p, gps)) show({ fix: { at: p.at, accuracyM: p.accuracyM, time: heard }, still: p.still, problem: null, blocked: false, finding: false, old: false });
+  const fix = same ? { ...was, time: heard } : { at: p.at, accuracyM: p.accuracyM, time: heard };
+  show({ fix, still: p.still, problem: null, blocked: false, finding: false, old: false });
 }
-/** Drawing takes battery, so screens only hear about a change someone could see, or that the position is still good. */
-const worthShowing = (p: Position, now: Gps): boolean =>
-  !now.fix ||
-  now.old ||
-  now.problem !== null ||
-  p.still !== now.still ||
-  distanceM(p.at, now.fix.at) > 0.5 ||
-  Math.abs(p.accuracyM - now.fix.accuracyM) > 1 ||
-  heard - now.fix.time > QUIET_MS;
 
 function fail(e: GeolocationPositionError): void {
   if (watch === null) return;

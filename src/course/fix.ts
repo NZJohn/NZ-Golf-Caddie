@@ -250,14 +250,14 @@ export function averageSpot(readings: Reading[]): { fix: Fix; moved: boolean } |
 
 /** Within this of a course, the player is probably there to play it. */
 export const NEAR_M = 1000;
-export interface OnCourse {
+export interface WhereOnCourse {
   /** To the edge of the course. 0 inside it. */
   distanceM: number;
   near: boolean;
   /** The hole they are most likely on. A hint for which one to show first, not hole detection. */
   hole: string | null;
 }
-export function onCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'holes' | 'centre'>): OnCourse {
+export function whereOnCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'holes' | 'centre'>): WhereOnCourse {
   const f = localFrame(at);
   const me: XY = [0, 0];
   const edge = Math.min(...pack.boundary.map((p) => distToPolygon(me, p.map((r) => r.map(f.toXY)))));
@@ -265,12 +265,12 @@ export function onCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'holes'
     .filter((h) => h.line.length > 0)
     .map((h) => {
       const line = h.line.map(f.toXY);
-      return { id: h.id, off: nearestOnLine(me, line).distance, tee: dist(me, line[0]!) };
+      return { id: h.id, off: nearestOnLine(me, line).distance, tee: dist(me, line[0]!), green: dist(me, f.toXY(h.green.centre)) };
     })
     .sort((a, b) => a.off - b.off);
   const nearest = holes[0];
   const distanceM = Math.min(Number.isFinite(edge) ? edge : dist(me, f.toXY(pack.centre)), nearest?.off ?? Infinity);
-  // One hole's green is often beside the next one's tee. Someone looking at the map there wants the hole they are about to play.
-  const teeing = holes.filter((h) => h.tee < 30 && h.off < nearest!.off + 25).sort((a, b) => a.tee - b.tee)[0];
+  // One hole's green is often beside the next one's tee, so whichever is closer wins there.
+  const teeing = holes.filter((h) => h.tee < 30 && h.tee < nearest!.green).sort((a, b) => a.tee - b.tee)[0];
   return { distanceM, near: distanceM <= NEAR_M, hole: nearest && nearest.off <= 80 ? (teeing ?? nearest).id : null };
 }
