@@ -12,7 +12,7 @@ import { BASE, PORT } from './site.ts';
 
 const ROOT = fileURLToPath(new URL('./.dist', import.meta.url));
 const DATA = fileURLToPath(new URL('../data', import.meta.url));
-/** Real photos of three courses, kept in git for the tests. The rest are too big, see `publish-photos.ts`. */
+/** Real photos of two courses, kept in git for the tests. The rest are too big, see `publish-photos.ts`. */
 const FEW_PHOTOS = fileURLToPath(new URL('./photos', import.meta.url));
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
