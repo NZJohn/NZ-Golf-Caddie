@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import type { CaddieAnswer, CaddieQuestion, Choice } from '../src/caddie/caddie.ts';
+import { eitherSide, offLineM, stillHolds, withSmart } from '../src/caddie/joined.ts';
+import type { ShotAdvice } from '../src/caddie/shot.ts';
+import { besideWords, chanceWords, shareWords, whereWords } from '../src/caddie/words.ts';
+import { localFrame, type LngLat } from '../src/geo/geo.ts';
+import { UNITS } from '../src/ui/units.ts';
+
+const BALL: LngLat = [168.7, -45];
+const at = localFrame(BALL).toLngLat;
+const FLAG = at([0, 130]);
+const ask = (more: Partial<CaddieQuestion> = {}, setup: Partial<CaddieQuestion['setup']> = {}): CaddieQuestion => ({
+  setup: { from: BALL, target: FLAG, lie: 'fairway', wind: null, tempC: null, pressureHpa: null, firmness: 'normal', windGrowsWithHeight: false, laserM: null, competition: false, accuracyM: 4, ...setup },
+  distanceM: 130, ground: null, climbM: null, altitudeM: null, rough: [], scene: 'hole', flag: FLAG, strategy: 'normal', strokes: null, favouriteM: null, ...more,
+});
+const NONE = { rough: 0, fairway: 0, green: 0, tee: 0, bunker: 0, water: 0, trees: 0, out: 0, path: 0, building: 0 };
+const choice = (clubId: string, past: number, more: Partial<Choice> = {}): Choice => ({
+  option: { clubId, name: clubId, size: 'full', carry: 120 + past, finish: 130 + past, past, drift: 3, apex: 25, landingDeg: 40, estimate: false, path: [] },
+  aimDeg: 0, aim: at([-5, 130]), lands: { at: at([-4, 128]), alongM: 11, acrossM: 8, bearing: 358 }, chances: { ...NONE, green: 1 }, strokes: 3, trees: { verdict: 'clear', at: null }, layUp: false, risk: null, ...more,
+});
+const answer = (best: Choice, others: Choice[], more: Partial<CaddieAnswer> = {}): CaddieAnswer => ({ best, others, confidence: 'high', why: '', missing: [], ...more });
+const KNOWN = { fairways: true, bunkers: true, water: true, outOfBounds: false, trees: 'laser', greenOutline: true, treesFrom: '2021' } as const;
+
+describe('how long a smart answer stays up', () => {
+  it('lasts a few steps, and further when the GPS is rough', () => {
+    expect(stillHolds(ask(), ask({}, { from: at([0, 10]) }))).toBe(true);
+    expect(stillHolds(ask(), ask({}, { from: at([0, 14]) }))).toBe(false);
+    expect(stillHolds(ask(), ask({}, { from: at([0, 14]), accuracyM: 20 }))).toBe(true);
+  });
+  it('ends when the target is moved, but not when it moves along with them', () => {
+    expect(stillHolds(ask(), ask({}, { target: at([8, 130]) }))).toBe(false);
+    expect(stillHolds(ask(), ask({}, { from: at([0, 8]), target: at([0, 140]) }))).toBe(true);
+  });
+  it('ends when anything else about the shot changes, and not over what was said before', () => {
+    expect(stillHolds(ask(), ask({}, { lie: 'heavyRough' }))).toBe(false);
+    expect(stillHolds(ask(), ask({}, { wind: { kmh: 10, fromDeg: 0, source: 'player' } }))).toBe(false);
+    expect(stillHolds(ask(), ask({}, { laserM: 140 }))).toBe(false);
+    expect(stillHolds(ask(), ask({ strategy: 'safe' }))).toBe(false);
+    expect(stillHolds(ask(), ask({ picked: true }))).toBe(false);
+    expect(stillHolds(ask(), ask({ scene: 'another' }))).toBe(false);
+    expect(stillHolds(ask({ picked: false }), ask({ was: { clubId: '7i', size: 'full' } }))).toBe(true);
+  });
+});
+
+describe('the smart club on the plain board', () => {
+  const plain = {
+    kind: 'advice', distanceM: 130, climbM: 5, missing: ['No forecast'],
+    answer: { problem: null, verdict: 'ok', best: choice('7i', 0).option, spread: { depth: 1, side: 1 }, longer: null, shorter: null, playsLike: { total: 137, elevation: 7, wind: 0, air: 0, lie: 0 } },
+  } satisfies ShotAdvice;
+  it('takes the clubs next to it, whatever order they come in, and never the same club twice', () => {
+    const s = answer(choice('7i', 1), [choice('pw', -30), choice('7i', 5), choice('5i', 20), choice('8i', -9), choice('6i', 10)]);
+    const { shorter, longer } = eitherSide(s);
+    expect([shorter?.option.clubId, longer?.option.clubId]).toEqual(['8i', '6i']);
+    expect(eitherSide(answer(choice('7i', 1), []))).toEqual({ shorter: null, longer: null });
+  });
+  it('keeps how far it is and what it plays like, and takes the club, the aim and the scatter', () => {
+    const got = withSmart(plain, answer(choice('8i', -2), [], { missing: ['No forecast', 'Bunkers not mapped'] }), ask(), null);
+    expect(got).toMatchObject({ distanceM: 130, climbM: 5, missing: ['No forecast', 'Bunkers not mapped'], answer: { best: { clubId: '8i', past: -2 }, playsLike: { total: 137 }, spread: { depth: 11, side: 8 } } });
+    expect(got.answer.best.drift).toBeCloseTo(5, 1); // aims left, so the ball would go right
+  });
+  it('measures from where the club goes, on a hole out of reach', () => {
+    const goes = at([0, 125]);
+    const got = withSmart(plain, answer(choice('8i', -5), [choice('7i', 5)]), ask(), goes);
+    expect(got.answer.best.past).toBeCloseTo(0, 1);
+    expect(got.answer.longer!.past).toBeCloseTo(10, 1);
+  });
+  it('knows left from right', () => {
+    expect(offLineM(BALL, FLAG, at([-5, 130]))).toBeCloseTo(-5, 1);
+    expect(offLineM(BALL, FLAG, at([10, 65]))).toBeCloseTo(20, 1);
+    expect(offLineM(BALL, BALL, FLAG)).toBe(0);
+  });
+});
+
+describe('chances in words', () => {
+  it('never says none or all of them', () => {
+    expect([0, 0.02, 0.04, 0.58, 0.96, 1].map(shareWords)).toEqual(['under 5%', 'under 5%', 'about 5%', 'about 60%', 'about 95%', 'over 95%']);
+  });
+  it('says the green when that is what they are playing at, or the fairway, and nothing the map can’t say', () => {
+    const c = { ...NONE, green: 0.05, fairway: 0.6, rough: 0.35 };
+    expect(chanceWords(c, KNOWN, true)).toBe('About 5% finish on the green');
+    expect(chanceWords(c, KNOWN, false)).toBe('About 65% finish on the fairway');
+    expect(chanceWords(c, { ...KNOWN, fairways: false }, false)).toBeNull();
+    expect(chanceWords(c, { ...KNOWN, greenOutline: false }, true)).toBeNull();
+    expect(whereWords(c, { ...KNOWN, fairways: false }).map(([label]) => label)).toEqual(['Fairway', 'Fairway or rough', 'On the green']);
+  });
+  it('says what the clubs either side would do', () => {
+    expect(besideWords(-9, 'Front bunker in play.', UNITS.metres)).toBe('9 m short, front bunker in play');
+    expect(besideWords(0, null, UNITS.metres)).toBe('right on it');
+  });
+});

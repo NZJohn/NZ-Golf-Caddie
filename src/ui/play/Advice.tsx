@@ -129,7 +129,7 @@ export function Advice(p: AdviceProps) {
   const there = useMemo(() => (goes ? shotQuestion(course, terrain ?? null, { ...question.setup, target: goes }) : null), [question, goes?.[0], goes?.[1]]);
   const { reply: thereReply } = useAsk<'shot'>(there && bag ? { kind: 'shot', bag, clubs, question: there } : null);
   const base: Advised | null = !plain || !goes ? plain : there && thereReply && Math.abs(thereReply.distanceM - there.distanceM) < 15 ? to(plain, thereReply) : null;
-  const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked.setup.from, goes ?? smartAsked.setup.target) : null;
+  const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked, goes) : null;
   const shown = joined ?? advice;
 
   const [open, setOpen] = useState<'shot' | 'why' | null>(null);
