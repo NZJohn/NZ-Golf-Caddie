@@ -38,6 +38,7 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
   - Rounds: `rounds.ts` (`record` is the only way to add to a round), `held.ts` (each tap is in localStorage until the database has it, so a killed app or a full phone loses nothing), `competition.ts` (`useCompetition`)
 - `src/round/check.ts` checks rounds from files, and `competition.ts` says what competition mode takes away
 - `src/round/setup.ts` turns a few choices into a `Round`, `weather.ts` reads a forecast, `headline.ts` puts a round in a few words. `src/store/weather.ts` keeps one forecast a course: `useWeather` fetches it again when it is over half an hour old and there is a signal
+- The hole being played, in `src/ui/play`: `RoundScreen` (where the player is, what to aim at, marking, moving on), `RoundSheets` (everything that slides up), `RoundMap` (loaded by itself, so the club never waits for the map library), `Clock` (pace and sunset), `kept.ts` (what is set for the next shot, kept over a reload), `say.ts` (words), `wakelock.ts`. Its pure part is `src/round/aim.ts`. The figures and buttons it shares with the course map are in `src/ui/courses/board.tsx`, which must not import the map
 - `src/ui/play`: `HomeScreen` (the list), `NewRound` with `PickCourse`, `PlayerSheet`, `Checks` (before the start) and `draft.ts` (choices kept until it starts). `App.tsx` opens on a real round touched in the last 12 hours
 - `src/ui`: screens. `App.tsx` picks one from the address after `#`, and `route.ts` moves between them. `layout.tsx`, `controls.tsx`, `styles.css`, `toast.tsx`, `announce.tsx` and `units.ts` are shared. `gps.ts` is the one GPS watch for the whole app. `phone.ts` holds the install, GPS and storage checks. From 700 px wide (`WIDE` in `layout.tsx`) two screens show side by side in `Panes`
 - `src/ui/settings`: Courses on this phone, Aerial photos, credits
@@ -88,6 +89,7 @@ The user wants every South Island course covered. Rebuild the region after chang
 - `layers()` in `drawn.ts` must return the same layers in the same order for every look and theme, because the map changes only what differs.
 - Open-Meteo's gusts and rain are for the hour just gone. `parseWeather` moves them to the hour they fall in.
 - A browser test that opens a round, or sets one up, asks for a forecast. Call `forecast(context, watch)` from `e2e/forecast.ts` first, or it fails for asking another computer. `e2e/sizes.ts` has every screen size and the layout checks.
+- One sheet can open another. The first one's `onClose` comes a moment later, so it may only close itself: see `shut` in `RoundSheets.tsx`.
 - A fresh copy of the project has no photos. Fetch them from `course-photos` (see the README). Making them again can change every version, and then every phone is offered an update.
 - PowerShell drops the bare `--`, so npm keeps the flags for itself. Read `process.env.npm_config_<flag>` as well as `process.argv`.
 - Every event keeps its time in `at`. A penalty's place goes in as `at` too, and `record` moves it to `place`.
