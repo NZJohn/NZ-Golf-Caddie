@@ -319,7 +319,7 @@ function About({ about: a, course }: { about: CourseSummary; course: Course | nu
   const facts: [string, string][] = [
     ['Bunkers', a.bunkers ? `${a.bunkers} mapped` : 'Not mapped'],
     ['Heights', a.ground === 'lidar-1m' ? `Laser survey${surveys.length ? ` ${surveys.join(', ')}` : ''}` : a.ground ? 'Rough, no laser survey' : 'None'],
-    ['Aerial photo', a.photo ? `Taken ${a.photo.year}` : 'None yet'],
+    ['Aerial photo', a.photo ? `Taken ${a.photo.year.replace('-', ' to ')}` : 'None yet'],
     ...(course ? ([['Map as of', day(course.pack.osmTimestamp)]] as [string, string][]) : []),
   ];
   return (
