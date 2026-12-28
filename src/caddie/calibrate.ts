@@ -1,0 +1,111 @@
+import type { Bag, Club } from '../bag/model.ts';
+import { partSwing, speedForCarry, swingFor, type ClubKind, type Swing } from '../flight/clubs.ts';
+import { airDensity, pressureAt, simulate, type Air, type Flight, type Launch } from '../flight/physics.ts';
+import { defaultRoll } from '../flight/roll.ts';
+
+export type SwingSize = 'full' | 'threeQuarter' | 'half';
+
+/** One swing with one club, tuned so it carries what the player says it does. */
+export interface TunedSwing {
+  clubId: string;
+  size: SwingSize;
+  launch: Launch;
+  /** How this club launches at other speeds. Used for plays-like. */
+  swing: Swing;
+  /** Flat, still, in the conditions the distances were measured in. */
+  carry: number;
+  landingDeg: number;
+  roll: number;
+  rollIsEstimate: boolean;
+  carryIsEstimate: boolean;
+}
+
+export const measuredAir = (bag: Pick<Bag, 'measuredTempC' | 'measuredAltitudeM'>): Air => ({
+  density: airDensity(bag.measuredTempC, pressureAt(bag.measuredAltitudeM)),
+  windAlong: 0,
+  windAcross: 0,
+});
+
+/** Every swing the club offers. Empty for a putter or a club with no usable distance. */
+export function tuneClub(club: Club, bag: Bag): TunedSwing[] {
+  if (club.kind === 'putter') return [];
+  const kind: ClubKind = club.kind;
+  const air = measuredAir(bag);
+  const swing = swingFor(kind, club.loft, club.trajectory, club.monitor ?? {});
+  // A typed ball speed is a measurement of the shot itself, so it sets the carry.
+  const speed = club.monitor?.ballSpeedMph ?? (club.carry ? speedForCarry(swing, club.carry.metres, air) : null);
+  if (!speed) return [];
+  const launch = swing(speed);
+  const full = simulate(launch, air).landing;
+  if (!full) return [];
+  const ownRoll = club.total !== null && club.carry ? Math.max(0, club.total - club.carry.metres) : null;
+  const out: TunedSwing[] = [
+    {
+      clubId: club.id,
+      size: 'full',
+      launch,
+      swing,
+      carry: full.carry,
+      landingDeg: full.landingDeg,
+      roll: ownRoll ?? defaultRoll(kind, club.loft, full.carry),
+      rollIsEstimate: ownRoll === null,
+      carryIsEstimate: club.monitor?.ballSpeedMph ? false : !!club.carry?.estimate,
+    },
+  ];
+  for (const size of ['threeQuarter', 'half'] as const) {
+    const d = club[size];
+    if (!d) continue;
+    const part = partSwing(launch);
+    const v = speedForCarry(part, d.metres, air);
+    const l = v === null ? null : simulate(part(v), air).landing;
+    if (v === null || !l) continue;
+    out.push({
+      clubId: club.id,
+      size,
+      launch: part(v),
+      swing,
+      carry: l.carry,
+      landingDeg: l.landingDeg,
+      roll: defaultRoll(kind, club.loft, l.carry),
+      rollIsEstimate: true,
+      carryIsEstimate: d.estimate,
+    });
+  }
+  return out;
+}
+
+const AXIS = { straight: 0, draw: -5, fade: 5 } as const;
+
+export interface ClubFlight {
+  clubId: string;
+  size: SwingSize;
+  carry: number;
+  total: number;
+  apex: number;
+  landingDeg: number;
+  ballSpeedMph: number;
+  launchDeg: number;
+  spinRpm: number;
+  estimate: boolean;
+  /** Distance and height pairs for drawing. */
+  path: [number, number][];
+}
+
+export function flatFlight(t: TunedSwing, club: Club, bag: Bag): ClubFlight {
+  const f: Flight = simulate({ ...t.launch, axisDeg: AXIS[club.shape] }, measuredAir(bag), { pathStep: 0.1 });
+  const path: [number, number][] = [];
+  for (let i = 0; i < f.path.length; i += 3) path.push([f.path[i]!, f.path[i + 2]!]);
+  return {
+    clubId: t.clubId,
+    size: t.size,
+    carry: t.carry,
+    total: t.carry + t.roll,
+    apex: f.apex,
+    landingDeg: t.landingDeg,
+    ballSpeedMph: t.launch.ballSpeedMph,
+    launchDeg: t.launch.launchDeg,
+    spinRpm: t.launch.spinRpm,
+    estimate: t.carryIsEstimate,
+    path,
+  };
+}

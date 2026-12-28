@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clinton Golf Course course data check</title>
+<style>
+body{margin:0;font:16px/1.45 system-ui,sans-serif;background:#f3f1ea;color:#1c2420}
+header{padding:16px 16px 8px;max-width:70ch}h1{font-size:22px;margin:0 0 4px}p{margin:4px 0}
+.key span{display:inline-block;margin-right:12px;white-space:nowrap}.key i{display:inline-block;width:14px;height:14px;margin-right:5px;vertical-align:-2px;border:1px solid #0005}
+svg{display:block;width:100%;height:auto;max-height:92vh}
+.boundary{fill:none;stroke:#1c2420;stroke-width:2;stroke-dasharray:8 6}
+path,circle{stroke:none}.line{fill:none;stroke-width:2.5}
+.wood{fill:#2f6b3e66}.scrub{fill:#7d8f4a55}.rough{fill:#a9b56b55}.other,.driving_range{fill:#b9a77b44}
+.water,.water_hazard,.lateral_water_hazard{fill:#2f7fc4cc}.stream{stroke:#2f7fc4}
+.fairway{fill:#8cc56bb0}.green{fill:#1f9d4ce0;stroke:#fff;stroke-width:1}.tee{fill:#d9662bdd}
+.bunker{fill:#f7e3a1;stroke:#8a6d1c;stroke-width:1}.building{fill:#6b6460}
+.path{stroke:#8a827a}.cart_track{stroke:#b08d57}.tree_row{stroke:#2f6b3e;stroke-width:5}.tree{fill:#2f6b3e}.pin{fill:#c21f2e}
+circle.line,.line.path,.line.cart_track,.line.stream,.line.tree_row{fill:none}
+.hole{fill:none;stroke:#111;stroke-width:2.5}.edge{fill:#fff;stroke:#111}.tag{fill:#111}
+text{fill:#fff;font:700 15px system-ui,sans-serif;text-anchor:middle}
+</style></head><body>
+<header><h1>Clinton Golf Course</h1>
+<p>9 holes on 9 lines. Black lines run tee to green, with the number at the tee. A question mark means the map gives no number. White dots mark the worked-out front and back of each green. Compare it with what you know of the course and note anything wrong.</p>
+<p class="key"><span><i style="background:#1f9d4c"></i>Green</span><span><i style="background:#d9662b"></i>Tee</span><span><i style="background:#8cc56b"></i>Fairway</span><span><i style="background:#f7e3a1"></i>Bunker</span><span><i style="background:#2f7fc4"></i>Water</span><span><i style="background:#2f6b3e"></i>Trees</span></p></header>
+<svg viewBox="0 0 640 816" role="img" aria-label="Map of Clinton Golf Course">
+<image href="data:image/png;base64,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" width="640" height="816" preserveAspectRatio="none"/>
+<path class="clubhouse" fill-rule="evenodd" d="M291.3 693L310.5 692.7L310.7 703.8L303.3 703.9L302.8 706.1L289.3 706.3L289.2 700.5L291.4 700.4L291.3 693Z"><title>clubhouse osm:w383220848</title></path>
+<path class="green" fill-rule="evenodd" d="M307.7 622.4L308.2 617.9L310.6 613.8L315 610.9L320.7 610.7L324.9 613.3L327.5 618.8L328.5 624.8L326.8 630L323.4 633.6L318.3 635L313.8 634.3L310.6 631.7L308.2 627.5L307.7 622.4Z"><title>green osm:w1420618665</title></path>
+<path class="green" fill-rule="evenodd" d="M244.7 628.6L250.8 625.9L258.6 625L265 626.8L267.7 629.6L268.5 633.9L266.4 639.3L262.3 642.8L255.9 645.2L249.1 645.3L245.2 644.4L242.9 642.4L241.2 638.8L241.3 634.3L242.4 631L244.7 628.6Z"><title>green osm:w1420618666</title></path>
+<path class="green" fill-rule="evenodd" d="M126 590.9L123.4 587L123.3 581.6L125.8 576.8L130.5 574.1L134.9 573.6L140.5 575.7L143.6 578.4L144.7 582.7L144.8 587L144.1 591L140.8 594.1L137.3 595.4L133.2 594.9L129.9 593.8L126 590.9Z"><title>green osm:w1420618667</title></path>
+<path class="green" fill-rule="evenodd" d="M158.2 152.6L158.8 148.3L160.3 145L162.5 142.9L166.1 141.9L169.2 141.9L172.7 143.7L176.1 147.1L178.1 150.2L178.9 154.2L178.2 157.8L177.1 160.1L174.7 162.2L171.1 163.4L167.3 163.3L164.1 162.5L161.8 160.3L159.6 157.4L158.2 152.6Z"><title>green osm:w1420618668</title></path>
+<path class="green" fill-rule="evenodd" d="M389 341.2L393 343.8L395.3 348L395.4 352.7L392.8 356.1L389 359.7L383.1 360.9L376.7 359.6L372.5 357.5L370 354.2L370 350.8L371.1 347.2L375.7 343.9L381.8 341.4L389 341.2Z"><title>green osm:w1420618669</title></path>
+<path class="green" fill-rule="evenodd" d="M453.4 481L457 482.9L459.6 487L460.3 491.2L460.2 496.6L458.3 500.7L454.1 503.3L449.4 504L445.7 503.1L442.4 500.7L440.7 496.6L441.1 492.1L442.5 487.2L445.7 483.5L449.4 481.6L453.4 481Z"><title>green osm:w1420618670</title></path>
+<path class="green" fill-rule="evenodd" d="M402.2 622.4L405.3 619.3L410.2 617.4L414.3 617.4L416.4 618.6L418.1 622.4L417.9 626.6L417.1 631L415.5 634.4L413 637.1L409.8 638.3L406.1 638.2L403.2 637L400.6 633.6L399.7 629.4L400.6 625.8L402.2 622.4Z"><title>green osm:w1420618671</title></path>
+<path class="green" fill-rule="evenodd" d="M413.6 348.4L414.4 343.8L416.2 339.7L418.8 337.3L423.2 335.1L426.7 335.7L430.1 337.3L431.8 340.8L432.3 345.7L431.4 350.3L429.1 354.7L426.4 356.2L423 356.9L419 356.2L415.2 353L413.6 348.4Z"><title>green osm:w1420618673</title></path>
+<path class="green" fill-rule="evenodd" d="M279.3 305.7L284.1 306.8L287.9 309.9L289.9 314.6L289.4 321.2L286.4 325.8L281.1 327.7L276.4 327.6L271.8 325.4L268.7 320.7L268.5 315L270.6 309.3L274.4 306.8L279.3 305.7Z"><title>green osm:w1420618677</title></path>
+<path class="building" fill-rule="evenodd" d="M188.8 100L184.2 91.6L196.1 85.2L196.9 86.7L201.7 84.1L199.7 80.4L207.6 76.1L210.6 81.6L219.5 76.8L222.3 81.9L188.8 100Z"><title>building osm:w383220831</title></path>
+<path class="building" fill-rule="evenodd" d="M263.5 123.8L285 136.4L278.7 147.1L257.2 134.4L263.5 123.8Z"><title>building osm:w383220840</title></path>
+<path class="building" fill-rule="evenodd" d="M323.1 704.6L335.6 704.5L335.6 712.6L323.2 712.7L323.1 704.6Z"><title>building osm:w383220849</title></path>
+<path class="building" fill-rule="evenodd" d="M390 693.2L379.1 698L367.7 698.4L367 689.8L376.8 688.7L386.1 684.5L390 693.2Z"><title>building osm:w383220878</title></path>
+<path class="building" fill-rule="evenodd" d="M100.8 111.6L103.1 111.5L103.4 123.4L101.1 123.4L101.3 131.6L94.3 131.8L93.9 124.3L80.9 119.3L85.4 107.6L93.7 111.2L93.6 107.6L100.7 107.4L100.8 111.6Z"><title>building osm:w1124322331</title></path>
+<path class="building" fill-rule="evenodd" d="M494.2 656L495 656.3L494 654.1L495.6 653.5L495.1 652.3L507.2 647L510.9 655.3L502 659.2L506.1 660.8L502.8 669L490.9 664.2L494.2 656Z"><title>building osm:w1421120091</title></path>
+<path class="building" fill-rule="evenodd" d="M569.4 540L581.9 539.5L582.4 550.4L569.8 550.9L569.4 540Z"><title>building osm:w1421120099</title></path>
+<path class="building" fill-rule="evenodd" d="M556.9 534L565.2 533.8L565.3 539.7L557.1 539.9L556.9 534Z"><title>building osm:w1421120100</title></path>
+<path class="building" fill-rule="evenodd" d="M567.4 512.2L576.9 510.3L579.3 522.5L566.3 525.1L565 518.5L568.5 517.8L567.4 512.2Z"><title>building osm:w1421120101</title></path>
+<path class="building" fill-rule="evenodd" d="M585.5 517.9L597.5 518.2L597.2 530.7L590.2 530.5L590.2 527.3L588.8 527.3L588.7 528.8L587.1 528.8L587.1 527.2L585.3 527.1L585.5 517.9Z"><title>building osm:w1421120102</title></path>
+<path class="building" fill-rule="evenodd" d="M550.8 482.9L591.5 485.5L590.9 494.4L550.2 491.8L550.8 482.9Z"><title>building osm:w1421120103</title></path>
+<path class="building" fill-rule="evenodd" d="M565.5 472.3L572.7 472.7L572.3 477.7L565.1 477.3L565.5 472.3Z"><title>building osm:w1421120104</title></path>
+<path class="building" fill-rule="evenodd" d="M568 431.9L575.8 431.3L576 435.2L583.8 434.7L584.2 441L585.5 440.9L585.9 446.1L567.1 447.4L566.8 443.1L568.3 443L568 439.2L571.2 439L571.6 444.5L574.1 444.3L573.5 436.2L568.3 436.5L568 431.9Z"><title>building osm:w1421120105</title></path>
+<path class="building" fill-rule="evenodd" d="M559.7 432.4L563.9 432.5L563.8 437L559.6 437L559.7 432.4Z"><title>building osm:w1421120106</title></path>
+<path class="building" fill-rule="evenodd" d="M533.1 383.8L540.5 383.5L541 397.7L533.6 398L533.1 383.8Z"><title>building osm:w1421120107</title></path>
+<path class="building" fill-rule="evenodd" d="M536.2 362.9L546.2 364.8L543.2 380.1L533.2 378.2L536.2 362.9Z"><title>building osm:w1421120108</title></path>
+<path class="building" fill-rule="evenodd" d="M496.5 364.2L500.1 364.1L500.3 370.4L496.6 370.5L496.5 364.2Z"><title>building osm:w1421120109</title></path>
+<path class="building" fill-rule="evenodd" d="M498 342.8L507.5 342.4L508.1 360.6L498.6 360.9L498 342.8Z"><title>building osm:w1421120110</title></path>
+<path class="building" fill-rule="evenodd" d="M483 329.3L488.7 329.8L487.5 343.5L493.9 344.1L493.3 351.2L484.4 350.4L484.7 347L479.5 346.6L480.7 332.9L482.6 333.1L483 329.3Z"><title>building osm:w1421120111</title></path>
+<path class="building" fill-rule="evenodd" d="M473.6 317.3L478.6 317.1L479 325.1L474 325.3L473.6 317.3Z"><title>building osm:w1421120112</title></path>
+<path class="building" fill-rule="evenodd" d="M413.4 695.3L413.4 698.8L419.7 698.8L419.7 708.5L412.1 708.4L412 715.6L404.1 715.5L404.2 697.5L406.4 697.6L406.4 695.3L413.4 695.3Z"><title>building osm:w1421120129</title></path>
+<path class="building" fill-rule="evenodd" d="M354.7 705.3L351.3 705.3L351.4 707.5L346.3 707.7L346.1 700.2L351.2 700L351.3 700.8L354.6 700.7L354.7 705.3Z"><title>building osm:w1421120130</title></path>
+<path class="building" fill-rule="evenodd" d="M337.3 698.6L341.3 697.8L342.1 701.9L338 702.6L337.3 698.6Z"><title>building osm:w1421120131</title></path>
+<path class="building" fill-rule="evenodd" d="M431.9 692.5L432 694.3L437.8 694.1L438.2 703.1L426.7 703.5L426.2 692.7L431.9 692.5Z"><title>building osm:w1421120132</title></path>
+<path class="building" fill-rule="evenodd" d="M426.7 704.3L431.2 704.1L431.3 706.5L433.4 706.4L433.7 714.4L427.1 714.7L426.7 704.3Z"><title>building osm:w1421120133</title></path>
+<path class="building" fill-rule="evenodd" d="M442.8 704.8L450 704.3L450.5 710.9L444.9 711.2L444.8 710L443.2 710.1L442.8 704.8Z"><title>building osm:w1421120134</title></path>
+<path class="building" fill-rule="evenodd" d="M475.2 689.9L474.6 693L477.7 693.6L477.2 696.5L481.6 697.3L479.8 706.5L477.9 706.2L477.5 708.1L469.1 706.5L468.9 707.7L466 707.1L469.5 688.8L475.2 689.9Z"><title>building osm:w1421120135</title></path>
+<path class="line path" d="M565.8 704.7L561.6 700.5L558.5 698.8L553 696.5L471.1 671.5L458.2 669.9L442.5 669.4L251.7 673.8"><title>path Merrie Creek Road osm:w164738398</title></path>
+<path class="line path" d="M67 679.4L76.1 654.1L139 521.2L144.6 507.7L147.5 494.6L148.2 481.7L138.9 232.6"><title>path Old Manse Road osm:w169318772</title></path>
+<path class="line path" d="M473.3 301.6L201.9 130.8L144.5 92.1L33.2 -1.1L-139.6 -147.6L-161.6 -168.1L-180.8 -187.7L-201 -210.7L-487.4 -575.7L-586.7 -699.5L-607.1 -723.2L-627.7 -743.9L-648.2 -763.8L-841.7 -928L-914 -991.7L-936.2 -1008.5L-952.3 -1020.4L-968.8 -1031.2L-994.4 -1047.6L-1202.4 -1165.8L-1463.3 -1313.5L-1488.8 -1328.8L-1513 -1343.7L-1540.7 -1361.8L-2227 -1830.1L-2253.8 -1846.6L-2275.7 -1858.2L-2291.3 -1865.5L-2308.4 -1872.8L-2329.7 -1880.8L-2463.4 -1926.3L-2489.8 -1935.8L-2509.1 -1943.9L-2526.5 -1951.4L-2545.2 -1961.4L-2571.4 -1976L-3409.2 -2465.4L-3453.5 -2497.8L-3784.5 -2808.7L-3893.4 -2934.5L-4022.9 -3085.6"><title>path Waipahi Highway osm:w169318774</title></path>
+<path class="line path" d="M610.2 388.4L473.3 301.6"><title>path Waipahi Highway osm:w518933432</title></path>
+<path class="line path" d="M138.9 232.6L134.9 128.5L134.5 116.1L135 106.2L137.6 99.7L140.6 95.2L144.5 92.1"><title>path Old Manse Road osm:w832672590</title></path>
+<path class="line path" d="M251.7 673.8L166.9 674.4L67 679.4"><title>path Merrie Creek Road osm:w832672591</title></path>
+<path class="line path" d="M551 705.4L467.1 680.3L471.1 671.5"><title>path osm:w1241800933</title></path>
+<path class="line path" d="M600 391.1L470.5 309.2L449.6 298.5L432.7 284.7L406.5 270.1L380.8 252.7L231.2 159.3L206.8 144.6L158.6 113.2L137.6 99.7"><title>path osm:w1241800941</title></path>
+<circle class="pin" cx="422.7" cy="346.2" r="3"><title>pin osm:n13055125888</title></circle>
+<circle class="pin" cx="450.5" cy="492.3" r="3"><title>pin osm:n13055125905</title></circle>
+<circle class="pin" cx="409.8" cy="628.8" r="3"><title>pin osm:n13055125908</title></circle>
+<circle class="pin" cx="255.1" cy="634.2" r="3"><title>pin osm:n13055125927</title></circle>
+<circle class="pin" cx="279" cy="316.9" r="3"><title>pin osm:n13055125929</title></circle>
+<circle class="pin" cx="383.5" cy="350.8" r="3"><title>pin osm:n13055125931</title></circle>
+<circle class="pin" cx="136" cy="584.9" r="3"><title>pin osm:n13055125933</title></circle>
+<circle class="pin" cx="169.7" cy="152.2" r="3"><title>pin osm:n13055125935</title></circle>
+<circle class="pin" cx="318.7" cy="622.3" r="3"><title>pin osm:n13055125937</title></circle>
+<path class="boundary" d="M239.9 678.1L318.9 676.5L318.8 711.4L239.5 711.5L239.9 678.1Z"/><path class="boundary" d="M431.5 658.9L230.1 666.4L105.9 605L156.8 498.2L143.8 105.5L473.6 315.8L475.9 408.7L515.4 407.3L512.2 338.6L528.2 348.9L530.7 408.9L537 521.1L479.5 583.8L431.5 658.9Z"/>
+<path class="hole" d="M342 652.8L422.7 346.2"/><circle class="edge" cx="420.5" cy="356.4" r="2"/><circle class="edge" cx="426" cy="335.6" r="2"/><rect class="tag" x="329" y="639.8" width="26" height="26" rx="13"/><text x="342" y="657.8">1</text>
+<path class="hole" d="M450.1 316.6L450.5 492.3"/><circle class="edge" cx="450.7" cy="481.4" r="2"/><circle class="edge" cx="450.8" cy="503.8" r="2"/><rect class="tag" x="437.1" y="303.6" width="26" height="26" rx="13"/><text x="450.1" y="321.6">2</text>
+<path class="hole" d="M524.1 369.5L498.4 519L409.8 628.8"/><circle class="edge" cx="416.5" cy="619" r="2"/><circle class="edge" cx="402.5" cy="636" r="2"/><rect class="tag" x="511.1" y="356.5" width="26" height="26" rx="13"/><text x="524.1" y="374.5">3</text>
+<path class="hole" d="M290.6 653.9L279 316.9"/><circle class="edge" cx="279.5" cy="327.6" r="2"/><circle class="edge" cx="278.8" cy="305.8" r="2"/><rect class="tag" x="277.6" y="640.9" width="26" height="26" rx="13"/><text x="290.6" y="658.9">4</text>
+<path class="hole" d="M246.2 291L255.1 634.2"/><circle class="edge" cx="254.3" cy="625.5" r="2"/><circle class="edge" cx="254.8" cy="645.2" r="2"/><rect class="tag" x="233.2" y="278" width="26" height="26" rx="13"/><text x="246.2" y="296">5</text>
+<path class="hole" d="M221.5 654.8L136 584.9"/><circle class="edge" cx="143.3" cy="591.7" r="2"/><circle class="edge" cx="125.5" cy="577.4" r="2"/><rect class="tag" x="208.5" y="641.8" width="26" height="26" rx="13"/><text x="221.5" y="659.8">6</text>
+<path class="hole" d="M186.5 597.8L169.7 152.2"/><circle class="edge" cx="168.9" cy="163.4" r="2"/><circle class="edge" cx="168" cy="141.9" r="2"/><rect class="tag" x="173.5" y="584.8" width="26" height="26" rx="13"/><text x="186.5" y="602.8">7</text>
+<path class="hole" d="M164.2 122.5L383.5 350.8"/><circle class="edge" cx="376" cy="343.7" r="2"/><circle class="edge" cx="390.2" cy="358.6" r="2"/><rect class="tag" x="151.2" y="109.5" width="26" height="26" rx="13"/><text x="164.2" y="127.5">8</text>
+<path class="hole" d="M340 361.2L318.7 622.3"/><circle class="edge" cx="319" cy="610.7" r="2"/><circle class="edge" cx="316.9" cy="634.8" r="2"/><rect class="tag" x="327" y="348.2" width="26" height="26" rx="13"/><text x="340" y="366.2">9</text>
+</svg>
+<header><p>© OpenStreetMap contributors, ODbL. Elevation: Toitū Te Whenua LINZ and survey partners, CC BY 4.0.</p></header>
+</body></html>

@@ -1,0 +1,131 @@
+import type { ClubKind, LaunchMonitor, Trajectory } from '../flight/clubs.ts';
+
+export type BagKind = ClubKind | 'putter';
+export type Shape = 'straight' | 'draw' | 'fade';
+export type Miss = 'none' | 'left' | 'right' | 'short' | 'long';
+
+/** A distance and whether the player has confirmed it. Estimates must look like estimates on screen. */
+export interface Distance {
+  metres: number;
+  estimate: boolean;
+}
+
+export interface Club {
+  id: string;
+  bagId: string;
+  order: number;
+  kind: BagKind;
+  name: string;
+  loft: number;
+  carry: Distance | null;
+  /** Carry plus roll on normal fairway. Null uses an estimated roll. */
+  total: number | null;
+  trajectory: Trajectory;
+  shape: Shape;
+  miss: Miss;
+  /** Driver only: willing to hit it without a tee. */
+  offGround: boolean;
+  fromRough: boolean;
+  /** Part swings the player uses, by carry. Missing means not used. */
+  threeQuarter: Distance | null;
+  half: Distance | null;
+  monitor: LaunchMonitor | null;
+  enabled: boolean;
+  updatedAt: number;
+}
+
+/** One player's clubs. A second bag can be for wet weather or for a mate. */
+export interface Bag {
+  id: string;
+  name: string;
+  handicap: number | null;
+  /** The conditions the distances were measured in. */
+  measuredTempC: number;
+  measuredAltitudeM: number;
+  updatedAt: number;
+}
+
+export interface Settings {
+  id: 'app';
+  activeBagId: string | null;
+  units: 'metres' | 'yards';
+  theme: 'auto' | 'light' | 'dark';
+  windGrowsWithHeight: boolean;
+  lastBackupAt: number | null;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  id: 'app',
+  activeBagId: null,
+  units: 'metres',
+  theme: 'auto',
+  windGrowsWithHeight: false,
+  lastBackupAt: null,
+};
+
+export const MAX_CLUBS = 14;
+
+export interface CatalogueClub {
+  key: string;
+  kind: BagKind;
+  name: string;
+  short: string;
+  loft: number;
+  /** In the starting set most people carry. */
+  common?: true;
+}
+
+export const CATALOGUE: CatalogueClub[] = [
+  { key: 'driver', kind: 'driver', name: 'Driver', short: 'D', loft: 10.5, common: true },
+  { key: '3w', kind: 'wood', name: '3-wood', short: '3w', loft: 15, common: true },
+  { key: '5w', kind: 'wood', name: '5-wood', short: '5w', loft: 18 },
+  { key: '7w', kind: 'wood', name: '7-wood', short: '7w', loft: 21 },
+  { key: '3h', kind: 'hybrid', name: '3-hybrid', short: '3h', loft: 20 },
+  { key: '4h', kind: 'hybrid', name: '4-hybrid', short: '4h', loft: 23, common: true },
+  { key: '5h', kind: 'hybrid', name: '5-hybrid', short: '5h', loft: 26 },
+  { key: '3i', kind: 'iron', name: '3-iron', short: '3i', loft: 21 },
+  { key: '4i', kind: 'iron', name: '4-iron', short: '4i', loft: 24 },
+  { key: '5i', kind: 'iron', name: '5-iron', short: '5i', loft: 27, common: true },
+  { key: '6i', kind: 'iron', name: '6-iron', short: '6i', loft: 30.5, common: true },
+  { key: '7i', kind: 'iron', name: '7-iron', short: '7i', loft: 34, common: true },
+  { key: '8i', kind: 'iron', name: '8-iron', short: '8i', loft: 38, common: true },
+  { key: '9i', kind: 'iron', name: '9-iron', short: '9i', loft: 42, common: true },
+  { key: 'pw', kind: 'wedge', name: 'Pitching wedge', short: 'PW', loft: 46, common: true },
+  { key: 'gw', kind: 'wedge', name: 'Gap wedge', short: 'GW', loft: 50, common: true },
+  { key: 'sw', kind: 'wedge', name: 'Sand wedge', short: 'SW', loft: 55, common: true },
+  { key: 'lw', kind: 'wedge', name: 'Lob wedge', short: 'LW', loft: 60 },
+  { key: 'putter', kind: 'putter', name: 'Putter', short: 'P', loft: 4, common: true },
+];
+
+/** Label for charts, where there is no room for a full name. */
+export function shortName(club: Pick<Club, 'name'>): string {
+  const known = CATALOGUE.find((c) => c.name === club.name);
+  if (known) return known.short;
+  return club.name.length <= 4 ? club.name : club.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3);
+}
+
+/** Clubs where a part swing makes sense to offer. */
+export const usesPartSwings = (c: Pick<Club, 'kind' | 'loft'>): boolean => c.kind === 'wedge' || (c.kind === 'iron' && c.loft >= 37);
+
+export function newClub(bagId: string, from: CatalogueClub, order: number, id: string, now: number): Club {
+  return {
+    id,
+    bagId,
+    order,
+    kind: from.kind,
+    name: from.name,
+    loft: from.loft,
+    carry: null,
+    total: null,
+    trajectory: 'normal',
+    shape: 'straight',
+    miss: 'none',
+    offGround: from.kind !== 'driver',
+    fromRough: from.kind !== 'driver' && from.kind !== 'wood',
+    threeQuarter: null,
+    half: null,
+    monitor: null,
+    enabled: true,
+    updatedAt: now,
+  };
+}

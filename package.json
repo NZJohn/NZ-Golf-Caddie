@@ -1,0 +1,37 @@
+{
+  "name": "golf-caddie",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "geotiff": "^3.0.5",
+    "proj4": "^2.23.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "audit": "tsx scripts/audit.ts",
+    "build-course": "tsx scripts/build-course.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "build-region": "tsx scripts/build-region.ts",
+    "check-packs": "tsx scripts/check-packs.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/overpass": "^6.0.1",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
