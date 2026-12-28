@@ -9,14 +9,16 @@ import { Group, Screen } from '../layout.tsx';
 export function LockedScreen({ title, what }: { title: string; what: string }) {
   const round = useLiveQuery(async () => (await unfinished()).find((r) => r.competition), []);
   return (
-    <Screen title={title}>
+    <Screen title={title} split>
       <p className="lead">{what} is off while you play your competition round. It comes back when you finish the round.</p>
       {round && (
         <a className="btn" href={`#play/${round.id}`}>
           Back to your round
         </a>
       )}
-      <WhatIsOff />
+      <div className="far">
+        <WhatIsOff />
+      </div>
     </Screen>
   );
 }

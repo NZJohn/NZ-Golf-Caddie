@@ -14,8 +14,10 @@ export interface Next {
   club: { id: string; size: SwingSize } | null;
   provisional: boolean;
   laserM: number | null;
+  /** Where it was typed, so that walking off lets go of it too. */
+  laserAt: LngLat | null;
 }
-export const NOTHING: Next = { target: null, ball: null, ballGps: null, lie: null, club: null, provisional: false, laserM: null };
+export const NOTHING: Next = { target: null, ball: null, ballGps: null, lie: null, club: null, provisional: false, laserM: null, laserAt: null };
 
 export interface Kept {
   /** Which shot `next` is for: the hole and how many have been hit there. */
@@ -25,7 +27,7 @@ export interface Kept {
   gps: boolean;
   /** When the search for a ball began. */
   searching: number | null;
-  /** Holes where the player closed the score without filling it in, so it isn't put in front of them again. */
+  /** Holes where the player closed the score without filling it in, with what brought it up. Leaving the green can bring it up once, and getting to the next tee once more. */
   later: string[];
   /** When they last said that they are still on the hole that is showing. */
   stay: number | null;

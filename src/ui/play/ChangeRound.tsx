@@ -17,7 +17,8 @@ import { PlayerSheet, Regulars } from './PlayerSheet.tsx';
 export function ChangeRound({ course, state, to }: { course: Course; state: RoundState; to: string }) {
   const { round } = state;
   const rounds = useRounds();
-  const people = useMemo(() => known((rounds ?? []).filter((r) => !r.practice), course.id), [rounds, course.id]);
+  // From other rounds only, or a name just put right would be offered again the way it was.
+  const people = useMemo(() => known((rounds ?? []).filter((r) => !r.practice && r.id !== round.id), course.id), [rounds, course.id, round.id]);
   const [d, setDraft] = useState<Draft>(() => draftOf(course, round));
   const [editing, setEditing] = useState<string | null>(null);
   const set = (change: Partial<Draft>) => setDraft((was) => ({ ...was, ...change }));
@@ -43,7 +44,7 @@ export function ChangeRound({ course, state, to }: { course: Course; state: Roun
     }
   };
   return (
-    <Screen title="Players and format" pushed left={<BackButton to={to}>Card</BackButton>}>
+    <Screen title="Players and format" pushed split left={<BackButton to={to}>Card</BackButton>}>
       <Group title="Game" note={formatNeeds(d.format, d.players.length) ?? undefined}>
         <div className="row">
           <span className="row-text">Format</span>
@@ -59,28 +60,30 @@ export function ChangeRound({ course, state, to }: { course: Course; state: Roun
           </label>
         )}
       </Group>
-      <Group title={team ? 'Team' : 'Players'}>
-        {s.seats.map((x) => (
-          <button key={x.player.id} className="row" onClick={() => setEditing(x.player.id)}>
-            <span className="row-text">
-              {x.player.name.trim() || 'No name'}
-              <small>{[x.tee.label, d.net && !team && sayStrokes(x.strokes)].filter(Boolean).join(' · ')}</small>
-            </span>
-            <span className="row-value">Change</span>
-            <Icon name="next" />
+      <div className="far">
+        <Group title={team ? 'Team' : 'Players'}>
+          {s.seats.map((x) => (
+            <button key={x.player.id} className="row" onClick={() => setEditing(x.player.id)}>
+              <span className="row-text">
+                {x.player.name.trim() || 'No name'}
+                <small>{[x.tee.label, d.net && !team && sayStrokes(x.strokes)].filter(Boolean).join(' · ')}</small>
+              </span>
+              <span className="row-value">Change</span>
+              <Icon name="next" />
+            </button>
+          ))}
+          {d.players.length < 4 && (
+            <button className="row action" onClick={() => (spare.length ? setEditing('new') : add())}>
+              Add a player
+            </button>
+          )}
+        </Group>
+        <div className="finish">
+          <button className="btn" disabled={!change} onClick={() => void save()}>
+            Save changes
           </button>
-        ))}
-        {d.players.length < 4 && (
-          <button className="row action" onClick={() => (spare.length ? setEditing('new') : add())}>
-            Add a player
-          </button>
-        )}
-      </Group>
-      <div className="finish">
-        <button className="btn" disabled={!change} onClick={() => void save()}>
-          Save changes
-        </button>
-        <p className="note">Scores and shots stay as they are.</p>
+          <p className="note">Scores and shots stay as they are.</p>
+        </div>
       </div>
       <Sheet open={!!open || editing === 'new'} onClose={() => setEditing(null)} title={!open ? 'Add a player' : open.player.me ? 'You' : 'Player'}>
         {open ? (

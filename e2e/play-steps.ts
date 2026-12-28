@@ -1,6 +1,7 @@
 /** Rounds put straight onto the phone, and reading back what is kept of them. */
 import type { Page } from '@playwright/test';
 import { courseBag } from './bag.ts';
+import { isRound, isRoundEvent } from '../src/round/check.ts';
 import type { Round, RoundEvent } from '../src/round/types.ts';
 import { holeOf, packOf, putCourse } from './on-course.ts';
 
@@ -36,9 +37,18 @@ export const rows = <T>(page: Page, table: string): Promise<T[]> =>
       }),
     table,
   );
-export const eventsOf = async (page: Page, round?: string): Promise<RoundEvent[]> =>
-  (await rows<RoundEvent>(page, 'roundEvents')).filter((e) => !round || e.roundId === round).sort((a, b) => a.n - b.n);
-export const theRound = async (page: Page): Promise<Round> => (await rows<Round>(page, 'rounds')).sort((a, b) => b.startedAt - a.startedAt)[0]!;
+/** Every one has to be fit for a backup as well: one that isn't would make the whole file unreadable. */
+export async function eventsOf(page: Page, round?: string): Promise<RoundEvent[]> {
+  const events = (await rows<RoundEvent>(page, 'roundEvents')).filter((e) => !round || e.roundId === round).sort((a, b) => a.n - b.n);
+  const odd = events.filter((e) => !isRoundEvent(JSON.parse(JSON.stringify(e))));
+  if (odd.length) throw new Error(`A backup with this in it couldn’t be read: ${JSON.stringify(odd[0])}`);
+  return events;
+}
+export async function theRound(page: Page): Promise<Round> {
+  const round = (await rows<Round>(page, 'rounds')).sort((a, b) => b.startedAt - a.startedAt)[0]!;
+  if (!isRound(JSON.parse(JSON.stringify(round)))) throw new Error(`A backup with this in it couldn’t be read: ${JSON.stringify(round)}`);
+  return round;
+}
 
 /** A golfer with a full bag and the course on the phone, and these rounds. */
 export async function putRounds(page: Page, rounds: Round[], events: RoundEvent[] = [], records: Record<string, object[]> = {}): Promise<void> {

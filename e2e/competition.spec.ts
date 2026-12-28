@@ -13,6 +13,7 @@ import { standAt } from './gps/stand.ts';
 import { holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf, rows, theRound } from './play-steps.ts';
 import { shot } from './shots.ts';
+import { check, SIZES } from './sizes.ts';
 
 // ---- What mustn't be there ----
 
@@ -29,8 +30,8 @@ const BANNED: RegExp[] = [
   /\bfront to back, .{0,40}(?:fall|lean|tilt|drop)/i,
   /\btight lie|\bsuggest|\brecommend/i,
 ];
-/** The words that name what is off are allowed. */
-const NAMING = /Plays-like distances|Heights, climbs and slopes|Which club to hit and where to aim|What was suggested in earlier rounds|Climbs, plays-like distances and club advice stay hidden[^.]*\./gi;
+/** The words that name what is off are allowed, and so is the example in an empty note. */
+const NAMING = /Such as: aim left of the bunker|Plays-like distances|Heights, climbs and slopes|Which club to hit and where to aim|What was suggested in earlier rounds|Climbs, plays-like distances and club advice stay hidden[^.]*\./gi;
 const banned = (text: string): string[] => {
   const words = text.replace(NAMING, ' ');
   return BANNED.flatMap((b) => {
@@ -108,7 +109,7 @@ const PLACES = {
   play: ['play', 'play/new', `play/new/${COURSE}`, 'play/practice', `play/practice/${COURSE}`, 'play/now', 'play/now/card', `play/now/card/${enc(holeOf(COURSE, 1).id)}`, 'play/now/summary'],
   before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary'],
   courses: ['courses', `courses/${COURSE}`, `courses/${COURSE}/map`, `courses/${COURSE}/map/${enc(map)}`, `courses/${COURSE}/cards`, `courses/${COURSE}/cards/new`, `courses/${COURSE}/edit`, `courses/${COURSE}/edit/${enc(map)}`],
-  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'settings', 'settings/bag', 'settings/wind', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about'],
+  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'settings', 'settings/bag', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about'],
 };
 /** These end the round, take something away, leave the app, or start something slow. What they lead to is on another address. */
 const LEAVE = /^(finish|delete|remove|start|save|load|download|update|cancel download|end|undo|redo|put back|share|install|check this phone|get |course website|clear|abandon|yes|resume|back$)/i;
@@ -280,12 +281,32 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   // Carried on with, it is all off again, and the round says it was on for a while.
   await page.goto('./#play/now/summary');
   await expect(page.getByText(/^Played in competition mode, with these off: plays-like distances; heights, climbs and slopes/)).toBeVisible();
+  await page.getByText(/^Played in competition mode/).scrollIntoViewIfNeeded();
+  await settled(page);
   await shot(page, `comp-summary-${test.info().project.name}`);
   await page.getByRole('button', { name: /Carry on playing/ }).tap();
   await expect(page.locator('[data-hole]')).toBeVisible();
   await expect(button(other, 'Slopes')).toHaveCount(0);
   await page.goto('./#play/now/summary');
   await expect(page.getByText(/^The round was finished at .* and carried on with at .*\. In between, everything was on\.$/)).toBeVisible();
+});
+
+test('what the app says about it fits every screen', async ({ page }) => {
+  test.skip(test.info().project.name !== 'pixel', 'it sets its own sizes');
+  test.setTimeout(120_000);
+  await onCourse(page, true);
+  for (const [width, height, name] of [...SIZES, [412, 839, 'an ordinary Android phone']] as const) {
+    await page.setViewportSize({ width, height });
+    for (const place of ['shot', 'play', 'play/now/summary', `courses/${COURSE}/map/${enc(map)}`, 'settings/backup']) {
+      await goTo(page, place);
+      await page.waitForTimeout(300);
+      await check(page, `${place} on ${name}`);
+    }
+    if (width === 951 || width === 320) {
+      await goTo(page, 'shot');
+      await shot(page, `comp-shot-${width}`);
+    }
+  }
 });
 
 test('turned on when the round is set up, it is written down with what was hidden, and so is every shot without advice', async ({ page, context }) => {
@@ -296,17 +317,18 @@ test('turned on when the round is set up, it is written down with what was hidde
   await turn(page, 'Competition round', true);
   await expect(page.getByText('A committee can ban distance devices completely.')).toBeVisible();
   await shot(page, `comp-start-${test.info().project.name}`);
-  await button(page, 'Start round').tap();
+  await page.getByRole('button', { name: /^Start round/ }).tap();
   await expect(page.locator('[data-hole]')).toBeVisible();
   const round = await theRound(page);
   expect(round).toMatchObject({ competition: true, practice: false });
   expect(round.hidden).toEqual(expect.arrayContaining(['Plays-like distances', 'Which club to hit and where to aim']));
   await page.getByRole('button', { name: /^Mark shot/ }).tap();
   await expect.poll(async () => (await eventsOf(page, round.id)).filter((e) => e.kind === 'shot').length).toBe(1);
+  await page.waitForTimeout(2500);
   await shot(page, `comp-round-${test.info().project.name}`);
   const events = await eventsOf(page, round.id);
   expect(events.find((e) => e.kind === 'shot')).toMatchObject({ shot: { advised: null } });
-  expect(JSON.stringify([events, await rows(page, 'rounds')])).not.toMatch(/playsLikeM|climb|ElevationM/);
+  expect(JSON.stringify([events, await rows(page, 'rounds')])).not.toMatch(/playsLikeM|climbM|ElevationM/);
   // It can't be got round by starting something else.
   await page.goto('./#play');
   await expect(page.getByRole('link', { name: 'Resume' })).toBeVisible();

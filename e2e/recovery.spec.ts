@@ -126,13 +126,20 @@ const fill = (page: Page, full: boolean): Promise<void> =>
   }, full);
 
 test('with a full phone, shots still count and show, the app says so, and they are put away once there is room', async ({ page }) => {
+  test.setTimeout(90_000);
   await start(page);
   await fill(page, true);
   await mark(page).tap();
-  await expect(page.getByText('This phone is full. Your round is safe so far')).toBeVisible();
   await expect(page.getByText(/Shot 1 saved/)).toBeVisible();
+  await expect(mark(page)).toContainText('2');
   expect(await shots(page)).toHaveLength(0);
+  // Once that has been read, the strip above the buttons says so, and so does every other screen.
+  await expect(page.locator('.round-strip')).toContainText('This phone is full.', { timeout: 50_000 });
   await shot(page, `full-${test.info().project.name}`);
+  await page.goto('./#play');
+  await expect(page.locator('.update')).toContainText('This phone is full.');
+  await shot(page, `full-home-${test.info().project.name}`);
+  await page.goto('./#play/now');
   // Closed and opened again while still full. The new page starts with room, so it goes straight in.
   await page.reload();
   await playing(page, 1);

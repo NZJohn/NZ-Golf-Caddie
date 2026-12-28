@@ -19,8 +19,8 @@ describe('where to aim', () => {
   });
   it('is as far down the middle as the longest club goes when it can’t', () => {
     const aim = aimAt(long, at(0, 0), long.green.centre, 210);
-    expect(aim.onTheWay).toBe(true);
-    expect(distanceM(at(0, 0), aim.at)).toBeGreaterThan(203);
+    expect(aim).toMatchObject({ onTheWay: true, far: true });
+    expect(distanceM(at(0, 0), aim.at)).toBeGreaterThan(207);
     expect(distanceM(at(0, 0), aim.at)).toBeLessThanOrEqual(210);
     // Out to the side, it comes back to the middle.
     const back = aimAt(long, at(50, 20), long.green.centre, 210);
@@ -30,7 +30,7 @@ describe('where to aim', () => {
   it('goes to the corner of a hole that bends, not over it', () => {
     const bend = hole([0, 0], [0, 200], [180, 200]);
     const aim = aimAt(bend, at(0, 0), bend.green.centre, 280);
-    expect(aim.onTheWay).toBe(true);
+    expect(aim).toMatchObject({ onTheWay: true, far: false });
     const [x, y] = xy(aim.at) as [number, number];
     expect(y).toBe(200);
     expect(x).toBeGreaterThanOrEqual(0);

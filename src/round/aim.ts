@@ -49,6 +49,8 @@ export interface Aim {
   at: LngLat;
   /** The flag is out of reach or round a corner, so this is a spot on the way. */
   onTheWay: boolean;
+  /** Only the longest club's reach keeps it from being further on. Not set when a corner does. */
+  far?: boolean;
 }
 /**
  * The flag if it can be reached, or nearly, or else the furthest spot down the middle of the hole that can. It only follows the line
@@ -64,9 +66,12 @@ export function aimAt(h: Hole, from: LngLat, flag: LngLat, reachM: number | null
   const length = line.slice(1).reduce((s, p, i) => s + dist(line[i]!, p), 0);
   const ok = (to: XY, at: number) => straight(here, line, along, to, at, off);
   if (reachM === null || flagM < 60 || (flagM <= reachM + NEARLY_M && ok(pin, length))) return { at: flag, onTheWay: false };
-  for (let m = length; m > along + 20; m -= 5) {
+  let corner = false;
+  for (let m = length; m > along + 20; m -= 2) {
     const p = pointAlong(line, m);
-    if (Math.hypot(...p) <= reachM && ok(p, m)) return { at: f.toLngLat(p), onTheWay: true };
+    if (Math.hypot(...p) > reachM) continue;
+    if (ok(p, m)) return { at: f.toLngLat(p), onTheWay: true, far: !corner };
+    corner = true;
   }
   return { at: flag, onTheWay: false };
 }

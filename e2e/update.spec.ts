@@ -34,6 +34,8 @@ interface Seen {
   colours: string | undefined;
   /** The holes and scorecards of the course on the phone. Null if there isn't one. */
   course: string[] | null;
+  /** The end of a finished round. Null if there isn't one. */
+  round: string[] | null;
 }
 
 // ---- The website ----
@@ -121,9 +123,14 @@ async function values(area: Locator): Promise<string[]> {
   await area.evaluate((el) => el.querySelectorAll('details').forEach((d) => (d.open = true)));
   return (await area.ariaSnapshot()).split('\n').map((l) => l.trim()).filter((l) => /^- (textbox|combobox|option|radio|switch|slider|status)\b/.test(l));
 }
+/**
+ * The clubs it names and what was typed in, but not its metres: each version works those out afresh from the same clubs, and a
+ * better calculation is allowed to move them. The distances the player put in are compared to the last digit, under My bag.
+ */
 const answer = async (page: Page, s: Steps): Promise<string[]> => [
-  ...(await Promise.all([s.bestClub(page), s.swingLine(page), s.playsLine(page)].map((l) => l.innerText()))),
-  ...(await page.getByRole('main').first().getByRole('listitem').allInnerTexts()), // the clubs either side
+  await s.bestClub(page).innerText(),
+  ...(await Promise.all([s.swingLine(page), s.playsLine(page)].map((l) => l.innerText()))).map((words) => words.replace(/\d+/g, '#')),
+  ...(await page.getByRole('main').first().getByRole('listitem').allInnerTexts()).map((row) => row.replace(/\d+ (m|yd) (past|short)|right on it/, '# past or short')), // the clubs either side
   ...(await values(page.getByRole('main').first())),
 ];
 
@@ -169,15 +176,23 @@ async function look(page: Page, s: Steps): Promise<Seen> {
   settings.backup = [await page.getByText('Last saved').locator('xpath=..').innerText()];
   const colours = await page.evaluate(() => document.documentElement.dataset.theme);
 
-  if (!(await kept(page)).tables['golf-caddie/downloads']?.length) return { bags, clubs, shot: lastShot, settings, colours, course: null };
+  if (!(await kept(page)).tables['golf-caddie/downloads']?.length) return { bags, clubs, shot: lastShot, settings, colours, course: null, round: null };
   await page.goto(`./#courses/${COURSE.id}`);
   const holes = page.getByRole('link', { name: /^Hole \d+,/ });
   await expect(holes.first()).toBeVisible();
   const course = await holes.allInnerTexts();
   await page.goto(`./#courses/${COURSE.id}/cards`);
   course.push(await page.getByRole('link', { name: /^White, men/ }).innerText());
+  const played = (await kept(page)).tables['golf-caddie/rounds'] as { id: string }[] | undefined;
+  let round: string[] | null = null;
+  if (played?.length) {
+    await page.goto(`./#play/${played[0]!.id}/summary`);
+    await expect(s.heading(page, 'Round finished')).toBeVisible();
+    round = await page.getByRole('main').getByRole('button', { name: /^Hole [12]\b/ }).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label') ?? (b as HTMLElement).innerText));
+    expect(round.join(), 'the score that was put in').toMatch(/\b5\b/);
+  }
   await page.goto('./#settings');
-  return { bags, clubs, shot: lastShot, settings, colours, course };
+  return { bags, clubs, shot: lastShot, settings, colours, course, round };
 }
 
 // ---- A golfer who has had the app for a while ----
@@ -207,6 +222,27 @@ async function useCourses(page: Page, s: Steps): Promise<void> {
   for (const digit of '352471') await page.locator('.pad').getByRole('button', { name: digit, exact: true }).tap();
   await s.button(page, 'Done').tap();
   await expect(page.getByRole('link', { name: /^White, men/ })).toBeVisible();
+  await page.goto('./#settings');
+}
+
+/** The first versions had none. */
+const hasRounds = (page: Page): Promise<boolean> => page.getByRole('navigation').getByRole('link', { name: 'Play' }).isVisible();
+/** Marks a shot, scores a hole and finishes, so that there is a round to lose. */
+async function playARound(page: Page): Promise<void> {
+  await page.goto(`./#play/new/${COURSE.id}`);
+  await page.getByRole('button', { name: /^Start round/ }).tap();
+  await expect(page.locator('[data-hole]')).toBeVisible(SLOW);
+  await page.getByRole('button', { name: /^Mark shot/ }).tap();
+  const events = async () => ((await kept(page)).tables['golf-caddie/roundEvents'] as { kind: string }[]).map((e) => e.kind);
+  await expect.poll(events).toContain('shot');
+  await page.getByRole('button', { name: 'Score', exact: true }).tap();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: /^5\b/ }).first().tap();
+  await expect.poll(events).toContain('score');
+  await page.goto('./#play');
+  await page.getByRole('button', { name: 'Finish this round' }).tap();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Finish' }).tap();
+  await expect.poll(events).toContain('finish');
   await page.goto('./#settings');
 }
 
@@ -269,6 +305,7 @@ async function useTheApp(page: Page, s: Steps): Promise<Buffer> {
   await s.press(s.less(page, 'temperature'), 4);
   await s.closeSheet(page);
   if (await hasCourses(page)) await useCourses(page, s);
+  if (await hasRounds(page)) await playARound(page);
   const { path } = await s.saveBackup(page);
   await expect(page.getByText('Never', { exact: true })).toHaveCount(0);
   return readFileSync(path);
@@ -311,6 +348,7 @@ const test = base.extend<{ site: Site }, { versions: Versions; server: Site; pho
       server.publish(live);
       const context = await browser.newContext({ ...(info.project.use as BrowserContextOptions), baseURL: server.url });
       context.setDefaultTimeout(15_000);
+      await context.route('https://api.open-meteo.com/**', (route) => route.abort());
       const page = await context.newPage();
       const backup = await useTheApp(page, live.steps);
       const seen = await look(page, live.steps);
@@ -320,9 +358,12 @@ const test = base.extend<{ site: Site }, { versions: Versions; server: Site; pho
     },
     { scope: 'worker', timeout: 180_000 },
   ],
-  site: async ({ server, versions, watch }, use) => {
+  site: async ({ server, versions, watch, context }, use) => {
     // Not the port the other tests use. Nothing else is allowed.
     watch.expected.push(new RegExp(`^request to another host: ${new URL(server.url).host}$`), /GPU stall due to ReadPixels/);
+    // Rounds ask for a forecast. There is none here.
+    watch.expected.push(/open-meteo/, /ERR_FAILED/);
+    await context.route('https://api.open-meteo.com/**', (route) => route.abort());
     server.publish(versions.live);
     server.signal(true);
     server.stick(null);
@@ -437,7 +478,7 @@ test('Update keeps every club, bag, setting and the last shot, to the last field
   expect(before.tables['golf-caddie/settings']).toEqual([expect.objectContaining({ units: 'yards', theme: 'dark', windGrowsWithHeight: true })]);
   expect(before.tables['golf-caddie/settings'], 'a backup was saved').not.toEqual([expect.objectContaining({ lastBackupAt: null })]);
   expect(JSON.parse(before.words['golf-caddie-shot']!)).toMatchObject({ windKmh: 15, windFromDeg: 60, firmness: 'firm', tempC: 11 });
-  expect(seen.shot.join()).toContain('147 yd');
+  expect(seen.shot.join()).toContain('"147"');
 
   site.publish(next);
   await comeBack(page);
@@ -600,7 +641,7 @@ test('a backup saved by the live version loads in this one, and all of it comes 
   await expect(s.clubRow(page, 'Wānaka special')).toBeVisible();
 
   const now = await kept(page);
-  for (const table of ['bags', 'clubs', 'scorecards', 'courseEdits']) {
+  for (const table of ['bags', 'clubs', 'scorecards', 'courseEdits', 'rounds', 'roundEvents']) {
     const before = phone.kept.tables[`golf-caddie/${table}`];
     if (before) expect(now.tables[`golf-caddie/${table}`], table).toEqual(before);
   }

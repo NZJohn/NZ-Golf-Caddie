@@ -9,7 +9,7 @@ import type { Course } from '../src/course/mine.ts';
 import { decodeTerrain, type Terrain } from '../src/course/terrain.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
 import { toNZTM } from '../src/geo/nztm.ts';
-import type { Lie } from '../src/round/types.ts';
+import { LIES, type Lie } from '../src/round/types.ts';
 import { readPack } from './packs.ts';
 
 const bag: Bag = { id: 'b', name: 'Test', handicap: 18, measuredTempC: 15, measuredAltitudeM: 0, updatedAt: 0 };
@@ -41,7 +41,7 @@ const ahead = (m: number, right = 0): LngLat => {
   return f.toLngLat([m * Math.sin(turn) + right * Math.cos(turn), m * Math.cos(turn) - right * Math.sin(turn)]);
 };
 const CALM: Omit<ShotSetup, 'from' | 'target'> = { lie: 'fairway', wind: null, tempC: 15, pressureHpa: 1013.25, firmness: 'normal', windGrowsWithHeight: false, laserM: null, competition: false };
-const nowhere = {} as Course;
+const nowhere = { pack: { features: [] } } as unknown as Course;
 /** Wind by the way it hits the player: 0 in the face. */
 const blowing = (kmh: number, from: number, target: LngLat): ShotSetup['wind'] => ({ kmh, fromDeg: (lineOf(BALL, target) + from) % 360, source: 'forecast' });
 interface Ask extends Partial<ShotSetup> {
@@ -148,6 +148,30 @@ describe('real ground', () => {
   });
 });
 
+describe('where it lands', () => {
+  const strip = (kind: string, from: number, to: number) => ({ id: `${kind}${from}`, kind, geometry: { type: 'Polygon', coordinates: [[ahead(from, -15), ahead(from, 15), ahead(to, 15), ahead(to, -15), ahead(from, -15)]] } });
+  const course = (...features: object[]) => ({ pack: { features } }) as unknown as Course;
+  const run = (c: Course) => {
+    const { best } = answerOf(adviseShot(shotQuestion(c, level, { ...CALM, lie: 'tee', from: BALL, target: ahead(205) }), bag, tuned.filter((x) => x.club.id === '3w' || x.club.id === '5i')));
+    expect(best.clubId).toBe('3w');
+    return best.finish - best.carry;
+  };
+  const full = run(nowhere);
+  it('long grass and sand take most of the run off it', () => {
+    expect(full).toBeGreaterThan(8);
+    expect(run(course(strip('fairway', 90, 230)))).toBeCloseTo(full, 1);
+    expect(run(course(strip('fairway', 90, 160)))).toBeCloseTo(full / 4, 1);
+    expect(run(course(strip('fairway', 90, 230), strip('bunker', 178, 200)))).toBeCloseTo(full / 4, 1);
+    // It runs through 5 m of fairway first.
+    expect(run(course(strip('fairway', 90, 185)))).toBeCloseTo(5 + (full - 5) / 4, 0);
+  });
+  it('is taken to be mown where no fairway is mapped, and between a fairway and its green', () => {
+    expect(run(course(strip('green', 215, 240)))).toBeCloseTo(full, 1);
+    expect(run(course(strip('bunker', 178, 200)))).toBeCloseTo(full / 4, 1);
+    expect(run(course(strip('fairway', 90, 180), strip('green', 186, 230)))).toBeCloseTo(full, 1);
+  });
+});
+
 describe('without good heights', () => {
   it('is for level ground and says so', () => {
     for (const on of [null, land((n) => n / 10, 'contour-8m')]) {
@@ -238,7 +262,7 @@ describe('in a competition', () => {
     const on = land((n) => n / 10);
     const setup: ShotSetup = { ...CALM, from: BALL, target: ahead(140), wind: blowing(20, 0, ahead(140)), competition: true };
     const q = shotQuestion(nowhere, on, setup);
-    expect([q.ground, q.climbM, q.altitudeM]).toEqual([null, null, null]);
+    expect([q.ground, q.climbM, q.altitudeM, q.rough]).toEqual([null, null, null, []]);
     const a = adviseShot(q, bag, tuned);
     expect(Object.keys(a).sort()).toEqual(['distanceM', 'kind']);
     expect(a).toEqual({ kind: 'distance', distanceM: distanceM(BALL, ahead(140)) });
@@ -264,6 +288,40 @@ describe('real courses', () => {
       expect(a.climbM).not.toBeNull();
       expect(a.answer.verdict === 'ok' ? Math.abs(a.answer.best.past) : 0).toBeLessThan(12);
     }
+  });
+  it('anywhere to anywhere, in any weather, from any lie: real numbers or a plain no', () => {
+    const { course, terrain } = load('queenstown-golf-club');
+    let a = 7;
+    const n = (lo: number, hi: number) => {
+      a = (a * 1103515245 + 12345) & 0x7fffffff;
+      return lo + ((hi - lo) * a) / 0x7fffffff;
+    };
+    const f = localFrame(course.pack.centre);
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      // Some are off the course, off the edge of the heights, or on top of each other.
+      const from: [number, number] = [n(-900, 900), n(-900, 900)];
+      const [far, way] = [n(0, 1) < 0.1 ? 0 : n(0, 330), n(0, 7)];
+      const some = <T,>(v: T): T | null => (n(0, 1) < 0.2 ? null : v);
+      const setup: ShotSetup = {
+        from: f.toLngLat(from), target: f.toLngLat([from[0] + far * Math.sin(way), from[1] + far * Math.cos(way)]), lie: LIES[Math.floor(n(0, 8.99))]!,
+        wind: some({ kmh: n(0, 80), fromDeg: n(0, 360), source: 'forecast' as const }), tempC: some(n(-5, 35)), pressureHpa: some(n(900, 1030)), firmness: (['soft', 'normal', 'firm'] as const)[Math.floor(n(0, 2.99))]!,
+        windGrowsWithHeight: n(0, 1) < 0.5, laserM: n(0, 1) < 0.2 ? n(5, 300) : null, competition: false, accuracyM: some(n(3, 60)),
+      };
+      const got = adviseShot(shotQuestion(course, n(0, 1) < 0.1 ? null : terrain, setup), bag, tuned);
+      seen.add(got.kind === 'advice' ? got.answer.verdict : got.kind === 'problem' ? got.problem : got.kind);
+      const numbers = (v: unknown): number[] => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(numbers) : []);
+      expect(numbers(got).every(Number.isFinite), JSON.stringify(setup)).toBe(true);
+      if (got.kind !== 'advice') continue;
+      const { best, longer, shorter, playsLike: p, verdict } = got.answer;
+      expect(best.finish).toBeGreaterThanOrEqual(best.carry);
+      expect(best.finish).toBeLessThan(420);
+      if (longer) expect(longer.past).toBeGreaterThan(best.past);
+      if (shorter) expect(shorter.past).toBeLessThan(best.past);
+      if (verdict === 'ok') expect(p, JSON.stringify(setup)).not.toBeNull();
+      if (p) expect(got.distanceM + p.lie + p.elevation + p.wind + p.air).toBeCloseTo(p.total, 5);
+    }
+    for (const kind of ['ok', 'too-far', 'short']) expect(seen).toContain(kind);
   });
   /**
    * Worked out apart from the app: its own map projection and reading of the height files, and its own flight in 2 ms

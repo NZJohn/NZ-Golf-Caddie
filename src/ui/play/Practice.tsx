@@ -2,7 +2,7 @@
  * Practising from a chair. The round screen works as it does on the course, but the ball goes where the club and the
  * player's spread send it, and the player is walked to it. Everything on the screen comes from the same events as a real round.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Bag, Club } from '../../bag/model.ts';
 import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
@@ -16,7 +16,6 @@ import type { RoundState } from '../../round/types.ts';
 import { record } from '../../store/rounds.ts';
 import { announce } from '../announce.tsx';
 import { pretend } from '../gps.ts';
-import { Pin } from '../map/overlays.tsx';
 import type { Units } from '../units.ts';
 import './practice.css';
 
@@ -87,9 +86,9 @@ export function usePractice({ state, course, terrain, hole, bag, clubs, windGrow
   /** Long walks go faster, so none takes more than about a second and a half. */
   const goTo = (to: LngLat) => follow(me ? walk([me, to], Math.max(4, distanceM(me, to) / 16)) : [], 'to', to);
 
-  // The ball has moved, by a shot, an undo or another hole: the player walks to it.
+  // The ball has moved, by a shot, an undo or another hole: the player walks to it. Before the screen is drawn, or it would show them left behind.
   const spot = ball && `${ball.at.join()}/${state.hole}`;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ball) goTo(ball.at);
   }, [spot]);
   useEffect(() => {
@@ -174,11 +173,3 @@ export function PracticeBar({ practice: p, units }: { practice: Practice | null;
     </section>
   );
 }
-
-/** The ball on the map, for when the player has walked off somewhere else. A child of CourseMap. */
-export const PracticeDot = ({ practice: p }: { practice: Practice }) =>
-  p.holed || distanceM(p.me, p.at) < 2 ? null : (
-    <Pin at={p.at} passive>
-      <span className="practice-ball" role="img" aria-label="Your ball" />
-    </Pin>
-  );
