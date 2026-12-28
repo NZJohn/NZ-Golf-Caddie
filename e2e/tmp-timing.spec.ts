@@ -57,77 +57,37 @@ const keepWatch = (page: Page) =>
   });
 const seen = (page: Page): Promise<[club: string, plan: string][]> => page.evaluate(() => (window as unknown as { seen: [string, string][] }).seen);
 
-test('how long the smart club takes to come', async ({ page, context, watch }) => {
+test('where the time goes', async ({ page, context, watch }) => {
   test.skip(test.info().project.name !== 'pixel');
   test.setTimeout(60_000);
   await forecast(context, watch, { kmh: 30, from: 100 });
-  // When each question went and its answer came, by kind.
-  await page.addInitScript(() => {
-    const Real = Worker;
-    const log: { kind: string; from: number; to: number }[] = ((window as unknown as { log: object }).log = []) as never;
-    window.Worker = class extends Real {
-      constructor(url: string | URL, options?: WorkerOptions) {
-        super(url, options);
-        const post = this.postMessage.bind(this);
-        const sent = new Map<number, { kind: string; from: number; to: number }>();
-        this.postMessage = ((m: { id: number; ask?: { kind: string } }) => {
-          if (m.ask) sent.set(m.id, { kind: m.ask.kind, from: performance.now(), to: 0 });
-          if (m.ask?.kind === 'caddie') ((window as unknown as { qs: string[] }).qs ??= []).push(JSON.stringify(m.ask));
-          post(m);
-        }) as Worker['postMessage'];
-        this.addEventListener('message', ({ data }: MessageEvent<{ id: number }>) => {
-          const s = sent.get(data.id);
-          if (s) log.push({ ...s, to: performance.now() });
-        });
-      }
-    };
-    const up: { club: string; at: number }[] = ((window as unknown as { up: object }).up = []) as never;
-    const long: string[] = ((window as unknown as { long: string[] }).long = []);
-    new PerformanceObserver((l) => l.getEntries().forEach((e) => long.push(`${Math.round(e.startTime)}+${Math.round(e.duration)}`))).observe({ type: 'longtask', buffered: true });
-    new MutationObserver(() => {
-      const smart = document.querySelector('button.advice-chance') ? 'smart' : document.querySelector('.sign.advice .sign-club')?.textContent?.match(/[a-z]{3}/) ? 'plain' : '';
-      if (smart && up.at(-1)?.club !== smart) up.push({ club: smart, at: performance.now() });
-    }).observe(document, { childList: true, subtree: true });
-  });
-  const times = () =>
-    page.evaluate(() => {
-      const w = window as unknown as { log: { kind: string; from: number; to: number }[]; up: { club: string; at: number }[] };
-      const out = { up: w.up.map((x) => `${x.club} ${Math.round(x.at)}`).join(', '), log: w.log.map((x) => `${x.kind} ${Math.round(x.from)}+${Math.round(x.to - x.from)}`).join(', ') };
-      w.log.length = 0;
-      w.up.length = 0;
-      return out;
+  await open(page, 9, { first: true });
+  await expect(chance(page)).toBeVisible();
+  await page.waitForTimeout(1500);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+  for (let i = 0; i < 2; i++) {
+    await cdp.send('Profiler.start');
+    await page.reload();
+    await expect(chance(page)).toBeVisible();
+    const { profile } = (await cdp.send('Profiler.stop')) as { profile: { nodes: { id: number; parent?: number; children?: number[]; callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number } }[]; samples: number[]; timeDeltas: number[] } };
+    const by = new Map(profile.nodes.map((n) => [n.id, n]));
+    const up = new Map<number, number>();
+    for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+    const name = (n: { callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number } }) => `${n.callFrame.functionName || '?'} ${n.callFrame.url.split('/').at(-1)}:${n.callFrame.lineNumber}:${n.callFrame.columnNumber}`;
+    const self = new Map<string, number>();
+    const total = new Map<string, number>();
+    profile.samples.forEach((s, k) => {
+      const ms = profile.timeDeltas[k]! / 1000;
+      const me = name(by.get(s)!);
+      self.set(me, (self.get(me) ?? 0) + ms);
+      const seen = new Set<string>();
+      for (let at: number | undefined = s; at !== undefined; at = up.get(at)) seen.add(name(by.get(at)!));
+      for (const x of seen) total.set(x, (total.get(x) ?? 0) + ms);
     });
-  const waits: number[] = [];
-  for (let i = 0; i < 3; i++) {
-    if (i) await page.reload();
-    else await open(page, 9, { first: true });
-    await expect(chance(page)).toBeVisible();
-    await page.waitForTimeout(1200);
-    const { up, log } = await times();
-    const [, plain, smart] = /plain (\d+), smart (\d+)/.exec(up) ?? [];
-    waits.push(Number(smart) - Number(plain));
-    console.log('LONG', await page.evaluate(() => (window as unknown as { long: string[] }).long.join(' ')));
-    console.log('DIFF', await page.evaluate(() => {
-      const qs = (window as unknown as { qs: string[] }).qs.map((q) => JSON.parse(q));
-      const out: string[] = [];
-      const cmp = (a: any, b: any, at: string) => { if (typeof a === 'object' && a && b && typeof b === 'object') for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { if (!['ground', 'clubs'].includes(k)) cmp(a[k], b[k], `${at}.${k}`); } else if (a !== b) out.push(`${at}: ${String(a).slice(0, 40)} > ${String(b).slice(0, 40)}`); };
-      for (let i = 1; i < qs.length; i++) { cmp(qs[i - 1], qs[i], `q${i}`); if (JSON.stringify(qs[i - 1].clubs) !== JSON.stringify(qs[i].clubs)) out.push(`clubs${i}`); }
-      return out.join('; ');
-    }));
-    console.log(`Opened again on the tee, ms: ${up}. Asked and answered: ${log}`);
+    const top = (m: Map<string, number>, n: number) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(' | ');
+    console.log('SELF', top(self, 22));
+    console.log('TOTAL', top(total, 45));
   }
-  const next: number[] = [];
-  for (const number of [10, 11, 12]) {
-    await page.locator('.hole-sign').tap();
-    await settled(page);
-    await page.getByRole('dialog').getByRole('button', { name: `Hole ${number}, no score` }).tap();
-    await expect(page.locator('.map-screen.round')).toHaveAttribute('data-hole', holeOf(COURSE, number).id);
-    await expect(chance(page)).toBeVisible();
-    await page.waitForTimeout(1500);
-    const { up, log } = await times();
-    const [, plain, smart] = /plain (\d+), smart (\d+)/.exec(up) ?? [];
-    next.push(Number(smart) - Number(plain));
-    console.log(`On to hole ${number}, ms: ${up}. Asked and answered: ${log}`);
-  }
-  console.log(`From the plain club to the smart one, ms. Opened again: ${waits.join(', ')}. The next holes: ${next.join(', ')}`);
 });
