@@ -166,7 +166,7 @@ export function ClubEditor({ club, clubs, bag, units: u }: { club: Club; clubs: 
       )}
 
       {hits && (
-        <Group title="Ball flight" note="How much low and high change the flight is an estimate. Shape and miss are saved for later and don’t count yet.">
+        <Group title="Ball flight" note="How much these change a shot is an estimate. Shape and miss count on a course, and not on the Shot tab. Draw is right to left here and fade left to right, so swap them if you play left-handed.">
           <div className="row stack">
             <Choice label="Height" value={c.trajectory} options={[['low', 'Low'], ['normal', 'Normal'], ['high', 'High']]} onChange={(trajectory) => set({ trajectory })} />
           </div>
@@ -180,7 +180,7 @@ export function ClubEditor({ club, clubs, bag, units: u }: { club: Club; clubs: 
       )}
 
       {hits && (
-        <Group title="Where you’ll use it" note="The rough is saved for later and doesn’t count yet.">
+        <Group title="Where you’ll use it" note="With the rough off, the caddie won’t pick this club there.">
           {c.kind === 'driver' && <Switch label="Off the ground" hint="Without a tee" value={c.offGround} onChange={(offGround) => set({ offGround })} />}
           <Switch label="From the rough" value={c.fromRough} onChange={(fromRough) => set({ fromRough })} />
         </Group>

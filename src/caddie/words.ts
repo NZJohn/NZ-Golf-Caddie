@@ -115,9 +115,9 @@ export function unmappedWords(known: Scene['known']): string | null {
 }
 /** Further out than this, the position is a good part of what isn't sure. The caddie counts it from about here as well. */
 const ROUGH_GPS_M = 12;
-/** "Low confidence, rough GPS." */
+/** "Low confidence in the club, rough GPS." It is about the choice, and not how likely the shot is to come off. */
 export const confidenceWords = (c: CaddieAnswer['confidence'], { laserM, accuracyM }: Pick<ShotSetup, 'laserM' | 'accuracyM'>): string =>
-  `${{ high: 'High', medium: 'Medium', low: 'Low' }[c]} confidence${laserM === null && (accuracyM ?? 0) > ROUGH_GPS_M ? ', rough GPS' : ''}`;
+  `${{ high: 'High', medium: 'Medium', low: 'Low' }[c]} confidence in the club${laserM === null && (accuracyM ?? 0) > ROUGH_GPS_M ? ', rough GPS' : ''}`;
 
 /** What the clubs either side would do: "9 m short, front bunker in play". */
 export const besideWords = (past: number, risk: string | null, u: Units): string => [finishWords(past, u), risk && small(risk.replace(/\.$/, ''))].filter(Boolean).join(', ');
