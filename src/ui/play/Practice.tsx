@@ -149,13 +149,13 @@ export function practiceWords(p: Practice, units: Units): string {
 
 /** Always on the screen in a practice round, so nobody can take it for a real one. */
 export function PracticeBar({ practice: p, units }: { practice: Practice | null; units: Units }) {
-  const away = p && !p.walking ? distanceM(p.me, p.at) : 0;
-  const words = !p ? '' : away > 2 ? `Your ball is ${units.say(away)} away` : practiceWords(p, units);
+  const words = p ? practiceWords(p, units) : '';
   const first = useRef(true);
   useEffect(() => {
     if (!first.current) announce(words);
     first.current = false;
   }, [words]);
+  const away = p && !p.walking ? distanceM(p.me, p.at) : 0;
   const act: [string, () => void] | null = !p
     ? null
     : p.walking === 'preview'
@@ -170,7 +170,8 @@ export function PracticeBar({ practice: p, units }: { practice: Practice | null;
   return (
     <section className="practice-bar" aria-label="Practice">
       <p>
-        <strong>Practice</strong> <span>{words}</span>
+        {/* Few words beside the button. Nothing new has happened to the ball, so it isn't read out. */}
+        <strong>Practice</strong> <span>{away > 2 ? `Your ball is ${units.say(away)} away` : words}</span>
       </p>
       {act && (
         <button className="btn small" onClick={act[1]}>
