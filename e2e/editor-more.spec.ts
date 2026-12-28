@@ -380,19 +380,16 @@ test('every hole can be deleted, nothing falls over, and the course comes back',
 
 /** Presses whatever is there, places things all over, and reloads again and again. Then takes all of it back. */
 for (const [id, seed] of [[WANAKA, 5], [TWICE, 23], [CASTLE_HILL, 41]] as const) {
-  test(`random work on ${id} can all be undone`, async ({ page, context }, info) => {
+  test(`random work on ${id} can all be undone`, async ({ page, context, watch }, info) => {
     test.skip(info.project.name !== 'pixel', 'Once is enough for this one');
     test.setTimeout(150_000);
+    // Now and then Chromium asks for the letters of languages the app doesn't use, which aren't kept for offline.
+    watch.expected.push(/^request failed: .*inter-(cyrillic|greek|vietnamese)/, /Failed to load resource: net::ERR_INTERNET_DISCONNECTED/);
     let n: number = seed;
     const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
     await openEditor(page, id, undefined, { photo: id === WANAKA });
     await page.evaluate(async () => void (await navigator.serviceWorker.ready));
     const log: string[] = [];
-    page.on('requestfailed', (q) => {
-      if (!/cyrillic-opsz/.test(q.url())) return;
-      console.log(`FONT after ${log.slice(-5).join(' > ')}`);
-      void page.evaluate(() => [...new Set(document.body.innerText)].filter((c) => c.charCodeAt(0) > 126).join('') + ' | ' + document.querySelector('.ed-panel')?.innerHTML.slice(0, 1500)).then((t) => console.log(`FONT chars ${t}`), () => undefined);
-    });
     const leave = /^(Back to the course|Undo|Redo|Zoom|Share|Load a shared|I’m |Cancel$|Show the)/;
     for (let i = 0; i < 48; i++) {
       if (i === 24) await context.setOffline(true);
