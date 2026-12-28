@@ -1,0 +1,2 @@
+e2e/slopes.spec.ts
+e2e/map.spec.ts

@@ -27,6 +27,9 @@
 }
 
 /* Takes the lettering colour of whatever it sits on: a white page or the green board. */
+.slope-key {
+  container-type: inline-size;
+}
 .slope-key ul {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -61,6 +64,12 @@
 }
 .slope-key li b {
   font-weight: 600;
+}
+/* Half of a small phone on its side. */
+@container (max-width: 275px) {
+  .slope-key li {
+    font-size: 12px;
+  }
 }
 .slope-key figcaption {
   margin-top: 8px;
