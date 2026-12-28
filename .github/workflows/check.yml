@@ -3,7 +3,7 @@ name: Check a work branch
 
 on:
   push:
-    branches: ['phase-*', 'p2-*', 'p3-*']
+    branches: ['phase-*', 'p[2-6]-*']
 
 permissions:
   contents: read

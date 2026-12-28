@@ -61,7 +61,7 @@ Newest last. Each one can be changed. Say so if you disagree.
 ### Downloads, backups and the LINZ key
 
 46. **Courses download one at a time.** Each part is saved only once it is whole and checked, and cancelling a first download leaves nothing behind. Heights are fetched again only if their description or size has changed.
-47. **Backups hold what you put in, never what you can download.** That is your clubs and settings, scorecards, changes to courses and favourites, but not the courses or your LINZ key. A scorecard or change deleted since comes back from an older backup, as a club does.
+47. **Backups hold what you put in, never what you can download.** That is your clubs and settings, scorecards, changes to courses and favourites, but not the courses or your LINZ key. A scorecard or change deleted since comes back from an older backup, as a club does. A favourite's date changes only when you change the star, so opening a course can't undo a star in a backup.
 48. **A LINZ key is checked when you save it, and again from day 80,** once each time you open the app and look at a map. When LINZ turns it down, the map stops using it. If LINZ can't be reached, the key is saved unchecked. What LINZ says to a wrong or expired key hasn't been seen, so how the app reads those answers is our best guess.
 
 ### Changes you make to a course
@@ -75,10 +75,10 @@ Newest last. Each one can be changed. Say so if you disagree.
 ### Course list and scorecards
 
 54. **Regions in the search come from the names LINZ gives its height surveys.** A course with no survey counts as near the regions of its five nearest neighbours. That is used for searching only and is never shown as a fact.
-55. **How the score out of 100 adds up:** a tee and green on every hole 30, hole numbers 10, par 12, green outlines 12, stroke index 8, tees 8, a scorecard with lengths, rating and slope 10, bunkers 5, laser heights 5. Spare holes don't count. Missing laser heights cost their 5 points but show as a fact, not as a job for you.
+55. **How the score out of 100 adds up:** a tee and green on every hole 30, hole numbers 10, par 12, green outlines 12, stroke index 8, tees 8, a scorecard with lengths, rating and slope 10, bunkers 5, laser heights 5. Spare holes don't count, and a course is scored out of at least nine holes, so one drawn hole doesn't look like a finished course. Missing laser heights cost their 5 points but show as a fact, not as a job for you.
 56. **On a wide screen with no course picked, the last one you opened shows.** Back goes to the screen above, not to whatever you looked at last.
 57. **Stroke index is picked from 18 keys,** so a 1 is never confused with 10 to 18. Lengths are stored in metres, unrounded. Changing a card between metres and yards keeps the numbers you typed.
-58. **Values the map fills in on a scorecard stay marked until you confirm them.** A stroke index is never borrowed from another set of tees. Where the tees have more than two different ones, the map says "Index by tee" and the hole's details list each.
+58. **Values the map fills in on a scorecard stay marked until you confirm them.** A stroke index is never borrowed from another set of tees. Copying a card from men to women, or back, starts with "Same par and stroke index" off. Where the tees have more than two different ones, the map says "Index by tee" and the hole's details list each.
 59. **Warnings on a scorecard never stop you.** If more than three lengths are far from what the map measures, the app says so once and not hole by hole.
 
 ### Course map and green slopes

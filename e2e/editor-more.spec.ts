@@ -380,11 +380,9 @@ test('every hole can be deleted, nothing falls over, and the course comes back',
 
 /** Presses whatever is there, places things all over, and reloads again and again. Then takes all of it back. */
 for (const [id, seed] of [[WANAKA, 5], [TWICE, 23], [CASTLE_HILL, 41]] as const) {
-  test(`random work on ${id} can all be undone`, async ({ page, context, watch }, info) => {
+  test(`random work on ${id} can all be undone`, async ({ page, context }, info) => {
     test.skip(info.project.name !== 'pixel', 'Once is enough for this one');
     test.setTimeout(150_000);
-    // Now and then Chromium asks for the letters of languages the app doesn't use, which aren't kept for offline.
-    watch.expected.push(/^request failed: .*inter-(cyrillic|greek|vietnamese)/, /Failed to load resource: net::ERR_INTERNET_DISCONNECTED/);
     let n: number = seed;
     const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
     await openEditor(page, id, undefined, { photo: id === WANAKA });

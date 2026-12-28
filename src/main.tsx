@@ -1,4 +1,4 @@
-import '@fontsource-variable/inter/opsz.css';
+import './ui/fonts.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { outOfRoom } from './store/courses.ts';

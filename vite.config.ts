@@ -59,8 +59,6 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
-        // iPhones use Apple's own font. Elsewhere English and Māori need only these two files.
-        globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese,extra}-*.woff2'],
       },
       manifest: {
         name: 'NZ Golf Caddie',

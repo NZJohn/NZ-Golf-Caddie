@@ -19,7 +19,7 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
 ## GitHub
 
 - A push to `main` runs `deploy.yml`: typecheck, unit tests, photos from `course-photos`, browser tests, then GitHub Pages at https://nzjohn.github.io/NZ-Golf-Caddie/. Nothing is published if a check fails. New photos have to be published first.
-- A push to `phase-*`, `p2-*` or `p3-*` runs `check.yml`, which never publishes. It runs the browser tests only, so run the other checks yourself. For branches named `p4-*` and on, add the name there.
+- A push to `phase-*` or `p2-*` to `p6-*` runs `check.yml`, which never publishes. It runs the browser tests only, so run the other checks yourself.
 - To run some browser tests on a work branch, list the files in `e2e/focus.txt`, one to a line. Delete it before merging.
 - `shot(page, name)` from `e2e/shots.ts` keeps a screenshot. On GitHub they end up in the log as base64.
 
@@ -41,7 +41,7 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
 - `src/ui/courses/edit`: the course editor. `Editor.tsx` (state and taps), `EditMap.tsx` (cross and drawing), `tools.ts` (what each tool saves, pure), `visit.ts` (save, undo, reload), `about.ts` (words), and the panels
 - `src/ui/map`: `CourseMap.tsx` (children get the map from `useMap`), `drawn.ts` (colours and layers), `overlays.tsx` (`Shapes`, `Pin`), `HoleDetails`, `WhereAmI`, `GreenSlopes`, `GreenCloseUp`, `slopeLook.tsx`, `maplibre.ts` (the only file that imports the map library). Loaded only when a map opens
 - `scripts`: one file per command. `scripts/lib`: `overpass.ts`, `nz.ts` (the queries), `osm.ts` (parsing), `facilities.ts` (find courses, own features), `features.ts` (tag to kind), `holes.ts`, `lidar.ts` (LINZ COG reads), `pack.ts` (build and write one pack), `version.ts`, `photos.ts` (cut tiles), `photo-sets.ts` (choose photos), `photo-files.ts` (are they all there), `report.ts`, `preview.ts`, `args.ts` (flags)
-- `tests`: Vitest. `e2e`: Playwright. `server.ts` builds into `e2e/.dist` and serves it from a folder, as GitHub Pages does. Steps to reuse are in `golfer.ts`, `course-steps.ts`, `on-course.ts` (puts a course on the phone), `drawing.ts` (the editor) and `gps/stand.ts`
+- `tests`: Vitest. `e2e`: Playwright. `server.ts` builds into `e2e/.dist` and serves it from a folder, as GitHub Pages does. Steps to reuse are in `golfer.ts`, `course-steps.ts`, `on-course.ts` (puts a course on the phone), `drawing.ts` (the editor) and `gps/stand.ts`. `update.spec.ts` updates from the version that is live now to this one and checks nothing is lost. `live.ts` builds that live version into `.live`, which isn't in git
 - `data/courses`: built packs. `data/photos` and `data/cache` aren't in git. `e2e/photos` holds two real photos, Wānaka and Queenstown, for the browser tests
 - `reports/photo-check.md`: each course's map compared with its photo
 

@@ -74,8 +74,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          live=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=1" --jq '.[0].sha')
+          # The newest one that worked. A failed publish leaves the version before it on people's phones.
+          live=''
+          for d in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=20" --jq '.[]|"\(.id):\(.sha)"'); do
+            if gh api "repos/$GITHUB_REPOSITORY/deployments/${d%%:*}/statuses" --jq '.[].state' | grep -qx success; then live=${d#*:}; break; fi
+          done
           echo "Live now: $live"
+          test -n "$live"
           echo "LIVE_COMMIT=$live" >> "$GITHUB_ENV"
       - run: npm run e2e -- --shard=${{ matrix.part }}
 
