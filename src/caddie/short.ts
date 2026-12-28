@@ -15,7 +15,10 @@ import type { LngLat, XY } from '../geo/geo.ts';
 import { fromNZTM, toNZTM } from '../geo/nztm.ts';
 import type { Lie } from '../round/types.ts';
 import { GREEN, greenside, heightAt, letRoll, MOWN, PLAIN, riseAt, ROUGH, SAND, treeAt, WET, whatIsAt, type Greenside, type On, type Rest } from './greenside.ts';
+import type { StrokesTable } from './caddie.ts';
 import { effectOf, type LieChanges } from './lies.ts';
+import { spaced } from './spread.ts';
+import { strokesAt, strokesFor, usualStrokes, type Strokes } from './strokes.ts';
 
 export const SHORT_KINDS = ['chip', 'pitch', 'bump', 'sand', 'putt'] as const;
 export type ShortKind = (typeof SHORT_KINDS)[number];
@@ -56,6 +59,8 @@ export interface ShortQuestion {
   laserM?: number | null;
   /** The player's own figures for lies. */
   lies?: LieChanges | undefined;
+  /** The player's own table of strokes. Null or missing uses ours. */
+  strokes?: StrokesTable | null | undefined;
   /** The last answer, so that a step to one side doesn't change the club for one that is no better. */
   last?: ShortShot | null;
 }
@@ -104,7 +109,7 @@ function strokeOf(club: Club, way: Way, rough: number): Stroke {
 }
 
 /** What a player carrying an iron and a wedge or two would think of hitting from here. */
-function strokesFor(clubs: Club[], lie: Lie, far: number): Stroke[] {
+function waysFor(clubs: Club[], lie: Lie, far: number): Stroke[] {
   const usable = clubs.filter((c) => c.enabled && c.kind !== 'putter' && c.kind !== 'driver' && c.kind !== 'wood' && c.loft >= 27);
   const most = Math.max(...usable.map((c) => c.loft));
   const least = lie === 'heavyRough' ? 44 : lie === 'lightRough' ? 38 : 30;
@@ -171,29 +176,24 @@ function stopped({ g, from, base }: Shot, s: Stroke, line: number, carry: number
 
 // ---- How good it is ----
 
-const PUTTS: [metres: number, strokes: number][] = [[0, 1], [1, 1.15], [2, 1.5], [3, 1.7], [5, 1.89], [8, 2.02], [12, 2.14], [20, 2.32], [35, 2.55]];
-/** About how many strokes it takes from where the ball stopped. Estimates for someone off about 20, and only ever compared with each other. */
-function after(on: On, m: number): number {
-  if (on === GREEN) {
-    const i = Math.max(1, PUTTS.findIndex(([d]) => d >= m));
-    const [[a, x], [b, y]] = [PUTTS[i - 1]!, PUTTS[i]!];
-    return x + ((y - x) * clamp(m - a, 0, b - a)) / (b - a);
-  }
-  if (on === WET) return 3.8;
-  if (on === SAND) return 3.1 + 0.008 * m;
-  if (on === MOWN) return Math.min(after(GREEN, m) + 0.2, 2.45 + 0.016 * m);
-  return (on === PLAIN ? 2.55 : 2.65) + 0.016 * m;
+/** About how many strokes it takes from where the ball stopped. */
+function after(t: Strokes, on: On, m: number): number {
+  if (on === GREEN) return strokesAt(t, 'green', m);
+  if (on === SAND) return strokesAt(t, 'sand', m);
+  if (on === MOWN) return Math.min(strokesAt(t, 'green', m) + 0.2, strokesAt(t, 'fairway', m));
+  return strokesAt(t, 'rough', m) + (on === WET ? 1 : 0);
+}
+let table: { key: string; t: Strokes } | null = null;
+function tableFor(mine: StrokesTable | null | undefined, handicap: number | null): Strokes {
+  const key = JSON.stringify(mine ?? handicap);
+  if (table?.key !== key) table = { key, t: strokesFor(mine ?? usualStrokes(handicap)) };
+  return table.t;
 }
 
 /** Spread evenly over a bell curve, and always the same ones, so that two shots are compared on the same luck. */
 const LUCK: [long: number, wide: number, run: number][] = (() => {
-  const even = (i: number, base: number): number => {
-    let [f, r] = [1, 0];
-    for (let k = i; k > 0; k = Math.floor(k / base)) r += (f /= base) * (k % base);
-    return r;
-  };
   const bell = (p: number): number => 4.91 * (p ** 0.14 - (1 - p) ** 0.14); // close to the inverse of the normal curve
-  return Array.from({ length: 32 }, (_, i) => [bell(even(i + 1, 2)), bell(even(i + 1, 3)), bell(even(i + 1, 5))]);
+  return Array.from({ length: 32 }, (_, i) => [bell(spaced(i, 2)), bell(spaced(i, 3)), bell(spaced(i, 5))]);
 })();
 
 interface Errors {
@@ -224,6 +224,7 @@ interface Tried {
   cost: number;
 }
 interface Aim extends Shot {
+  t: Strokes;
   flag: XY;
   line: number;
   far: number;
@@ -268,7 +269,7 @@ function price(a: Aim, s: Stroke, carry: number, e: Errors, over: boolean): Trie
   if (wayOff(a.flag, mid.rest) > 4 + 0.15 * a.far) return null;
   const lands = whatIsAt(a.g, ...mid.land);
   if (lands === SAND || lands === WET) return null;
-  const from = (r: { rest: Rest } | null): number => (r ? after(r.rest.on, wayOff(a.flag, r.rest)) : 2.8 + 0.016 * a.far);
+  const from = (r: { rest: Rest } | null): number => (r ? after(a.t, r.rest.on, wayOff(a.flag, r.rest)) : after(a.t, ROUGH, a.far) + 0.2);
   // However short the shot, nobody lands it to the centimetre.
   const long = Math.hypot(e.long * carry, 0.35);
   let sum = 0;
@@ -300,20 +301,21 @@ export function shortGame(course: Course, terrain: Terrain | null, hole: Hole, q
   }
   if (!isShort(far, q.lie)) return null;
   const g = greenside(course, terrain, hole, q.firmness);
-  const a: Aim = { g, from, flag, far, base: heightAt(g, ...from), line: Math.atan2(flag[0] - from[0], flag[1] - from[1]) };
+  const t = tableFor(q.strokes, q.handicap);
+  const a: Aim = { g, t, from, flag, far, base: heightAt(g, ...from), line: Math.atan2(flag[0] - from[0], flag[1] - from[1]) };
   const ground = between(a);
 
   const tried: Tried[] = [];
   const step = Math.max(0.75, far / 24);
-  for (const s of strokesFor(q.clubs, q.lie, far)) {
+  for (const s of waysFor(q.clubs, q.lie, far)) {
     const e = errorsOf(s.way, s.club.loft, q.lie, q.handicap, q.lies);
     for (let carry = s.least; carry <= Math.min(s.most, far * 1.1); carry += step) {
-      const t = price(a, s, carry, e, ground.sand || ground.wet);
-      if (t) tried.push(t);
+      const got = price(a, s, carry, e, ground.sand || ground.wet);
+      if (got) tried.push(got);
     }
   }
   const putter = q.clubs.find((c) => c.enabled && c.kind === 'putter');
-  const roll = putter && canPutt(q.lie, ground) ? after(GREEN, far) - 1 + 0.1 + 0.08 * ground.toEdge : Infinity;
+  const roll = putter && canPutt(q.lie, ground) ? after(t, GREEN, far) - 1 + 0.04 + 0.06 * ground.toEdge : Infinity;
   if (!tried.length && roll === Infinity) return null;
 
   const cost = (t: Tried): number => t.cost - (q.last?.clubId === t.s.club.id && q.last.kind === kindOf(t, far) ? STICK : 0);
