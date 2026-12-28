@@ -18,12 +18,14 @@ export default function CardScreen({ roundId, sub, units }: RoundProps) {
   const score = scoreRound(state);
   const hole = round.holes.find((h) => h.key === editing) ?? null;
   return (
-    <Screen title="Scorecard" pushed left={<BackButton to={`play/${encodeURIComponent(roundId)}${state.finished ? '/summary' : ''}`} />}>
+    <Screen title="Scorecard" pushed split left={<BackButton to={`play/${encodeURIComponent(roundId)}${state.finished ? '/summary' : ''}`} />}>
       <p className="lead">
         {round.courseName}, {new Date(round.startedAt).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
       </p>
       <Standings state={state} score={score} />
-      <RoundCard state={state} score={score} onHole={(h: RoundHole) => setEditing(h.key)} />
+      <div className="far">
+        <RoundCard state={state} score={score} onHole={(h: RoundHole) => setEditing(h.key)} />
+      </div>
       <Notes notes={cardNotes(state, score)} net={round.net || round.format === 'stableford'} />
       {hole && <ScoreEntry state={state} hole={hole} units={units} action="Done" onSave={(player, s) => record(roundId, { kind: 'score', hole: hole.key, player, score: s })} onClose={() => setEditing(null)} />}
     </Screen>

@@ -269,8 +269,52 @@ button.card-line:active {
 [data-theme='outdoor'] .card-line.sum {
   background: #ffe94d;
 }
-@media (min-width: 700px) {
-  .round-card {
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  }
+/* The end of a round */
+.finish {
+  display: grid;
+  gap: 10px;
+}
+.shot-map {
+  height: min(60dvh, 460px);
+}
+.shot-map .map-gl {
+  pointer-events: none;
+}
+.shot-number {
+  padding: 1px 7px;
+  margin-bottom: 7px;
+  font-size: 15px;
+}
+.shot-step {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  align-items: center;
+  min-height: 58px;
+  text-align: center;
+}
+.shot-step button {
+  display: grid;
+  place-items: center;
+  min-height: 58px;
+}
+.shot-step .icon {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  color: var(--ink);
+}
+.shot-list {
+  padding: 0;
+  list-style: none;
+}
+.shot-list .row {
+  border-top: var(--hair) solid var(--line);
+}
+.shot-n {
+  min-width: 22px;
+  color: var(--soft);
+  font-weight: 700;
+}
+.row.fact b {
+  text-align: right;
 }
