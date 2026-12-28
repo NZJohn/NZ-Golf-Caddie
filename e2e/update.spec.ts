@@ -156,7 +156,8 @@ async function useTheApp(page: Page, s: Steps): Promise<Buffer> {
     await how();
     await s.save(page);
   };
-  const box = (name: string) => page.getByRole('textbox', { name, exact: true });
+  // Some have a hint after the name.
+  const box = (name: string) => page.getByRole('textbox', { name: new RegExp(`^${name}`) });
 
   await s.setUp(page); // three known distances, the rest estimated
   await change('5-iron', () => s.editorCarry(page).fill('151'));
@@ -229,7 +230,7 @@ const PROJECT = fileURLToPath(new URL('..', import.meta.url));
 const test = base.extend<{ site: Site }, { versions: Versions; server: Site; phone: Phone }>({
   versions: [
     async ({}, use) => {
-      const { source, dist } = liveVersion();
+      const { source, dist } = await liveVersion();
       const steps = (await import(pathToFileURL(join(source, 'e2e/golfer.ts')).href)) as Steps;
       await use({ live: { source, dist, steps }, next: { source: PROJECT, dist: fileURLToPath(new URL('./.dist', import.meta.url)), steps: nextSteps } });
     },

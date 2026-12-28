@@ -8,6 +8,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -31,16 +32,24 @@ export interface Built {
 }
 
 /** Every worker calls this. Whoever finishes a build first keeps it, and the others use that one. */
-export function liveVersion(): Built & { commit: string } {
+export async function liveVersion(): Promise<Built & { commit: string }> {
   const commit = process.env.LIVE_COMMIT || git(['ls-remote', '--exit-code', 'origin', 'refs/heads/main']).split(/\s/)[0]!;
   if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`"${commit}" isn't a commit, so updating from the live version can't be tested.`);
   const source = join(KEPT, commit);
   const dist = join(source, 'dist');
   if (existsSync(source)) return { commit, source, dist };
 
-  // A short copy of the project, as on GitHub's machines, only needs this one commit. A full one is left full.
-  const short = git(['rev-parse', '--is-shallow-repository']) === 'true';
-  if (spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: ROOT }).status !== 0) git(['fetch', '--no-tags', ...(short ? ['--depth=1'] : []), 'origin', commit]);
+  for (let tries = 1; spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: ROOT }).status !== 0; tries++) {
+    // A short copy of the project, as on GitHub's machines, only needs this one commit. A full one is left full.
+    const short = git(['rev-parse', '--is-shallow-repository']) === 'true';
+    try {
+      git(['fetch', '--no-tags', ...(short ? ['--depth=1'] : []), 'origin', commit]);
+    } catch (e) {
+      // Git lets one worker fetch at a time. The other finds the commit here once that is done.
+      if (tries === 5) throw e;
+      await wait(2000);
+    }
+  }
   const mine = `${commit}.${process.pid}`;
   const temp = join(KEPT, mine);
   mkdirSync(temp, { recursive: true });
