@@ -59,6 +59,7 @@ const WORTH_M = 30;
 const BACK_M = 40;
 const ROUGH_M = 30;
 const SHUT_M = 30;
+const MOWN = new Set([ON.green, ON.fairway]);
 /** How steeply an ordinary iron gets up, metres for each metre. */
 const CLIMB = 0.33;
 
@@ -155,12 +156,14 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
     .sort((a, b) => b.sent.finish - a.sent.finish)[0];
 
   let around: Way | null = null;
-  for (let a = 2; a <= (verdict === 'risky' ? SLIGHT_DEG : FURTHEST_DEG) && !around; a += a < 10 ? 1 : 2)
-    for (const turn of [a, -a]) {
+  for (let a = 2; a <= (verdict === 'risky' ? SLIGHT_DEG : FURTHEST_DEG) && !around; a += a < 10 ? 1 : 2) {
+    const both = [a, -a].flatMap((turn) => {
       const got = send(fits.x, turn);
-      if (!got || got.look.verdict !== 'clear' || got.finish * Math.sin(a * DEG) > FURTHEST_M || !fine(turn, got.finish)) continue;
-      if (!around) around = way('around', fits.x, turn, got.finish);
-    }
+      return got?.look.verdict === 'clear' && got.finish * Math.sin(a * DEG) <= FURTHEST_M && fine(turn, got.finish) ? [{ turn, finish: got.finish }] : [];
+    });
+    const better = both.find((x) => MOWN.has(ends(x.turn, x.finish))) ?? both[0];
+    if (better) around = way('around', fits.x, better.turn, better.finish);
+  }
 
   // A shot that usually gets past needs no rescue.
   const low = verdict === 'risky' ? null : lowOne(swings);
@@ -189,7 +192,7 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   }
   // A small change of line costs less than a club, and a big one costs more.
   const higher = over ? way('over', over.x, 0, over.sent.finish) : null;
-  const ways = around && Math.abs((around as Way).aimDeg) <= SLIGHT_DEG ? [around, higher] : [higher, around];
+  const ways = around && Math.abs(around.aimDeg) <= SLIGHT_DEG ? [around, higher] : [higher, around];
   return { straight, ways: [...ways, under, out].filter((w): w is Way => w !== null) };
 }
 
@@ -208,7 +211,7 @@ const wayWord = (deg: number): string => {
   if (a <= 115) return `out to the ${side}`;
   return a > 165 ? 'straight back' : `back and to the ${side}`;
 };
-/** One way past, as a label and what it does: "Over the top", "7-iron clears them, and stops about 38 m short." */
+/** One way past, as a label and what it does: "Over", "7-iron clears them, and stops about 38 m short." */
 export function wayWords(w: Way, u: Units): [label: string, what: string] {
   if (w.kind === 'over') return ['Over', `${w.name} clears them, and stops about ${u.say(w.shortM)} short.`];
   if (w.kind === 'around') return ['Round', `${w.name}, aimed ${u.say(Math.abs((w.finishM * Math.cos(w.aimDeg * DEG) + w.shortM) * Math.tan(w.aimDeg * DEG)))} ${w.aimDeg < 0 ? 'left' : 'right'}.`];
