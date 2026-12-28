@@ -204,7 +204,7 @@ async function useCourses(page: Page, s: Steps): Promise<void> {
   await s.button(page, 'Start typing').tap();
   await page.getByRole('main').getByRole('button', { name: /^Hole 1 length/ }).tap();
   for (const digit of '352471') await page.locator('.pad').getByRole('button', { name: digit, exact: true }).tap();
-  await page.getByRole('main').getByRole('button', { name: 'Done' }).tap();
+  await s.button(page, 'Done').tap();
   await expect(page.getByRole('link', { name: /^White, men/ })).toBeVisible();
   await page.goto('./#settings');
 }
@@ -647,26 +647,4 @@ test('a backup saved by this version is taken by the live one, or turned away wi
     await expect(live.steps.clubRow(page, 'Wānaka special')).toBeVisible();
     expect((await kept(page)).tables['golf-caddie/clubs']).toEqual(phone.kept.tables['golf-caddie/clubs']);
   }
-});
-
-test('TEMPORARY how long until it tries again by itself', async ({ page, site, versions, phone, watch }) => {
-  test.setTimeout(200_000);
-  watch.expected.push(/./);
-  await hasLiveVersion(page, versions, phone);
-  const asked = site.stick(/overlays-.*js/);
-  site.publish(versions.next);
-  await comeBack(page);
-  await expect.poll(asked, SLOW).toBeGreaterThan(0);
-  await loseSignal(page, site);
-  await page.close();
-  let again = await openAgain(page);
-  await again.waitForTimeout(3000);
-  await again.context().setOffline(false);
-  site.signal(true);
-  site.stick(null);
-  await again.close();
-  again = await openAgain(again);
-  const from = Date.now();
-  await expect(ready(again)).toBeVisible({ timeout: 100_000 }).catch(() => undefined);
-  console.log(`MEASURED banner after ${Date.now() - from} ms, shown: ${await ready(again).isVisible()}`);
 });
