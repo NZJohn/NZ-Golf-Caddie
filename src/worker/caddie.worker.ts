@@ -2,7 +2,7 @@ import type { Bag, Club } from '../bag/model.ts';
 import { recommend, tuneBag, type Conditions, type Result, type TunedBag } from '../caddie/calculator.ts';
 import { flatFlight, type ClubFlight } from '../caddie/calibrate.ts';
 import { chooseShot, type CaddieAnswer, type CaddieQuestion } from '../caddie/caddie.ts';
-import { planHole, type HolePlan } from '../caddie/plan.ts';
+import { planHole, type HolePlan, type PlanQuestion } from '../caddie/plan.ts';
 import { buildScene, type Scene } from '../caddie/scene.ts';
 import { adviseShot, type ShotAdvice, type ShotQuestion } from '../caddie/shot.ts';
 import { treeAdvice, type TreeAdvice } from '../caddie/ways.ts';
@@ -19,7 +19,7 @@ export type Ask =
   | { kind: 'caddie'; bag: Bag; clubs: Club[]; question: CaddieQuestion; tries?: number }
   /** What to do about trees in the way, for the same question. */
   | { kind: 'trees'; bag: Bag; clubs: Club[]; question: CaddieQuestion }
-  | { kind: 'plan'; bag: Bag; clubs: Club[]; question: CaddieQuestion; tries?: number };
+  | { kind: 'plan'; bag: Bag; clubs: Club[]; question: PlanQuestion; tries?: number };
 export interface Replies {
   answer: Result;
   flights: ClubFlight[];

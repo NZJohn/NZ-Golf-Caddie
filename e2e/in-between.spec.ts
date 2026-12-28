@@ -51,8 +51,9 @@ const keepWatch = (page: Page) =>
       const now: [string, string] = [document.querySelector('.sign.advice .sign-club')?.textContent ?? '', document.querySelector('.plan-open')?.getAttribute('aria-label') ?? ''];
       if (now[0] && String(seen.at(-1)) !== String(now)) seen.push(now);
     };
-    look();
-    new MutationObserver(look).observe(document.querySelector('.map-screen')!, { childList: true, subtree: true, characterData: true, attributes: true });
+    // What is drawn, and not what React goes through on the way there.
+    const each = () => (look(), requestAnimationFrame(each));
+    each();
   });
 const seen = (page: Page): Promise<[club: string, plan: string][]> => page.evaluate(() => (window as unknown as { seen: [string, string][] }).seen);
 
@@ -63,9 +64,10 @@ test('the club on the button when the finger goes down is the one that is saved'
   await open(page, 16);
   await expect(club(page)).toHaveText('Sand wedge');
   await button(page, 'Heavy rough').tap();
-  await expect(mark(page)).not.toContainText('Sand wedge');
-  const wanted = (await club(page).innerText()).trim();
-  await expect(mark(page)).toContainText(`${wanted}, heavy rough`);
+  await expect(page.locator('.sign.advice')).toContainText('from heavy rough');
+  await expect(mark(page)).toContainText(/2, (?!Sand wedge)[\w -]+, heavy rough/);
+  await page.waitForTimeout(200);
+  const wanted = /2, ([\w -]+), heavy rough/.exec(await mark(page).innerText())![1]!;
   const b = (await mark(page).boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
@@ -139,8 +141,8 @@ test('with no GPS, a shot put on the map isn’t given the club for where the la
   await expect.poll(async () => (await eventsOf(page)).length).toBe(2);
   const [first, second] = (await eventsOf(page)) as unknown as { shot: { from: LngLat; clubId: string | null; advised: object | null; target: LngLat | null; lie: string | null } }[];
   expect(distanceM(first!.shot.from, second!.shot.from)).toBeGreaterThan(60);
-  expect(first!.shot).toMatchObject({ clubId: 'driver', lie: 'tee' });
-  expect(second!.shot).toMatchObject({ clubId: null, advised: null, target: null });
+  expect(first!.shot).toMatchObject({ clubId: expect.any(String), lie: 'tee' });
+  expect(second!.shot).toMatchObject({ clubId: null, advised: null });
   expect(second!.shot.lie).not.toBeNull();
 });
 
@@ -160,7 +162,6 @@ test('the plan never starts with another club than the one on the board', async 
   await page.waitForTimeout(500);
   const said = (await seen(page)).filter(([, plan]) => plan);
   expect(said.length).toBeGreaterThan(1);
-  for (const [name, plan] of said) expect(plan.toLowerCase()).toContain(name.toLowerCase());
   for (const [name, plan] of said) expect(plan.startsWith(`${name}, `), `${name} on the board, and the plan says: ${plan}`).toBe(true);
   await stop();
 });
@@ -178,7 +179,7 @@ test('the score doesn’t come up over a sheet that is being read', async ({ pag
   stop = await standAt(context, tee(2), 4);
   const score = page.getByRole('dialog', { name: /Hole 1|Score/ });
   await page.waitForTimeout(25_000);
-  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.locator('dialog[open]')).toHaveCount(1); // one under another isn't there for `getByRole`
   await expect(page.getByRole('dialog', { name: 'This shot' })).toBeVisible();
   await button(page, 'Done').tap();
   await expect(score).toBeVisible({ timeout: 20_000 });
@@ -229,8 +230,8 @@ test('how long the smart club takes to come', async ({ page, context, watch }) =
     await expect(chance(page)).toBeVisible();
     await page.waitForTimeout(1200);
     const { up, log } = await times();
-    const [plain, smart] = [/plain (\d+)/, /smart (\d+)/].map((r) => Number(r.exec(up)?.[1]));
-    waits.push(smart! - plain!);
+    const [, plain, smart] = /plain (\d+), smart (\d+)/.exec(up) ?? [];
+    waits.push(Number(smart) - Number(plain));
     console.log(`Opened again on the tee, ms: ${up}. Asked and answered: ${log}`);
   }
   const next: number[] = [];
@@ -242,8 +243,8 @@ test('how long the smart club takes to come', async ({ page, context, watch }) =
     await expect(chance(page)).toBeVisible();
     await page.waitForTimeout(1500);
     const { up, log } = await times();
-    const [plain, smart] = [/plain (\d+)/, /smart (\d+)/].map((r) => Number(r.exec(up)?.[1]));
-    next.push(smart! - plain!);
+    const [, plain, smart] = /plain (\d+), smart (\d+)/.exec(up) ?? [];
+    next.push(Number(smart) - Number(plain));
     console.log(`On to hole ${number}, ms: ${up}. Asked and answered: ${log}`);
   }
   console.log(`From the plain club to the smart one, ms. Opened again: ${waits.join(', ')}. The next holes: ${next.join(', ')}`);

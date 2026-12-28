@@ -2,24 +2,27 @@
 import { distanceM, localFrame, type LngLat } from '../geo/geo.ts';
 import type { Option } from './calculator.ts';
 import type { CaddieAnswer, CaddieQuestion, Choice } from './caddie.ts';
-import type { ShotAdvice } from './shot.ts';
+import type { ShotAdvice, ShotSetup } from './shot.ts';
 
 /** Metres they can walk before an answer from where they were is no good any more. A new one takes about a second, and that is two steps. */
 const STEPS_M = 12;
-/** And metres the target can be moved from where it was, over and above that. */
+/** And metres a target of the player's own can be moved from where it was, over and above that. */
 const NUDGE_M = 5;
 
 /** What only the player changes. A new forecast can wait a second for its answer, but a tap has to show at once. */
-const rest = ({ setup: s, flag, scene, strategy, strokes, favouriteM, picked }: CaddieQuestion): string =>
-  JSON.stringify([s.lie, s.effect, s.laserM, s.firmness, s.windGrowsWithHeight, s.competition, s.wind?.source === 'player' ? s.wind : null, flag, scene, strategy, strokes, favouriteM, picked ?? false]);
+const set = (s: ShotSetup) => [s.lie, s.effect, s.laserM, s.firmness, s.windGrowsWithHeight, s.competition, s.wind?.source === 'player' ? s.wind : null];
+const rest = ({ setup, flag, scene, strategy, strokes, favouriteM, picked }: CaddieQuestion): string => JSON.stringify([set(setup), flag, scene, strategy, strokes, favouriteM, picked ?? false]);
+/** Whether two shots differ only in where they are from and to, and in the weather. */
+export const sameSetup = (a: ShotSetup, b: ShotSetup): boolean => JSON.stringify(set(a)) === JSON.stringify(set(b));
 /**
  * Whether an answer to `was` can stay up until the one to `now` comes: the same shot, give or take a few steps. Without this
- * the club would change to the plain one and back at every step someone takes towards their ball.
+ * the club would change to the plain one and back at every step someone takes towards their ball. The app's own target can go
+ * anywhere: on a hole nearly in reach it jumps between the flag and a spot on the way, and this answer is for the flag either way.
  */
 export function stillHolds(was: CaddieQuestion, now: CaddieQuestion): boolean {
   const walked = distanceM(was.setup.from, now.setup.from);
   const moved = distanceM(was.setup.target, now.setup.target);
-  return walked <= Math.max(STEPS_M, now.setup.accuracyM ?? 0) && moved <= walked + NUDGE_M && rest(was) === rest(now);
+  return walked <= Math.max(STEPS_M, now.setup.accuracyM ?? 0) && (!now.picked || moved <= walked + NUDGE_M) && rest(was) === rest(now);
 }
 
 /** Leaving further than this, or sent this far off the line, a shot isn't at the flag, whatever the club is called. */
@@ -61,11 +64,13 @@ const LEAST_OFF = { m: 2, share: 0.012 };
 export function withSmart(plain: Extract<ShotAdvice, { kind: 'advice' }>, smart: CaddieAnswer, { setup: { from, target } }: CaddieQuestion, goes: LngLat | null): Extract<ShotAdvice, { kind: 'advice' }> {
   const { shorter, longer } = eitherSide(smart);
   const there = goes && distanceM(from, goes);
+  /** From what the board says it is now. They can have walked a few steps since, and the target can have moved. */
+  const past = (c: Choice): number => (there === null ? c.option.finish - plain.distanceM : distanceM(from, c.lands.at) - there);
   const drift = (c: Choice) => {
     const off = offLineM(from, goes ?? target, c.aim);
     return Math.abs(off) < Math.max(LEAST_OFF.m, LEAST_OFF.share * distanceM(from, goes ?? target)) ? 0 : -off;
   };
-  const as = (c: Choice): Option => ({ ...c.option, drift: drift(c), past: there === null ? c.option.past : distanceM(from, c.lands.at) - there });
+  const as = (c: Choice): Option => ({ ...c.option, drift: drift(c), past: past(c) });
   const { lands } = smart.best;
   return {
     ...plain,

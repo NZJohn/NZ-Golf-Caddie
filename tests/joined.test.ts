@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaddieAnswer, CaddieQuestion, Choice } from '../src/caddie/caddie.ts';
-import { eitherSide, goesTo, offLineM, stillHolds, withSmart } from '../src/caddie/joined.ts';
+import { eitherSide, goesTo, offLineM, sameSetup, stillHolds, withSmart } from '../src/caddie/joined.ts';
 import type { ShotAdvice } from '../src/caddie/shot.ts';
 import { besideWords, chanceWords, shareWords, unmappedWords, whereWords } from '../src/caddie/words.ts';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
@@ -27,9 +27,22 @@ describe('how long a smart answer stays up', () => {
     expect(stillHolds(ask(), ask({}, { from: at([0, 14]) }))).toBe(false);
     expect(stillHolds(ask(), ask({}, { from: at([0, 14]), accuracyM: 20 }))).toBe(true);
   });
-  it('ends when the target is moved, but not when it moves along with them', () => {
-    expect(stillHolds(ask(), ask({}, { target: at([8, 130]) }))).toBe(false);
-    expect(stillHolds(ask(), ask({}, { from: at([0, 8]), target: at([0, 140]) }))).toBe(true);
+  it('ends when the player moves the target, but not when it moves along with them', () => {
+    const mine = { picked: true };
+    expect(stillHolds(ask(mine), ask(mine, { target: at([8, 130]) }))).toBe(false);
+    expect(stillHolds(ask(mine), ask(mine, { from: at([0, 8]), target: at([0, 140]) }))).toBe(true);
+    expect(stillHolds(ask(), ask(mine, { target: at([8, 130]) }))).toBe(false);
+  });
+  it('lasts when the app moves its own target, to the flag and back on a hole nearly in reach', () => {
+    expect(stillHolds(ask({}, { target: at([0, 95]) }), ask())).toBe(true);
+    expect(stillHolds(ask(), ask({}, { target: at([0, 95]) }))).toBe(true);
+    expect(stillHolds(ask(), ask({ flag: at([0, 122]) }, { target: at([0, 122]) }))).toBe(false); // the player moved the flag
+  });
+  it('knows a shot that differs only in where it is from and to', () => {
+    const a = ask().setup;
+    expect(sameSetup(a, { ...a, from: at([0, 50]), target: at([20, 90]), tempC: 9, accuracyM: 12 })).toBe(true);
+    expect(sameSetup(a, { ...a, lie: 'heavyRough' })).toBe(false);
+    expect(sameSetup(a, { ...a, wind: { kmh: 20, fromDeg: 0, source: 'player' } })).toBe(false);
   });
   it('ends when anything else about the shot changes, and not over what was said before', () => {
     expect(stillHolds(ask(), ask({}, { lie: 'heavyRough' }))).toBe(false);

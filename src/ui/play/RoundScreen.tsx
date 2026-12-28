@@ -20,6 +20,7 @@ import { useCompetition } from '../../store/competition.ts';
 import { newId, saveSettings } from '../../store/db.ts';
 import { oldNotes, record, useRound, useWaiting } from '../../store/rounds.ts';
 import { useWeather } from '../../store/weather.ts';
+import { wake } from '../../worker/client.ts';
 import { stretchTo, type Stretch } from '../../round/aim.ts';
 import { announce } from '../announce.tsx';
 import { bounced } from '../bounce.ts';
@@ -60,6 +61,11 @@ export default function RoundScreen(props: RoundProps) {
   const photo = usePhoto(courseId);
   const over = open?.state.finished;
   const strict = useCompetition();
+  // Starting them is most of the wait for the first club, and the course takes as long to open.
+  const wanted = !!open && !over && !strict && !open.state.round.competition && !!props.bag && props.clubs.length > 0;
+  useEffect(() => {
+    if (wanted) wake(props.bag!, props.clubs);
+  }, [wanted]);
   useEffect(() => {
     if (!over) return;
     forget(props.roundId);
@@ -116,6 +122,10 @@ const MOVED_M = 40;
 const PUT_AWAY_MS = 30_000;
 /** A second tap this soon is the same tap. */
 const AGAIN_MS = 1200;
+/** A finger held down longer than this is waiting to see what comes up. */
+const PRESS_MS = 3000;
+/** A ball put on the map this near to where the club was worked out for is that ball. */
+const SAME_BALL_M = 15;
 
 interface PlayingProps extends RoundProps {
   state: RoundState;
@@ -390,6 +400,9 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     advised: shown && !strict ? { clubId: shown.best.clubId, size: shown.best.size, playsLikeM: shown.playsLikeM } : null,
     wind, tempC: forecast.now?.tempC ?? null, provisional: next.provisional,
   });
+  /** The same, as it was when the finger went down on Mark shot. A new club can come up before it lifts, and that isn't the one they tapped. */
+  const pressed = useRef<{ on: string; at: number; shotAt: typeof shotAt } | null>(null);
+  const press = () => void (pressed.current = clubName && !waiting ? { on: shotKey, at: Date.now(), shotAt } : null);
   const saveShot = async (shot: Shot) => {
     tapped.current = Date.now();
     setPlacing(null);
@@ -410,14 +423,29 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     if (start) setPlacing({ what: 'ball', at: start, mark: true });
   };
   const mark = async () => {
+    const down = pressed.current;
+    pressed.current = null;
     if (Date.now() - tapped.current < (round.practice ? 300 : AGAIN_MS)) return;
     if (!ball) return lost || waiting ? byHand() : setWaiting(true);
     setWaiting(false);
-    void markOrAsk(ball.at, ball.accuracyM);
+    const same = down?.on === shotKey && Date.now() - down.at < PRESS_MS;
+    void markOrAsk((same ? down.shotAt : shotAt)(ball.at, ball.accuracyM));
+  };
+  /**
+   * A shot put on the map by hand. With no GPS the board is about the last place they were known to be, so further off its club,
+   * its lie and its target aren't this shot's.
+   */
+  const shotOnMap = (at: LngLat): Shot => {
+    const shot = shotAt(at, null);
+    if (!from || distanceM(from.at, at) <= SAME_BALL_M) return shot;
+    const lie = next.lie ?? (course && hole && !strict ? guessLie(course, hole.id, at, terrain, !shots.length).lie : null);
+    return {
+      ...shot, lie, advised: null, ...(!next.club && { clubId: null, clubName: null, size: null }),
+      target: next.target ?? (hole && flag ? aimAt(hole, at, flag, strict ? null : reach(clubs, lie, settings.lies)).at : null),
+    };
   };
   /** Marks a shot, once it is clear which hole it belongs to. A wrong guess would put it, and then a score, on the wrong one. */
-  const markOrAsk = async (at: LngLat, accuracyM: number | null) => {
-    const shot = shotAt(at, accuracyM);
+  const markOrAsk = async (shot: Shot) => {
     if (round.practice) return saveShot(shot);
     if (done && offer?.kind === 'next' && offer.sure) return markOn(offer.hole, 'auto', shot);
     const looks = looksOn.current?.on === rh.key ? looksOn.current.hole : null;
@@ -515,7 +543,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     if (placing.what === 'flag') await save({ kind: 'pin', hole: rh.key, pin: { where: 'placed', at: placing.at } });
     else if (placing.what === 'shot') await save({ kind: 'shotChange', shot: placing.id, change: { from: placing.at, accuracyM: null } });
     else if (placing.what === 'forgotten') await addForgotten(placing.at);
-    else if (placing.mark) return markOrAsk(placing.at, null);
+    else if (placing.mark) return markOrAsk(shotOnMap(placing.at));
     else setNext({ ball: placing.at, ballGps: gps.fix?.at ?? null });
     setPlacing(null);
   };
@@ -837,7 +865,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                 {after ? `Hole ${after.number}` : 'Finish'}
               </button>
             ) : (
-              <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onClick={(e) => (round.practice || !bounced(e)) && void mark()}>
+              <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onPointerDown={press} onClick={(e) => (round.practice || !bounced(e)) && void mark()}>
                 {waiting ? 'Finding you…' : round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
                 <small>{waiting ? 'Tap again to use the map' : [shots.length + 1, clubName, lie && lie !== 'tee' && LIE_NAMES[lie].toLowerCase()].filter(Boolean).join(', ')}</small>
               </button>

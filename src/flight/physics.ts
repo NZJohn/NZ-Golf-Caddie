@@ -72,6 +72,8 @@ export interface SimOptions {
   ground?: Ground;
   /** Seconds between saved path points. */
   pathStep?: number;
+  /** Seconds between the steps of the working. Twice the usual is within a few centimetres of it, for half the work. */
+  step?: number;
 }
 
 /** Dry air is close enough: full humidity changes density by well under 1%. */
@@ -89,7 +91,7 @@ const WIND_REF = Math.log(10 / ROUGHNESS);
 const windFactor = (height: number): number => Math.max(0, Math.log(Math.max(height, ROUGHNESS) / ROUGHNESS) / WIND_REF);
 
 export function simulate(launch: Launch, air: Air = STILL_AIR, options: SimOptions = {}): Flight {
-  const { targetHeight = 0, targetDistance = 0, ground, pathStep = 0 } = options;
+  const { targetHeight = 0, targetDistance = 0, ground, pathStep = 0, step = STEP } = options;
   const rise = targetDistance > 0 ? targetHeight / targetDistance : 0;
   const groundAt = ground ?? ((x: number): number => rise * Math.max(0, Math.min(targetDistance, x)));
   const v0 = launch.ballSpeedMph * MPH;
@@ -145,19 +147,19 @@ export function simulate(launch: Launch, air: Air = STILL_AIR, options: SimOptio
     az = k * (cl * speed * lz - cd * uz) - GRAVITY;
   };
 
-  const h = STEP / 2;
-  for (let t = 0; t < MAX_TIME; t += STEP) {
+  const h = step / 2;
+  for (let t = 0; t < MAX_TIME; t += step) {
     accelerate(vx, vy, vz, x, y, z, t);
     const mx = vx + ax * h;
     const my = vy + ay * h;
     const mz = vz + az * h;
     accelerate(mx, my, mz, x + vx * h, y + vy * h, z + vz * h, t + h);
-    const nx = x + mx * STEP;
-    const ny = y + my * STEP;
-    const nz = z + mz * STEP;
-    const wx = vx + ax * STEP;
-    const wy = vy + ay * STEP;
-    const wz = vz + az * STEP;
+    const nx = x + mx * step;
+    const ny = y + my * step;
+    const nz = z + mz * step;
+    const wx = vx + ax * step;
+    const wy = vy + ay * step;
+    const wz = vz + az * step;
 
     // The ball starts on the ground, even where rounding in the terrain puts it a touch below.
     const start = z - (ground ? ground(x, y) : targetHeight);
@@ -181,7 +183,7 @@ export function simulate(launch: Launch, air: Air = STILL_AIR, options: SimOptio
           height: cz,
           landingDeg: Math.atan2(-ez, Math.hypot(ex, ey)) / DEG,
           speed: Math.hypot(ex, ey, ez),
-          time: t + f * STEP,
+          time: t + f * step,
           hitWhileRising: ez > 0,
         },
         apex: Math.max(apex, cz),
@@ -199,7 +201,7 @@ export function simulate(launch: Launch, air: Air = STILL_AIR, options: SimOptio
       apex = z;
       apexAt = x;
     }
-    if (pathStep > 0 && t + STEP >= nextPoint - 1e-9) {
+    if (pathStep > 0 && t + step >= nextPoint - 1e-9) {
       path.push(x, y, z);
       nextPoint += pathStep;
     }

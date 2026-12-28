@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Bag, Club } from '../bag/model.ts';
 import type { Ask, Replies } from './caddie.worker.ts';
 
 /** An answer takes well under a second. A phone can shut a worker down without a word, and the last club would then stay up for good. */
@@ -72,6 +73,17 @@ interface Asked<K extends Ask['kind']> {
   failed: boolean;
 }
 
+/** Starts both and has them get to know the bag, so that the first question of the day finds them ready. */
+export function wake(bag: Bag, clubs: Club[]): void {
+  for (const one of [quick, smart]) one({ kind: 'flights', bag, clubs }).catch(() => undefined); // the first real question tries again
+}
+
+/** The last answer there was, and what it answered. */
+export interface Before<K extends Ask['kind']> {
+  reply: NonNullable<Replies[K]>;
+  asked: Extract<Ask, { kind: K }>;
+}
+
 /** The same question gives the same words. Heights go with the place and the course, so how many there are is enough. */
 const keyOf = (question: Ask | null): string => JSON.stringify(question, (_, v: unknown) => (v instanceof Float32Array ? v.length : v));
 
@@ -79,20 +91,25 @@ const keyOf = (question: Ask | null): string => JSON.stringify(question, (_, v: 
  * The latest reply. The previous one stays up until the next arrives, so nothing flashes. One question
  * is asked at a time, then the newest: holding a button down must not leave a slow phone with a queue.
  * Null asks nothing.
+ *
+ * `finish` puts the last touches to a question at the moment it is asked, when the answer before it is known. A question is
+ * often made while that one is still being worked out.
  */
-export function useAsk<K extends Ask['kind']>(question: Extract<Ask, { kind: K }> | null): Asked<K> {
+export function useAsk<K extends Ask['kind']>(question: Extract<Ask, { kind: K }> | null, finish?: (question: Extract<Ask, { kind: K }>, before: Before<K>) => Extract<Ask, { kind: K }>): Asked<K> {
   const [state, setState] = useState<Asked<K>>({ reply: null, asked: null, failed: false });
+  const before = useRef<Before<K> | null>(null);
   const key = keyOf(question);
   const latest = useRef({ key, question });
   const busy = useRef(false);
   const here = useRef(true);
   const next = () => {
     const now = latest.current;
-    const asked = now.question;
-    if (!asked) return;
+    if (!now.question) return;
+    const asked = finish && before.current ? finish(now.question, before.current) : now.question;
     const done = (reply: Replies[K] | null) => {
       busy.current = false;
       if (!here.current) return;
+      if (reply) before.current = { reply, asked };
       setState({ reply, asked, failed: !reply });
       if (latest.current.key !== now.key) next();
     };

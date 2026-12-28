@@ -31,7 +31,7 @@ export interface PlanAsk {
 }
 /** Further than this from where a plan was made, it was for another shot. */
 const ANOTHER_SHOT_M = 30;
-/** The plan from here to the green. The last one stays up while the next is worked out. Null asks nothing and gives nothing. */
+/** The plan from here to the green. The last one stays up while the next is worked out, if it starts with the same club. Null asks nothing and gives nothing. */
 export function usePlan(p: PlanAsk | null): HolePlan | null {
   const held = useRef<PlanQuestion | null>(null);
   const now = useMemo(() => {
@@ -44,7 +44,9 @@ export function usePlan(p: PlanAsk | null): HolePlan | null {
   }, [p?.answer, p?.asked, p?.units]);
   const { reply, asked } = useAsk<'plan'>(now && p ? { kind: 'plan', bag: p.bag, clubs: p.clubs, question: now } : null);
   if (!now || !asked || asked.question.scene !== now.scene || distanceM(asked.question.setup.from, now.setup.from) > ANOTHER_SHOT_M) return null;
-  return reply;
+  // Nor one that starts with another club than the board has now. Until the new one comes there is none.
+  const [was, first] = [asked.question.first, now.first];
+  return was?.clubId === first?.clubId && was?.size === first?.size ? reply : null;
 }
 
 const SHAPES = { straight: 'Straight', left: 'Bends left', right: 'Bends right', both: 'Bends both ways' } as const;
