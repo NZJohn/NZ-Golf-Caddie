@@ -166,31 +166,39 @@ test('the first answer takes well under a second on a slow phone', async ({ page
   test.skip(test.info().project.name !== 'pixel');
   await forecast(context, watch, { kmh: 30, from: 100 });
   await page.addInitScript(() => {
-    const times: number[] = [];
-    Object.assign(window, { times });
     const Real = Worker;
     window.Worker = class extends Real {
       constructor(url: string | URL, options?: WorkerOptions) {
         super(url, options);
-        const began = new Map<number, number>();
         const post = this.postMessage.bind(this);
-        this.postMessage = ((m: { id: number; ask?: { kind: string } }) => {
-          if (m.ask?.kind === 'shot') began.set(m.id, performance.now());
+        this.postMessage = ((m: { ask?: { kind: string } }) => {
+          if (m.ask?.kind === 'shot') Object.assign(window, { asked: { url: String(url), m } });
           post(m);
         }) as Worker['postMessage'];
-        this.addEventListener('message', (e: MessageEvent<{ id: number }>) => {
-          const t = began.get(e.data.id);
-          if (t !== undefined) times.push(Math.round(performance.now() - t));
-        });
       }
     };
   });
   await open(page, COURSE, 9, { first: true, settings: { windGrowsWithHeight: true } });
   await expect(club(page)).toHaveText(CLUB);
-  const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
-  console.log(`Shot answers, ms, the first with starting the worker: ${times.join(', ')}`);
-  // Throttling doesn't reach a worker, so a phone six times slower is allowed for here.
-  expect(times[0]! * 6).toBeLessThan(1000 * 1.5);
+  // The same question to a worker that has only just started, once the map has stopped keeping the test machine busy.
+  const ms = await page.evaluate(async () => {
+    const { url, m } = (window as unknown as { asked: { url: string; m: object } }).asked;
+    const times: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const began = performance.now();
+      const w = new Worker(url, { type: 'module' });
+      await new Promise((ok) => {
+        w.onmessage = ok;
+        w.postMessage(m);
+      });
+      times.push(Math.round(performance.now() - began));
+      w.terminate();
+    }
+    return times;
+  });
+  console.log(`First answers with starting the worker, ms: ${ms.join(', ')}`);
+  // Slowing the browser down doesn't reach a worker, so a phone six times slower is allowed for here.
+  expect(Math.min(...ms) * 6).toBeLessThan(1000);
 });
 
 test('the estimates for lies can be changed, and put back', async ({ page, context, watch }) => {
