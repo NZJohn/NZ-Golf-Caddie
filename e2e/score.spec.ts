@@ -310,6 +310,12 @@ test.describe('every size', () => {
       await page.getByRole('button', { name: 'More scores for Bartholomew' }).tap();
       await check('entry-open', height === 568);
       await page.keyboard.press('Escape');
+      await page.goto('./#play/r1/card/players');
+      await expect(heading(page, 'Players and format')).toBeVisible();
+      await check('players', height === 568);
+      await page.goto('./#play/gone/card');
+      await expect(heading(page, 'No such round')).toBeVisible();
+      await check('gone', false);
       await page.goto('./#play/r1/summary');
       await expect(button(page, 'Finish the round')).toBeVisible();
       await check('finish', height === 568 || height === 620);

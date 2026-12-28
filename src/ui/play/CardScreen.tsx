@@ -57,7 +57,7 @@ export default function CardScreen({ roundId, sub, units }: RoundProps) {
 }
 
 export const NoRound = () => (
-  <Screen title="No such round" left={<BackButton to="play" />}>
+  <Screen title="No such round" split left={<BackButton to="play" />}>
     <p className="lead">This round isn’t on this phone. It may have been deleted.</p>
     <a className="btn" href="#play">
       Go to Play
