@@ -101,6 +101,16 @@
   font-size: 21px;
   border-radius: 14px;
 }
+@media (max-width: 389px) {
+  /* Five keys wide enough for a glove leave no room beside them. */
+  .count {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .keys .word {
+    font-size: 15px;
+  }
+}
 [data-theme='outdoor'] .score {
   border: 2px solid #000;
 }
