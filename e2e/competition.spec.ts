@@ -121,7 +121,7 @@ async function goTo(page: Page, hash: string): Promise<void> {
 }
 const TAPPABLE = 'button, summary, [role="switch"], input[type="radio"], label:has(input[type="radio"])';
 /** One name for each sort of thing: a list of holes or courses is one thing to tap, not eighteen. */
-const sort = (name: string): string => name.replace(/\d+/g, '#').replace(/^Favourite, .*/, 'Favourite');
+const sort = (name: string): string => name.replace(/\d+/g, '#').replace(/^(Favourite|(?:More|Less) (?:distance|backspin|scatter)), .*/i, '$1');
 /** What can be tapped now, on whatever is on top. */
 async function taps(page: Page): Promise<{ name: string; at: number }[]> {
   const all = await page.evaluate((what) => {
