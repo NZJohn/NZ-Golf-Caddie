@@ -2,21 +2,17 @@
  * A cold thumb or a glove can tap one spot twice. When the first tap changed what is there, the second must not count: Save
  * turns into Mark shot, and Mark shot into "Mark shot here".
  */
-interface Touch {
-  at: number;
-  x: number;
-  y: number;
-}
-let before: Touch | null = null;
-let last: Touch | null = null;
+type Click = Pick<MouseEvent, 'timeStamp' | 'clientX' | 'clientY'>;
+let before: Click | null = null;
+let last: Click | null = null;
 window.addEventListener(
-  'pointerdown',
+  'click',
   (e) => {
-    before = last;
-    last = { at: e.timeStamp, x: e.clientX, y: e.clientY }; // when it was touched, however busy the phone was
+    // Not one made by a keyboard. The time is when it was tapped, however long a busy phone took to get to it.
+    if (e.detail) [before, last] = [last, { timeStamp: e.timeStamp, clientX: e.clientX, clientY: e.clientY }];
   },
   true,
 );
-/** Whether this click is the second of two taps on the same spot, no further apart than this. */
-export const bounced = (click: { timeStamp: number }, withinMs = 600): boolean =>
-  !!before && !!last && click.timeStamp - last.at < 1000 && last.at - before.at < withinMs && Math.hypot(last.x - before.x, last.y - before.y) < 40;
+/** Whether this tap is the second of two on the same spot, no further apart than this. */
+export const bounced = (click: Pick<Click, 'timeStamp'>, withinMs = 600): boolean =>
+  !!before && last?.timeStamp === click.timeStamp && last.timeStamp - before.timeStamp < withinMs && Math.hypot(last.clientX - before.clientX, last.clientY - before.clientY) < 40;

@@ -33,7 +33,8 @@ function short(n: number, metres: number, right = 0): LngLat {
   const d = Math.hypot(...next);
   return f.toLngLat([(next[0] * metres) / d + (next[1] / d) * right, (next[1] * metres) / d - (next[0] / d) * right]);
 }
-const numbered = (bodies: EventBody[]): RoundEvent[] => bodies.map((b, i) => ({ ...b, id: `e${i + 1}`, roundId: 'now', n: i + 1, at: Date.now() - (bodies.length - i) * 60_000 }) as RoundEvent);
+let nth = 0;
+const numbered = (bodies: EventBody[]): RoundEvent[] => bodies.map((b, i) => ({ ...b, id: `e${nth}-${i + 1}`, roundId: `now${nth}`, n: i + 1, at: Date.now() - (bodies.length - i) * 60_000 }) as RoundEvent);
 const hit = (n: number, id: string, from: LngLat, clubName: string, lie: Shot['lie']): EventBody => ({ kind: 'shot', shot: { id, hole: map(n).id, from, accuracyM: 4, lie, clubId: null, clubName, size: 'full', target: null, advised: null, wind: null, tempC: null, end: null, provisional: false, dead: false, at: Date.now() - 60_000 } });
 /** Over the men's par. */
 const PLAYED: Record<string, number[]> = {
@@ -47,8 +48,9 @@ const scores = (upTo: number): EventBody[] =>
   run.holes.slice(0, upTo).flatMap((h, i) => Object.entries(PLAYED).map(([player, s]): EventBody => ({ kind: 'score', hole: h.key, player, score: { strokes: parOf(i) + s[i]!, putts: player === 'me' ? (i % 4 === 1 ? 1 : 2) : null, penalties: 0, pickedUp: false } })));
 const goto = (n: number): EventBody => ({ kind: 'goto', hole: map(n).id, why: 'player' });
 async function open(page: Page, r: Round, bodies: EventBody[], where = '', settings: object = {}): Promise<void> {
-  await putCourse(page, WANAKA, { photo: true, records: { clubs: courseBag(), rounds: [r], roundEvents: numbered(bodies), settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', ...settings }] } });
-  await page.goto(`./#play/now${where}`);
+  nth++;
+  await putCourse(page, WANAKA, { photo: true, records: { clubs: courseBag(), rounds: [{ ...r, id: `now${nth}` }], roundEvents: numbered(bodies), settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', ...settings }] } });
+  await page.goto(`./#play/now${nth}${where}`);
   await page.reload();
 }
 const final = async (page: Page, name: string) => {

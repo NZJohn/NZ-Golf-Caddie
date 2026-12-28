@@ -48,16 +48,19 @@ const readable = (page: Page) =>
       const r = [...document.querySelector('.sign-plays b')!.getClientRects()][0]!;
       return r.bottom <= box.bottom + 0.5;
     };
-    return { club: all('.advice .sign-club'), aim: all('.sign-swing'), distance: first(), why: all('.sign-plays'), lies: all('.advice-lies') };
+    return { club: all('.advice .sign-club'), aim: all('.sign-swing'), distance: first(), why: all('.sign-plays'), lies: all('.advice-lies button') };
   });
 /** A glove, or a thumb that shakes: the same spot twice, as fast as that happens. */
 async function bounce(page: Page, name: string, apart: number): Promise<void> {
   await settled(page);
   const b = (await button(page, name).boundingBox())!;
-  const at = [b.x + b.width / 2, b.y + b.height / 2] as const;
-  await page.touchscreen.tap(...at);
+  await twice(page, b.x + b.width / 2, b.y + b.height / 2, apart);
+}
+/** The second tap doesn't wait for the page to be done with the first, and neither does a thumb. */
+async function twice(page: Page, x: number, y: number, apart: number): Promise<void> {
+  const first = page.touchscreen.tap(x, y);
   await page.waitForTimeout(apart);
-  await page.touchscreen.tap(...at);
+  await Promise.all([first, page.touchscreen.tap(x, y)]);
 }
 
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
@@ -175,6 +178,11 @@ for (const apart of [120, 260, 420]) {
     const stop = await standAt(context, HOLE.green.centre);
     await putRounds(page, [roundOf('now')], [teeShot()]);
     await openRound(page);
+    await page.evaluate(() => {
+      const taps: number[] = [];
+      Object.assign(window, { taps });
+      window.addEventListener('click', (e) => void taps.push(Math.round(e.timeStamp)), true);
+    });
     const shots = async () => (await eventsOf(page)).filter((e) => e.kind === 'shot').length;
     // Opening the score saves nothing, though the big button comes up right under the thumb.
     await bounce(page, 'Score', apart);
@@ -195,6 +203,8 @@ for (const apart of [120, 260, 420]) {
     await page.waitForTimeout(700);
     expect.soft(await shots(), 'after putting the ball on the map').toBe(1);
     await page.waitForTimeout(1000);
+    const taps = await page.evaluate(() => (window as unknown as { taps: number[] }).taps);
+    console.log(`Taps meant to be ${apart} ms apart came after`, taps.slice(1).map((t, i) => t - taps[i]!).join(' '));
     await markButton(page).tap();
     await expect.poll(shots).toBe(2);
     if (apart > 300) return stop(); // people do tap Undo this fast, when they want two things back
@@ -202,9 +212,7 @@ for (const apart of [120, 260, 420]) {
     const before = (await eventsOf(page)).length;
     const undo = (await page.getByRole('button', { name: /^Undo/ }).boundingBox())!;
     await page.waitForTimeout(1000);
-    await page.touchscreen.tap(undo.x + 20, undo.y + 20);
-    await page.waitForTimeout(apart);
-    await page.touchscreen.tap(undo.x + 20, undo.y + 20);
+    await twice(page, undo.x + 20, undo.y + 20, apart);
     await page.waitForTimeout(700);
     expect.soft((await eventsOf(page)).length - before, 'taken back').toBe(1);
     await shot(page, `hand-undo-${apart}-${test.info().project.name}`);
@@ -262,10 +270,7 @@ test('with no GPS, a double tap on Mark shot doesn’t also say where the ball i
   await openRound(page);
   await expect(strip(page)).toContainText('Where is your ball now?');
   const b = (await markButton(page).boundingBox())!;
-  for (let i = 0; i < 2; i++) {
-    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
-    await page.waitForTimeout(260);
-  }
+  await twice(page, b.x + b.width / 2, b.y + b.height / 2, 260);
   await expect(strip(page)).toContainText('Tap where your ball is');
   expect((await eventsOf(page)).length).toBe(1);
 });
