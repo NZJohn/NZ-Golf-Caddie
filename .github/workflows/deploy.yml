@@ -57,6 +57,8 @@ jobs:
       deployments: read
     # All of them take over an hour on one machine, so they are split over six. Every part must pass.
     strategy:
+      # The rest carry on when one fails, so only that one has to run again.
+      fail-fast: false
       matrix:
         part: ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
     steps:

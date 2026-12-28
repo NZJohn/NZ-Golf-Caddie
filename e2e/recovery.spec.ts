@@ -42,7 +42,12 @@ async function kill(page: Page): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   let gone = false;
   page.on('crash', () => (gone = true));
-  await expect.poll(() => (void cdp.send('Page.crash').catch(() => undefined), gone), { intervals: [50] }).toBe(true);
+  // Asked once, and again only if nothing came of it: asking a page that is already gone can take the whole browser with it.
+  for (let i = 0; i < 100 && !gone; i++) {
+    if (i % 20 === 0) void cdp.send('Page.crash').catch(() => undefined);
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+  expect(gone, 'the app was killed').toBe(true);
   await page.close();
 }
 

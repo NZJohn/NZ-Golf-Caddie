@@ -438,8 +438,12 @@ async function kill(page: Page): Promise<void> {
   await cdp.send('ServiceWorker.stopAllWorkers');
   let gone = false;
   page.on('crash', () => (gone = true));
-  // Asked in the middle of a reload, the browser can miss it, so keep asking.
-  await expect.poll(() => (void cdp.send('Page.crash').catch(() => undefined), gone), { intervals: [100] }).toBe(true);
+  // Asked in the middle of a reload, the browser can miss it, so ask again, but not a page that is already gone: that can take the whole browser with it.
+  for (let i = 0; i < 100 && !gone; i++) {
+    if (i % 10 === 0) void cdp.send('Page.crash').catch(() => undefined);
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+  expect(gone, 'the app was killed').toBe(true);
   await page.close();
 }
 async function openAgain(page: Page): Promise<Page> {
