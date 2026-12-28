@@ -12,10 +12,16 @@ class Phone {
   onmessage: ((e: { data: object }) => void) | null = null;
   onerror: unknown = null;
   stopped = false;
+  /** What it has been asked, in order. */
+  asked: string[] = [];
+  /** Answers nothing, while the others do. */
+  hushed = false;
   constructor() {
     Phone.made.push(this);
   }
-  postMessage({ id }: { id: number }) {
+  postMessage({ id, ask }: { id: number; ask?: { kind: string } }) {
+    this.asked.push(ask?.kind ?? '');
+    if (this.hushed) return;
     if (Phone.ms !== null) setTimeout(() => this.stopped || this.onmessage?.({ data: { id, reply: 'yes' } }), Phone.ms);
   }
   terminate() {
@@ -61,6 +67,42 @@ it('gives a slow phone longer each time, so that it gets there in the end', asyn
     tries.push(await one);
   }
   expect(tries.at(-1)).toBe('yes');
+});
+
+const scene = { kind: 'scene', holeId: 'h' } as unknown as Extract<Ask, { kind: 'scene' }>;
+const caddie = { kind: 'caddie' } as unknown as Extract<Ask, { kind: 'caddie' }>;
+
+it('the plain club never waits behind the smart caddie', async () => {
+  const { ask } = await import('../src/worker/client.ts');
+  const plain = ask(question);
+  const made = ask(scene);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(await Promise.all([plain, made])).toEqual(['yes', 'yes']);
+  const [quick, smart] = Phone.made as [Phone, Phone];
+  expect([quick.asked, smart.asked]).toEqual([['flights'], ['scene']]);
+  smart.hushed = true;
+  const never = ask(caddie).then(() => 'yes', () => 'no answer');
+  const next = ask(question);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(await next).toBe('yes');
+  await vi.advanceTimersByTimeAsync(7000);
+  expect(await never).toBe('no answer');
+  expect([quick.stopped, smart.stopped]).toEqual([false, true]);
+});
+
+it('a new smart worker is told about the hole before it is asked anything', async () => {
+  const { ask } = await import('../src/worker/client.ts');
+  void ask(scene);
+  await vi.advanceTimersByTimeAsync(20);
+  Phone.made[0]!.hushed = true;
+  ask(caddie).catch(() => undefined);
+  await vi.advanceTimersByTimeAsync(7000);
+  const again = ask(caddie);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(await again).toBe('yes');
+  expect(Phone.made[1]!.asked).toEqual(['scene', 'caddie']);
+  void ask(scene);
+  expect(Phone.made[1]!.asked).toEqual(['scene', 'caddie', 'scene']);
 });
 
 it('a course’s heights still open when the worker that unpacks them never answers', async () => {
