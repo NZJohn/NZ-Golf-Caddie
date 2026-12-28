@@ -78,10 +78,10 @@ const isScore = (v: unknown): boolean =>
 const isPin = (v: unknown): boolean => isObject(v) && (oneOf(v.where, ['front', 'middle', 'back']) || (v.where === 'placed' && isLngLat(v.at)));
 
 const BODIES: Record<RoundEvent['kind'], (e: Loose) => boolean> = {
-  shot: (e) => isShot(e.shot),
+  shot: (e) => isShot(e.shot) && (e.after === undefined || orNull(e.after, isId)),
   shotChange: (e) => isId(e.shot) && isPart(SHOT)(e.change),
   shotDelete: (e) => isId(e.shot),
-  penalty: (e) => isId(e.hole) && typeof e.why === 'string' && Object.hasOwn(WHYS, e.why) && isWhole(e.strokes, 0, 99) && (e.place === undefined || orNull(e.place, isLngLat)),
+  penalty: (e) => isId(e.hole) && typeof e.why === 'string' && Object.hasOwn(WHYS, e.why) && isWhole(e.strokes, 0, 99) && (e.place === undefined || orNull(e.place, isLngLat)) && (e.shot === undefined || isId(e.shot)),
   provisional: (e) => isId(e.hole) && (e.use === 'keep' || e.use === 'leave'),
   score: (e) => isId(e.hole) && isId(e.player) && orNull(e.score, isScore),
   goto: (e) => isId(e.hole) && oneOf(e.why, ['auto', 'player', 'skip']),
