@@ -5,6 +5,7 @@ import { button, expect, test } from './golfer.ts';
 import { CLUBS, savedRounds } from './golf-round.ts';
 import { putCourse } from './on-course.ts';
 import { shot } from './shots.ts';
+import { check, SIZES } from './sizes.ts';
 
 const NINE = 'frankton-golf-centre';
 const big = (page: Page) => page.locator('.round-do .mark');
@@ -112,3 +113,32 @@ test('a tap on the map moves the player, and the ball stays where it is', async 
   // Practice never asks the phone where it is.
   expect(await page.evaluate(async () => (await navigator.permissions.query({ name: 'geolocation' })).state)).not.toBe('granted');
 });
+
+const THEMES = ['light', 'dark', 'outdoor'];
+for (const [i, [width, height, what]] of [...SIZES, [412, 839, 'an ordinary Android phone'] as const].entries()) {
+  test(`practice fits ${width}x${height}, ${what}`, async ({ page, context, watch }) => {
+    test.skip(test.info().project.name !== 'pixel', 'The size is what counts here');
+    test.setTimeout(60_000);
+    watch.expected.push(/GPU stall due to ReadPixels/);
+    await page.setViewportSize({ width, height });
+    await forecast(context, watch);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await startPractice(page, NINE, { records: { settings: [{ id: 'app', activeBagId: 'bag', theme: THEMES[i % 3], units: i % 2 ? 'yards' : 'metres' }] } });
+    await check(page, 'on the tee');
+    if (width === 320 || width === 951 || width === 852) await shot(page, `practice-${width}`);
+    await button(page, 'Show me the hole').tap();
+    await expect(said(page)).toContainText('Walking the hole');
+    await button(page, 'Stop').tap();
+    for (let n = 0; n < 20 && !(await big(page).innerText()).includes('Putt out'); n++) {
+      await page.waitForTimeout(400);
+      await big(page).tap();
+      await expect(big(page)).toBeEnabled();
+      await check(page, `after shot ${n + 1}`);
+    }
+    if (width === 320) await shot(page, 'practice-320-green');
+    await page.waitForTimeout(400);
+    await big(page).tap();
+    await expect(said(page)).toContainText('on this hole');
+    await check(page, 'in the hole');
+  });
+}
