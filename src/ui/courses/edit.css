@@ -1,0 +1,447 @@
+/*
+ * Fixing the map. The photo on top and the tools under it, always the same height, so the big
+ * button never moves under a thumb. Side by side when there is more width than height.
+ */
+.edit {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) clamp(254px, 40dvh, 372px);
+  background: var(--page);
+}
+.ed-map {
+  position: relative;
+  min-width: 0;
+  scroll-padding-top: env(safe-area-inset-top); /* read by the screen, to keep the hole clear of the phone's clock */
+}
+.ed-glass {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
+  border-radius: 24px;
+  background: var(--glass);
+  border: var(--hair) solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+}
+.ed-back {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: calc(env(safe-area-inset-left) + 10px);
+}
+.ed-side {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 8px);
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.ed-side > * {
+  pointer-events: auto;
+}
+.ed-side > i {
+  flex: 1;
+  pointer-events: none;
+}
+.ed-two {
+  overflow: hidden;
+}
+.ed-two button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+.ed-two button + button {
+  border-top: var(--hair) solid var(--glass-edge);
+}
+.ed-two button:disabled .icon {
+  opacity: 0.35;
+}
+.ed-side button:active:not(:disabled) {
+  background: var(--press);
+}
+.ed-said {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 66px;
+  right: 66px;
+  margin: 0 auto;
+  width: fit-content;
+  padding: 9px 16px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: var(--page);
+  font-weight: 500;
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+  animation: fade 0.2s;
+}
+.cross {
+  position: absolute;
+  left: calc((var(--left) + 100% - var(--right)) / 2);
+  top: calc((var(--top) + 100% - var(--bottom)) / 2);
+  width: 88px;
+  height: 88px;
+  margin: -44px;
+  pointer-events: none;
+  fill: none;
+}
+.cross .under {
+  stroke: #000;
+  stroke-width: 6;
+}
+.cross .over {
+  stroke: #fff;
+  stroke-width: 2.6;
+}
+.tee-pin {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #000;
+  box-shadow: 0 0 0 2px #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* The panel */
+.ed-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-top: var(--hair) solid var(--glass-edge);
+  background: var(--page);
+}
+.ed-head,
+.ed-body,
+.ed-foot {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.ed-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 6px 16px;
+}
+.ed-head h1 {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1.15;
+}
+.ed-head > .ed-round:first-child {
+  margin-left: -6px;
+}
+.ed-head > .ed-round:last-child {
+  margin-right: -6px;
+}
+.ed-round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 48px;
+  border-radius: 24px;
+  background: var(--fill);
+}
+.ed-round:disabled {
+  opacity: 0.4;
+}
+.ed-round .icon,
+.ed-round .icon-next {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  stroke-width: 2.4;
+  color: inherit;
+}
+.ed-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  font-weight: inherit;
+}
+.ed-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  padding: 2px 16px 16px;
+}
+.ed-body:last-child {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 20px);
+}
+.ed-foot {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 6px 16px calc(env(safe-area-inset-bottom) + 12px);
+}
+.ed-main {
+  min-height: 60px;
+  font-size: 19px;
+}
+.ed-pair {
+  display: flex;
+  gap: 8px;
+}
+.ed-pair > .btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  padding: 4px 12px;
+  line-height: 1.1;
+}
+.ed-pair:empty {
+  display: none;
+}
+.ed-hint {
+  line-height: 1.35;
+}
+.ed-where {
+  color: var(--soft);
+}
+.ed-block {
+  display: grid;
+  gap: 8px;
+}
+.ed-block > h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.ed-item {
+  padding-right: 10px;
+}
+.ed-ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+.ed-ask span {
+  flex: 1;
+}
+.ed-progress {
+  width: 100%;
+  height: 14px;
+  accent-color: var(--tint);
+}
+
+/* A hole at a glance */
+.ed-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
+  gap: 8px;
+}
+.ed-tiles button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: var(--cell);
+  text-align: left;
+  line-height: 1.2;
+}
+.ed-tiles button:active,
+.ed-holes button:active,
+.ed-colours button:active {
+  background: var(--press);
+}
+.ed-tiles .badge {
+  width: 26px;
+  height: 26px;
+}
+.ed-tiles .badge .icon {
+  width: 17px;
+  height: 17px;
+}
+.ed-tiles small {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+.ed-tiles .ed-changed {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ed-tiles .ed-changed::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+  border: 1.5px solid #000;
+  background: #ff4fd0; /* the same pink as on the map */
+}
+.ed-chip {
+  flex: none;
+  padding: 6px 9px;
+  border-radius: 99px;
+  background: var(--fill);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ed-chip.yours {
+  background: #ff4fd0;
+  color: #000;
+}
+.ed-holes,
+.ed-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+  gap: 8px;
+}
+.ed-holes button,
+.ed-numbers button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 100%;
+  min-height: 54px;
+  border-radius: 14px;
+  background: var(--cell);
+  font-size: 19px;
+  font-weight: 700;
+}
+.ed-holes b {
+  line-height: 1.1;
+}
+.ed-holes .icon {
+  width: 17px;
+  height: 17px;
+  stroke-width: 3;
+}
+.ed-holes .icon-check {
+  color: var(--soft);
+}
+.ed-holes button:has(.icon-warn) {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.ed-numbers button {
+  position: relative;
+}
+.ed-numbers [data-used]::after {
+  content: '';
+  position: absolute;
+  bottom: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--soft);
+}
+.ed-numbers [aria-pressed='true'] {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.ed-colours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+.ed-colours button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: var(--cell);
+  font-weight: 500;
+}
+.ed-swatch {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #000;
+  box-shadow: 0 0 0 1px #fff;
+}
+.tee-none {
+  background: repeating-linear-gradient(45deg, #fff 0 4px, #9a9aa0 4px 8px);
+}
+.tee-black { background: #111; color: #fff; }
+.tee-blue { background: #1f5fd0; color: #fff; }
+.tee-white { background: #fff; color: #000; }
+.tee-yellow { background: #ffd60a; color: #000; }
+.tee-gold { background: #c99700; color: #000; }
+.tee-silver { background: #b9bcc2; color: #000; }
+.tee-green { background: #1c8a3e; color: #fff; }
+.tee-red { background: #d3121c; color: #fff; }
+.tee-orange { background: #ff8a00; color: #000; }
+.tee-purple { background: #7a35b8; color: #fff; }
+[data-theme='outdoor'] :is(.ed-tiles, .ed-holes, .ed-numbers, .ed-colours) button,
+[data-theme='outdoor'] :is(.ed-round, .ed-chip, .ed-glass) {
+  outline: 2px solid #000;
+  outline-offset: -2px;
+}
+[data-theme='outdoor'] .ed-panel {
+  border-top: 3px solid #000;
+}
+
+/* More width than height: the map on one half and the tools on the other, with nothing to tap in between. */
+@media (min-width: 700px), (min-aspect-ratio: 1) and (max-height: 520px) {
+  .edit {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ed-side {
+    right: 14px;
+  }
+  .ed-panel {
+    border-top: 0;
+    border-left: var(--hair) solid var(--glass-edge);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 4px;
+  }
+  [data-theme='outdoor'] .ed-panel {
+    border-top: 0;
+    border-left: 3px solid #000;
+  }
+}
+/* A small phone on its side */
+@media (min-aspect-ratio: 1) and (max-height: 420px) {
+  .ed-side {
+    gap: 6px;
+  }
+  .ed-side .ed-two {
+    display: flex;
+    width: auto;
+  }
+  .ed-two button + button {
+    border-top: 0;
+    border-left: var(--hair) solid var(--glass-edge);
+  }
+  .ed-side {
+    align-items: flex-end;
+  }
+}

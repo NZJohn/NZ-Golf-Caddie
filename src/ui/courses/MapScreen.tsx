@@ -3,7 +3,6 @@ import type { PhotoPack } from '../../course/photo.ts';
 import { loadPhoto, useCourse } from '../../store/courses.ts';
 import { BackButton } from '../layout.tsx';
 import CourseMap from '../map/CourseMap.tsx';
-import '../map/map.css';
 import { coursePath } from '../route.ts';
 import type { CourseProps } from './props.ts';
 

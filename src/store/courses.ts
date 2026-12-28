@@ -5,9 +5,9 @@ import { buildCourse } from '../course/edits.ts';
 import { editId, type Change, type Course, type MyCourse, type Scorecard } from '../course/mine.ts';
 import { readPhoto, type PhotoPack } from '../course/photo.ts';
 import { linzTileUrl } from '../course/linz.ts';
-import { decodeTerrain, type Terrain } from '../course/terrain.ts';
+import type { Terrain } from '../course/terrain.ts';
+import { unpackTerrain } from '../worker/terrain.ts';
 import { db } from './db.ts';
-import { gunzip } from './downloads.ts';
 
 export {
   cancelDownload, downloadCourse, downloadMany, needsUpdate, photoMissing, provider, removeDownload, startDownload, useDownload, useRunning, useSavedCourses,
@@ -44,7 +44,7 @@ export async function loadTerrain(id: string): Promise<Terrain | null> {
   return once(id, 'terrain', saved?.version ?? '', async () => {
     const meta = (await db.packs.get(id))?.pack.terrain;
     const file = meta && (await db.packFiles.get(`${id}/terrain`));
-    return file ? decodeTerrain(await gunzip(file.bytes), meta) : null;
+    return file ? unpackTerrain(file.bytes, meta) : null;
   });
 }
 /** Null when the phone has no photo of this course. */
@@ -55,17 +55,19 @@ export async function loadPhoto(id: string): Promise<PhotoPack | null> {
     return file ? readPhoto(file.bytes) : null;
   });
 }
-/** Undefined while loading. Changes by itself when a photo finishes downloading or is updated. */
-export function usePhoto(id: string): PhotoPack | null | undefined {
-  const version = useLiveQuery(async () => (await db.downloads.get(id))?.photoVersion ?? '', [id]);
-  const [got, setGot] = useState<{ id: string; photo: PhotoPack | null }>();
+/** Undefined while loading. Changes by itself when a download finishes or the course is updated. */
+function useFile<T>(id: string, version: 'version' | 'photoVersion', load: (id: string) => Promise<T | null>): T | null | undefined {
+  const now = useLiveQuery(async () => (await db.downloads.get(id))?.[version] ?? '', [id]);
+  const [got, setGot] = useState<{ id: string; file: T | null }>();
   useEffect(() => {
     let here = true;
-    if (version !== undefined) loadPhoto(id).catch(() => null).then((photo) => here && setGot({ id, photo }));
+    if (now !== undefined) void load(id).catch(() => null).then((file) => here && setGot({ id, file }));
     return () => void (here = false);
-  }, [id, version]);
-  return got?.id === id ? got.photo : undefined;
+  }, [id, now]);
+  return got?.id === id ? got.file : undefined;
 }
+export const usePhoto = (id: string): PhotoPack | null | undefined => useFile(id, 'photoVersion', loadPhoto);
+export const useTerrain = (id: string): Terrain | null | undefined => useFile(id, 'version', loadTerrain);
 
 /** The player's own LINZ Basemaps key, and the tile address to give the map. Null without one. */
 export function useLinz(): { key: string; url: string } | null {

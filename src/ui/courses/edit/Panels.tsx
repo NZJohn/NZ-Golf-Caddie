@@ -18,11 +18,11 @@ export interface Acts {
   course: Course;
   units: Units;
   start: (tool: Tool) => void;
+  /** False when it couldn't be saved. */
   commit: (plan: Plan, label: string) => Promise<boolean>;
   open: (part: Part | null) => void;
   select: (id: string | null) => void;
   goHole: (id: string | null) => void;
-  lookAt: (p: ReturnType<typeof middleOf>[]) => void;
 }
 
 export function Panel({ title, left, right, children, foot }: { title: ReactNode; left?: ReactNode; right?: ReactNode; children?: ReactNode; foot?: ReactNode }) {

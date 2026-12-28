@@ -34,8 +34,8 @@ export const useCross = (c: Cross) => useSyncExternalStore(c.subscribe, c.get);
 
 /** What the buttons can do to the map. */
 export interface MapHands {
-  /** Brings a place under the cross. `mPerPx` is how close in to be. It never zooms out to get there. */
-  go: (p: LngLat, mPerPx?: number) => void;
+  /** Brings a place under the cross. `mPerPx` is how close in to be. It never zooms out to get there, unless `exact`. */
+  go: (p: LngLat, mPerPx?: number, exact?: boolean) => void;
   /** Fits these points around the cross. */
   fit: (points: LngLat[]) => void;
   /** The whole hole. */
@@ -48,7 +48,7 @@ export interface MapHands {
 export const YOURS = '#ff4fd0';
 const DARK = 'rgba(0, 0, 0, 0.7)';
 const role = (...r: string[]) => ['match', ['get', 'role'], r, true, false] as never;
-const LAYERS: React.ComponentProps<typeof Shapes>['layers'] = [
+const LAYERS = [
   { type: 'line', filter: role('on'), layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 11, 'line-opacity': 0.55, 'line-blur': 2 } },
   { type: 'fill', filter: ['all', role('new', 'bad'), ['==', ['geometry-type'], 'Polygon']] as never, paint: { 'fill-color': ['match', ['get', 'role'], 'bad', '#e02020', YOURS] as never, 'fill-opacity': 0.28 } },
   { type: 'line', filter: role('mine', 'new', 'bad', 'around'), layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': DARK, 'line-width': 6 } },
@@ -56,7 +56,7 @@ const LAYERS: React.ComponentProps<typeof Shapes>['layers'] = [
   { type: 'line', filter: role('bad'), layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [1.5, 1.5] } },
   { type: 'circle', filter: role('dot'), paint: { 'circle-radius': 8, 'circle-color': '#ffffff', 'circle-stroke-color': '#000000', 'circle-stroke-width': 2.5 } },
   { type: 'circle', filter: role('small'), paint: { 'circle-radius': 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#000000', 'circle-stroke-width': 2 } },
-];
+] as unknown as React.ComponentProps<typeof Shapes>['layers'];
 
 interface Props {
   course: Course;
@@ -73,9 +73,11 @@ interface Props {
   standing: { at: LngLat; accuracyM: number } | null;
   onTap: (at: LngLat) => void;
   onHole: (id: string) => void;
+  /** The player has moved the map with a finger. */
+  onDrag: () => void;
   padding: Edges;
 }
-export function EditMap({ course, photo, look, hole, part, selected, draft, cross, hands, standing, onTap, onHole, padding }: Props) {
+export function EditMap({ course, photo, look, hole, part, selected, draft, cross, hands, standing, onTap, onHole, onDrag, padding }: Props) {
   return (
     <CourseMap
       course={course}
@@ -87,23 +89,39 @@ export function EditMap({ course, photo, look, hole, part, selected, draft, cros
       padding={padding}
       label={hole ? `Map of hole ${hole.number ?? 'with no number'}` : 'Map of the course'}
     >
-      <Hands cross={cross} hands={hands} course={course} padding={padding} />
+      <Hands cross={cross} hands={hands} course={course} padding={padding} onDrag={onDrag} />
       <Yours course={course} hole={hole} part={part} selected={selected} draft={draft} />
       {draft && <Drawing course={course} draft={draft} cross={cross} standing={standing} />}
       {hole && !draft && part === 'tee' && <TeePins course={course} hole={hole} />}
-      {draft && <div className="cross" aria-hidden />}
+      {draft && <CrossMark />}
     </CourseMap>
   );
 }
 
+/** Open in the middle, so the ground it is on can be seen. */
+const CrossMark = () => (
+  <svg className="cross" viewBox="-44 -44 88 88" aria-hidden>
+    {['under', 'over'].map((c) => (
+      <g key={c} className={c}>
+        <circle r="25" />
+        <path d="M0-40V-7M0 40V7M-40 0H-7M40 0H7" />
+      </g>
+    ))}
+    <circle r="2.2" fill="#fff" stroke="#000" />
+  </svg>
+);
+
 const EASE = 380;
-function Hands({ cross, hands, course, padding }: { cross: Cross; hands: Props['hands']; course: Course; padding: Edges }) {
+function Hands({ cross, hands, course, padding, onDrag }: Pick<Props, 'cross' | 'hands' | 'course' | 'padding' | 'onDrag'>) {
   const map = useMap();
   const pad = useRef(padding);
   pad.current = padding;
   const latest = useRef(course);
   latest.current = course;
+  const drag = useRef(onDrag);
+  drag.current = onDrag;
   useEffect(() => {
+    const dragged = () => drag.current();
     const box = () => {
       const el = map.getContainer();
       return { width: el.clientWidth, height: el.clientHeight, ...pad.current };
@@ -119,10 +137,11 @@ function Hands({ cross, hands, course, padding }: { cross: Cross; hands: Props['
     // Said to be the player's own move, so that the map doesn't jump back to the whole hole by itself.
     const own = { originalEvent: new Event('edit') };
     const zoomFor = (mPerPx: number, lat: number) => Math.log2(metresPerPixel(0, lat) / mPerPx);
-    const go: MapHands['go'] = (p, mPerPx) =>
-      map.easeTo({ center: p, offset: offset(), zoom: mPerPx ? Math.max(map.getZoom(), zoomFor(mPerPx, p[1])) : map.getZoom(), duration: EASE }, own);
     hands.current = {
-      go,
+      go: (p, mPerPx, exact) => {
+        const want = mPerPx ? zoomFor(mPerPx, p[1]) : map.getZoom();
+        map.easeTo({ center: p, offset: offset(), zoom: exact ? want : Math.max(map.getZoom(), want), duration: EASE }, own);
+      },
       fit: (points) => {
         const b = box();
         const f = localFrame(points[0]!);
@@ -146,10 +165,12 @@ function Hands({ cross, hands, course, padding }: { cross: Cross; hands: Props['
     look();
     map.on('move', look);
     map.on('resize', look);
+    map.on('dragstart', dragged);
     return () => {
       hands.current = null;
       map.off('move', look);
       map.off('resize', look);
+      map.off('dragstart', dragged);
     };
   }, [map, cross, hands]);
   return null;

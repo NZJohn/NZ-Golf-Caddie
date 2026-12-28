@@ -46,11 +46,12 @@ const current = (courseId: string): Promise<CourseEdit[]> => db.courseEdits.wher
 const stands = (edits: CourseEdit[], side: Step['before']): boolean =>
   Object.entries(side).every(([id, want]) => JSON.stringify(edits.find((e) => e.id === id)?.value) === JSON.stringify(want?.value));
 
+export type Saved = 'saved' | 'same' | 'failed';
 export interface Visit {
   draft: Draft | null;
   setDraft: (d: Draft | null) => void;
   /** Saves at once. `label` is what was done, such as "Bunker added". */
-  commit: (plan: Plan, label: string, hole: string | null) => Promise<boolean>;
+  commit: (plan: Plan, label: string, hole: string | null) => Promise<Saved>;
   undo: (() => void) | null;
   redo: (() => void) | null;
   /** What undo and redo would act on, in words. */
@@ -96,14 +97,14 @@ export function useVisit(course: Course, onShow: (hole: string | null) => void):
       inTurn(async () => {
         try {
           const step = stepFor(id, await current(id), plan, label, hole, Date.now());
-          if (!step) return false;
+          if (!step) return 'same' as const;
           await store(id, plan);
           set({ done: [...latest.current.done, step].slice(-MOST), undone: [] });
           say(`${label}.`);
-          return true;
+          return 'saved' as const;
         } catch {
           say('The phone couldn’t save that. It may be out of space.');
-          return false;
+          return 'failed' as const;
         }
       }),
     [id, inTurn, say, set],
