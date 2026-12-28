@@ -10,7 +10,7 @@ import type { CoursePack } from '../course/types.ts';
 import { stamp } from '../course/update.ts';
 import { withoutHeights } from '../round/competition.ts';
 import { unpackTerrain } from '../worker/terrain.ts';
-import { competitionUnderWay } from './competition.ts';
+import { isLocked, useCompetition } from './competition.ts';
 import { db, getSettings, saveSettings } from './db.ts';
 
 export {
@@ -28,10 +28,15 @@ export async function getCourse(id: string): Promise<Course | null> {
   const edits = await db.courseEdits.where('courseId').equals(id).toArray();
   const cards = await db.scorecards.where('courseId').equals(id).toArray();
   const course = buildCourse(saved.pack, edits, cards);
-  return (await competitionUnderWay()) ? withoutHeights(course) : course;
+  return (await isLocked()) ? withoutHeights(course) : course;
 }
 /** Undefined while loading, null when the course isn't on this phone. Updates itself after every change. */
-export const useCourse = (id: string): Course | null | undefined => useLiveQuery(() => getCourse(id), [id]);
+export function useCourse(id: string): Course | null | undefined {
+  const locked = useCompetition();
+  const course = useLiveQuery(() => getCourse(id), [id, locked]);
+  // The last one stays up until the next is read, and mustn't show heights for that moment.
+  return useMemo(() => (course && locked && !course.heightsHidden ? withoutHeights(course) : course), [course, locked]);
+}
 
 /** Only the newest course is kept in memory: a big one is tens of megabytes unpacked. */
 let open: { id: string; terrain?: [version: string, Promise<Terrain | null>]; photo?: [version: string, Promise<PhotoPack | null>] } = { id: '' };
@@ -49,7 +54,7 @@ async function once<K extends 'terrain' | 'photo'>(id: string, kind: K, version:
 
 /** Null when there are no heights for this course, or it isn't on this phone, or a competition is on. */
 export async function loadTerrain(id: string): Promise<Terrain | null> {
-  if (await competitionUnderWay()) return null;
+  if (await isLocked()) return null;
   const saved = await db.downloads.get(id);
   return once(id, 'terrain', saved?.version ?? '', async () => {
     // Read together: an update between the two would put new heights on the old scale.
@@ -67,17 +72,21 @@ export async function loadPhoto(id: string): Promise<PhotoPack | null> {
 }
 /** Undefined while loading. Changes by itself when a download finishes or the course is updated. */
 function useFile<T>(id: string, version: 'version' | 'photoVersion', load: (id: string) => Promise<T | null>): T | null | undefined {
-  const now = useLiveQuery(async () => `${(await db.downloads.get(id))?.[version] ?? ''} ${await competitionUnderWay()}`, [id]);
+  const now = useLiveQuery(async () => (await db.downloads.get(id))?.[version] ?? '', [id]);
+  const locked = useCompetition();
   const [got, setGot] = useState<{ id: string; file: T | null }>();
   useEffect(() => {
     let here = true;
     if (now !== undefined) void load(id).catch(() => null).then((file) => here && setGot({ id, file }));
     return () => void (here = false);
-  }, [id, now]);
+  }, [id, now, locked]);
   return got?.id === id ? got.file : undefined;
 }
 export const usePhoto = (id: string): PhotoPack | null | undefined => useFile(id, 'photoVersion', loadPhoto);
-export const useTerrain = (id: string): Terrain | null | undefined => useFile(id, 'version', loadTerrain);
+export function useTerrain(id: string): Terrain | null | undefined {
+  const terrain = useFile(id, 'version', loadTerrain);
+  return useCompetition() ? null : terrain;
+}
 
 /** Asks LINZ about a key and remembers what it said, if it is still the one in use. */
 export async function askAboutKey(key: string): Promise<KeyCheck> {

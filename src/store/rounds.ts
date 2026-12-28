@@ -5,7 +5,7 @@ import { distanceM } from '../geo/geo.ts';
 import { allowed, HIDDEN } from '../round/competition.ts';
 import { replay } from '../round/replay.ts';
 import type { EventBody, Round, RoundEvent, RoundState } from '../round/types.ts';
-import { competitionUnderWay } from './competition.ts';
+import { isLocked, lockAgain, useCompetition } from './competition.ts';
 import { db, eventsOf, newId, unfinished } from './db.ts';
 import { outOfRoom } from './downloads.ts';
 import { asEvent, held, hold, isStuck, letGo, stuckChanges, withStuck, type Tap } from './held.ts';
@@ -16,8 +16,8 @@ export interface OpenRound {
 }
 
 /** Gives the id of the round to open: the first one, if Start was tapped twice. */
-export const startRound = (round: Round): Promise<string> =>
-  db.transaction('rw', db.rounds, async () => {
+export async function startRound(round: Round): Promise<string> {
+  const id = await db.transaction('rw', db.rounds, async () => {
     const going = await unfinished();
     const twin = going.find((r) => r.courseId === round.courseId && Math.abs(r.startedAt - round.startedAt) < 1500);
     if (twin) return twin.id;
@@ -25,6 +25,9 @@ export const startRound = (round: Round): Promise<string> =>
     await db.rounds.add(round.competition ? { ...round, hidden: [...HIDDEN] } : round);
     return round.id;
   });
+  await lockAgain();
+  return id;
+}
 
 /** Two taps this close together on the same thing are one tap that bounced. Nobody hits twice from one spot in the longer time. */
 const DOUBLE_MS = 700;
@@ -42,6 +45,9 @@ function sameTap(last: RoundEvent, t: Tap): boolean {
   return JSON.stringify(old) === JSON.stringify(body);
 }
 
+
+/** What can end a round, or start it again. */
+const ends = (e: RoundEvent): boolean => e.kind === 'finish' || e.kind === 'resume' || e.kind === 'undo';
 
 class RoundGone extends Error {}
 
@@ -70,12 +76,13 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     }
     if (!added.length) return;
     let { finishedAt } = round;
-    if (added.some((e) => e.kind === 'finish' || e.kind === 'resume' || e.kind === 'undo')) {
+    if (added.some(ends)) {
       finishedAt = replay(round, await eventsOf(roundId)).round.finishedAt;
     }
     await db.rounds.update(roundId, { updatedAt: last!.at, finishedAt });
   });
   letGo([...became.keys()]);
+  if ([...became.values()].some(ends)) await lockAgain();
   return became;
 }
 
@@ -124,13 +131,14 @@ export async function openRound(id: string): Promise<OpenRound | null> {
   const events = await eventsOf(id);
   const all = withStuck(round, events);
   // During a competition the advice in every other round is out of bounds too.
-  const shown = (await competitionUnderWay()) ? all.map(allowed) : all;
+  const shown = (await isLocked()) ? all.map(allowed) : all;
   return { events: shown, state: replay(round, shown) };
 }
 /** Undefined while loading, null when there is no such round. */
 export function useRound(id: string): OpenRound | null | undefined {
   const waiting = useSyncExternalStore(stuckChanges.subscribe, stuckChanges.version);
-  return useLiveQuery(() => openRound(id), [id, waiting]);
+  const locked = useCompetition();
+  return useLiveQuery(() => openRound(id), [id, waiting, locked]);
 }
 
 /** What the player wrote about the holes of a course in earlier rounds: the newest for each, by the hole's map id. */
