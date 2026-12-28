@@ -1,6 +1,0 @@
-e2e/competition.spec.ts
-e2e/play.spec.ts
-e2e/downloads.spec.ts
-e2e/full-round.spec.ts
---grep=how.far.each|fits.every.screen|no.name|nine.played.twice
---repeat-each=4
