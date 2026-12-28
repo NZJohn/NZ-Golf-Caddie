@@ -5,8 +5,12 @@ import type { CoursePack, TerrainMeta } from './types.ts';
 export interface CourseSummary {
   id: string;
   name: string;
+  /** Region and sometimes district, as LINZ names its height survey there: "Otago - Wanaka". Null where there is no survey. */
+  area?: string | null;
   centre: LngLat;
   holes: number;
+  /** How many of those have a number. */
+  numbered?: number;
   withPar: number;
   withStrokeIndex: number;
   withGreen: number;
