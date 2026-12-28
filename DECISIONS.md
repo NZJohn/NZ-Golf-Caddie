@@ -51,7 +51,59 @@ Newest last. Each one can be changed. Say so if you disagree.
 
 ## Phase 2
 
+### Your position
+
 42. **Averaging your position doesn't make it much more exact, and the app says so.** GPS errors last: whatever puts one reading 4 m east puts the next one there too. So the accuracy shown improves by about a tenth over ten seconds and a fifth over a minute, and never goes below 3 m, whatever the phone claims. In simulated tests you were inside the circle about two times in three, which is what the circle is meant to mean. No real phone has been tested yet.
 43. **A jump is ignored unless it lasts eight seconds.** If a reading puts you somewhere you couldn't have walked or driven to in the time, the dot stays where it was. A phone waking up with an old position is ignored too. After ten seconds with no readings, a new place counts straight away.
 44. **Standing on a spot to mark it takes nine seconds.** The app warns you if the result could be more than 8 m out, and asks you to try again if you were walking.
 45. **The app never brings up the phone's location question by itself.** It waits until you tap something that needs it. If you say no, it doesn't ask again until you tap again.
+
+### Downloads, backups and the LINZ key
+
+46. **Courses download one at a time.** Each part is saved only once it is whole and checked, and cancelling a first download leaves nothing behind. Heights are fetched again only if their description or size has changed.
+47. **Backups hold what you put in, never what you can download.** That is your clubs and settings, scorecards, changes to courses and favourites, but not the courses or your LINZ key. A scorecard or change deleted since comes back from an older backup, as a club does.
+48. **A LINZ key is checked when you save it, and again from day 80,** once each time you open the app and look at a map. When LINZ turns it down, the map stops using it. If LINZ can't be reached, the key is saved unchecked. What LINZ says to a wrong or expired key hasn't been seen, so how the app reads those answers is our best guess.
+
+### Changes you make to a course
+
+49. **A green you set wins over the map.** If you redraw its outline later, front and back points that no longer touch it are worked out again, and a middle left outside it is dropped.
+50. **Two holes played along one line share a green.** On a nine played twice, moving the green or a bend changes both holes. Tees change on one hole only. Giving a hole another number never moves its tees or bunkers.
+51. **If the map changes something you changed, yours stays until you answer.** If the thing has gone from the map, your change is kept but not used until you answer. You aren't asked about small shifts: up to 3 m for a green or an outline, 5 m for a hole line, or an outline that is less than a quarter bigger or smaller.
+52. **Climbs come only from the laser survey.** The rough 8 m heights can be out by several metres, so the map shows no climb there. A tee or green you moved doesn't keep its old height. It is read again at the new spot.
+53. **Loading a shared course never replaces your own work unless you say so.** You see what would change before anything is saved. Pars and stroke indexes in files from other map tools are left out, because they belong on a scorecard.
+
+### Course list and scorecards
+
+54. **Regions in the search come from the names LINZ gives its height surveys.** A course with no survey counts as near the regions of its five nearest neighbours. That is used for searching only and is never shown as a fact.
+55. **How the score out of 100 adds up:** a tee and green on every hole 30, hole numbers 10, par 12, green outlines 12, stroke index 8, tees 8, a scorecard with lengths, rating and slope 10, bunkers 5, laser heights 5. Spare holes don't count. Missing laser heights cost their 5 points but show as a fact, not as a job for you.
+56. **On a wide screen with no course picked, the last one you opened shows.** Back goes to the screen above, not to whatever you looked at last.
+57. **Stroke index is picked from 18 keys,** so a 1 is never confused with 10 to 18. Lengths are stored in metres, unrounded. Changing a card between metres and yards keeps the numbers you typed.
+58. **Values the map fills in on a scorecard stay marked until you confirm them.** A stroke index is never borrowed from another set of tees. Where the tees have more than two different ones, the map says "Index by tee" and the hole's details list each.
+59. **Warnings on a scorecard never stop you.** If more than three lengths are far from what the map measures, the app says so once and not hole by hole.
+
+### Course map and green slopes
+
+60. **Distances on the map are in a straight line.** They start from you if you have turned on "Me" and are within 100 m of the course, and from the tee otherwise. Front and back are where the line from there to the middle of the green crosses its edge, unless you placed them yourself.
+61. **The map's colours differ in lightness as well as hue.** They were checked by calculation for three kinds of colour blindness, and so were the slope colours. Greens are yellow in "Bright sun". The map draws its own letters, so it never fetches fonts.
+62. **The map draws no more than 2 pixels per point, to save battery.** If the phone takes the map's memory back, it starts again by itself up to three times in a minute, then stops and offers "Try again".
+63. **Slopes under 1.5% show as "near flat" with a ring, not an arrow.** Tees are built flat, yet across about 600 of them the survey wobbles by about 0.6%, so a smaller slope can't be trusted. The bands are 0 to 1.5, 1.5 to 3, 3 to 5, 5 to 7, and over 7%.
+64. **Heights more than 2 m outside a green are ignored,** so the bank of a bunker doesn't read as a cliff on the green's edge. With yards on, small heights on a green are in feet.
+65. **A green that was under trees or on rough ground when it was surveyed gets no slopes.** Two greens like that hide the slopes for the whole course, because the survey is probably older than the course. Today that is only Gibbston Valley, surveyed in 2016.
+
+### Course editor
+
+66. **You place things by moving the photo under a fixed cross.** A finger hides what it points at. In scripted browser tests the cross landed about 0.3 m out on average, against 1.6 m for a tap close in and 16 m for a tap with the whole hole in view.
+67. **Every change is saved at once.** Undo and redo go back up to 100 steps and last until 12 hours after your last change. Pink on the map means yours.
+68. **Moving the middle of a green 15 m or more drops the front and back you set,** because they belonged to the old spot.
+
+### Aerial photos
+
+69. **The newest photo wins,** marked down if it is coarse or was taken in low winter sun. Mount Nessing's was chosen by eye, because long shadows cover the greens in its newest one.
+70. **Brightness is evened out for each course** so greens can be read in sunlight. Colours can look slightly different from LINZ's own.
+71. **Close-up detail covers what you tap precisely:** 35 m around greens and tees and 10 m around bunkers. On courses with fewer than nine holes mapped it covers everything, because you have the holes to find and draw.
+72. **Photos live on their own branch, `course-photos`,** as one commit that is replaced each time. All of them together are about 260 MB, which would make the project slow to download for ever.
+73. **Where the map is in the wrong place, it is reported and not moved.** Three courses sit about 3 m off their photo, and some holes of a fourth. They are listed in `reports/photo-check.md`.
+
+### Testing
+
+74. **Browser tests for work branches run on GitHub** (`.github/workflows/check.yml`). That never publishes. Only a push to `main` does.
