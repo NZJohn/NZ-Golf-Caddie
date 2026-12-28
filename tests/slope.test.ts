@@ -155,6 +155,7 @@ describe('missing heights', () => {
     const t = land(ramp(3, 0));
     expect(greenSlope(GREEN, { ...t, meta: { ...t.meta, ground: { ...t.meta.ground, source: 'contour-8m' } } })).toBeNull();
     expect(greenSlope([[fromNZTM(C)]], t)).toBeNull();
+    expect(greenSlope(oval(900, 900), t)).toBeNull();
   });
 });
 

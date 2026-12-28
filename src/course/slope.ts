@@ -55,6 +55,8 @@ export interface GreenSlope {
 
 /** Fine enough to draw smooth edges, since the smoothed ground hardly bends in this distance. */
 const STEP_M = 0.5;
+/** The biggest South Island green is 3,100 m². Something far bigger is a slip of the finger, and would stall the phone. */
+const TOO_BIG_M2 = 10_000;
 
 /** Null when there aren't the heights to show it. */
 export function greenSlope(outline: Polygon<LngLat>, terrain: Terrain): GreenSlope | null {
@@ -63,7 +65,8 @@ export function greenSlope(outline: Polygon<LngLat>, terrain: Terrain): GreenSlo
   const box = boxOf(poly[0]!);
   const w = box.maxX - box.minX + 2;
   const h = box.maxY - box.minY + 2;
-  if (!(polygonArea(poly) > 1)) return null;
+  const area = polygonArea(poly);
+  if (!(area > 1 && area < TOO_BIG_M2)) return null;
   const stepM = STEP_M;
   const width = Math.ceil(w / stepM);
   const height = Math.ceil(h / stepM);

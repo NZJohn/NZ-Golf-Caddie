@@ -16,7 +16,7 @@ export const INK = '#111111';
 
 const WORDS = ['Near flat', 'Gentle', 'Clear', 'Steep', 'Severe'];
 /** Short enough for five across the smallest phone. */
-const RANGES = [`0–${BAND_EDGES[0]}%`, ...BAND_EDGES.slice(1).map((to, i) => `${BAND_EDGES[i]}–${to}%`), `Over ${BAND_EDGES.at(-1)}%`];
+const RANGES = [`0–${BAND_EDGES[0]}%`, ...BAND_EDGES.slice(1).map((to, i) => `${BAND_EDGES[i]}–${to}%`), `${BAND_EDGES.at(-1)}%+`];
 
 /** Points up, one unit long, around its middle. */
 export const ARROW = 'M0-.5.36-.04.13-.04.13.5-.13.5-.13-.04-.36-.04Z';
