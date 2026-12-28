@@ -1,17 +1,13 @@
-import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildCourse } from '../src/course/edits.ts';
 import type { Course, Gender, Scorecard } from '../src/course/mine.ts';
-import type { CoursePack } from '../src/course/types.ts';
 import { headline } from '../src/round/headline.ts';
 import { replay } from '../src/round/replay.ts';
-import { formatNeeds, holesOf, known, makeRound, NO_CARD, runs, tees, usualTee, type Plan } from '../src/round/setup.ts';
+import { formatNeeds, known, makeRound, NO_CARD, runs, sayHole, tees, usualTee, type Plan } from '../src/round/setup.ts';
 import type { EventBody, Player, Round, RoundEvent } from '../src/round/types.ts';
+import { packIds as ALL, readPack } from './packs.ts';
 
-const DIR = new URL('../data/courses/', import.meta.url);
-const load = (id: string, cards: Scorecard[] = []): Course => buildCourse(JSON.parse(readFileSync(new URL(`${id}.json`, DIR), 'utf8')) as CoursePack, [], cards);
-const IDS = (JSON.parse(readFileSync(new URL('index.json', DIR), 'utf8')) as { id: string }[] | { courses: { id: string }[] });
-const ALL = (Array.isArray(IDS) ? IDS : IDS.courses).map((c) => c.id);
+const load = (id: string, cards: Scorecard[] = []): Course => buildCourse(readPack(id), [], cards);
 const wanaka = load('wanaka-golf-club');
 const nine = load('amuri-golf-club');
 const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
@@ -21,49 +17,31 @@ const card = (loopId: string, n: number, change: Partial<Scorecard> = {}): Score
   holes: upTo(n).map((number) => ({ number, par: 4, strokeIndex: number, lengthM: 300 })), ...change,
 });
 const player = (change: Partial<Player> = {}): Player => ({ id: 'p1', name: 'Me', me: true, gender: 'men', cardId: null, handicapIndex: null, courseHandicap: null, ...change });
-const plan = (course: Course, change: Partial<Plan> = {}): Plan => ({ course, run: runs(course)[0]!, start: 1, format: 'stroke', net: false, players: [player()], bagId: null, competition: false, practice: false, ...change });
+const plan = (course: Course, change: Partial<Plan> = {}): Plan => ({ course, run: runs(course)[0]!, start: runs(course)[0]!.holes[0]!.key, format: 'stroke', net: false, players: [player()], bagId: null, competition: false, practice: false, ...change });
 
 describe('which holes to play', () => {
-  it('offers 18 and each nine of a course of 18', () => {
-    expect(runs(wanaka).map((r) => [r.short, r.numbers[0], r.numbers.length])).toEqual([['18', 1, 18], ['Front 9', 1, 9], ['Back 9', 10, 9]]);
-  });
-  it('offers nine, once or twice round, on a course of nine', () => {
-    expect(runs(nine).map((r) => [r.short, r.numbers.length])).toEqual([['9', 9], ['18, twice round', 18]]);
-  });
-  it('plays a nine twice as 18 holes with a key each', () => {
-    const holes = holesOf(nine, runs(nine)[1]!, 1);
-    expect(holes.map((h) => h.number)).toEqual(upTo(18));
-    expect(new Set(holes.map((h) => h.key)).size).toBe(18);
-    expect(holes[9]).toEqual({ key: `${holes[0]!.holeId}@2`, holeId: holes[0]!.holeId, lap: 2, number: 10 });
+  const at = (course: Course, i: number, number: number, lap = 1) => runs(course)[i]!.holes.find((h) => h.number === number && h.lap === lap)!.key;
+  it('has a short name and the right card for each', () => {
+    expect(runs(wanaka).map((r) => [r.short, r.holes.length, r.card.numbers.length])).toEqual([['18', 18, 18], ['Front 9', 9, 18], ['Back 9', 9, 18]]);
+    expect(runs(nine).map((r) => [r.short, r.holes.length])).toEqual([['9', 9], ['18, twice round', 18]]);
   });
   it('starts anywhere and comes back round to it', () => {
-    expect(holesOf(wanaka, runs(wanaka)[0]!, 7).map((h) => h.number)).toEqual([...upTo(18).slice(6), ...upTo(6)]);
-    expect(holesOf(wanaka, runs(wanaka)[2]!, 12).map((h) => h.number)).toEqual([12, 13, 14, 15, 16, 17, 18, 10, 11]);
-    expect(holesOf(nine, runs(nine)[1]!, 14).map((h) => h.lap)).toEqual([2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2]);
+    const from7 = makeRound(plan(wanaka, { start: at(wanaka, 0, 7) }), 'r', 0);
+    expect(from7.holes.map((h) => h.number)).toEqual([...upTo(18).slice(6), ...upTo(6)]);
+    const second = makeRound(plan(nine, { run: runs(nine)[1]!, start: at(nine, 1, 14, 2) }), 'r', 0);
+    expect(second.holes.slice(0, 6).map(sayHole)).toEqual(['Hole 14', 'Hole 15', 'Hole 16', 'Hole 17', 'Hole 18', 'Hole 1']);
   });
-  it('works on every course there is, and never plays a hole twice by accident', () => {
-    const none: string[] = [];
+  it('gives every course something to play, with no card and no hole twice', () => {
     for (const id of ALL) {
       const course = load(id);
       const list = runs(course);
       expect(list.length, id).toBeGreaterThan(0);
-      expect(new Set(list.map((r) => r.id)).size, id).toBe(list.length);
-      const holes = holesOf(course, list[0]!, list[0]!.numbers[0]!);
-      if (!holes.length) none.push(id);
       for (const r of list) {
-        const all = holesOf(course, r, r.numbers[0]!);
-        expect(new Set(all.map((h) => h.key)).size, `${id} ${r.id}`).toBe(all.length);
-        expect(all.every((h) => course.pack.holes.some((x) => x.id === h.holeId)), id).toBe(true);
+        expect(new Set(r.holes.map((h) => h.key)).size, `${id} ${r.id}`).toBe(r.holes.length);
+        expect([9, 18], `${id} ${r.id}`).toContain(r.holes.length);
         expect(tees(course, r).at(-1)!.id, id).toBe(NO_CARD);
       }
-      if (course.pack.loops.some((l) => l.holeIds.length === 18)) expect(holes, id).toHaveLength(18);
     }
-    // Outlines, and one whose nine holes have no numbers.
-    expect(none.length, none.join()).toBeLessThanOrEqual(8);
-  });
-  it('plays all 18 at Te Anau, whose map comes in pieces', () => {
-    const c = load('te-anau-golf-club');
-    expect(holesOf(c, runs(c)[0]!, 1)).toHaveLength(18);
   });
 });
 
@@ -98,7 +76,7 @@ describe('tees', () => {
     const last = (tee: string, gender: Gender) => usualTee(list, { cardId: 'gone', tee, gender }).label;
     expect(last('Yellow', 'women')).toBe('Yellow, women');
     expect(last('Red', 'women')).toMatch(/, women$/);
-    expect(usualTee(list, null)).toBe(list[0]);
+    expect(usualTee(list, null).label).toBe('White, men');
   });
 });
 

@@ -4,7 +4,9 @@ import { sayHoles } from '../../course/completeness.ts';
 import type { Course } from '../../course/mine.ts';
 import { isRough } from '../../course/fix.ts';
 import { compassPoint, sayAge } from '../../round/weather.ts';
-import type { Round, RoundHole } from '../../round/types.ts';
+import { mapHoleOf } from '../../round/holes.ts';
+import type { Run } from '../../round/setup.ts';
+import type { Round } from '../../round/types.ts';
 import { useDownload } from '../../store/courses.ts';
 import { useWeather, type Forecast } from '../../store/weather.ts';
 import { Icon } from '../controls.tsx';
@@ -25,7 +27,7 @@ interface Line {
 
 interface Props {
   course: Course;
-  holes: RoundHole[];
+  run: Run;
   bag: Bag | null;
   clubs: Club[];
   settings: Settings;
@@ -35,10 +37,10 @@ interface Props {
 }
 
 /** What a round needs, looked at while there is still time to put it right. None of it stops the round. */
-export function Checks({ course, holes, bag, clubs, settings, units, practice, rounds }: Props) {
+export function Checks({ course, run, bag, clubs, settings, units, practice, rounds }: Props) {
   const forecast = useWeather(practice ? null : course.id);
   const lines = [
-    mapLine(course, holes),
+    mapLine(course, run),
     clubsLine(bag, clubs),
     usePhotoLine(course.id),
     ...(practice ? [] : [useGpsLine(units), forecastLine(forecast), useBatteryLine()]),
@@ -80,23 +82,25 @@ const Row = ({ line: l }: { line: Line }) => (
 );
 
 /** What isn't mapped on the holes about to be played, and what that switches off. */
-function mapLine(course: Course, holes: RoundHole[]): Line {
+function mapLine(course: Course, { holes, unmapped }: Run): Line {
   const { pack } = course;
-  const edit = { label: 'Fix', href: `#${coursePath(course.id, 'edit')}` };
   const name = 'Course map';
-  if (!holes.length) return { id: 'map', name, ok: false, text: 'No holes are mapped here, so there is nothing to play yet. Each one needs a tee and a green.', fix: edit };
-  const found = holes.flatMap((h) => pack.holes.find((x) => x.id === h.holeId) ?? []);
-  const numbers = (which: (h: (typeof found)[number]) => boolean): string => {
-    const list = found.filter(which).map((h) => h.number ?? 0);
-    return new Set(list).size === new Set(found.map((h) => h.number)).size ? 'any hole' : `hole${list.length > 1 ? 's' : ''} ${sayHoles(list)}`;
+  const fix = { label: 'Fix', href: `#${coursePath(course.id, 'edit')}` };
+  const found = holes.flatMap((h) => mapHoleOf(course, h) ?? []);
+  if (!found.length) return { id: 'map', name, ok: false, text: 'No holes are mapped here, so you can keep score but not see distances.', fix };
+  const which = (list: typeof found): string => {
+    const numbers = [...new Set(list.map((h) => h.number ?? 0))];
+    return numbers.length === new Set(found).size ? 'any hole' : `hole${numbers.length > 1 ? 's' : ''} ${sayHoles(numbers)}`;
   };
   const lacks: string[] = [];
-  if (found.some((h) => !h.green.featureId)) lacks.push(`No green outline on ${numbers((h) => !h.green.featureId)}, so front and back are only as good as the middle.`);
-  if (!pack.features.some((f) => f.kind === 'bunker')) lacks.push('Bunkers aren’t mapped, so none can be shown.');
+  if (unmapped.length) lacks.push(`Hole${unmapped.length > 1 ? 's' : ''} ${sayHoles(unmapped)} ${unmapped.length > 1 ? 'aren’t' : 'isn’t'} on the map, so there you can only keep score.`);
+  const noGreen = found.filter((h) => !h.green.featureId);
+  if (noGreen.length) lacks.push(`No green outline on ${which(noGreen)}, so there’s no true front and back there.`);
+  if (!pack.features.some((f) => f.kind === 'bunker')) lacks.push('Bunkers aren’t mapped, so you won’t be told about them.');
+  const mine = !!lacks.length;
   const ground = pack.terrain?.ground.source;
-  if (ground !== 'lidar-1m') lacks.push(ground ? 'Heights are too rough for plays-like distances.' : 'There are no heights, so no plays-like distances.');
-  const all = `${holes.length} ${holes.length === 1 ? 'hole' : 'holes'} ready.`;
-  return lacks.length ? { id: 'map', name, ok: false, text: `${all} ${lacks.join(' ')}`, ...(ground === 'lidar-1m' && { fix: edit }) } : { id: 'map', name, ok: true, text: all };
+  if (ground !== 'lidar-1m') lacks.push(ground ? 'Heights here are too rough for plays-like distances.' : 'There are no heights here, so no plays-like distances.');
+  return { id: 'map', name, ok: !lacks.length, text: lacks.join(' ') || `All ${holes.length} holes are ready.`, ...(mine && { fix }) };
 }
 
 function clubsLine(bag: Bag | null, clubs: Club[]): Line {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Course } from '../../course/mine.ts';
 import { sayHandicap } from '../../round/handicap.ts';
-import { FORMAT_NAMES, formatNeeds, holesOf, known, makeRound, NO_CARD, type Known } from '../../round/setup.ts';
+import { FORMAT_NAMES, formatNeeds, known, makeRound, NO_CARD, sayHole, type Known } from '../../round/setup.ts';
 import { FORMATS, type Round } from '../../round/types.ts';
 import { provider, sayBytes, useCourse, useDownload } from '../../store/courses.ts';
 import { newId } from '../../store/db.ts';
@@ -112,7 +112,6 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
 
   const s = settle(course, d, people);
   const me = s.seats[0]!;
-  const holes = holesOf(course, s.run, s.start);
   const team = d.format === 'ambrose';
   const unfinished = rounds.filter((r) => r.finishedAt === null);
   const strict = unfinished.find((r) => r.competition);
@@ -150,127 +149,132 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
   const noCard = me.tee.id === NO_CARD;
   const cards = `#${coursePath(course.id, 'cards', 'new')}`;
   return (
-    <Screen title={course.pack.name} pushed split left={<BackButton to={root}>Course</BackButton>}>
-      <Group note={practice ? 'Nothing here counts in your real rounds.' : undefined}>
-        <div className="row">
-          <span className="row-text">Tees</span>
-          <TeeSelect label="Tees" tees={s.tees} tee={me.tee} onChange={(id) => setPlayer(me.player.id, { tee: id })} />
-        </div>
-        {s.list.length > 1 &&
-          (s.list.length < 4 && shorts.size === s.list.length ? (
-            <div className="row stack">
-              <Choice label="Holes" value={s.run.id} options={s.list.map((r) => [r.id, r.short] as const)} onChange={(run) => set({ run, start: null })} />
-            </div>
-          ) : (
-            <div className="row">
-              <span className="row-text">Holes</span>
-              <Select label="Holes" value={s.run.id} options={s.list.map((r) => [r.id, r.name] as const)} onChange={(run) => set({ run, start: null })} />
-            </div>
-          ))}
-        <div className="row">
-          <span className="row-text">Start on</span>
-          <Select label="Start on" value={String(s.start)} options={s.run.numbers.map((n) => [String(n), `Hole ${n}`] as const)} onChange={(n) => set({ start: Number(n) })} />
-        </div>
-      </Group>
-      {noCard && (
-        <p className="warn">
-          There’s no par or stroke index for these holes, so only strokes are counted. <a href={cards}>Type in the card</a>
-        </p>
-      )}
-      {!practice && (
-        <Group title="Game" note={needs ?? undefined}>
+    <>
+      <Screen title={course.pack.name} pushed split left={<BackButton to={root}>Course</BackButton>}>
+        <Group note={practice ? 'Nothing here counts in your real rounds.' : undefined}>
           <div className="row">
-            <span className="row-text">Format</span>
-            <Select label="Format" value={d.format} options={FORMATS.map((f) => [f, FORMAT_NAMES[f]] as const)} onChange={(format) => set({ format })} />
+            <span className="row-text">
+              Tees
+              {me.tee.from === 'map' && <small>From the map, not checked</small>}
+            </span>
+            <TeeSelect label="Tees" tees={s.tees} tee={me.tee} onChange={(id) => setPlayer(me.player.id, { tee: id })} />
           </div>
-          <Switch label="Count handicaps" hint={handicaps(s.seats, d, team)} value={d.net} onChange={(net) => set({ net })} />
-          {team && d.net && (
-            <Stepper label="Team handicap" value={me.player.strokes ?? 0} min={-10} max={72} show={(v) => (me.player.strokes === null ? 'None' : sayHandicap(v))} onChange={(strokes) => setPlayer(me.player.id, { strokes })} />
-          )}
+          {s.list.length > 1 &&
+            (s.list.length < 4 && shorts.size === s.list.length ? (
+              <div className="row stack">
+                <Choice label="Holes" value={s.run.id} options={s.list.map((r) => [r.id, r.short] as const)} onChange={(run) => set({ run, start: null })} />
+              </div>
+            ) : (
+              <div className="row">
+                <span className="row-text">Holes</span>
+                <Select label="Holes" value={s.run.id} options={s.list.map((r) => [r.id, r.name] as const)} onChange={(run) => set({ run, start: null })} />
+              </div>
+            ))}
+          <div className="row">
+            <span className="row-text">Start on</span>
+            <Select label="Start on" value={s.start} options={s.run.holes.map((h) => [h.key, sayHole(h)] as const)} onChange={(start) => set({ start })} />
+          </div>
         </Group>
-      )}
-      {!practice && (
-        <Group title={team ? 'Team' : 'Players'}>
-          {s.seats.map((x) => (
-            <button key={x.player.id} className="row" onClick={() => setEditing(x.player.id)}>
-              <span className="row-text">
-                {x.player.name.trim() || 'No name'}
-                <small>{[x.tee.label, d.net && !team && (x.strokes === null ? 'no handicap' : `${x.rough ? 'about ' : ''}${sayHandicap(x.strokes)} ${x.strokes === 1 ? 'stroke' : 'strokes'}`)].filter(Boolean).join(' · ')}</small>
-              </span>
-              <span className="row-value">Change</span>
-              <Icon name="next" />
-            </button>
-          ))}
-          {d.players.length < 4 && (
-            <button className="row action" onClick={() => (spare.length ? setEditing('new') : add())}>
-              Add a player
-            </button>
-          )}
-        </Group>
-      )}
-      <div className="far">
+        {noCard && (
+          <p className="warn">
+            There’s no par or stroke index for these holes, so only strokes are counted. <a href={cards}>Type in the card</a>
+          </p>
+        )}
         {!practice && (
-          <Group className="comp" note={d.competition ? undefined : 'Turns off everything the Rules of Golf don’t allow.'}>
-            <Switch label="Competition round" value={d.competition} onChange={(competition) => set({ competition })} />
-            {d.competition && (
-              <p className="row prose">
-                You’ll see distances, the wind forecast and the score. Climbs, plays-like distances and club advice stay hidden until the round is finished, and this can’t be switched off part way.
-                <b>Check the local rules first. A committee can ban distance devices completely.</b>
-              </p>
+          <Group title="Game" note={needs ?? undefined}>
+            <div className="row">
+              <span className="row-text">Format</span>
+              <Select label="Format" value={d.format} options={FORMATS.map((f) => [f, FORMAT_NAMES[f]] as const)} onChange={(format) => set({ format })} />
+            </div>
+            <Switch label="Count handicaps" hint={handicaps(s.seats, d, team)} value={d.net} onChange={(net) => set({ net })} />
+            {team && d.net && (
+              <Stepper label="Team handicap" value={me.player.strokes ?? 0} min={-10} max={72} show={(v) => (me.player.strokes === null ? 'None' : sayHandicap(v))} onChange={(strokes) => setPlayer(me.player.id, { strokes })} />
             )}
           </Group>
         )}
-        <Checks course={course} holes={holes} bag={bag} clubs={clubs} settings={settings} units={units} practice={practice} rounds={rounds} />
-        {strict ? (
-          <p className="warn">
-            You have a competition round going. <a href={`#play/${strict.id}`}>Finish it first</a>
-          </p>
-        ) : null}
-      </div>
+        {!practice && (
+          <Group title={team ? 'Team' : 'Players'}>
+            {s.seats.map((x) => (
+              <button key={x.player.id} className="row" onClick={() => setEditing(x.player.id)}>
+                <span className="row-text">
+                  {x.player.name.trim() || 'No name'}
+                  <small>{[x.tee.label, d.net && !team && (x.strokes === null ? 'no handicap' : `${x.rough ? 'about ' : ''}${sayHandicap(x.strokes)} ${x.strokes === 1 ? 'stroke' : 'strokes'}`)].filter(Boolean).join(' · ')}</small>
+                </span>
+                <span className="row-value">Change</span>
+                <Icon name="next" />
+              </button>
+            ))}
+            {d.players.length < 4 && (
+              <button className="row action" onClick={() => (spare.length ? setEditing('new') : add())}>
+                Add a player
+              </button>
+            )}
+          </Group>
+        )}
+        <div className="far">
+          {!practice && (
+            <Group className="comp" note={d.competition ? undefined : 'Turns off everything the Rules of Golf don’t allow.'}>
+              <Switch label="Competition round" value={d.competition} onChange={(competition) => set({ competition })} />
+              {d.competition && (
+                <p className="row prose">
+                  You’ll see distances, the wind forecast and the score. Climbs, plays-like distances and club advice stay hidden until the round is finished, and this can’t be switched off part way.
+                  <b>Check the local rules first. A committee can ban distance devices completely.</b>
+                </p>
+              )}
+            </Group>
+          )}
+          <Checks course={course} run={s.run} bag={bag} clubs={clubs} settings={settings} units={units} practice={practice} rounds={rounds} />
+          {strict ? (
+            <p className="warn">
+              You have a competition round going. <a href={`#play/${strict.id}`}>Finish it first</a>
+            </p>
+          ) : null}
+        </div>
+        <Sheet open={!!open || adding} onClose={() => setEditing(null)} title={adding ? 'Add a player' : open?.player.me ? 'You' : 'Player'}>
+          {open && (
+            <PlayerSheet
+              key={open.player.id}
+              seat={open}
+              tees={s.tees}
+              team={team}
+              onChange={(c) => setPlayer(open.player.id, c)}
+              {...(!open.player.me && {
+                onRemove: () => {
+                  const { players } = d;
+                  set({ players: players.filter((p) => p.id !== open.player.id) });
+                  setEditing(null);
+                  toast(`${open.player.name.trim() || 'Player'} is out.`, { label: 'Undo', run: () => set({ players }) });
+                },
+              })}
+            />
+          )}
+          {adding && (
+            <>
+              <Regulars people={spare} onPick={add} />
+              <button className="btn grey" onClick={() => add()}>
+                Someone new
+              </button>
+            </>
+          )}
+        </Sheet>
+        <Alert
+          open={asking}
+          onClose={() => setAsking(false)}
+          title={going.length > 1 ? 'Finish the other rounds?' : 'Finish the other round?'}
+          text={`${going[0]?.courseName ?? 'A round'} isn’t finished. It goes with your past rounds, where you can open it again.`}
+          action="Finish it"
+          onAction={() => {
+            setAsking(false);
+            void start();
+          }}
+        />
+      </Screen>
       <div className="start-bar">
-        <button className="btn" disabled={!holes.length || !!strict} onClick={() => (going.length ? setAsking(true) : void start())}>
+        <button className="btn" disabled={!!strict} onClick={() => (going.length ? setAsking(true) : void start())}>
           {practice ? 'Start practising' : 'Start round'}
         </button>
       </div>
-      <Sheet open={!!open || adding} onClose={() => setEditing(null)} title={adding ? 'Add a player' : open?.player.me ? 'You' : 'Player'}>
-        {open && (
-          <PlayerSheet
-            key={open.player.id}
-            seat={open}
-            tees={s.tees}
-            team={team}
-            onChange={(c) => setPlayer(open.player.id, c)}
-            {...(!open.player.me && {
-              onRemove: () => {
-                const { players } = d;
-                set({ players: players.filter((p) => p.id !== open.player.id) });
-                setEditing(null);
-                toast(`${open.player.name.trim() || 'Player'} is out.`, { label: 'Undo', run: () => set({ players }) });
-              },
-            })}
-          />
-        )}
-        {adding && (
-          <>
-            <Regulars people={spare} onPick={add} />
-            <button className="btn grey" onClick={() => add()}>
-              Someone new
-            </button>
-          </>
-        )}
-      </Sheet>
-      <Alert
-        open={asking}
-        onClose={() => setAsking(false)}
-        title={going.length > 1 ? 'Finish the other rounds?' : 'Finish the other round?'}
-        text={`${going[0]?.courseName ?? 'A round'} isn’t finished. It goes with your past rounds, where you can open it again.`}
-        action="Finish it"
-        onAction={() => {
-          setAsking(false);
-          void start();
-        }}
-      />
-    </Screen>
+    </>
   );
 }
 

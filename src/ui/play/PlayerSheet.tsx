@@ -5,9 +5,8 @@ import { NumberInput, Select, Stepper, Switch } from '../controls.tsx';
 import { Group } from '../layout.tsx';
 import type { DraftPlayer, Seat } from './draft.ts';
 
-const TEE_NAMES = (tees: Tee[]) => tees.map((t) => [t.id, t.from === 'map' && t.gender ? `${t.label}, from the map` : t.label] as const);
 export const TeeSelect = ({ label, tees, tee, onChange }: { label: string; tees: Tee[]; tee: Tee; onChange: (id: string) => void }) => (
-  <Select label={label} value={tee.id} options={TEE_NAMES(tees)} onChange={onChange} />
+  <Select label={label} value={tee.id} options={tees.map((t) => [t.id, t.label] as const)} onChange={onChange} />
 );
 
 /** Name, tees and handicap for one player. Every change counts straight away, so there is nothing to save. */

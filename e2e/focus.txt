@@ -1,1 +1,1 @@
-e2e/play.spec.ts
+e2e/start.spec.ts
