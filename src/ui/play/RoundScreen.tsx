@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { guessLie } from '../../caddie/lies.ts';
 import type { ShotAdvice } from '../../caddie/shot.ts';
 import { isRough, whereOnCourse } from '../../course/fix.ts';
@@ -18,24 +18,24 @@ import { oldNotes, record, useRound } from '../../store/rounds.ts';
 import { useWeather } from '../../store/weather.ts';
 import { announce } from '../announce.tsx';
 import { Estimate, Icon } from '../controls.tsx';
-import { Greens, Reading, sayShort, SIDE, Tool, useEdges, useMedia, useOnline } from '../courses/MapScreen.tsx';
+import { Greens, Reading, sayShort, SIDE, Tool, useEdges, useMedia, useOnline } from '../courses/board.tsx';
 import { useGps, useLocationAllowed } from '../gps.ts';
 import { BackButton } from '../layout.tsx';
-import CourseMap, { credit } from '../map/CourseMap.tsx';
 import { sayClimb } from '../map/HoleDetails.tsx';
-import { WhereAmI } from '../map/WhereAmI.tsx';
 import { coursePath, go, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
 import { Advice } from './Advice.tsx';
-import { PracticeBar, PracticeDot, usePractice } from './Practice.tsx';
+import { PracticeBar, usePractice } from './Practice.tsx';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
 import type { RoundProps } from './props.ts';
-import { AimLine, BallPin, FlagPin, Trail } from './RoundMap.tsx';
+import type { Placing } from './RoundMap.tsx';
 import { RoundSheets, type Open, type Place } from './RoundSheets.tsx';
 import { clock, sayEvent, sayShot } from './say.ts';
 import './round.css';
 import { useWakeLock } from './wakelock.ts';
+
+const RoundMap = lazy(() => import('./RoundMap.tsx'));
 
 export default function RoundScreen(props: RoundProps) {
   const open = useRound(props.roundId);
@@ -57,7 +57,7 @@ export default function RoundScreen(props: RoundProps) {
       </main>
     );
   }
-  if (!open || over || course === undefined || photo === undefined) return null;
+  if (!open || over || course === undefined) return null;
   return <Playing key={props.roundId} {...props} state={open.state} course={course} photo={photo} />;
 }
 
@@ -68,8 +68,6 @@ interface Stand {
   accuracyM: number | null;
 }
 const FROM = { gps: 'From you', old: 'From where you were', placed: 'From your ball on the map', tee: 'From the tee', shot: 'From your last shot' } as const;
-/** Something being put on the map: the ball (and then marked, or not), the flag, or where a shot was hit from. */
-type Placing = { what: 'ball'; at: LngLat; mark: boolean } | { what: 'flag'; at: LngLat } | { what: 'shot'; id: string; at: LngLat } | { what: 'forgotten'; at: LngLat };
 
 const PLACE_WORDS = {
   flag: 'Tap the green where the flag is, or drag the flag there.',
@@ -94,9 +92,10 @@ const AGAIN_MS = 1200;
 interface PlayingProps extends RoundProps {
   state: RoundState;
   course: Course | null;
-  photo: NonNullable<ReturnType<typeof usePhoto>> | null;
+  /** Undefined while it is being read, which holds up the map and nothing else. */
+  photo: ReturnType<typeof usePhoto>;
 }
-function Playing({ state, course, photo, settings, units, clubs, bag, roundId }: PlayingProps) {
+function Playing({ state, course, photo: opened, settings, units, clubs, bag, roundId }: PlayingProps) {
   const { round } = state;
   // Another round can be opened while a competition is on, and the same rules hold there.
   const strict = useCompetition() || round.competition;
@@ -116,6 +115,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const online = useOnline();
   const linz = useLinz();
   const sharper = online && linz ? linz.url : null;
+  const photo = opened ?? null;
   const look = photo || sharper ? settings.courseLook : 'drawn';
 
   // ---- Saving ----
@@ -394,7 +394,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
 
   const area = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const edges = useEdges(area, panel, side, credit(photo, !!sharper).length);
+  const edges = useEdges(area, panel, side, 1);
 
   // The credits are up beside Back here, so the hole can start just over the board.
   const room = useMemo(() => (side ? edges : { ...edges, top: 68, bottom: edges.panel + 26 }), [edges, side]);
@@ -506,27 +506,24 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   return (
     <div className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
       <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
-        {course && (
-          <CourseMap
-            course={course}
-            photo={photo}
-            look={look}
-            sharper={sharper}
-            hole={hole?.id ?? null}
-            padding={room}
-            fit={fit}
-            brief
-            label={placing ? 'Map. Enter puts it at the cross in the middle.' : `Map of hole ${rh.number}. Enter measures to the cross in the middle.`}
-            onTap={put}
-          >
-            <Trail state={state} shots={shots} skip={placing?.what === 'shot' ? placing.id : undefined} />
-            {from && aim && flag && !placing && <AimLine from={from.at} target={aim.at} flag={flag} onTheWay={aim.onTheWay} then={distanceM(aim.at, flag) > distanceM(from.at, aim.at) * 0.3 ? units.say(distanceM(aim.at, flag)) : null} onMove={(at) => (setDrag(null), setNext({ target: at }))} onDrag={setDrag} />}
-            {flag && <FlagPin at={flag} onMove={placing?.what === 'flag' ? put : undefined} />}
-            {on && gps.fix && <WhereAmI gps={gps} units={units} />}
-            {placing && placing.what !== 'flag' ? <BallPin at={placing.at} onMove={put} /> : next.ball && <BallPin at={next.ball} />}
-            {to && <BallPin at={to} />}
-            {practice && <PracticeDot practice={practice} />}
-          </CourseMap>
+        {course && opened !== undefined && (
+          <MapSafety>
+            <Suspense fallback={null}>
+              <RoundMap
+                {...{ course, photo, look, sharper, state, shots, placing, aim, flag, practice, units, fit }}
+                hole={hole?.id ?? null}
+                padding={room}
+                label={placing ? 'Map. Enter puts it at the cross in the middle.' : `Map of hole ${rh.number}. Enter measures to the cross in the middle.`}
+                from={from?.at ?? null}
+                gps={on ? gps : null}
+                ball={next.ball}
+                spot={to}
+                onTap={put}
+                onTarget={(at) => (setDrag(null), setNext({ target: at }))}
+                onDrag={setDrag}
+              />
+            </Suspense>
+          </MapSafety>
         )}
 
         <div className="map-top">
@@ -675,6 +672,27 @@ interface Note {
   warn?: boolean;
   actions?: [label: string, run: () => void][];
 }
+/** If the map fails, only the map is lost. Distances, marking and scoring carry on. */
+class MapSafety extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="map-broken" role="alert">
+        <p>
+          <b>The map stopped working.</b> Distances, marking and scoring still work.
+        </p>
+        <button className="btn small" onClick={() => this.setState({ failed: false })}>
+          Try the map again
+        </button>
+      </div>
+    );
+  }
+}
+
 /** A shot with nothing known about it but where. */
 const plain = (hole: string, from: LngLat, accuracyM: number | null): Shot => ({
   id: newId(), hole, from, accuracyM, lie: null, clubId: null, clubName: null, size: null, target: null, advised: null, wind: null, tempC: null,
