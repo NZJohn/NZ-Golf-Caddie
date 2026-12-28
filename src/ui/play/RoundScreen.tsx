@@ -235,9 +235,9 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // What was just saved has been read by the time they have put the club away and set off.
   useEffect(() => {
     if (!said) return;
-    const t = window.setTimeout(() => setSaid(null), SAID_MS);
+    const t = window.setTimeout(() => setSaid(null), phoneFull ? 6000 : SAID_MS);
     return () => window.clearTimeout(t);
-  }, [said]);
+  }, [said, phoneFull]);
   useEffect(() => {
     const shot = said && shots.find((s) => s.id === said.shot);
     if (shot && here && distanceM(here.at, shot.from) > 25 + here.accuracyM) setSaid(null);
@@ -549,7 +549,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   );
 
   return (
-    <div className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
+    <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
       <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
         {course && opened !== undefined && showMap && (
           <MapSafety>
@@ -708,7 +708,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         search={() => (keep(() => ({ searching: Date.now() })), setOpen(null))}
         time={<RoundClock time={time} />}
       />
-    </div>
+    </main>
   );
 }
 
