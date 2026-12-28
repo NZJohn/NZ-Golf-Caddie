@@ -4,12 +4,13 @@ import { shortName, type Bag, type Club, type Settings } from '../../bag/model.t
 import type { Option } from '../../caddie/calculator.ts';
 import type { CaddieAnswer, CaddieQuestion, Choice } from '../../caddie/caddie.ts';
 import type { SwingSize } from '../../caddie/calibrate.ts';
-import { eitherSide, withSmart } from '../../caddie/joined.ts';
+import { eitherSide, goesTo, withSmart } from '../../caddie/joined.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
 import type { Scene } from '../../caddie/scene.ts';
 import { lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
-import { relativeWind } from '../../caddie/wind.ts';
 import type { ShortShot } from '../../caddie/short.ts';
+import { relativeWind } from '../../caddie/wind.ts';
+import { wayWords } from '../../caddie/ways.ts';
 import { aimWords, besideWords, chanceWords, confidenceWords, shotReason, SWING_WORDS, unmappedWords } from '../../caddie/words.ts';
 import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
@@ -85,10 +86,12 @@ export interface Shown {
   smart: CaddieAnswer | null;
   /** What `smart` was worked out from. The plan for the hole goes on from there. */
   asked: CaddieQuestion | null;
-  /** Where the smart caddie would put it, on a hole out of reach. The player's own target stays where they put it. */
+  /** Where the smart caddie would put it, when that isn't by the flag. The player's own target stays where they put it. */
   goes: LngLat | null;
 }
 
+/** Share of shots into trees from which another way past them is worth a line. */
+const STUCK = 0.25;
 /** A forecast older than this is worth a word. */
 const OLD_FORECAST_MS = 3 * 3_600_000;
 
@@ -138,9 +141,9 @@ export function Advice(p: AdviceProps) {
   // The plain club is up first, and the smart caddie is only asked after it.
   const plain = !competition && !short && advice?.kind === 'advice' ? advice : null;
   const { answer: smart, asked: smartAsked, coming } = useSmart(plain && bag && p.flag ? { question, bag, clubs, scene: p.scene, flag: p.flag, picked: !!p.picked, settings } : null);
-  // On a hole out of reach there is nothing to aim at but where the club goes, so how far and "plays like" are for there.
-  const goes = smart && p.onTheWay && !p.picked ? smart.best.lands.at : null;
-  const there = useMemo(() => (goes ? shotQuestion(course, terrain ?? null, { ...question.setup, target: goes }) : null), [question, goes?.[0], goes?.[1]]);
+  // With the flag out of reach there is nothing to aim at but where the club goes, so how far and "plays like" are for there.
+  const goes = smart && smartAsked ? goesTo(smart, smartAsked, !!p.onTheWay) : null;
+  const there = useMemo(() => (goes ? shotQuestion(course, terrain ?? null, { ...question.setup, target: goes, laserM: null }) : null), [question, goes?.[0], goes?.[1]]);
   const { reply: thereReply } = useAsk<'shot'>(there && bag ? { kind: 'shot', bag, clubs, question: there } : null);
   const base: Advised | null = !plain || !goes ? plain : there && thereReply && Math.abs(thereReply.distanceM - there.distanceM) < 15 ? to(plain, thereReply) : null;
   const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked, goes) : null;
@@ -148,6 +151,12 @@ export function Advice(p: AdviceProps) {
   // Changing how to play it asks again, and the sheet it is changed on stays up with the last answer until the next.
   const why = useRef<{ smart: CaddieAnswer; asked: CaddieQuestion } | null>(null);
   if (joined && smart && smartAsked) why.current = { smart, asked: smartAsked };
+
+  // With trees in the way there is often something better to do than to hit a full shot at them.
+  const stuck = !!joined && !!smartAsked && (smart!.best.chances.trees >= STUCK || lie === 'trees');
+  const { reply: trees, asked: treesAsked } = useAsk<'trees'>(stuck && bag ? { kind: 'trees', bag, clubs, question: smartAsked } : null);
+  const way = stuck && treesAsked && distanceM(treesAsked.question.setup.from, from) < 15 ? trees?.ways.find((w) => w.clubId !== smart!.best.option.clubId || Math.abs(w.aimDeg - smart!.best.aimDeg) > 8) : null;
+  const past = way ? wayWords(way, u) : null;
 
   const [open, setOpen] = useState<'shot' | 'why' | null>(null);
   const s = asked?.question.setup ?? question.setup;
@@ -170,7 +179,7 @@ export function Advice(p: AdviceProps) {
         </button>
       </div>
       {short && <ShortGame now={short} distanceM={question.distanceM} units={u} />}
-      {shown && <Body {...p} advice={shown} s={s} forecast={wind} smart={joined && smart} coming={coming} onWhy={() => setOpen('why')} />}
+      {shown && <Body {...p} onTheWay={p.onTheWay || !!(joined && goes)} advice={shown} s={joined && goes ? { ...s, laserM: null } : s} forecast={wind} smart={joined && smart} past={past} coming={coming} onWhy={() => setOpen('why')} />}
       {!competition && advice && lie !== 'tee' && <Lies {...p} />}
       {/* Out of the board, or its white letters would come along. */}
       {createPortal(
@@ -218,11 +227,13 @@ interface BodyProps extends AdviceProps {
   s: ShotSetup;
   forecast: Wind | null;
   smart: CaddieAnswer | null;
+  /** Another way past trees: over, round, under or out, and with what. */
+  past: [label: string, what: string] | null;
   /** The smart answer is on its way. */
   coming: boolean;
   onWhy: () => void;
 }
-function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competition, smart, coming, onWhy, scene, flag }: BodyProps) {
+function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competition, smart, past, coming, onWhy, scene, flag }: BodyProps) {
   const to = onTheWay ? 'To the ring on the map' : 'To the flag';
   const old = forecast?.source === 'forecast' && weatherAgeMs !== null && weatherAgeMs > OLD_FORECAST_MS ? `The wind is from a forecast ${sayAge(weatherAgeMs)}` : null;
   const laser = s.laserM === null ? null : 'Laser distance';
@@ -285,6 +296,11 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
         </button>
       ) : (
         coming && <p className="advice-chance">Checking the hazards…</p>
+      )}
+      {past && (
+        <p className="advice-past">
+          Or {past[0].toLowerCase()}: {past[1].split(/(?<=\.) /)[0]}
+        </p>
       )}
       {verdict === 'ok' && (
         <ul className="advice-near">

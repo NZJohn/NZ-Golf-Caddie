@@ -22,7 +22,7 @@ const GROWN_M = 1;
 /** With no laser, what is mapped as trees or scrub is at least this tall, and could be this tall. Its real height isn't known. */
 const WOOD_M = { least: 3, most: 20 };
 /** A position a few metres out can put the ball inside a tree that is really beside it. */
-const OWN_TREE = 10;
+const OWN_TREE = 6;
 
 /** How high things stand above the ground in every square. A ball that only clips the outside of a tree can slip between two looks, as it often does. */
 const kept = new WeakMap<Scene, Float32Array>();
@@ -248,30 +248,23 @@ function closest(sky: Skyline, track: Track, aimDeg: number): Thing | null {
 
 /** Trees this far apart along the line are one lot of trees. */
 const NEAR_M = 25;
-/** "About 1 in 5." Never surer than the survey is. */
-const oneIn = (share: number): string => {
-  if (share > 0.7) return 'Most';
-  const n = Math.round(1 / share);
-  return n < 3 ? 'About half' : `About 1 in ${n}`;
-};
 /** How a shot gets on with the trees, as a sentence. Null when there is nothing over there to speak of. */
 export function treeWords(l: TreeLook, u: Units): string | null {
   const { at, verdict } = l;
   if (!at) return null;
   const them = l.what === 'building' ? 'the building' : 'the trees';
+  const it = l.what === 'building' ? 'it' : 'them';
   const away = `${u.say(at.alongM)} away`;
   const thing = l.what === 'building' ? 'A building' : 'Trees';
   if (verdict === 'clear') return l.guessed ? `Goes high over ${them} ${away}. Their height isn’t known.` : `Clears ${them} ${away} by about ${u.say(at.ballM - at.heightM)}.`;
-  const catches = `${oneIn(l.share)} of these shots could catch ${l.what === 'building' ? 'it' : 'them'}.`;
   if (l.guessed) return `${thing} on the map ${away}${l.side ? `, on the ${l.side}` : ''}. How tall isn’t known, so check they’re not in your way.`;
   if (verdict === 'risky') {
     if (l.under) return `Goes under the branches ${away}, if there’s a gap. The survey can’t see one.`;
-    if (l.side) return `${thing} on the ${l.side}, ${away}. ${catches}`;
+    if (l.side) return `${thing} on the ${l.side}, ${away}. One that strays ${l.side} could catch ${it}.`;
     const spare = l.over && l.over.ballM - l.over.heightM;
-    if (l.over && spare! >= 0 && Math.abs(l.over.alongM - at.alongM) < NEAR_M) return `Clears ${them} ${u.say(l.over.alongM)} away by only about ${u.say(Math.max(1, spare!))}. ${catches}`;
-    return `${thing} close to the line, ${away}. ${catches}`;
+    if (l.over && spare! >= 0 && Math.abs(l.over.alongM - at.alongM) < NEAR_M) return `Clears ${them} ${u.say(l.over.alongM)} away by only about ${u.say(Math.max(1, spare!))}. A thin one could catch ${it}.`;
   }
-  if (at.ballM > at.heightM) return `${thing} on both sides, ${away}. ${catches}`;
+  if (verdict === 'risky' || at.ballM > at.heightM) return `${thing} either side of the line, ${away}. There isn’t much room.`;
   const high = at.heightM - at.ballM < 1.5 ? 'about level with the top' : at.ballM < 1 ? 'hardly off the ground' : `only about ${u.say(at.ballM)} up`;
   return `${thing} in the way ${away}, about ${u.say(at.heightM)} tall. The ball is ${high} there.`;
 }

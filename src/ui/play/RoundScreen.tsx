@@ -361,7 +361,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const clubUp = !!advice || strict || !bag || !hole;
   const scene = useScene(course, heights, hole?.id ?? null, clubUp && !strict && !!bag && clubs.length > 0);
   const picked = !!(drag ?? next.target);
-  /** What is drawn as the target. On a hole out of reach it is where the smart caddie would put the ball. */
+  /** What is drawn as the target. When the shot isn't at the flag, it is where the smart caddie would put the ball. */
   const ring: Aim | null = aim && shown?.goes && !picked ? { at: shown.goes, onTheWay: true } : aim;
 
   // The whole hole from the tee, and what comes after this shot on the way. It starts with the club on the board.

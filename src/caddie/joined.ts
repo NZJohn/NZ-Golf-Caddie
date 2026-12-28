@@ -22,6 +22,18 @@ export function stillHolds(was: CaddieQuestion, now: CaddieQuestion): boolean {
   return walked <= Math.max(STEPS_M, now.setup.accuracyM ?? 0) && moved <= walked + NUDGE_M && rest(was) === rest(now);
 }
 
+/** Leaving further than this, or sent this far off the line, a shot isn't at the flag, whatever the club is called. */
+const LEAVES_M = 40;
+const ASIDE_DEG = 20;
+/**
+ * Where the smart caddie would put the ball, when that isn't by the target it was asked about: on a hole out of reach, short of
+ * trouble or back out from trees. Null for a shot at the flag, and for a target the player chose.
+ */
+export function goesTo({ best }: CaddieAnswer, { flag, picked }: CaddieQuestion, onTheWay: boolean): LngLat | null {
+  if (picked) return null;
+  return onTheWay || best.layUp || Math.abs(best.aimDeg) > ASIDE_DEG || distanceM(best.lands.at, flag) > LEAVES_M ? best.lands.at : null;
+}
+
 /** The clubs either side of the best one, by where they finish. */
 export function eitherSide({ best, others }: CaddieAnswer): { shorter: Choice | null; longer: Choice | null } {
   const past = (c: Choice) => c.option.past;
