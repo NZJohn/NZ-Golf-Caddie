@@ -363,6 +363,12 @@ function readPlain(list: unknown[], course: Course): Read {
   /** A second one in the same place as something in the file is a thing of its own. */
   const taken = new Set<string>();
   const free = <T extends { id: string }>(x: T | undefined): T | undefined => (x && !taken.has(x.id) ? x : undefined);
+  let sizes: { x: CourseFeature; at: LngLat }[] | undefined;
+  const isHere = (kind: FeatureKind, g: Geometry): boolean => {
+    const { at: p } = measure(g);
+    // Latitude first, as a file can hold thousands: a ten-thousandth of a degree is 11 m.
+    return (sizes ??= pack.features.map((x) => ({ x, at: measure(x.geometry).at }))).some((y) => y.x.kind === kind && Math.abs(y.at[1] - p[1]) < 1e-4 && sameShape(y.x.geometry, g));
+  };
   let golf = 0;
   let flipped = 0;
   let grid = 0;
@@ -470,7 +476,7 @@ function readPlain(list: unknown[], course: Course): Read {
         return;
       }
       const value = { kind: kind!, geometry, ...(name ? { name } : {}) };
-      if (!own && pack.features.some((y) => y.kind === kind && sameShape(y.geometry, geometry))) return;
+      if (!own && isHere(kind!, geometry)) return;
       const target = own?.id ?? free(twinShape(pack.features, value))?.id ?? (i === 0 && (isMine(id) || (onMap.has(id) && !taken.has(id))) ? id : newTarget());
       taken.add(target);
       changes.push({ field: 'shape', target, value });
