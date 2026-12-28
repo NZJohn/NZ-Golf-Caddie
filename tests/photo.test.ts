@@ -3,7 +3,7 @@ import { readPhoto, writePhoto } from '../src/course/photo.ts';
 import type { CoursePack } from '../src/course/types.ts';
 import { distanceM, type LngLat } from '../src/geo/geo.ts';
 import { fromNZTM, toNZTM } from '../src/geo/nztm.ts';
-import { draw, fromTile, half, photoArea, photoFile, pixelM, toTile, type Picture } from '../scripts/lib/photos.ts';
+import { draw, evenOut, fromTile, half, photoArea, photoFile, pixelM, toTile, type Picture } from '../scripts/lib/photos.ts';
 
 const WANAKA: LngLat = [169.127, -44.702];
 
@@ -139,6 +139,28 @@ describe('drawing a photo into web map pixels', () => {
     for (let i = 0; i < 8; i++) px.set([200, 100, 50, 255], i * 4);
     expect([...half(px, 4)]).toEqual([200, 100, 50, 255, 200, 100, 50, 255, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
+});
+
+describe('evening out the brightness', () => {
+  /** A photo with this many pixels spread evenly from `low` to `high`. */
+  const spread = (low: number, high: number) => Uint32Array.from({ length: 256 }, (_, v) => (v >= low && v <= high ? 100 : 0));
+
+  it('lifts a dark photo and clears a hazy one, to about the same middle', () => {
+    const dark = evenOut(spread(5, 130));
+    const hazy = evenOut(spread(70, 235));
+    expect(dark[67]).toBeGreaterThan(85);
+    expect(hazy[75]).toBeLessThan(40);
+    expect(Math.abs(dark[67]! - hazy[152]!)).toBeLessThan(35);
+  });
+  it('never swaps light and dark, and keeps pure black and white', () => {
+    for (const [low, high] of [[0, 255], [5, 130], [70, 235], [90, 110]] as const) {
+      const light = evenOut(spread(low, high));
+      for (let v = 1; v < 256; v++) expect(light[v]).toBeGreaterThanOrEqual(light[v - 1]!);
+      expect(light[0]).toBe(0);
+      expect(light[255]).toBe(255);
+    }
+  });
+  it('leaves a photo alone when there is hardly any of it on the course', () => expect([...evenOut(new Uint32Array(256))]).toEqual(Array.from({ length: 256 }, (_, v) => v)));
 });
 
 describe('what to photograph', () => {

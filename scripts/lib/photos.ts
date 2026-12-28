@@ -288,10 +288,9 @@ export interface PhotoArea {
   close: [x: number, y: number][];
 }
 
-/** Kept around a green's or tee's outline in close-up. */
-const CLOSE_M = 20;
-/** And around one that is only a dot, or the start of a hole's line. */
-const CLOSE_DOT_M = 25;
+/** Kept in close-up around a green or tee, and around a bunker. */
+const CLOSE_M = 35;
+const CLOSE_BUNKER_M = 10;
 
 /** What to photograph: the course and a margin, with close-ups where people tap precisely. */
 export function photoArea(p: CoursePack): PhotoArea {
@@ -299,17 +298,17 @@ export function photoArea(p: CoursePack): PhotoArea {
   const lines = p.holes.map((h) => h.line.map(toNZTM));
   const inCourse = (q: XY) => outline.some((o) => distToPolygon(q, o) <= MARGIN_M) || lines.some((l) => nearestOnLine(q, l).distance <= MARGIN_M);
 
-  const shapes: Polygon<XY>[] = [];
-  const dots: XY[] = [];
+  /** Rings of points around everything people tap precisely. A dot is a ring of one. */
+  const shapes: { ring: XY[]; margin: number }[] = [];
   for (const f of p.features) {
-    if (f.kind !== 'green' && f.kind !== 'tee') continue;
+    if (f.kind !== 'green' && f.kind !== 'tee' && f.kind !== 'bunker') continue;
     const g = f.geometry;
-    if (g.type === 'Polygon') shapes.push(g.coordinates.map((r) => r.map(toNZTM)));
-    else for (const q of g.type === 'Point' ? [g.coordinates] : g.coordinates) dots.push(toNZTM(q));
+    const points = g.type === 'Polygon' ? g.coordinates[0]! : g.type === 'Point' ? [g.coordinates] : g.coordinates;
+    shapes.push({ ring: points.map(toNZTM), margin: f.kind === 'bunker' ? CLOSE_BUNKER_M : CLOSE_M });
   }
-  for (const h of p.holes) dots.push(toNZTM(h.line[0]!), toNZTM(h.green.centre));
+  for (const h of p.holes) for (const q of [h.line[0]!, h.green.centre]) shapes.push({ ring: [toNZTM(q)], margin: CLOSE_M });
 
-  const everything = [...outline.flatMap((o) => o[0]!), ...lines.flat(), ...shapes.flatMap((s) => s[0]!), ...dots];
+  const everything = [...outline.flatMap((o) => o[0]!), ...lines.flat(), ...shapes.flatMap((s) => s.ring)];
   const box = boxOf(everything);
   const points: XY[] = [];
   for (let e = box.minX - MARGIN_M; e <= box.maxX + MARGIN_M; e += 25) for (let n = box.minY - MARGIN_M; n <= box.maxY + MARGIN_M; n += 25) if (inCourse([e, n])) points.push([e, n]);
@@ -324,16 +323,15 @@ export function photoArea(p: CoursePack): PhotoArea {
     return [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   };
   const ring = (q: XY, m: number): XY[] => Array.from({ length: 16 }, (_, i) => [q[0] + m * Math.cos((i * Math.PI) / 8), q[1] + m * Math.sin((i * Math.PI) / 8)]);
-  const nearOutline = shapes.flatMap((s) => {
-    const r = s[0]!;
-    return r.flatMap((a, i) => {
+  const nearShapes = shapes.flatMap(({ ring: r, margin }) =>
+    r.flatMap((a, i) => {
       const b = r[(i + 1) % r.length]!;
       const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10));
-      return Array.from({ length: steps }, (_, k): XY => [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps]).flatMap((q) => ring(q, CLOSE_M));
-    });
-  });
+      return Array.from({ length: steps }, (_, k): XY => [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps]).flatMap((q) => [q, ...ring(q, margin)]);
+    }),
+  );
   // With few holes mapped, the player has greens and tees to find and draw, so all of it is in close-up.
-  const close = p.holes.length < 9 ? touched(points.flatMap((q) => [q, ...ring(q, 15)]), CLOSE) : touched([...nearOutline, ...dots.flatMap((q) => [q, ...ring(q, CLOSE_DOT_M)])], CLOSE);
+  const close = p.holes.length < 9 ? touched(points.flatMap((q) => [q, ...ring(q, 15)]), CLOSE) : touched(nearShapes, CLOSE);
   const whole = touched([...points, ...close.map(([x, y]) => toNZTM(fromTile([x + 0.5, y + 0.5], CLOSE)))], WHOLE);
   return { points, whole, close };
 }
@@ -343,9 +341,10 @@ const STEP = 128;
 
 /**
  * Draws a square of web map pixels from a photo in EPSG:2193. `x` and `y` are tile numbers at zoom `z`, `size` is pixels across.
- * Pixels already filled are left alone, so a second set only fills gaps. Returns how many it filled.
+ * Pixels already filled are left alone, so a second set only fills gaps. Returns how many it filled. `mark` is what filled pixels
+ * get in place of 0 for see-through.
  */
-export function draw(out: Uint8Array, size: number, z: number, x: number, y: number, photo: Picture): number {
+export function draw(out: Uint8Array, size: number, z: number, x: number, y: number, photo: Picture, mark = 255): number {
   const nodes = size / STEP + 1;
   const [gridE, gridN] = [new Float64Array(nodes * nodes), new Float64Array(nodes * nodes)];
   for (let j = 0; j < nodes; j++)
@@ -394,7 +393,7 @@ export function draw(out: Uint8Array, size: number, z: number, x: number, y: num
       out[at] = clamp(r);
       out[at + 1] = clamp(gr);
       out[at + 2] = clamp(b);
-      out[at + 3] = 255;
+      out[at + 3] = mark;
       filled++;
     }
   }
@@ -407,6 +406,32 @@ function cubic(w: Float64Array, t: number): void {
   w[1] = 1 + t * t * (-2.5 + 1.5 * t);
   w[2] = t * (0.5 + t * (2 - 1.5 * t));
   w[3] = t * t * (-0.5 + 0.5 * t);
+}
+
+/** Pixels drawn from the set being worked on, until its brightness is evened out. */
+const FRESH = 1;
+
+/**
+ * Brightness of one set, evened out. Some sets are very dark and some are hazy, and neither can be read in sunlight. Black, white
+ * and the middle are measured on the course itself and moved to the same places for every set. Red, green and blue all move alike,
+ * so colours stay honest. Given how many pixels have each brightness, returns the new value for each old one.
+ */
+export function evenOut(counts: ArrayLike<number>): Uint8Array {
+  let total = 0;
+  for (let i = 0; i < 256; i++) total += counts[i]!;
+  // Too little of the course to judge by.
+  if (total < 1000) return Uint8Array.from({ length: 256 }, (_, v) => v);
+  const at = (share: number) => {
+    let sum = 0;
+    for (let i = 0; i < 256; i++) if ((sum += counts[i]!) >= share * total) return i;
+    return 255;
+  };
+  const black = Math.min(at(0.005), 60);
+  // Never stretched so far that a plain field turns into noise.
+  const white = Math.min(255, Math.max(at(0.995) + 6, black + 150));
+  const middle = Math.min(0.95, Math.max(0.05, (at(0.5) - black) / (white - black)));
+  const bend = Math.min(1.15, Math.max(0.6, Math.log(0.42) / Math.log(middle)));
+  return Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * Math.min(1, Math.max(0, (v - black) / (white - black))) ** bend));
 }
 
 /** Half the size: each pixel is the average of four. Pixels with no photo don't count. */
@@ -443,7 +468,7 @@ export interface Look {
   whole: number;
 }
 /** Chosen by looking: greens, bunkers and tees stay clear, and an average course is about 2 MB. */
-export const LOOK: Look = { close: 50, whole: 55 };
+export const LOOK: Look = { close: 35, whole: 42 };
 
 export interface Tile {
   z: number;
@@ -464,6 +489,12 @@ export async function drawCourse(p: CoursePack, sets: { id: string; scale: numbe
   const lat = p.centre[1];
   const boxes = area.whole.map(([x, y]) => boxOf(corners(WHOLE, x, y)));
   const chunks = area.whole.map(() => new Uint8Array((TILE * 2) ** 2 * 4));
+  const at = new Map(area.whole.map(([x, y], i) => [`${x}/${y}`, i]));
+  /** Each point of the course as a pixel of one of the squares above. */
+  const onCourse = area.points.map((q) => {
+    const [tx, ty] = toTile(fromNZTM(q), WHOLE);
+    return { chunk: at.get(`${Math.floor(tx)}/${Math.floor(ty)}`)!, x: Math.floor((tx % 1) * TILE * 2), y: Math.floor((ty % 1) * TILE * 2) };
+  });
   const used: Drawn['used'] = [];
   let gaps = area.whole.map((_, i) => i);
   for (const s of sets) {
@@ -476,20 +507,40 @@ export async function drawCourse(p: CoursePack, sets: { id: string; scale: numbe
     for (const i of gaps) {
       const photo = await source.read(boxes[i]!);
       const [x, y] = area.whole[i]!;
-      if (photo) filled += draw(chunks[i]!, TILE * 2, WHOLE, x, y, photo);
-      if (chunks[i]!.some((v, k) => k % 4 === 3 && !v)) left.push(i);
+      if (photo) filled += draw(chunks[i]!, TILE * 2, WHOLE, x, y, photo, FRESH);
+      const px = chunks[i]!;
+      for (let k = 3; k < px.length; k += 4)
+        if (!px[k]) {
+          left.push(i);
+          break;
+        }
+    }
+    const counts = new Uint32Array(256);
+    for (const at of onCourse) {
+      const px = chunks[at.chunk]!;
+      // A patch of pixels 64 across at each point, every fourth one.
+      for (let y = Math.max(0, at.y - 32); y < Math.min(TILE * 2, at.y + 32); y += 4)
+        for (let x = Math.max(0, at.x - 32); x < Math.min(TILE * 2, at.x + 32); x += 4) {
+          const k = (y * TILE * 2 + x) * 4;
+          if (px[k + 3] === FRESH) counts[Math.round(0.3 * px[k]! + 0.59 * px[k + 1]! + 0.11 * px[k + 2]!)]!++;
+        }
+    }
+    const light = evenOut(counts);
+    for (const i of gaps) {
+      const px = chunks[i]!;
+      for (let k = 0; k < px.length; k += 4) {
+        if (px[k + 3] !== FRESH) continue;
+        px[k] = light[px[k]!]!;
+        px[k + 1] = light[px[k + 1]!]!;
+        px[k + 2] = light[px[k + 2]!]!;
+        px[k + 3] = 255;
+      }
     }
     gaps = left;
     if (filled) used.push({ id: s.id, share: filled / (area.whole.length * (TILE * 2) ** 2) });
   }
 
-  const at = new Map(area.whole.map(([x, y], i) => [`${x}/${y}`, i]));
-  let missing = 0;
-  for (const q of area.points) {
-    const [tx, ty] = toTile(fromNZTM(q), WHOLE);
-    const px = chunks[at.get(`${Math.floor(tx)}/${Math.floor(ty)}`)!]!;
-    if (!px[(Math.floor((ty % 1) * TILE * 2) * TILE * 2 + Math.floor((tx % 1) * TILE * 2)) * 4 + 3]) missing++;
-  }
+  const missing = onCourse.filter((q) => !chunks[q.chunk]![(q.y * TILE * 2 + q.x) * 4 + 3]).length;
 
   const tiles: Tile[] = [];
   const jobs: { z: number; x: number; y: number; px: Uint8Array; quality: number }[] = [];
