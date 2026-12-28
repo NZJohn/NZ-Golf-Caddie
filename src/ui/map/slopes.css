@@ -27,12 +27,6 @@
 }
 
 /* Takes the lettering colour of whatever it sits on: a white page or the green board. */
-.slope-key {
-  padding: 8px 4px;
-}
-.green-close .slope-key {
-  padding: 0;
-}
 .slope-key ul {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

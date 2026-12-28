@@ -159,7 +159,7 @@ test('the key says what it means and which survey it is from, over a photo, in e
     await turnOn(page);
     await expect(key(page)).toContainText('Shows the general tilt, not the break of a putt. From a laser survey in 2021.');
     await expect(key(page)).toContainText('Arrows point downhill.');
-    for (const words of ['Near flat', '0–1.5%', 'Gentle', 'Severe', 'Over 7%']) await expect(key(page)).toContainText(words);
+    for (const words of ['Near flat', '0–1.5%', 'Gentle', 'Severe', '7%+']) await expect(key(page)).toContainText(words);
     await shot(page, `slopes-14-${on}-${theme}`);
   }
   await button(page, 'Slopes').tap();
@@ -222,6 +222,8 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 844], [412, 839], [
     await openMap(page, QUEENSTOWN, 16, { records: look(width === 951 ? 'outdoor' : 'light', 'drawn') });
     await turnOn(page);
     await expectTidy(page, key(page));
+    // One line for each word and each figure, or the key takes room from the map.
+    expect(await key(page).locator('li').evaluateAll((all) => Math.max(...all.map((x) => x.clientHeight)))).toBeLessThan(75);
     await key(page).evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
     if ([320, 951, 640, 382].includes(width)) await shot(page, `slopes-${width}x${height}`);
     const c = await openCloseUp(page);
