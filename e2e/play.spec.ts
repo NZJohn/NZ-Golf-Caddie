@@ -22,7 +22,8 @@ function along(number: number, part: number, right = 0): LngLat {
 const big = (page: Page) => page.locator('.advice .sign-club');
 const middle = async (page: Page): Promise<number> => Number(/\d+/.exec(await page.locator('.reading dl > div', { hasText: /^Middle/ }).locator('dd').innerText())![0]);
 const strip = (page: Page) => page.locator('.round-strip');
-const markButton = (page: Page) => page.getByRole('button', { name: /^Mark/ });
+/** The big one. What it says changes, and where it is doesn't. */
+const markButton = (page: Page) => page.locator('.round-do .mark');
 const more = async (page: Page, what: string | RegExp) => {
   await button(page, 'More').tap();
   await page.getByRole('dialog').getByRole('button', { name: what }).tap();
@@ -153,7 +154,7 @@ test('a lost ball: the clock survives a reload, then a provisional, penalties an
   await markButton(page).tap();
   await expect(markButton(page)).toContainText('2');
   await more(page, /Hit a provisional/);
-  await expect(button(page, 'Mark provisional').or(markButton(page))).toContainText('provisional');
+  await expect(markButton(page)).toContainText('Mark provisional');
   await page.waitForTimeout(1300);
   await markButton(page).tap();
   await expect(strip(page)).toContainText('Provisional saved');
@@ -282,7 +283,7 @@ test.describe('fits every screen', () => {
         await expect(strip(page)).toContainText('saved');
         await check(page, `${theme}: just marked`);
         if (theme === 'dark') continue;
-        for (const [name, open] of [['change', () => strip(page).getByRole('button', { name: 'Change' }).tap()], ['more', () => button(page, 'More').tap()], ['holes', () => page.getByRole('button', { name: /Choose another hole/ }).tap()], ['flag', () => button(page, 'Where the flag is').tap()]] as const) {
+        for (const [name, open] of [['shots', () => more(page, /Shots on this hole/)], ['change', () => more(page, /Shots on this hole/).then(() => page.locator('dialog[open] .row').first().tap())], ['more', () => button(page, 'More').tap()], ['holes', () => page.getByRole('button', { name: /Choose another hole/ }).tap()], ['flag', () => button(page, 'Where the flag is').tap()]] as const) {
           await open();
           await settled(page);
           await check(page, `${theme}: ${name}`);
