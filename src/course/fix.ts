@@ -35,6 +35,7 @@ const PICK_UP = 2.5;
 const PROOF_MS = 8000;
 /** How long an average can run. Older readings don't help if the player has shuffled about. */
 const KEEP_MS = 90_000;
+/** After hearing nothing for this long, the readings from before only count if the new one bears them out. */
 const SILENCE_S = 10;
 /** Phones claim better than this, but there is no trusting it under open sky, let alone trees. */
 const BEST_M = 3;
@@ -122,8 +123,8 @@ export function freshness(): (r: Pick<Reading, 'time'>, now: number) => boolean 
 }
 
 export interface PositionFilter {
+  /** The same object as last time if this reading was no use. */
   add(r: Reading): Position | null;
-  current(): Position | null;
   reset(): void;
 }
 
@@ -182,11 +183,19 @@ export function positionFilter(): PositionFilter {
     if (r.time <= newest) return shown;
     frame ??= localFrame(r.at);
     const point = toPoint(r, frame);
+    let last = run.at(-1);
+    if (last && (r.time - newest) / 1000 > SILENCE_S && dist(last.p, point.p) > Math.max(BEST_M, point.acc)) {
+      last = undefined;
+      run = [];
+      odd = [];
+      still = true;
+      v = 0;
+      shown = null;
+    }
 
     // Nobody gets anywhere without passing through what's between, so a reading beside one that didn't fit doesn't either.
     const here = shown && frame.toXY(shown.at);
     const beside = here && odd.length > 0 && dist(odd.at(-1)!.p, point.p) < dist(here, point.p);
-    const last = run.at(-1);
     if (shown && here && last && (beside || !(possible({ p: here, acc: shown.accuracyM, time: shown.time }, point, v, FASTEST) || possible(last, point, v, FASTEST)))) {
       // Two that don't fit the position can still fit each other. In a car they are far apart, so allow for that.
       odd = odd.length && possible(odd.at(-1)!, point, 40, 40) ? [...odd, point] : [point];
@@ -203,11 +212,6 @@ export function positionFilter(): PositionFilter {
       still = true;
     } else run.push(point);
     odd = [];
-    // After a silence, readings from before it only count if this one bears them out.
-    if (last && seconds(last, point) > SILENCE_S && dist(last.p, point.p) > Math.max(BEST_M, point.acc)) {
-      run = [point];
-      still = true;
-    }
 
     const was = still;
     still = !moving();
@@ -228,7 +232,7 @@ export function positionFilter(): PositionFilter {
     return shown;
   };
 
-  return { add, reset, current: () => shown };
+  return { add, reset };
 }
 
 /** The one spot someone stood on while these were taken. Null if there is nothing to go on. */
