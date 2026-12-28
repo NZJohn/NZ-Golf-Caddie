@@ -1,0 +1,115 @@
+/* Entering scores: one row of big numbers for each player */
+.scores {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: var(--round);
+  background: var(--cell);
+}
+.score header {
+  all: unset;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+}
+.score h3 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.score header p {
+  grid-row: 2;
+  color: var(--soft);
+  font-size: 15px;
+}
+.score-more {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 22px;
+  color: var(--tint);
+  font-weight: 600;
+}
+.keys {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.keys button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 58px;
+  border-radius: 16px;
+  background: var(--fill);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.keys small {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.keys button[aria-pressed='true'] {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+/* Offered from the marked shots and not saved yet, so it looks like an estimate. */
+.offered button[aria-pressed='true'] {
+  background: var(--est-bg);
+  color: var(--est-ink);
+  outline: 2px dashed currentColor;
+  outline-offset: -2px;
+}
+.keys.words {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.keys.words button {
+  font-size: 17px;
+  font-weight: 600;
+}
+.keys button:disabled {
+  opacity: 0.4;
+}
+.count {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.count > span {
+  color: var(--soft);
+  font-size: 15px;
+}
+.count .keys button {
+  min-height: 48px;
+  font-size: 21px;
+  border-radius: 14px;
+}
+[data-theme='outdoor'] .score {
+  border: 2px solid #000;
+}
+[data-theme='outdoor'] .keys button:not([aria-pressed='true']) {
+  background: #fff;
+  outline: 2px solid #000;
+  outline-offset: -2px;
+}
+.scores-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 -16px calc(-1 * (env(safe-area-inset-bottom) + 24px));
+  padding: 8px 16px calc(env(safe-area-inset-bottom) + 14px);
+  background: var(--page);
+}
