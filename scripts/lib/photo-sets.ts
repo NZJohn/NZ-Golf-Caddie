@@ -80,10 +80,18 @@ type Shape = { type: string; coordinates: unknown };
 const nzDay = (utc: string): string => new Date(Date.parse(utc) + 13 * 3600_000).toISOString().slice(0, 10);
 
 /**
- * How recent a set is, less a few years when it is coarse. A sharp photo from 2023 shows a green's edge better than a coarse
- * one from 2025. The photo sent to the phone has 0.2 m pixels, so detail finer than about 0.1 m adds nothing.
+ * How recent a set is, less a few years when it is coarse. Lincoln has a bunker in its 2025 photo (0.2 m) that isn't in the
+ * sharper 2023 one, so age matters most. The tiles have 0.2 m pixels, so detail finer than about 0.1 m adds nothing.
  */
-export const worth = (s: PhotoSet): number => Date.parse(s.to) / (365.25 * 86400_000) + 1970 - (s.detailM <= 0.1 ? 0 : s.detailM <= 0.15 ? 1 : s.detailM <= 0.2 ? 2 : s.detailM <= 0.25 ? 3 : 4);
+export function worth(s: PhotoSet): number {
+  const [from, to] = [Date.parse(s.from), Date.parse(s.to)];
+  const middle = new Date((from + to) / 2).getUTCMonth() + 1;
+  const coarse = s.detailM <= 0.1 ? 0 : s.detailM <= 0.15 ? 1 : s.detailM <= 0.2 ? 2 : s.detailM <= 0.25 ? 3 : 4;
+  // Low winter sun hides greens in long shadows. A set flown over most of a year is judged by its age alone.
+  const winter = middle >= 5 && middle <= 8 && to - from < 150 * 86400_000 ? 1.5 : 0;
+  const disaster = /flood|earthquake/.test(s.id) ? 1 : 0;
+  return to / (365.25 * 86400_000) + 1970 - coarse - winter - disaster;
+}
 
 /** Sets for one course, best first, stopping once they cover it. */
 export function setsFor(p: CoursePack, sets: Covering[]): { set: Covering; covers: number }[] {
@@ -100,10 +108,10 @@ export function setsFor(p: CoursePack, sets: Covering[]): { set: Covering; cover
     .map((s) => ({ ...s, covers: s.inside.filter(Boolean).length / area.points.length }))
     .filter((s) => s.covers > 0);
   near.sort((a, b) => worth(b.set) - worth(a.set));
-  // A set that covers all of it beats a patchwork, unless it is much older.
+  // A set that covers all of it beats a patchwork, unless one that covers most of it is clearly better.
   const whole = near.find((s) => s.covers > 0.995);
-  const first = near.find((s) => s.covers > 0.6);
-  const order = whole && (!first || worth(first.set) - worth(whole.set) < 4) ? [whole, ...near.filter((s) => s !== whole)] : near;
+  const most = near.find((s) => s.covers > 0.5);
+  const order = whole && worth(most!.set) - worth(whole.set) < 1 ? [whole, ...near.filter((s) => s !== whole)] : near;
   const left = new Set(area.points.keys());
   const out: typeof near = [];
   for (const s of order) {

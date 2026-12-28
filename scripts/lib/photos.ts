@@ -9,6 +9,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { GeoTIFF, type GeoTIFFImage } from 'geotiff';
 import sharp from 'sharp';
+import { readPhoto } from '../../src/course/photo.ts';
 import type { CoursePack } from '../../src/course/types.ts';
 import { boxOf, distToPolygon, nearestOnLine, type Box, type LngLat, type Polygon, type XY } from '../../src/geo/geo.ts';
 import { fromNZTM, toNZTM } from '../../src/geo/nztm.ts';
@@ -500,7 +501,7 @@ export async function drawCourse(p: CoursePack, sets: { id: string; scale: numbe
     if (!some) return;
     let img = sharp(px, { raw: { width: TILE, height: TILE, channels: 4 } });
     if (every) img = img.removeAlpha();
-    tiles.push({ z, x, y, webp: await img.webp({ quality, effort: 6, smartSubsample: false }).toBuffer() });
+    tiles.push({ z, x, y, webp: await img.webp({ quality, effort: 4 }).toBuffer() });
   };
   for (const [x, y] of area.close) {
     const chunk = chunks[at.get(`${x >> 1}/${y >> 1}`)!]!;
@@ -532,4 +533,53 @@ export async function drawCourse(p: CoursePack, sets: { id: string; scale: numbe
   await pool(jobs, 4, encode);
   tiles.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
   return { tiles, used, missing: missing / area.points.length };
+}
+
+/** Everything wrong with a finished photo file, by unpacking all of it. */
+export async function photoProblems(p: CoursePack, bytes: Uint8Array): Promise<{ tiles: number; problems: string[] }> {
+  let photo;
+  try {
+    photo = readPhoto(bytes);
+  } catch (e) {
+    return { tiles: 0, problems: [(e as Error).message] };
+  }
+  const problems: string[] = [];
+  const { meta } = photo;
+  if (!/\d{4}/.test(meta.year) || !meta.sets.length || !/CC BY 4\.0/.test(meta.attribution)) problems.push('the photo doesn’t say when it was taken or whose it is');
+  const names = new Set(meta.tiles.map(([z, x, y]) => `${z}/${x}/${y}`));
+  if (names.size !== meta.tiles.length) problems.push('two tiles are in the same place');
+  /** Where each whole-course tile has photo, for looking up greens and tees. */
+  const seen = new Map<string, Uint8Array>();
+  await pool(meta.tiles, 4, async ([z, x, y]) => {
+    const name = `${z}/${x}/${y}`;
+    try {
+      const webp = photo.tile(z, x, y)!;
+      const { data, info } = await sharp(webp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      if (info.width !== TILE || info.height !== TILE || (await sharp(webp).metadata()).format !== 'webp') problems.push(`tile ${name} isn’t a ${TILE} px WebP`);
+      let [n, sum, squares] = [0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (!data[i + 3]) continue;
+        const v = data[i]! + data[i + 1]! + data[i + 2]!;
+        n++;
+        sum += v;
+        squares += v * v;
+      }
+      if (!n) problems.push(`tile ${name} is empty`);
+      // A calm lake is smooth but never perfectly flat, and it isn't black or white.
+      else if (squares / n - (sum / n) ** 2 < 0.5 || sum / n < 12 || sum / n > 753) problems.push(`tile ${name} is blank`);
+      if (z === WHOLE) seen.set(name, data);
+    } catch (e) {
+      problems.push(`tile ${name} can’t be opened: ${(e as Error).message}`);
+    }
+  });
+  const need: [string, LngLat][] = p.holes.flatMap((h) => [[`hole ${h.number ?? '?'} tee`, h.line[0]!], [`hole ${h.number ?? '?'} green`, h.green.centre]] as [string, LngLat][]);
+  for (const f of p.features) if ((f.kind === 'green' || f.kind === 'tee') && f.geometry.type === 'Polygon') for (const q of f.geometry.coordinates[0]!) need.push([`${f.kind} ${f.id}`, q]);
+  const uncovered = new Set<string>();
+  for (const [what, at] of need) {
+    const [tx, ty] = toTile(at, WHOLE);
+    const px = seen.get(`${WHOLE}/${Math.floor(tx)}/${Math.floor(ty)}`);
+    if (!px?.[(Math.floor((ty % 1) * TILE) * TILE + Math.floor((tx % 1) * TILE)) * 4 + 3]) uncovered.add(what);
+  }
+  if (uncovered.size) problems.push(`no photo at ${[...uncovered].join(', ')}`);
+  return { tiles: meta.tiles.length, problems };
 }
