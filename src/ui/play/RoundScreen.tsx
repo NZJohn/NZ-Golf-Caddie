@@ -37,7 +37,8 @@ import { clock, sayEvent, sayShot, sayStrokes } from './say.ts';
 import './round.css';
 import { useWakeLock } from './wakelock.ts';
 
-const RoundMap = lazy(() => import('./RoundMap.tsx'));
+const loadMap = () => import('./RoundMap.tsx');
+let RoundMap = lazy(loadMap);
 
 export default function RoundScreen(props: RoundProps) {
   const open = useRound(props.roundId);
@@ -236,9 +237,9 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // What was just saved has been read by the time they have put the club away and set off.
   useEffect(() => {
     if (!said) return;
-    const t = window.setTimeout(() => setSaid(null), SAID_MS);
+    const t = window.setTimeout(() => setSaid(null), phoneFull ? 6000 : SAID_MS);
     return () => window.clearTimeout(t);
-  }, [said]);
+  }, [said, phoneFull]);
   useEffect(() => {
     const shot = said && shots.find((s) => s.id === said.shot);
     if (shot && here && distanceM(here.at, shot.from) > 25 + here.accuracyM) setSaid(null);
@@ -550,10 +551,15 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   );
 
   return (
-    <div className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
+    <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
       <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
         {course && opened !== undefined && showMap && (
-          <MapSafety>
+          <MapSafety
+            onRetry={() => {
+              RoundMap = lazy(loadMap); // the old one remembers that it failed
+              setRecentred((n) => n + 1);
+            }}
+          >
             <Suspense fallback={null}>
               <RoundMap
                 {...{ course, photo, look, sharper, state, shots, placing, aim, flag, practice, units, fit }}
@@ -709,7 +715,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         search={() => (keep(() => ({ searching: Date.now() })), setOpen(null))}
         time={<RoundClock time={time} />}
       />
-    </div>
+    </main>
   );
 }
 
@@ -719,7 +725,7 @@ interface Note {
   actions?: [label: string, run: () => void][];
 }
 /** If the map fails, only the map is lost. Distances, marking and scoring carry on. */
-class MapSafety extends Component<{ children: ReactNode }, { failed: boolean }> {
+class MapSafety extends Component<{ children: ReactNode; onRetry: () => void }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -731,7 +737,7 @@ class MapSafety extends Component<{ children: ReactNode }, { failed: boolean }> 
         <p>
           <b>The map stopped working.</b> Distances, marking and scoring still work.
         </p>
-        <button className="btn small" onClick={() => this.setState({ failed: false })}>
+        <button className="btn small" onClick={() => (this.props.onRetry(), this.setState({ failed: false }))}>
           Try the map again
         </button>
       </div>

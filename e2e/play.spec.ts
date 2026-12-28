@@ -382,6 +382,9 @@ test('the way to the tee, and distances that outlive the map', async ({ page, co
   await shot(page, `round-no-map-${test.info().project.name}`);
   await markButton(page).tap();
   await expect(markButton(page)).toContainText('2');
+  await page.unroute(/RoundMap-.*\.js/);
+  await button(page, 'Try the map again').tap();
+  await expect(page.locator('.map[data-ready]')).toBeVisible({ timeout: 15_000 });
   await stop();
 });
 
