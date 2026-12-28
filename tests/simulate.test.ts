@@ -147,6 +147,17 @@ describe('practice shots', () => {
   });
 });
 
+it('with no club to go by, never goes further than a person could', () => {
+  const far = { clubId: null, clubName: null, size: null, target: ahead(440) };
+  const most = (list: ReturnType<typeof many>) => Math.max(...list.map((x) => x.distanceM));
+  expect(most(many(60, setup(), far))).toBeLessThan(1.4 * Math.max(...CLUBS.map((c) => c.carry?.metres ?? 0)));
+  for (const s of [setup({ bag: null, clubs: [] }), setup({ clubs: CLUBS.map((c) => ({ ...c, carry: null })) })]) {
+    const list = many(60, s, far);
+    expect(most(list)).toBeLessThan(250);
+    expect(middle(list.map((x) => x.distanceM))).toBeGreaterThan(120);
+  }
+});
+
 describe('water and the edge of the course', () => {
   const clearwater = courseOf('clearwater-golf-club');
   const trouble = troubleAt(clearwater);

@@ -167,6 +167,9 @@ const TOUCH_M = 60;
 /** Estimates, for a shot played by feel: how far out it finishes, as a share of its length. */
 const TOUCH = { depth: 0.13, side: 0.07 };
 
+/** With no club known it goes to the target, but no further than the longest one in the bag, or than this with no distances in it. An estimate. */
+const UNKNOWN_M = 180;
+
 /**
  * Where a shot finishes: the club's own flight over the course's ground, with an error drawn from the same scatter the caddie
  * goes by, and the same trees in its way. The player is taken to aim off for the wind, as the advice says to.
@@ -206,8 +209,9 @@ export function finish(shot: Pick<Shot, 'id' | 'hole' | 'from' | 'target' | 'clu
     [down, end] = [onLine(short.land), onLine(short.end)];
   } else if (!t || !club || club.kind === 'putter' || !bag || (lying !== 'tee' && wanted < TOUCH_M && wanted < reach)) {
     const [long, wide] = [bell(next), bell(next)];
-    const x = Math.max(0, wanted + long * lie.spread * Math.max(0.4, wanted * TOUCH.depth));
-    const y = wide * lie.spread * Math.max(0.2, wanted * TOUCH.side);
+    const far = Math.min(wanted, Math.max(0, ...s.clubs.map((c) => (c.enabled && c.carry?.metres) || 0)) || UNKNOWN_M);
+    const x = Math.max(0, far + long * lie.spread * Math.max(0.4, far * TOUCH.depth));
+    const y = wide * lie.spread * Math.max(0.2, far * TOUCH.side);
     down = [x * 0.8, y * 0.8];
     end = [x, y];
   } else {
