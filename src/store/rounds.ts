@@ -6,9 +6,9 @@ import { allowed, HIDDEN } from '../round/competition.ts';
 import { replay } from '../round/replay.ts';
 import type { EventBody, Round, RoundEvent, RoundState } from '../round/types.ts';
 import { competitionUnderWay } from './competition.ts';
-import { db, newId } from './db.ts';
+import { db, eventsOf, newId } from './db.ts';
 import { outOfRoom } from './downloads.ts';
-import { held, hold, isStuck, letGo, stuckChanges, stuckTaps, type Tap } from './held.ts';
+import { asEvent, held, hold, isStuck, letGo, stuckChanges, withStuck, type Tap } from './held.ts';
 
 export interface OpenRound {
   events: RoundEvent[];
@@ -37,7 +37,6 @@ function sameTap(last: RoundEvent, t: Tap): boolean {
   return JSON.stringify(old) === JSON.stringify(body);
 }
 
-const ofRound = (id: string) => db.roundEvents.where('[roundId+n]').between([id, 0], [id, Infinity]);
 
 class RoundGone extends Error {}
 
@@ -51,7 +50,7 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     became.clear();
     const round = await db.rounds.get(roundId);
     if (!round) throw new RoundGone('That round has been deleted.');
-    let last = await ofRound(roundId).last();
+    let last = await db.roundEvents.where('[roundId+n]').between([roundId, 0], [roundId, Infinity]).last();
     const added: RoundEvent[] = [];
     for (const t of taps) {
       const there = await db.roundEvents.get(t.id); // saved already, and only the tidying up was cut short
@@ -59,9 +58,7 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
         became.set(t.id, there ?? last!);
         continue;
       }
-      // In a competition nothing the Rules keep from the player is written down either.
-      const body = round.competition ? allowed(t.body) : t.body;
-      last = { ...body, id: t.id, roundId, n: (last?.n ?? 0) + 1, at: t.at } as RoundEvent;
+      last = asEvent(t, round, (last?.n ?? 0) + 1);
       await db.roundEvents.add(last);
       added.push(last);
       became.set(t.id, last);
@@ -69,7 +66,7 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     if (!added.length) return;
     let { finishedAt } = round;
     if (added.some((e) => e.kind === 'finish' || e.kind === 'resume' || e.kind === 'undo')) {
-      finishedAt = replay(round, await ofRound(roundId).sortBy('n')).round.finishedAt;
+      finishedAt = replay(round, await eventsOf(roundId)).round.finishedAt;
     }
     await db.rounds.update(roundId, { updatedAt: last!.at, finishedAt });
   });
@@ -118,13 +115,10 @@ export const useWaiting = (): number => useSyncExternalStore(stuckChanges.subscr
 export async function openRound(id: string): Promise<OpenRound | null> {
   const round = await db.rounds.get(id);
   if (!round) return null;
-  const events = await ofRound(id).sortBy('n');
-  const have = new Set(events.map((e) => e.id));
-  for (const t of stuckTaps(id)) {
-    if (!have.has(t.id)) events.push({ ...(round.competition ? allowed(t.body) : t.body), id: t.id, roundId: id, n: (events.at(-1)?.n ?? 0) + 1, at: t.at } as RoundEvent);
-  }
+  const events = await eventsOf(id);
+  const all = withStuck(round, events);
   // During a competition the advice in every other round is out of bounds too.
-  const shown = (await competitionUnderWay()) ? events.map(allowed) : events;
+  const shown = (await competitionUnderWay()) ? all.map(allowed) : all;
   return { events: shown, state: replay(round, shown) };
 }
 /** Undefined while loading, null when there is no such round. */
@@ -148,7 +142,7 @@ export const deleteRound = (id: string): Promise<DeletedRound | null> =>
     const round = await db.rounds.get(id);
     if (!round) return null;
     if (round.competition && round.finishedAt === null) throw new Error('Finish the competition round first, then delete it.');
-    const events = await ofRound(id).sortBy('n');
+    const events = await eventsOf(id);
     await db.roundEvents.bulkDelete(events.map((e) => e.id));
     await db.rounds.delete(id);
     await db.deleted.put({ id, table: 'rounds', at: Date.now() });

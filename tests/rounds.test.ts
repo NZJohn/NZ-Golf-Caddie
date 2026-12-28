@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { completeness } from '../src/course/completeness.ts';
 import type { Course } from '../src/course/mine.ts';
 import { allowed, HIDDEN, stamp, withoutHeights } from '../src/round/competition.ts';
 import { replay } from '../src/round/replay.ts';
@@ -237,7 +238,10 @@ describe('competition mode', () => {
   it('a course without its heights has nothing left about them', () => {
     const p = readPack('wanaka-golf-club');
     const c: Course = { id: p.id, pack: p, original: p, teeSpots: {}, cards: [], edits: [], orphans: [] };
-    expect(JSON.stringify(c)).toMatch(/ElevationM":\d/);
-    expect(JSON.stringify(withoutHeights(c))).not.toMatch(/ElevationM":\d|baseM|lidar-1m/);
+    const heights = (x: Course) => JSON.stringify(x).match(/ElevationM":\d|baseM/g)?.length ?? 0;
+    expect(heights(c)).toBeGreaterThan(70);
+    expect(heights(withoutHeights(c))).toBe(0);
+    // It still says what is known about the course, and never that it has no heights.
+    expect(completeness(withoutHeights(c))).toEqual(completeness(c));
   });
 });

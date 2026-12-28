@@ -4,12 +4,18 @@
  * In a competition this returns the distance and nothing else, so no screen can show what the Rules don't allow
  * (Rule 4.3a: no height changes, no suggested club or line). Keep that here and not in the screens.
  */
+import type { Bag } from '../bag/model.ts';
 import type { Course } from '../course/mine.ts';
-import type { Terrain } from '../course/terrain.ts';
+import { sampleTerrain, type Terrain } from '../course/terrain.ts';
+import type { Ground } from '../flight/physics.ts';
 import type { Firmness } from '../flight/roll.ts';
-import { distanceM, type LngLat } from '../geo/geo.ts';
+import { bearing, distanceM, localFrame, type LngLat } from '../geo/geo.ts';
+import { toNZTM } from '../geo/nztm.ts';
 import type { Lie, Wind } from '../round/types.ts';
-import type { Answer, Problem } from './calculator.ts';
+import { recommend, type Answer, type Problem, type TunedBag } from './calculator.ts';
+import { fromLie } from './calibrate.ts';
+import { canHit, effectOf, type LieEffect } from './lies.ts';
+import { relativeWind } from './wind.ts';
 
 export interface ShotSetup {
   from: LngLat;
@@ -23,20 +29,35 @@ export interface ShotSetup {
   /** Typed from a laser, and used instead of the measured distance. */
   laserM: number | null;
   competition: boolean;
+  /** The player's own figures for this lie, if they changed them. */
+  effect?: LieEffect | undefined;
 }
 
+/** Heights in rows across the line of play, metres above the ball. The first row is level with the ball and starts on the left. */
+export interface GroundStrip {
+  stepM: number;
+  halfWidthM: number;
+  lengthM: number;
+  heights: Float32Array;
+}
 /** Everything the background worker needs, small enough to send with every question. */
 export interface ShotQuestion {
   setup: ShotSetup;
   distanceM: number;
-  /** Ground under and around the line, metres above the ball. Null where heights aren't good enough. */
-  ground: { stepM: number; halfWidthM: number; lengthM: number; heights: Float32Array } | null;
+  /** Ground under and around the line. Null where heights aren't good enough. */
+  ground: GroundStrip | null;
+  /** Target above (+) or below (−) the ball. */
+  climbM: number | null;
+  /** Of the ball above the sea. Any heights are good enough for that. */
+  altitudeM: number | null;
 }
 
 export type ShotAdvice =
   /** All there is in a competition, and all there can be without clubs. */
   | { kind: 'distance'; distanceM: number }
-  | { kind: 'problem'; distanceM: number; problem: Problem; climbM: number | null }
+  | { kind: 'problem'; distanceM: number; problem: Problem | 'no-club-for-lie'; climbM: number | null }
+  /** A putt, or closer than any swing in the bag. Chipping has no advice yet, and a full swing would be nonsense. */
+  | { kind: 'short'; distanceM: number; climbM: number | null; where: 'green' | 'bunker' | 'near' }
   | {
       kind: 'advice';
       distanceM: number;
@@ -47,6 +68,127 @@ export type ShotAdvice =
       missing: string[];
     };
 
-export function shotQuestion(_course: Course, _terrain: Terrain | null, setup: ShotSetup): ShotQuestion {
-  return { setup, distanceM: setup.laserM ?? distanceM(setup.from, setup.target), ground: null };
+const STEP = 2;
+const HALF_WIDTH = 24;
+/** Ground past the target, for clubs that go further and for the run. */
+const BEYOND = 90;
+
+export function shotQuestion(_course: Course, terrain: Terrain | null, setup: ShotSetup): ShotQuestion {
+  const measured = distanceM(setup.from, setup.target);
+  const d = setup.laserM ?? measured;
+  if (setup.competition) return { setup, distanceM: d, ground: null, climbM: null, altitudeM: null };
+  const strip = terrain?.meta.ground.source === 'lidar-1m' && measured >= 1 ? groundStrip(terrain, setup.from, setup.target, d) : null;
+  const above = terrain ? sampleTerrain(terrain, 'ground', ...toNZTM(setup.from)) : NaN;
+  return { setup, distanceM: d, ground: strip, climbM: strip && groundOf(strip)(d, 0), altitudeM: Number.isNaN(above) ? null : above };
+}
+
+/**
+ * With a laser distance the strip is stretched or shrunk to fit it. The laser is right about how far, and the map about
+ * the height at both ends. Null when either end is off the edge of the heights.
+ */
+function groundStrip(t: Terrain, from: LngLat, target: LngLat, d: number): GroundStrip | null {
+  const [a, b] = [toNZTM(from), toNZTM(target)];
+  const ux = (b[0] - a[0]) / d;
+  const uy = (b[1] - a[1]) / d;
+  const at = (along: number, right: number): number => sampleTerrain(t, 'ground', a[0] + ux * along + uy * right, a[1] + uy * along - ux * right);
+  const start = at(0, 0);
+  if (Number.isNaN(start) || Number.isNaN(at(d, 0))) return null;
+  const across = (2 * HALF_WIDTH) / STEP + 1;
+  const rows = Math.ceil((d + BEYOND) / STEP) + 1;
+  const heights = new Float32Array(rows * across);
+  for (let i = 0; i < rows; i++) for (let j = 0; j < across; j++) heights[i * across + j] = at(i * STEP, j * STEP - HALF_WIDTH) - start;
+  fill(heights, across);
+  return { stepM: STEP, halfWidthM: HALF_WIDTH, lengthM: (rows - 1) * STEP, heights };
+}
+/** Gaps in the survey, and anywhere past its edge, carry on level from the last height known. */
+function fill(h: Float32Array, across: number): void {
+  const middle = (across - 1) / 2;
+  for (let row = 0; row < h.length; row += across) {
+    const side = (j: number, back: number) => {
+      if (Number.isNaN(h[row + j]!)) h[row + j] = h[row + j + back]!;
+    };
+    if (Number.isNaN(h[row + middle]!)) h[row + middle] = row ? h[row - across + middle]! : 0;
+    for (let j = middle + 1; j < across; j++) side(j, -1);
+    for (let j = middle - 1; j >= 0; j--) side(j, 1);
+  }
+}
+
+/** Metres in front of the ball where a bank doesn't stop it. A position 5 m out would put the ball behind lips and banks that aren't in its way. */
+const CLEAR_START = 15;
+
+/** The strip as the flight engine wants it: metres along and to the right of the line of play. */
+export function groundOf(s: GroundStrip): Ground {
+  const across = (2 * s.halfWidthM) / s.stepM + 1;
+  const rows = s.lengthM / s.stepM;
+  return (x, y) => {
+    const u = Math.max(0, Math.min(rows, x / s.stepM));
+    const v = Math.max(0, Math.min(across - 1, (y + s.halfWidthM) / s.stepM));
+    const i = Math.min(rows - 1, Math.floor(u));
+    const j = Math.min(across - 2, Math.floor(v));
+    const [fu, fv] = [u - i, v - j];
+    const k = i * across + j;
+    const h = s.heights;
+    return (h[k]! * (1 - fv) + h[k + 1]! * fv) * (1 - fu) + (h[k + across]! * (1 - fv) + h[k + across + 1]! * fv) * fu;
+  };
+}
+const clearStart = (g: Ground): Ground => (x, y) => (x < CLEAR_START ? Math.min(0, g(x, y)) : g(x, y));
+
+/** Which way the shot goes, by the compass. */
+export const lineOf = (from: LngLat, target: LngLat): number => bearing([0, 0], localFrame(from).toXY(target));
+
+/** Runs in the background worker. `tuned` is every swing in the bag, from `tuneBag`. */
+export function adviseShot(q: ShotQuestion, bag: Bag, tuned: TunedBag): ShotAdvice {
+  const { setup: s, distanceM: distance, climbM } = q;
+  if (s.competition) return { kind: 'distance', distanceM: distance };
+  if (s.lie === 'green') return { kind: 'short', distanceM: distance, climbM, where: 'green' };
+  if (!tuned.length) return { kind: 'problem', distanceM: distance, problem: 'no-clubs', climbM };
+  const effect = effectOf(s.lie, s.effect && { [s.lie]: s.effect });
+  const usable = fromHere(tuned.filter(({ club }) => canHit(club, s.lie)), effect, bag);
+  if (!usable.length) return { kind: 'problem', distanceM: distance, problem: 'no-club-for-lie', climbM };
+
+  const answer = recommend(
+    bag,
+    usable,
+    {
+      distance,
+      height: climbM ?? 0,
+      windKmh: s.wind?.kmh ?? 0,
+      windFromDeg: s.wind ? relativeWind(s.wind.fromDeg, lineOf(s.from, s.target)) : 0,
+      tempC: s.tempC ?? bag.measuredTempC,
+      altitudeM: q.altitudeM ?? bag.measuredAltitudeM,
+      pressureHpa: s.pressureHpa,
+      firmness: s.firmness,
+      from: 'tee', // clubs that can't be hit from here are already out
+      aimFor: 'stop',
+      windGrowsWithHeight: s.windGrowsWithHeight,
+    },
+    q.ground ? clearStart(groundOf(q.ground)) : undefined,
+  );
+  if (answer.problem !== null) return { kind: 'problem', distanceM: distance, problem: answer.problem, climbM };
+  if (answer.verdict === 'too-close') return { kind: 'short', distanceM: distance, climbM, where: s.lie === 'greensideBunker' ? 'bunker' : 'near' };
+  const spread = { depth: answer.spread.depth * effect.spread, side: answer.spread.side * effect.spread };
+  return { kind: 'advice', distanceM: distance, climbM, answer: { ...answer, spread }, missing: missing(q) };
+}
+
+/** Kept for the next question, which is nearly always from the same bag and the same lie. */
+let kept: { key: string; from: TunedBag } | null = null;
+function fromHere(tuned: TunedBag, effect: LieEffect, bag: Bag): TunedBag {
+  if (effect.carry === 1 && effect.spin === 1) return tuned;
+  const key = JSON.stringify([effect, bag, tuned.map((x) => [x.club.id, x.t.size, x.t.carry])]);
+  if (kept?.key !== key) {
+    const from = tuned.flatMap(({ club, t }) => {
+      const got = fromLie(t, effect, bag);
+      return got ? [{ club, t: got }] : [];
+    });
+    kept = { key, from };
+  }
+  return kept.from;
+}
+
+function missing(q: ShotQuestion): string[] {
+  const out: string[] = [];
+  if (!q.ground) out.push('No laser heights here, so this is for level ground');
+  if (!q.setup.wind) out.push('No wind forecast, so this is for no wind');
+  if (q.setup.tempC === null) out.push('No temperature');
+  return out;
 }
