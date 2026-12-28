@@ -53,6 +53,10 @@ export const checkGps = (): Promise<Check> =>
 
 export async function checkWakeLock(): Promise<Check> {
   if (!('wakeLock' in navigator)) return { ok: false, text: 'This browser can’t keep the screen on. Turn off auto-lock while you play.' };
+  // Before iOS 18.4 an app on the Home Screen can ask, but nothing happens. Dialogs gained requestClose in the same release.
+  if (isIPhone() && isInstalled() && !('requestClose' in HTMLDialogElement.prototype)) {
+    return { ok: false, text: 'This needs iOS 18.4 or later. Until then, set Auto-Lock to Never while you play.' };
+  }
   try {
     await (await navigator.wakeLock.request('screen')).release();
     return { ok: true, text: 'The app can keep the screen on during a round.' };

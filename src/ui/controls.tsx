@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { announce } from './announce.tsx';
 
 /** Runs once on press, then repeats while held. */
 function useHold(action: () => void) {
@@ -7,7 +8,16 @@ function useHold(action: () => void) {
   const timer = useRef<number | undefined>(undefined);
   const held = useRef(false);
   const stop = () => window.clearTimeout(timer.current);
-  useEffect(() => stop, []);
+  useEffect(() => {
+    // iPhones don't always say that a press has turned into a scroll or left the app, so a hold
+    // also ends on any other sign of it. Otherwise the number would run on by itself.
+    const signs = ['scroll', 'touchend', 'touchcancel', 'blur', 'pagehide', 'visibilitychange'];
+    for (const s of signs) window.addEventListener(s, stop, { capture: true, passive: true });
+    return () => {
+      stop();
+      for (const s of signs) window.removeEventListener(s, stop, { capture: true });
+    };
+  }, []);
   return {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0) return;
@@ -63,6 +73,15 @@ export function Stepper({ label, value, onChange, step = 1, min, max, show, unit
   const less = useHold(() => move(-1));
   const more = useHold(() => move(1));
   const name = label.toLowerCase();
+
+  // Spoken once it settles, not at every step of a hold.
+  const output = useRef<HTMLOutputElement>(null);
+  const said = useRef(value);
+  useEffect(() => {
+    if (said.current === value) return;
+    said.current = value;
+    if (output.current) announce(`${label} ${[...output.current.childNodes].map((n) => n.textContent).join(' ')}`);
+  }, [value, label]);
   return (
     <div className={`row stepper ${size}`} role="group" aria-labelledby={id}>
       <div className="step-value">
@@ -75,7 +94,7 @@ export function Stepper({ label, value, onChange, step = 1, min, max, show, unit
             {unit && <small>{unit}</small>}
           </span>
         ) : (
-          <output className="num">
+          <output ref={output} aria-live="off" className="num">
             {show ? show(value) : value}
             {unit && <small>{unit}</small>}
           </output>
@@ -122,7 +141,9 @@ export function NumberInput({ label, value, onChange, min, max, placeholder, dec
       style={{ '--chars': Math.max(3, shown.length) } as React.CSSProperties}
       onFocus={(e) => {
         setText(shown);
-        e.currentTarget.select();
+        // iPhones ignore select(), and typing would then add to the old number.
+        const el = e.currentTarget;
+        window.setTimeout(() => el.setSelectionRange(0, el.value.length));
       }}
       onBlur={() => setText(null)}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}

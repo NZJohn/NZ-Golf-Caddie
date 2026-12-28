@@ -5,6 +5,7 @@ import { aimWords, finishWords, reasonWords, SWING_WORDS } from '../caddie/words
 import { windWords } from '../caddie/wind.ts';
 import { db } from '../store/db.ts';
 import { useAsk } from '../worker/client.ts';
+import { announce } from './announce.tsx';
 import { Choice, Estimate, Icon, Stepper } from './controls.tsx';
 import { FlightChart } from './FlightChart.tsx';
 import { Group, Sheet } from './layout.tsx';
@@ -61,11 +62,17 @@ export function ShotScreen({ bag, clubs, settings, saved, units: u, wide }: Prop
 
   const [sheet, setSheet] = useState<'none' | 'air' | 'working'>('none');
   const close = () => setSheet('none');
+  const openSheet = (e: React.MouseEvent<HTMLButtonElement>, which: 'air' | 'working') => {
+    e.currentTarget.focus(); // Safari doesn't focus what you tap, and closing the sheet returns to it
+    setSheet(which);
+  };
   const answer = reply?.problem === null ? reply : null;
 
   return (
     <main className="page shot">
-      <h1 className="sr">Shot</h1>
+      <h1 className="sr" tabIndex={-1}>
+        Shot
+      </h1>
       <div className="answer">
         <Sign result={reply} failed={failed} c={conditions} u={u} />
         {wide && answer && (
@@ -110,12 +117,12 @@ export function ShotScreen({ bag, clubs, settings, saved, units: u, wide }: Prop
         <Choice hideLabel label="Playing from" value={c.from} options={[['tee', 'On a tee'], ['ground', 'Off the ground']]} onChange={(from) => set({ from })} />
 
         <Group>
-          <button className="row" onClick={() => setSheet('air')}>
+          <button className="row" onClick={(e) => openSheet(e, 'air')}>
             <span className="row-text">Ground and air</span>
             <span className="row-value">{summary(c)}</span>
             <Icon name="next" />
           </button>
-          <button className="row" disabled={!answer} onClick={() => setSheet('working')}>
+          <button className="row" disabled={!answer} onClick={(e) => openSheet(e, 'working')}>
             <span className="row-text">Show the working</span>
             <Icon name="next" />
           </button>
@@ -183,8 +190,22 @@ const optionName = (o: Option): string => (o.size === 'full' ? o.name : `${o.nam
 function AnswerSign({ a, c, u }: { a: Answer; c: Conditions; u: Units }) {
   const { best, longer, shorter, playsLike, verdict } = a;
   const rows = [longer, best, shorter].filter((o): o is Option => !!o);
+  const spoken = [
+    optionName(best),
+    verdict === 'too-far' ? 'out of reach' : verdict === 'too-close' ? 'too close for any of your swings' : '',
+    aimWords(best.drift, u),
+    `${u.say(c.distance)}${playsLike ? `, plays ${u.show(playsLike.total)}` : ''}`,
+    reasonWords(a, c, u),
+  ]
+    .filter(Boolean)
+    .join('. ');
+  const said = useRef(spoken);
+  useEffect(() => {
+    if (said.current !== spoken) announce(spoken);
+    said.current = spoken;
+  }, [spoken]);
   return (
-    <section className="sign" aria-live="polite">
+    <section className="sign">
       <p className="sign-club" style={{ '--chars': best.name.length } as React.CSSProperties}>
         {best.name}
       </p>

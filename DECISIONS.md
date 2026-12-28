@@ -43,3 +43,6 @@ Newest last. Each one can be changed. Say so if you disagree.
 34. **A typed ball speed sets the carry**, and the other clubs are estimated from it like any confirmed distance.
 35. **A long club that only just climbs to a high target is not offered** if a shorter club would land further. Otherwise the app could pick a 3-wood that barely gets up a 20 m bank over a 4-hybrid that clears it.
 36. **The ground at the target is treated as flat in this calculator**, even for a target well above or below you. Real slopes come with the course maps.
+37. **iPhone quirks are allowed for.** A held plus or minus also stops on any sign of scrolling or leaving the app, because Safari doesn't always report it. The wind ring takes a tap or a sideways drag, so an up or down swipe scrolls the page. The app looks for a new version each time it comes back into view.
+38. **Two contrast gaps are left as they are in Light and Dark:** the pale edges of number boxes and of the chosen button in a row. They match iOS, and the chosen one is also bold. Bright sun has solid edges for anyone who needs them.
+39. **Text doesn't follow the iPhone's text size setting yet.** Pinch to zoom works. This is noted for the last phase.

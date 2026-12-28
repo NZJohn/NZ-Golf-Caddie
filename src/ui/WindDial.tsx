@@ -7,6 +7,7 @@ const norm = (d: number): number => ((d % 360) + 360) % 360;
 /** The target is at the top. Tap the side the wind is coming from. */
 export function WindDial({ speed, from, onChange }: { speed: number; from: number; onChange: (deg: number) => void }) {
   const ref = useRef<SVGSVGElement>(null);
+  const start = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
   const point = (e: React.PointerEvent) => {
     const r = ref.current!.getBoundingClientRect();
     const dx = e.clientX - r.left - r.width / 2;
@@ -26,11 +27,24 @@ export function WindDial({ speed, from, onChange }: { speed: number; from: numbe
       aria-valuemax={359}
       aria-valuenow={from}
       aria-valuetext={speed ? windWords(speed, from) : 'No wind'}
+      // A tap or a sideways drag turns the wind. An up or down swipe scrolls the page and leaves it alone.
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
-        point(e);
+        start.current = { x: e.clientX, y: e.clientY, dragging: e.pointerType === 'mouse' };
       }}
-      onPointerMove={(e) => e.buttons > 0 && point(e)}
+      onPointerMove={(e) => {
+        const s = start.current;
+        if (!s) return;
+        const dx = Math.abs(e.clientX - s.x);
+        if (dx > 10 && dx > Math.abs(e.clientY - s.y)) s.dragging = true;
+        if (s.dragging) point(e);
+      }}
+      onPointerUp={(e) => {
+        const s = start.current;
+        start.current = null;
+        if (s && (s.dragging || Math.hypot(e.clientX - s.x, e.clientY - s.y) < 10)) point(e);
+      }}
+      onPointerCancel={() => (start.current = null)}
       onKeyDown={(e) => {
         const step = { ArrowRight: SNAP, ArrowUp: SNAP, ArrowLeft: -SNAP, ArrowDown: -SNAP }[e.key];
         if (!step) return;

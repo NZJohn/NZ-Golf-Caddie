@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { bagClubs, db, getSettings } from '../store/db.ts';
 import { activeBag, BagScreen, ChartsScreen } from './BagScreen.tsx';
 import { AddClub, ClubEditor } from './ClubEditor.tsx';
 import { Icon } from './controls.tsx';
+import { Announcer } from './announce.tsx';
 import { Panes, useWide } from './layout.tsx';
 import { QuickSetup } from './QuickSetup.tsx';
 import { useRoute } from './route.ts';
@@ -33,6 +34,7 @@ export function App() {
   }, []);
   const [tab = 'shot', sub, id] = useRoute();
   const wide = useWide();
+  const arrived = useRef(false);
 
   const theme = data?.settings.theme;
   useEffect(() => {
@@ -47,7 +49,11 @@ export function App() {
   useEffect(() => {
     // Braces matter: newer browsers return a promise from scrollTo, which React would take for a clean-up function.
     void window.scrollTo(0, 0);
-  }, [tab, sub]);
+    document.querySelectorAll('.panes > div')[1]?.scrollTo(0, 0);
+    // What was tapped has gone from the screen, so a screen reader starts again from the new title.
+    if (arrived.current && document.activeElement === document.body) [...document.querySelectorAll('h1')].pop()?.focus({ preventScroll: true });
+    arrived.current = !!data;
+  }, [tab, sub, id, !data]);
 
   if (!data) return null;
   const { settings, bag, bags, clubs, shot } = data;
@@ -84,6 +90,7 @@ export function App() {
       <Update />
       {screen}
       <Toaster />
+      <Announcer />
       {bag && !full && (
         <nav className="tabs">
           {TABS.map(([path, text, icon]) => (
@@ -100,12 +107,25 @@ export function App() {
 
 /** A new version waits until the player says so. */
 function Update() {
-  const { needRefresh, updateServiceWorker } = useRegisterSW();
+  const { needRefresh, updateServiceWorker } = useRegisterSW({
+    // An installed app can stay open for days, so look for a new version whenever it comes back into view.
+    onRegisteredSW: (_url, sw) =>
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void sw?.update().catch(() => undefined); // no signal is fine
+      }),
+  });
   if (!needRefresh[0]) return null;
   return (
     <div className="update" role="status">
       <span>A new version is ready.</span>
-      <button className="btn small" onClick={() => void updateServiceWorker(true)}>
+      <button
+        className="btn small"
+        onClick={() => {
+          void updateServiceWorker(true);
+          // On a very first visit nothing else reloads the page.
+          window.setTimeout(() => location.reload(), 1500);
+        }}
+      >
         Update
       </button>
     </div>

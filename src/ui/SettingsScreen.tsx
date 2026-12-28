@@ -110,7 +110,7 @@ function Install() {
           {prompt
             ? 'Opens full screen and works with no signal.'
             : isIPhone()
-              ? 'In Safari, tap Share, then Add to Home Screen. Open it from the new icon.'
+              ? 'In Safari, tap Share (it may be under •••), then Add to Home Screen. Open it from the new icon.'
               : 'Open your browser’s menu and choose Install app, or Add to Home screen.'}
         </p>
       </div>

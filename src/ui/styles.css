@@ -9,7 +9,7 @@
   --cell: #ffffff;
   --raised: #ffffff;
   --fill: rgba(118, 118, 128, 0.14);
-  --press: #dcdce1;
+  --press: #e8e8ed;
   --ink: #000000;
   --soft: #5a5a60;
   --line: #d9d9de;
@@ -17,20 +17,23 @@
   --solid: #14763b;
   --on-solid: #ffffff;
   --switch: #2ca84a;
+  --switch-off: #8a8a90;
   --board: #0f4a2c;
   --board-line: rgba(255, 255, 255, 0.24);
   --letter: #ffd60a;
   --board-text: #ffffff;
   --glass: rgba(255, 255, 255, 0.84);
   --glass-edge: rgba(0, 0, 0, 0.09);
-  --chevron: #9a9aa0;
+  --chevron: #7a7a80;
   --est-bg: rgba(255, 149, 0, 0.17);
   --est-ink: #7d4300;
   --warn-bg: #ffecc7;
   --warn-ink: #4d3000;
   --bad: #c9101a;
   --mark: #14763b;
-  --context: #b4b4bb;
+  --context: #7f7f86;
+  --tab: #0e5c2d;
+  --focus: #0066d6;
   --hair: 1px;
   --round: 22px;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
@@ -52,18 +55,21 @@
   --line: #38383a;
   --tint: #30d158;
   --solid: #1f8040;
-  --switch: #30b14f;
+  --switch: #29a046;
+  --switch-off: #7c7c82;
   --board: #0f4a2c;
   --glass: rgba(38, 38, 41, 0.82);
   --glass-edge: rgba(255, 255, 255, 0.14);
-  --chevron: #7c7c82;
+  --chevron: #8e8e93;
   --est-bg: rgba(255, 159, 10, 0.2);
   --est-ink: #ffc266;
   --warn-bg: #3a2a06;
   --warn-ink: #ffdf9e;
-  --bad: #ff6961;
+  --bad: #ff827b;
   --mark: #30d158;
-  --context: #5f5f64;
+  --context: #8e8e93;
+  --tab: #30d158;
+  --focus: #0a84ff;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light'], [data-theme='outdoor'], [data-theme='dark']) {
@@ -78,18 +84,21 @@
     --line: #38383a;
     --tint: #30d158;
     --solid: #1f8040;
-    --switch: #30b14f;
+    --switch: #29a046;
+    --switch-off: #7c7c82;
     --board: #0f4a2c;
     --glass: rgba(38, 38, 41, 0.82);
     --glass-edge: rgba(255, 255, 255, 0.14);
-    --chevron: #7c7c82;
+    --chevron: #8e8e93;
     --est-bg: rgba(255, 159, 10, 0.2);
     --est-ink: #ffc266;
     --warn-bg: #3a2a06;
     --warn-ink: #ffdf9e;
-    --bad: #ff6961;
+    --bad: #ff827b;
     --mark: #30d158;
-    --context: #5f5f64;
+    --context: #8e8e93;
+    --tab: #30d158;
+    --focus: #0a84ff;
   }
 }
 /* Bright sun: black, white and yellow, solid edges, nothing see-through. */
@@ -105,6 +114,7 @@
   --tint: #000000;
   --solid: #000000;
   --switch: #000000;
+  --switch-off: #ffe94d;
   --board: #000000;
   --board-line: #ffffff;
   --letter: #ffe600;
@@ -117,7 +127,8 @@
   --warn-ink: #000000;
   --bad: #a30000;
   --mark: #000000;
-  --context: #8a8a8a;
+  --context: #767676;
+  --tab: #000000;
   --hair: 2px;
 }
 
@@ -176,8 +187,11 @@ b {
   font-weight: 600;
 }
 :focus-visible {
-  outline: 3px solid #0a84ff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+h1:focus {
+  outline: none; /* only for screen readers to start from */
 }
 .sr {
   position: absolute;
@@ -210,6 +224,11 @@ b {
   max-width: 560px;
   margin: 0 auto;
   padding: 2px 16px calc(env(safe-area-inset-bottom) + 112px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.far {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 22px;
@@ -310,6 +329,11 @@ h1 + * {
   box-shadow: none;
   color: var(--soft);
 }
+[data-theme='outdoor'] .nav-btn:disabled {
+  background: #fff;
+  outline: 2px dashed #000;
+  outline-offset: -2px;
+}
 .nav-btn:active:not(:disabled) {
   transform: scale(1.06);
 }
@@ -374,7 +398,7 @@ button.row:active:not(:disabled) {
   background: var(--press);
 }
 .row.problem {
-  color: var(--danger);
+  color: var(--bad);
 }
 .row-text {
   flex: 1;
@@ -636,7 +660,7 @@ details[open] > summary .icon {
   cursor: pointer;
 }
 .segments label:has(:focus-visible) {
-  outline: 3px solid #0a84ff;
+  outline: 3px solid var(--focus);
 }
 
 .switch {
@@ -661,7 +685,7 @@ details[open] > summary .icon {
   width: 66px;
   height: 32px;
   border-radius: 16px;
-  background: var(--fill);
+  background: var(--switch-off);
   position: relative;
   transition: background 0.2s;
 }
@@ -684,11 +708,17 @@ details[open] > summary .icon {
   transform: translateX(22px);
 }
 .switch input:focus-visible + i {
-  outline: 3px solid #0a84ff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 [data-theme='outdoor'] .switch i {
   outline: 2px solid #000;
+}
+[data-theme='outdoor'] .switch i::after {
+  border: 2px solid #000;
+}
+[data-theme='outdoor'] .row input:not([type='radio'], [type='checkbox']) {
+  box-shadow: inset 0 0 0 1px #000;
 }
 
 .row input:not([type='radio'], [type='checkbox']) {
@@ -839,6 +869,7 @@ input[aria-invalid] {
   overflow: hidden;
 }
 .plus-minus button {
+  touch-action: pan-x pan-y pinch-zoom; /* so iPhones say when a press becomes a scroll */
   display: grid;
   place-items: center;
   width: 66px;
@@ -894,7 +925,7 @@ input[aria-invalid] {
   flex: none;
   width: 128px;
   height: 128px;
-  touch-action: none;
+  touch-action: pan-y;
   border-radius: 50%;
   cursor: pointer;
 }
@@ -963,6 +994,9 @@ input[aria-invalid] {
 .confirm .est {
   background: none;
   padding: 0;
+}
+[data-theme='outdoor'] .confirm .est {
+  outline: none;
 }
 .chips {
   display: flex;
@@ -1292,6 +1326,12 @@ dialog::backdrop {
   --page: #1c1c1e;
   --cell: #2c2c2e;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'], [data-theme='outdoor'], [data-theme='dark']) .sheet {
+    --page: #1c1c1e;
+    --cell: #2c2c2e;
+  }
+}
 .sheet[open] {
   animation: rise 0.42s var(--ease);
 }
@@ -1380,6 +1420,10 @@ dialog::backdrop {
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.16);
   z-index: 5;
 }
+.tabs a,
+a.row {
+  -webkit-touch-callout: none; /* a long press shouldn't pop up a web page preview */
+}
 .tabs a {
   display: grid;
   justify-items: center;
@@ -1398,7 +1442,7 @@ dialog::backdrop {
 }
 .tabs [aria-current] {
   background: var(--fill);
-  color: var(--tint);
+  color: var(--tab);
   font-weight: 700;
 }
 .tabs [aria-current] .icon-shot {
@@ -1567,11 +1611,37 @@ dialog::backdrop {
     padding-left: calc(env(safe-area-inset-left) + 20px);
     padding-right: calc(env(safe-area-inset-right) + 20px);
   }
+  .page.split {
+    max-width: 1120px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: 40px;
+    padding-left: calc(env(safe-area-inset-left) + 20px);
+    padding-right: calc(env(safe-area-inset-right) + 20px);
+  }
+  .split > * {
+    grid-column: 1;
+  }
+  .split > .far {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-content: start;
+    padding-top: 6px;
+  }
+  .nav:has(+ .split) > div {
+    max-width: 1080px;
+  }
   .panes {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    height: 100dvh;
+    flex: 1;
+    min-height: 0;
     padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  #root:has(> .panes) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
   }
   .panes > div {
     overflow-y: auto;
@@ -1597,14 +1667,19 @@ dialog::backdrop {
   }
   .panes [aria-current] {
     background: var(--fill);
+    box-shadow: inset 4px 0 0 var(--tint);
   }
   /* Settings pages are already beside their list, so there is nowhere to go back to. */
   .panes .nav-btn.back {
     visibility: hidden;
   }
   .tabs {
-    left: 25%;
-    width: min(calc(50% - 40px), 400px);
+    --clear: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+    left: calc(env(safe-area-inset-left) + var(--clear) / 4);
+    width: min(calc(var(--clear) / 2 - 40px), 400px);
+  }
+  .sheet-body {
+    padding-right: calc(env(safe-area-inset-right) + 16px);
   }
   .toaster {
     left: 50%;
@@ -1616,9 +1691,6 @@ dialog::backdrop {
   .alert {
     margin-left: auto;
     margin-right: max(20px, calc(25% - 160px));
-  }
-  .chips.tall {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (min-width: 700px) and (max-height: 500px) {

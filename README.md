@@ -11,7 +11,7 @@ The address is **https://nzjohn.github.io/NZ-Golf-Caddie/**
 **iPhone**
 
 1. Open the address in Safari.
-2. Tap Share, then Add to Home Screen.
+2. Tap Share, then Add to Home Screen. Share may be under the ••• button. Leave **Open as Web App** on if you see it.
 3. Open it from the new icon, then enter your clubs. Do this in the installed app, not in Safari, because iPhones keep the two apart.
 
 **Android**

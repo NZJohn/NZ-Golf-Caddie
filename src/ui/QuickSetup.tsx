@@ -52,6 +52,7 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
   const picking = step === 'pick';
   return (
     <Screen
+      split
       pushed={!first || !picking}
       title={picking ? (first ? 'What’s in your bag?' : 'Quick setup') : 'How far do you hit them?'}
       left={
@@ -83,21 +84,23 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
           )}
           {first && isIPhone() && !isInstalled() && (
             <p className="warn">
-              <b>Add this to your Home Screen first.</b> In Safari tap Share, then Add to Home Screen, and open it from there. iPhones keep the
-              installed app’s clubs separate from the ones you enter here.
+              <b>Add this to your Home Screen first.</b> In Safari, tap Share (it may be under •••), then Add to Home Screen, and open it from there. iPhones keep
+              the installed app’s clubs separate from the ones you enter here.
             </p>
           )}
-          <div className="chips tall" role="group" aria-label="Clubs you carry">
-            {CATALOGUE.map((c) => (
-              <button key={c.key} aria-pressed={have.has(c.key)} onClick={() => toggle(c.key)}>
-                {have.has(c.key) && <Icon name="check" />}
-                {c.name}
-              </button>
-            ))}
+          <div className="far">
+            <div className="chips tall" role="group" aria-label="Clubs you carry">
+              {CATALOGUE.map((c) => (
+                <button key={c.key} aria-pressed={have.has(c.key)} onClick={() => toggle(c.key)}>
+                  {have.has(c.key) && <Icon name="check" />}
+                  {c.name}
+                </button>
+              ))}
+            </div>
+            <p className={clubs.length > MAX_CLUBS ? 'warn' : 'note'} role="status">
+              {clubs.length} clubs.{clubs.length > MAX_CLUBS && ` The rules allow ${MAX_CLUBS} in a round.`}
+            </p>
           </div>
-          <p className={clubs.length > MAX_CLUBS ? 'warn' : 'note'} role="status">
-            {clubs.length} clubs.{clubs.length > MAX_CLUBS && ` The rules allow ${MAX_CLUBS} in a round.`}
-          </p>
           {first && (
             <Group title="Used this app before?">
               <LoadBackup />
@@ -114,25 +117,27 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
               {wrong.map((c) => c.name).join(' and ')}: that’s further than the club can send a ball. Check the number.
             </p>
           )}
-          <Group note={`Carry through the air with your usual hit, in ${u.long}.`}>
-            {hitters.map((c) => {
-              const guess = known.length >= NEEDED ? estimateCarry(c.kind, c.loft, known) : null;
-              return (
-                <label key={c.key} className="row">
-                  <span className="row-text">{c.name}</span>
-                  <NumberInput
-                    label={`${c.name} carry`}
-                    min={20}
-                    max={400}
-                    value={typed[c.key] ? u.show(typed[c.key]!) : null}
-                    placeholder={guess ? `~${u.show(guess)}` : ''}
-                    onChange={(v) => setTyped(({ [c.key]: _, ...rest }) => (v === null ? rest : { ...rest, [c.key]: u.metres(v) }))}
-                  />
-                  <span className="unit">{u.short}</span>
-                </label>
-              );
-            })}
-          </Group>
+          <div className="far">
+            <Group note={`Carry through the air with your usual hit, in ${u.long}.`}>
+              {hitters.map((c) => {
+                const guess = known.length >= NEEDED ? estimateCarry(c.kind, c.loft, known) : null;
+                return (
+                  <label key={c.key} className="row">
+                    <span className="row-text">{c.name}</span>
+                    <NumberInput
+                      label={`${c.name} carry`}
+                      min={20}
+                      max={400}
+                      value={typed[c.key] ? u.show(typed[c.key]!) : null}
+                      placeholder={guess ? `~${u.show(guess)}` : ''}
+                      onChange={(v) => setTyped(({ [c.key]: _, ...rest }) => (v === null ? rest : { ...rest, [c.key]: u.metres(v) }))}
+                    />
+                    <span className="unit">{u.short}</span>
+                  </label>
+                );
+              })}
+            </Group>
+          </div>
           <Group note="Optional. Used to guess how much your shots scatter.">
             <NumberRow id="handicap" label="Handicap" unit="" decimals min={0} max={54} value={handicap} onChange={setHandicap} />
           </Group>

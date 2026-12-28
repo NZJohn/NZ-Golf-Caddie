@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Icon, type IconName } from './controls.tsx';
 import { back } from './route.ts';
 
@@ -32,10 +32,12 @@ interface ScreenProps {
   right?: ReactNode;
   /** Slides in, for screens reached from another one. */
   pushed?: boolean;
+  /** With room for it, anything in a `far` block goes on the other half of the screen. */
+  split?: boolean;
   children: ReactNode;
 }
 /** A large title that shrinks into the bar at the top as the page scrolls. */
-export function Screen({ title, left, right, pushed, children }: ScreenProps) {
+export function Screen({ title, left, right, pushed, split, children }: ScreenProps) {
   const h1 = useRef<HTMLHeadingElement>(null);
   const [bar, setBar] = useState('nav');
   useEffect(() => {
@@ -56,8 +58,10 @@ export function Screen({ title, left, right, pushed, children }: ScreenProps) {
           <div>{right}</div>
         </div>
       </header>
-      <main className={pushed ? 'page pushed' : 'page'}>
-        <h1 ref={h1}>{title}</h1>
+      <main className={`page${pushed ? ' pushed' : ''}${split ? ' split' : ''}`}>
+        <h1 ref={h1} tabIndex={-1}>
+          {title}
+        </h1>
         {children}
       </main>
     </>
@@ -106,6 +110,13 @@ function useDialog(open: boolean) {
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useDialog(open);
+  useEffect(() => {
+    // On iPhone a drag on a sheet too short to scroll would move the page behind it.
+    const d = ref.current!;
+    const hold = (e: TouchEvent) => d.scrollHeight <= d.clientHeight && e.cancelable && e.preventDefault();
+    d.addEventListener('touchmove', hold, { passive: false });
+    return () => d.removeEventListener('touchmove', hold);
+  }, [ref]);
   return (
     <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="sheet-body">
@@ -123,10 +134,11 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 
 export function Alert({ open, onClose, title, text, action, onAction }: { open: boolean; onClose: () => void; title: string; text: string; action: string; onAction: () => void }) {
   const ref = useDialog(open);
+  const id = useId();
   return (
-    <dialog ref={ref} className="alert" role="alertdialog" aria-label={title} onClose={onClose}>
+    <dialog ref={ref} className="alert" role="alertdialog" aria-label={title} aria-describedby={id} onClose={onClose}>
       <h2>{title}</h2>
-      <p>{text}</p>
+      <p id={id}>{text}</p>
       <div>
         <button className="btn grey" onClick={onClose}>
           Cancel
