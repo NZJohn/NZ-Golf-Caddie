@@ -65,7 +65,8 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
           </a>
         </div>
       )}
-      <Highlights state={state} me={me} />
+      {/* The Rules don't let a player use figures worked out from a round while they are still in it. */}
+      {(finished || !round.competition) && <Highlights state={state} me={me} />}
       <div className="far">
         <RoundCard state={state} score={score} onHole={(h: RoundHole) => setEditing(h.key)} />
         <Notes notes={cardNotes(state, score)} net={round.net || round.format === 'stableford'} />

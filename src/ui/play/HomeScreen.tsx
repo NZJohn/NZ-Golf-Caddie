@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { nearest, sayKm } from '../../course/search.ts';
 import { headline, type Headline } from '../../round/headline.ts';
 import { nextHole } from '../../round/holes.ts';
-import { FORMAT_NAMES } from '../../round/setup.ts';
+import { FORMAT_NAMES, sayHole } from '../../round/setup.ts';
 import type { Round } from '../../round/types.ts';
 import { provider } from '../../store/courses.ts';
 import { openRound, record, useRound, useRounds } from '../../store/rounds.ts';
@@ -26,7 +26,7 @@ export function HomeScreen(_props: PlayProps) {
   const past = rounds.filter((r) => r.finishedAt !== null);
   const strict = going.some((r) => r.competition);
   const near = at ? nearest(provider.list(), at)[0]! : null;
-  const here = near && near.m < HERE_M ? near : null;
+  const here = near && near.m < HERE_M && !going.length ? near : null;
   return (
     <Screen title="Play" split>
       {going.map((r) => (
@@ -36,7 +36,7 @@ export function HomeScreen(_props: PlayProps) {
         <section className="section">
           {here ? (
             <>
-              <a className={going.length ? 'btn grey' : 'btn tall'} href={`#play/new/${encodeURIComponent(here.course.id)}`}>
+              <a className="btn tall" href={`#play/new/${encodeURIComponent(here.course.id)}`}>
                 <span>
                   {here.course.name}
                   <small>Start a round here, {sayKm(here.m).toLowerCase()} away</small>
@@ -99,7 +99,7 @@ function Going({ round }: { round: Round }) {
     <section className="sign going" aria-label={`Round at ${round.courseName}`}>
       <h2>{round.courseName}</h2>
       <p>
-        {[done ? 'Every hole played' : hole && `Hole ${hole.number}`, score?.big && `${score.big}${score.small ? ` ${score.small}` : ''}`, s?.paused && 'paused'].filter(Boolean).join(', ') || ' '}
+        {[done ? 'Every hole played' : hole && sayHole(hole), score?.big && `${score.big}${score.small ? ` ${score.small}` : ''}`, s?.paused && 'paused'].filter(Boolean).join(', ') || ' '}
       </p>
       <p className="when">
         {round.practice ? 'Practice, started' : 'Started'} {today ? '' : `${day(round.startedAt)}, `}
