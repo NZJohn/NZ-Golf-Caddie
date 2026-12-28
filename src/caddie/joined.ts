@@ -50,6 +50,8 @@ export function offLineM(from: LngLat, target: LngLat, aim: LngLat): number {
   return far * Math.tan(Math.atan2(t[1], t[0]) - Math.atan2(a[1], a[0])) || 0;
 }
 
+/** Nobody can aim finer than this, and it would only change at every step. */
+const LEAST_OFF = { m: 2, share: 0.012 };
 /**
  * The plain advice with the smart caddie's club in it. How far it is and what it plays like still hold: they are about the
  * target and not the club. `drift` becomes where the smart one aims, with the wind already in it. `asked` is what it was worked
@@ -59,7 +61,11 @@ export function offLineM(from: LngLat, target: LngLat, aim: LngLat): number {
 export function withSmart(plain: Extract<ShotAdvice, { kind: 'advice' }>, smart: CaddieAnswer, { setup: { from, target } }: CaddieQuestion, goes: LngLat | null): Extract<ShotAdvice, { kind: 'advice' }> {
   const { shorter, longer } = eitherSide(smart);
   const there = goes && distanceM(from, goes);
-  const as = (c: Choice): Option => ({ ...c.option, drift: -offLineM(from, goes ?? target, c.aim), past: there === null ? c.option.past : distanceM(from, c.lands.at) - there });
+  const drift = (c: Choice) => {
+    const off = offLineM(from, goes ?? target, c.aim);
+    return Math.abs(off) < Math.max(LEAST_OFF.m, LEAST_OFF.share * distanceM(from, goes ?? target)) ? 0 : -off;
+  };
+  const as = (c: Choice): Option => ({ ...c.option, drift: drift(c), past: there === null ? c.option.past : distanceM(from, c.lands.at) - there });
   const { lands } = smart.best;
   return {
     ...plain,
