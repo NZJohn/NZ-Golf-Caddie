@@ -163,13 +163,17 @@ export interface CardShape {
   id: string;
   loopId: string;
   name: string;
+  /** For a button. */
+  short: string;
   numbers: number[];
 }
 const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
 /** Likeliest first. A nine can have an 18-hole card, for going round twice. */
 export function cardShapes(course: Course): CardShape[] {
-  const make = (loopId: string, name: string, numbers: number[]): CardShape => ({ id: `${loopId}/${numbers.length}`, loopId, name, numbers });
   const twice = '18 holes, going round twice';
+  const make = (loopId: string, name: string, numbers: number[]): CardShape => ({
+    id: `${loopId}/${numbers.length}`, loopId, name, numbers, short: name === twice ? '18, twice round' : String(numbers.length),
+  });
   const { loops, holes } = course.pack;
   const whole = loops.filter((l) => l.holeIds.length === 9 || l.holeIds.length === 18);
   const from = whole.flatMap((l) => {
@@ -223,6 +227,18 @@ export function newCard(course: Course, { id, shape, tee, colour, gender, unit, 
   });
   return { ...card, holes };
 }
+/** After the tees or men's and women's change: what the player hasn't typed or checked comes from the map again. */
+export function remap(course: Course, card: Scorecard): Scorecard {
+  const fresh = newCard(course, { ...card, shape: { loopId: card.loopId, numbers: card.holes.map((h) => h.number) }, unit: card.unit ?? 'metres', now: card.updatedAt });
+  const holes = card.holes.map((h, i): ScorecardHole => {
+    const f = fresh.holes[i]!;
+    const take = (['par', 'strokeIndex'] as const).filter((x) => h[x] === null || h.fromMap?.includes(x));
+    const fromMap = take.filter((x) => f[x] !== null);
+    const { fromMap: _, ...own } = h;
+    return { ...own, ...Object.fromEntries(take.map((x) => [x, f[x]])), ...(fromMap.length ? { fromMap } : {}) };
+  });
+  return { ...card, holes };
+}
 /** Whether the map has a stroke index for this very tee, which beats copying another tee's. */
 export const mapHasIndex = (course: Course, start: CardStart): boolean => newCard(course, { ...start, like: null }).holes.some((h) => h.strokeIndex !== null);
 
@@ -245,7 +261,7 @@ export const confirmMap = (card: Scorecard, field: MapField): Scorecard =>
 export const unconfirmed = (card: Scorecard): MapField[] => (['par', 'strokeIndex'] as const).filter((f) => card.holes.some((h) => h.fromMap?.includes(f)));
 
 const PER_METRE = { metres: 1, yards: 1 / 0.9144 } as const;
-const unitOf = (card: Pick<Scorecard, 'unit'>): keyof typeof PER_METRE => card.unit ?? 'metres';
+const unitOf = (card: Pick<Scorecard, 'unit'>): keyof typeof PER_METRE => (card.unit === 'yards' ? 'yards' : 'metres');
 /** The number as printed on the card. */
 export const printed = (card: Pick<Scorecard, 'unit'>, metres: number): number => Math.round(metres * PER_METRE[unitOf(card)]);
 export const fromPrinted = (card: Pick<Scorecard, 'unit'>, n: number): number => n / PER_METRE[unitOf(card)];
@@ -282,8 +298,10 @@ export function totals(card: Scorecard): { out: Sum | null; in: Sum | null; tota
 
 export interface CardIssue {
   field: HoleField | 'rating' | 'slope' | 'unit';
-  /** Null when it is about the whole card. */
+  /** Where to look. Null when it is about the whole card. */
   number: number | null;
+  /** Every hole it involves, when that is more than one. */
+  holes?: number[];
   missing?: true;
   text: string;
 }
@@ -358,7 +376,7 @@ function indexIssues(holes: ScorecardHole[]): CardIssue[] {
   for (const v of twice) {
     const on = known.filter((h) => h.strokeIndex === v).map((h) => h.number);
     const spare = twice.length === 1 && unused.length === 1 ? ` No hole has ${unused[0]}.` : '';
-    out.push({ field: 'strokeIndex', number: on.at(-1)!, text: `Stroke index ${v} is on holes ${list(on)}.${spare}` });
+    out.push({ field: 'strokeIndex', number: on.at(-1)!, holes: on, text: `Stroke index ${v} is on holes ${list(on)}.${spare}` });
   }
   if (twice.length > 1 && unused.length) out.push({ field: 'strokeIndex', number: null, text: `No hole has stroke index ${list(unused)}.` });
 
