@@ -535,13 +535,19 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
                   settings={settings}
                   units={units}
                   from={from.at}
+                  accuracyM={from.accuracyM}
                   target={aim.at}
+                  onTheWay={aim.onTheWay}
                   lie={lie ?? 'fairway'}
                   onLie={(l) => setNext({ lie: l })}
                   weather={forecast.now}
                   weatherAgeMs={forecast.ageMs}
                   wind={state.wind}
                   onWind={(w) => void save({ kind: 'wind', wind: w })}
+                  laserM={next.laserM}
+                  onLaser={(laserM) => setNext({ laserM })}
+                  club={next.club}
+                  onClub={(club) => setNext({ club })}
                   competition={strict}
                   onAdvice={setAdvice}
                 />

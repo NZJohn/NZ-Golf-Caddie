@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Icon, type IconName } from './controls.tsx';
+import { Estimate, Icon, type IconName } from './controls.tsx';
 import { back } from './route.ts';
 
 /** Room for two screens side by side: an unfolded phone, a tablet or a phone on its side. */
@@ -85,6 +85,16 @@ export function Group({ title, note, children, className = '' }: { title?: React
     </section>
   );
 }
+
+/** One figure in a group. */
+export const Fact = ({ label, value, estimate, strong }: { label: string; value: string; estimate?: boolean; strong?: boolean }) => (
+  <div className={strong ? 'row fact strong' : 'row fact'}>
+    <span className="row-text">
+      {label} {estimate && <Estimate />}
+    </span>
+    <b>{value}</b>
+  </div>
+);
 
 export const LinkRow = ({ href, icon, colour, label, value, current }: { href: string; icon: IconName; colour: string; label: string; value?: string; current?: boolean }) => (
   <a className="row" href={href} aria-current={current || undefined}>
