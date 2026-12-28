@@ -26,6 +26,8 @@ export interface CaddieQuestion extends ShotQuestion {
   strokes: StrokesTable | null;
   /** The distance the player likes to leave for a lay-up, metres. Null lets the app choose. */
   favouriteM: number | null;
+  /** The player chose the target, so the club is for getting there. Otherwise it is only the app's first idea of where to go. */
+  picked?: boolean;
 }
 
 /** Shares add up to 1. */
