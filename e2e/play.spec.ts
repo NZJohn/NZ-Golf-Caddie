@@ -80,7 +80,9 @@ test('on the tee: how far, which club, then a shot marked, measured and taken ba
   await expect(strip(page)).toContainText('6-iron, heavy rough');
   await button(page, 'Undo').or(page.getByRole('button', { name: /^Undo/ })).first().tap();
   await expect(strip(page)).not.toContainText('Shot 2 saved');
+  await page.waitForTimeout(400); // nobody taps faster, and a bounce is ignored
   await page.getByRole('button', { name: /^Undo/ }).tap();
+  await page.waitForTimeout(400);
   await page.getByRole('button', { name: /^Undo shot 2/ }).tap();
   await expect(markButton(page)).toContainText('2');
   await button(page, 'Put back').tap();

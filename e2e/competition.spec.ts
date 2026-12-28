@@ -309,7 +309,7 @@ test('practising stays shut until the round is over, even a practice round begun
   await page.goto('./#play/now/summary');
   await button(page, 'Finish the round').tap();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Finish' }).tap();
-  await expect(page.getByText('Round finished')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Round finished' })).toBeVisible();
   await page.goto('./#play/chair');
   await expect(page.getByRole('button', { name: /Hit it/ })).toBeVisible();
 });
