@@ -1,43 +1,68 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Ask, Replies } from './caddie.worker.ts';
 
-let worker: Worker | null = null;
-let nextId = 1;
-const waiting = new Map<number, { resolve: (v: never) => void; reject: (e: Error) => void }>();
 /** An answer takes well under a second. A phone can shut a worker down without a word, and the last club would then stay up for good. */
-let patienceMs = 5000;
+const PATIENCE_MS = 5000;
 /** For an answer to arrive once the phone wakes, when a timer that ran out in a pocket goes off first. */
 const GRACE_MS = 1000;
 
-function start(): Worker {
-  const w = new Worker(new URL('./caddie.worker.ts', import.meta.url), { type: 'module' });
-  w.onmessage = (e: MessageEvent<{ id: number; reply: never }>) => {
-    waiting.get(e.data.id)?.resolve(e.data.reply);
-    waiting.delete(e.data.id);
+/** One background worker, and the questions waiting for it. `first` is what a fresh one has to be told before anything else. */
+function helper(first: () => Ask | null = () => null) {
+  let worker: Worker | null = null;
+  let patienceMs = PATIENCE_MS;
+  const waiting = new Map<number, { resolve: (v: never) => void; reject: (e: Error) => void }>();
+  const start = (): Worker => {
+    const w = new Worker(new URL('./caddie.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }: MessageEvent<{ id: number; reply: never; failed?: string }>) => {
+      const p = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.failed === undefined) p?.resolve(data.reply);
+      else p?.reject(new Error(data.failed));
+    };
+    w.onerror = (e) => stop(e.message);
+    return w;
   };
-  w.onerror = (e) => stop(e.message);
-  return w;
+  const stop = (why: string): void => {
+    for (const p of waiting.values()) p.reject(new Error(why || 'The calculator stopped.'));
+    waiting.clear();
+    worker?.terminate();
+    worker = null; // a fresh one starts with the next question
+  };
+  const giveUp = (id: number): void => {
+    if (!waiting.has(id)) return;
+    patienceMs *= 2; // in case it was only slow
+    stop('The calculator went quiet.');
+  };
+  return (question: Ask): Promise<never> => {
+    const id = nextId++;
+    if (!worker) {
+      worker = start();
+      const told = question.kind === 'scene' ? null : first();
+      if (told) worker.postMessage({ id: 0, ask: told });
+    }
+    const w = worker;
+    return new Promise((resolve, reject) => {
+      waiting.set(id, { resolve, reject });
+      w.postMessage({ id, ask: question });
+      setTimeout(() => waiting.has(id) && setTimeout(giveUp, GRACE_MS, id), patienceMs);
+    });
+  };
 }
-function stop(why: string): void {
-  for (const p of waiting.values()) p.reject(new Error(why || 'The calculator stopped.'));
-  waiting.clear();
-  worker?.terminate();
-  worker = null; // a fresh one starts with the next question
-}
-function giveUp(id: number): void {
-  if (!waiting.has(id)) return;
-  patienceMs *= 2; // in case it was only slow
-  stop('The calculator went quiet.');
-}
+let nextId = 1;
+/** The hole the smart one was last told about. */
+let scene: Extract<Ask, { kind: 'scene' }> | null = null;
+
+/**
+ * Two workers with the same code. The plain club comes from the quick one, so it never waits behind the smart caddie, and
+ * still comes if that one is slow, stuck or falls over.
+ */
+const quick = helper();
+const smart = helper(() => scene);
 
 export function ask<K extends Ask['kind']>(question: Extract<Ask, { kind: K }>): Promise<Replies[K]> {
-  worker ??= start();
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject });
-    worker!.postMessage({ id, ask: question });
-    setTimeout(() => waiting.has(id) && setTimeout(giveUp, GRACE_MS, id), patienceMs);
-  });
+  const q: Ask = question;
+  if (q.kind === 'scene') scene = q;
+  return (q.kind === 'answer' || q.kind === 'flights' || q.kind === 'shot' ? quick : smart)(q);
 }
 
 interface Asked<K extends Ask['kind']> {

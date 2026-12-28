@@ -1,0 +1,2 @@
+e2e/smart.spec.ts
+e2e/advice.spec.ts

@@ -12,6 +12,7 @@ export const HIDDEN = [
   'Plays-like distances',
   'Heights, climbs and slopes',
   'Which club to hit and where to aim',
+  'Plans for a hole, and where shots are likely to finish',
   'The shot calculator',
   'What was suggested in earlier rounds',
   'How far this round’s shots went',

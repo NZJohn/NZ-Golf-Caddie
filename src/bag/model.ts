@@ -69,7 +69,7 @@ export interface Settings {
   /** How much risk the caddie takes. Normal if they haven't said. */
   strategy?: Strategy;
   /** Average strokes from each place, where the player changed our estimates. */
-  strokes?: StrokesTable;
+  strokes?: StrokesTable | null;
   /** What the player likes to have left after a lay-up, metres. */
   favouriteM?: number | null;
 }
