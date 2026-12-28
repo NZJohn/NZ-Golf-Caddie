@@ -27,8 +27,10 @@ export interface Kept {
   searching: number | null;
   /** Holes where the player closed the score without filling it in, so it isn't put in front of them again. */
   later: string[];
+  /** When they last said that they are still on the hole that is showing. */
+  stay: number | null;
 }
-const EMPTY: Kept = { shot: '', next: NOTHING, gps: false, searching: null, later: [] };
+const EMPTY: Kept = { shot: '', next: NOTHING, gps: false, searching: null, later: [], stay: null };
 const KEY = 'golf-caddie-round-';
 
 const read = (id: string): Kept => {
