@@ -31,7 +31,7 @@ interface FakeReading {
 }
 declare global {
   interface Window {
-    phone: { say: (r: FakeReading) => void; fail: (code: 1 | 2 | 3) => void; watching: () => number; began: () => number; hide: (hidden: boolean) => void };
+    phone: { say: (r: FakeReading) => void; fail: (code: 1 | 2 | 3) => void; watching: () => number; began: () => number; hide: (hidden: boolean) => void; later: (ms: number) => void };
   }
 }
 /** A phone whose GPS says only what the test tells it to. */
@@ -56,6 +56,11 @@ async function fakePhone(page: Page): Promise<void> {
         for (const w of everyone()) w.no?.({ code, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
       },
       watching: () => watches.size,
+      // Moves the date on without the timers, which page.clock would also take over. The map stays blank under that.
+      later: (ms) => {
+        const now = Date.now;
+        Date.now = () => now() + ms;
+      },
       began: () => next - 1,
       hide: (h) => {
         hidden = h;
@@ -171,6 +176,7 @@ test.describe('with a pretend phone', () => {
 
   test('a refusal stops it, says what to do, and is not asked again', async ({ page }, info) => {
     await button(page, 'One').tap();
+    await page.waitForTimeout(300); // the browser is asked what it knows, which this pretend phone doesn't answer
     await page.evaluate(() => window.phone.fail(1));
     const no = await gps(page);
     expect(no).toMatchObject({ fix: null, blocked: true, finding: false });
@@ -305,7 +311,6 @@ test.describe('the dot on the map', () => {
         return draw.apply(this, a);
       };
     });
-    await page.clock.install();
     await openMap(page, WANAKA, 7);
     await button(page, 'Show where I am').tap();
   });
@@ -318,21 +323,15 @@ test.describe('the dot on the map', () => {
     await drawn(page);
     await shot(page, 'me-good');
 
-    await page.waitForTimeout(1100);
-    await say(page, at(0, { accuracy: 25 }));
-    await page.waitForTimeout(1100);
-    for (let i = 0; i < 3; i++) {
-      await say(page, at(0, { accuracy: 25 }));
-      await page.waitForTimeout(300);
-    }
-    await page.clock.fastForward(15 * 60_000); // an old average, then only poor ones
+    // So long after that the good readings no longer count.
+    await page.evaluate(() => window.phone.later(15 * 60_000));
     await say(page, at(0, { accuracy: 25 }));
     await expect(dot(page)).toHaveText('±25 m');
     await expect(dot(page)).toHaveAccessibleName('You are here, to within 25 m');
     await drawn(page);
     await shot(page, 'me-rough');
 
-    await page.clock.fastForward(32_000);
+    await page.evaluate(() => window.phone.later(32_000));
     await expect(dot(page)).toHaveText('Old position');
     await expect(dot(page)).toHaveAccessibleName(/^Where you were/);
     await drawn(page);
