@@ -1,3 +1,4 @@
-e2e/play.spec.ts
-e2e/map.spec.ts
-e2e/slopes.spec.ts
+e2e/competition.spec.ts
+e2e/recovery.spec.ts
+e2e/update.spec.ts
+e2e/full-phone.spec.ts
