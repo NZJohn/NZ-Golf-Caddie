@@ -613,6 +613,18 @@ test('photos of the other two courses', async ({ page }) => {
   await shot(page, 'photo-whole-951');
 });
 
+test('a long course on a small phone still has its photo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openMap(page, WANAKA, undefined, { records: theme('light', { courseLook: 'photo' }), photo: true });
+  await page.waitForTimeout(600);
+  const [x, y] = await onScreen(page, WANAKA, null, packOf(WANAKA).centre);
+  const { data } = await (await import('sharp')).default(await page.screenshot({ scale: 'css', clip: { x: x - 15, y: y - 15, width: 30, height: 30 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let plain = 0;
+  for (let i = 0; i < data.length; i += 3) if ([58, 62, 58].every((c, k) => Math.abs(data[i + k]! - c) <= 1)) plain++;
+  expect(plain / (data.length / 3), 'share with no photo').toBeLessThan(0.1);
+  await shot(page, 'photo-whole-320x568');
+});
+
 test('a change made elsewhere shows on the open map, without starting it again', async ({ page, context }) => {
   const ground: [number, number, number] = [42, 111, 176]; // water
   await openMap(page, WANAKA, 7, { records: theme('light') });

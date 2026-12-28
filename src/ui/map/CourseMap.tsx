@@ -198,6 +198,13 @@ export default function CourseMap(props: CourseMapProps) {
     source: { type: 'raster', tiles: [`photo://${course.id}/{z}/{x}/{y}`], tileSize: 512, minzoom: photo!.meta.minZoom, maxzoom: photo!.meta.maxZoom },
     minzoom: 0,
   }));
+  // A long course on a small phone is seen from further out than the photo has tiles for, and there the map shows none.
+  // Calling the furthest ones a quarter of their size makes it use them all the way out.
+  usePhotoLayer(map, 'photo-far', seen && photo ? photo : null, () => ({
+    source: { type: 'raster', tiles: [`photo://${course.id}/{z}/{x}/{y}`], tileSize: 128, minzoom: photo!.meta.minZoom, maxzoom: photo!.meta.minZoom },
+    minzoom: 0,
+    maxzoom: photo!.meta.minZoom - 0.5,
+  }));
   usePhotoLayer(map, 'sharper', seen && sharper ? `${sharper} ${closest}` : null, () => ({
     source: { type: 'raster', tiles: ['sharper://{z}/{x}/{y}'], tileSize: 256, maxzoom: 22 },
     minzoom: closest,
@@ -249,7 +256,7 @@ export default function CourseMap(props: CourseMapProps) {
  * A photo under everything drawn. It is in the map only while it shows, and goes only after the
  * drawn course has faded in over it. `key` changes when it is a different photo.
  */
-function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'sharper', key: unknown, make: () => { source: RasterSourceSpecification; minzoom: number }): void {
+function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'photo-far' | 'sharper', key: unknown, make: () => { source: RasterSourceSpecification; minzoom: number; maxzoom?: number }): void {
   const there = useRef<{ map: MapLibre; key: unknown } | null>(null);
   useEffect(() => {
     if (!map?.style) return;
@@ -267,9 +274,9 @@ function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'sharper', key: unkno
     }
     if (had?.key === key) return;
     if (had) take();
-    const { source, minzoom } = make();
+    const { source, ...zooms } = make();
     map.addSource(id, source);
-    map.addLayer({ id, type: 'raster', source: id, minzoom, paint: { 'raster-fade-duration': 0 } }, id === 'photo' && map.getLayer('sharper') ? 'sharper' : 'ground');
+    map.addLayer({ id, type: 'raster', source: id, ...zooms, paint: { 'raster-fade-duration': 0 } }, id !== 'sharper' && map.getLayer('sharper') ? 'sharper' : 'ground');
     there.current = { map, key };
   }, [map, key]);
 }
