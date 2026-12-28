@@ -30,6 +30,7 @@ import { sayClimb } from '../map/HoleDetails.tsx';
 import { coursePath, go, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
 import { Advice } from './Advice.tsx';
+import { LockedScreen } from './Competition.tsx';
 import { PracticeBar, usePractice } from './Practice.tsx';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
@@ -55,6 +56,7 @@ export default function RoundScreen(props: RoundProps) {
   const course = useCourse(courseId);
   const photo = usePhoto(courseId);
   const over = open?.state.finished;
+  const strict = useCompetition();
   useEffect(() => {
     if (!over) return;
     forget(props.roundId);
@@ -70,6 +72,8 @@ export default function RoundScreen(props: RoundProps) {
     );
   }
   if (!open || over || course === undefined) return null;
+  // It would show how far each club goes from any spot on the course being played.
+  if (strict && open.state.round.practice) return <LockedScreen title="Practice" what="Practice" />;
   return <Playing key={props.roundId} {...props} state={open.state} course={course} photo={photo} />;
 }
 
@@ -436,9 +440,12 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   };
   const changeLook = () => void saveSettings({ courseLook: look === 'photo' ? 'drawn' : 'photo' });
 
+  const undone = useRef(0);
   const undo = async (click: { timeStamp: number }) => {
     const e = state.lastEvent;
-    if (!e || bounced(click, 350)) return;
+    // A tap that bounced would take back two things, and one right after Mark shot would take back what came before it.
+    if (!e || bounced(click, 350) || Date.now() - Math.max(undone.current, tapped.current) < 400) return;
+    undone.current = Date.now();
     tapped.current = 0; // marking it again straight away is meant
     const what = sayEvent(e, state);
     const took = await save({ kind: 'undo', event: e.id });
@@ -576,7 +583,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (saidShot) {
     const n = shots.indexOf(saidShot);
     const before = shots[n - 1];
-    const went = before && shotLength(state, before);
+    const went = before && !strict && shotLength(state, before);
     saidNote = {
       text: `${saidShot.provisional ? 'Provisional' : `Shot ${n + 1}`} saved: ${sayShot(saidShot)}.${went ? ` The one before went ${units.say(went)}.` : ''}`,
       actions: [[saidShot.clubName ? 'Change' : 'Add club', () => setOpen({ shot: saidShot.id })]],

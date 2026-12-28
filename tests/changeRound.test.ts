@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { buildCourse } from '../src/course/edits.ts';
 import type { Course, Scorecard } from '../src/course/mine.ts';
 import { makeRound } from '../src/round/setup.ts';
-import type { Format, Round } from '../src/round/types.ts';
-import { changeTo, draftOf, newerCards } from '../src/ui/play/change.ts';
+import { replay } from '../src/round/replay.ts';
+import type { EventBody, Format, Round, RoundEvent } from '../src/round/types.ts';
+import { changeTo, draftOf, everyone, newerCards } from '../src/ui/play/change.ts';
 import { freshDraft, settle, toPlayer, type DraftPlayer } from '../src/ui/play/draft.ts';
 import { readPack } from './packs.ts';
 
@@ -41,6 +42,26 @@ describe('changing a round under way', () => {
     const next = changeTo(course, r, { ...d, players: d.players.map((p) => (p.id === 'p1' ? { ...p, name: ' Ben ', strokes: 21 } : p)) }, [])!;
     expect(next.players).toEqual([r.players[0], { ...r.players[1], name: 'Ben', courseHandicap: 21 }]);
     expect(next).toMatchObject({ cards: r.cards, format: 'stroke', net: true });
+  });
+  it('gives someone taken out by mistake their scores back when they are put in again', () => {
+    const r = begin(course, [{}, { name: 'Ana' }, { name: 'Ben' }]);
+    const events: RoundEvent[] = [];
+    const add = (body: EventBody) => events.push({ ...body, id: `e${events.length}`, roundId: 'r', n: events.length + 1, at: events.length } as RoundEvent);
+    const score = { strokes: 5, putts: null, penalties: 0, pickedUp: false };
+    for (const player of ['p0', 'p1', 'p2']) add({ kind: 'score', hole: r.holes[0]!.key, player, score });
+    const take = (players: (list: DraftPlayer[]) => DraftPlayer[]) => {
+      const now = replay(r, events).round;
+      const d = draftOf(course, now);
+      const change = changeTo(course, now, { ...d, players: players(d.players) }, [], everyone(r, events));
+      if (change) add({ kind: 'setup', change });
+    };
+    const again = (name: string): DraftPlayer => ({ id: `new ${name}`, name, me: false, tee: null, index: null, strokes: 3 });
+    // Out and in again before saving, and then with a save in between.
+    take((list) => [...list.filter((p) => p.name !== 'Ana'), again(' ana ')]);
+    take((list) => list.filter((p) => p.name !== 'Ben'));
+    take((list) => [...list, again('Ben'), { ...again('Ben'), id: 'another Ben' }]);
+    const { round, scores } = replay(r, events);
+    expect(round.players.map((p) => [p.name, scores[p.id]?.[r.holes[0]!.key]?.strokes])).toEqual([['P0', 5], ['ana', 5], ['Ben', 5], ['Ben', undefined]]);
   });
   it('offers the card again once it has been put right, and works the strokes out from it', () => {
     const gap = card({ slope: null, holes: card().holes.map((h) => (h.number === 4 ? { ...h, par: null } : h)) });

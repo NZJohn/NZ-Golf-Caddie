@@ -2,19 +2,19 @@ import { useMemo, useState } from 'react';
 import type { Course } from '../../course/mine.ts';
 import { sayStrokes } from '../../round/scoreWords.ts';
 import { FORMAT_NAMES, formatNeeds, known, type Known } from '../../round/setup.ts';
-import { FORMATS, type RoundState } from '../../round/types.ts';
+import { FORMATS, type RoundEvent, type RoundState } from '../../round/types.ts';
 import { newId } from '../../store/db.ts';
 import { record, useRounds } from '../../store/rounds.ts';
 import { Icon, NumberInput, Select, Switch } from '../controls.tsx';
 import { BackButton, Group, Screen, Sheet } from '../layout.tsx';
 import { back } from '../route.ts';
 import { toast } from '../toast.tsx';
-import { changeTo, draftOf, settleRound } from './change.ts';
+import { changeTo, draftOf, everyone, settleRound } from './change.ts';
 import type { Draft, DraftPlayer } from './draft.ts';
 import { PlayerSheet, Regulars } from './PlayerSheet.tsx';
 
 /** Putting right a handicap, a name, the tees or the format after the round has begun. Scores already in stay as they are. */
-export function ChangeRound({ course, state, to }: { course: Course; state: RoundState; to: string }) {
+export function ChangeRound({ course, state, events, to }: { course: Course; state: RoundState; events: RoundEvent[]; to: string }) {
   const { round } = state;
   const rounds = useRounds();
   // From other rounds only, or a name just put right would be offered again the way it was.
@@ -29,7 +29,7 @@ export function ChangeRound({ course, state, to }: { course: Course; state: Roun
   const first = d.players[0]!;
   const open = s.seats.find((x) => x.player.id === editing);
   const spare = people.filter((k) => !k.me && !d.players.some((p) => p.name.trim().toLowerCase() === k.name.trim().toLowerCase()));
-  const change = changeTo(course, round, d, people);
+  const change = changeTo(course, round, d, people, everyone(rounds?.find((r) => r.id === round.id) ?? round, events));
   const add = (k?: Known) => {
     const id = newId();
     set({ players: [...d.players, { id, name: k?.name ?? `Player ${d.players.length + 1}`, me: false, tee: null, index: k?.handicapIndex ?? null, strokes: k && k.handicapIndex === null ? k.courseHandicap : null }] });

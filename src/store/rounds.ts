@@ -1,14 +1,13 @@
 /** Rounds on this phone. */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useSyncExternalStore } from 'react';
-import { distanceM } from '../geo/geo.ts';
 import { allowed, HIDDEN } from '../round/competition.ts';
 import { replay } from '../round/replay.ts';
 import type { EventBody, Round, RoundEvent, RoundState } from '../round/types.ts';
 import { isLocked, lockAgain, useCompetition } from './competition.ts';
 import { db, eventsOf, newId, unfinished } from './db.ts';
 import { outOfRoom } from './downloads.ts';
-import { asEvent, held, hold, isStuck, letGo, stuckChanges, withStuck, type Tap } from './held.ts';
+import { asEvent, held, hold, isStuck, letGo, sameTap, stuckChanges, tidy, withStuck, type Tap } from './held.ts';
 
 export interface OpenRound {
   events: RoundEvent[];
@@ -27,22 +26,6 @@ export async function startRound(round: Round): Promise<string> {
   });
   await lockAgain();
   return id;
-}
-
-/** Two taps this close together on the same thing are one tap that bounced. Nobody hits twice from one spot in the longer time. */
-const DOUBLE_MS = 700;
-const DOUBLE_SHOT_MS = 2500;
-function sameTap(last: RoundEvent, t: Tap): boolean {
-  const { body } = t;
-  const apart = Math.abs(t.at - last.at);
-  if (last.kind === 'shot' && body.kind === 'shot') {
-    const [a, b] = [last.shot, body.shot];
-    return apart < DOUBLE_SHOT_MS && a.hole === b.hole && a.provisional === b.provisional && distanceM(a.from, b.from) < 3;
-  }
-  if (apart > DOUBLE_MS) return false;
-  if (last.kind === 'penalty' && body.kind === 'penalty') return last.hole === body.hole && last.why === body.why;
-  const { id: _i, roundId: _r, n: _n, at: _a, ...old } = last;
-  return JSON.stringify(old) === JSON.stringify(body);
 }
 
 /** What can end a round, or start it again. */
@@ -64,8 +47,11 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     const added: RoundEvent[] = [];
     for (const t of taps) {
       const there = await db.roundEvents.get(t.id); // saved already, and only the tidying up was cut short
-      if (there || (last && sameTap(last, t))) {
-        became.set(t.id, there ?? last!);
+      // One that bounced can turn up again in the same way, with more saved since.
+      const before = last && t.at < last.at ? (await eventsOf(roundId)).findLast((e) => e.at <= t.at) : undefined;
+      const twin = there ?? [last, before].find((e) => e && sameTap(e, t));
+      if (twin) {
+        became.set(t.id, twin);
         continue;
       }
       last = asEvent(t, round, (last?.n ?? 0) + 1);
@@ -120,6 +106,7 @@ export async function saveHeld(): Promise<void> {
     const ids = held(roundId).map((t) => t.id);
     await saveTaps(roundId).catch((e: unknown) => (e instanceof RoundGone ? letGo(ids) : isStuck(ids)));
   }
+  tidy();
 }
 /** How many taps are waiting for room in the database. They are safe, but the phone needs space. */
 export const useWaiting = (): number => useSyncExternalStore(stuckChanges.subscribe, stuckChanges.count);
@@ -159,10 +146,12 @@ export const useRounds = (): Round[] | undefined => useLiveQuery(() => db.rounds
 export interface DeletedRound {
   round: Round;
   events: RoundEvent[];
+  /** What was still waiting for room. */
+  taps: Tap[];
 }
 /** Gives back what `undeleteRound` needs. A competition has to be finished first, or this would be a way round the lock. */
-export const deleteRound = (id: string): Promise<DeletedRound | null> =>
-  db.transaction('rw', db.rounds, db.roundEvents, db.deleted, async () => {
+export async function deleteRound(id: string): Promise<DeletedRound | null> {
+  const gone = await db.transaction('rw', db.rounds, db.roundEvents, db.deleted, async () => {
     const round = await db.rounds.get(id);
     if (!round) return null;
     if (round.competition && round.finishedAt === null) throw new Error('Finish the competition round first, then delete it.');
@@ -172,10 +161,18 @@ export const deleteRound = (id: string): Promise<DeletedRound | null> =>
     await db.deleted.put({ id, table: 'rounds', at: Date.now() });
     return { round, events };
   });
-export const undeleteRound = async ({ round, events }: DeletedRound): Promise<void> => {
+  if (!gone) return null;
+  const taps = held(id);
+  letGo(taps.map((t) => t.id));
+  return { ...gone, taps };
+}
+export const undeleteRound = async ({ round, events, taps }: DeletedRound): Promise<void> => {
   await db.transaction('rw', db.rounds, db.roundEvents, db.deleted, async () => {
     await db.rounds.put(round);
     await db.roundEvents.bulkPut(events);
     await db.deleted.delete(round.id);
   });
+  if (!taps.length) return;
+  taps.forEach(hold);
+  await saveHeld();
 };

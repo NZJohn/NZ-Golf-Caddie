@@ -3,6 +3,7 @@ import { stamp } from '../../round/competition.ts';
 import { bestAndWorst, cardNotes, holesLabel, plural, sayAgainstPar, sayTally } from '../../round/scoreWords.ts';
 import { scoreRound, type PlayerScore } from '../../round/scoring.ts';
 import type { RoundHole, RoundState } from '../../round/types.ts';
+import { useCompetition } from '../../store/competition.ts';
 import { useCourse } from '../../store/courses.ts';
 import { deleteRound, record, undeleteRound, useRound } from '../../store/rounds.ts';
 import { Alert, BackButton, Group, Screen } from '../layout.tsx';
@@ -20,6 +21,7 @@ const ShotMap = lazy(() => import('./ShotMap.tsx'));
 export default function SummaryScreen({ roundId, units, settings }: RoundProps) {
   const open = useRound(roundId);
   const course = useCourse(open?.state.round.courseId ?? '');
+  const strict = useCompetition();
   const [editing, setEditing] = useState<string | null>(null);
   const [asking, setAsking] = useState<'finish' | 'delete' | null>(null);
   if (open === undefined) return null;
@@ -81,7 +83,7 @@ export default function SummaryScreen({ roundId, units, settings }: RoundProps) 
       {finished && <BackupPrompt round={round} />}
       {mark && <CompetitionStamp stamp={mark} />}
       <Group>
-        {finished && (
+        {finished && !(round.practice && strict) && (
           <button className="row action" onClick={() => void record(roundId, { kind: 'resume' }).then(() => go(path))}>
             Finished by mistake? Carry on playing
           </button>

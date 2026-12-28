@@ -14,6 +14,7 @@ export const HIDDEN = [
   'Which club to hit and where to aim',
   'The shot calculator',
   'What was suggested in earlier rounds',
+  'How far this round’s shots went',
   'Practice rounds',
 ] as const;
 

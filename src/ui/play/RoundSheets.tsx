@@ -14,6 +14,7 @@ import { hasEdges } from '../../round/aim.ts';
 import { holesLeft, isDone, nextHole, previousHole, shotLength } from '../../round/holes.ts';
 import { cardOf } from '../../round/scoring.ts';
 import { LIES, type EventBody, type HoleScore, type PenaltyKind, type Player, type RoundHole, type RoundState, type Shot } from '../../round/types.ts';
+import { useCompetition } from '../../store/competition.ts';
 import { record } from '../../store/rounds.ts';
 import { Choice, Icon, type IconName } from '../controls.tsx';
 import { Group, Sheet } from '../layout.tsx';
@@ -217,12 +218,14 @@ function More({ state, course, hole, shots, next, setNext, setOpen, place, searc
 
 function Shots({ state, rh, shots, units, setOpen, save, place, course }: SheetsProps) {
   const penalties = state.penalties.filter((p) => p.hole === rh.key);
+  // Rule 4.3a: how far each club went in this round is for after it.
+  const strict = useCompetition() || state.round.competition;
   if (!shots.length && !penalties.length) return <p className="lead">None marked yet. Stand at your ball and tap Mark shot before you hit it.</p>;
   return (
     <>
-      <Group note="Tap a shot to change it. A shot’s length is measured once you mark the next one.">
+      <Group note={`Tap a shot to change it. ${strict ? 'How far each one went shows after the round.' : 'A shot’s length is measured once you mark the next one.'}`}>
         {shots.map((s, i) => {
-          const m = shotLength(state, s);
+          const m = strict ? null : shotLength(state, s);
           return (
             <button key={s.id} className="row" onClick={() => setOpen({ shot: s.id })}>
               <b className="shot-no">{i + 1}</b>

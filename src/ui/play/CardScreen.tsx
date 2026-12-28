@@ -25,7 +25,7 @@ export default function CardScreen({ roundId, sub, units }: RoundProps) {
   const score = scoreRound(state);
   const hole = round.holes.find((h) => h.key === editing) ?? null;
   const path = `play/${encodeURIComponent(roundId)}`;
-  if (sub === 'players' && course) return <ChangeRound course={course} state={state} to={`${path}/card`} />;
+  if (sub === 'players' && course) return <ChangeRound course={course} state={state} events={events} to={`${path}/card`} />;
   const newer = course && newerCards(course, round);
   const mark = stamp(round, events);
   return (
