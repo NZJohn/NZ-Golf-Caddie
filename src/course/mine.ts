@@ -76,6 +76,14 @@ export type CourseEdit = Change & { id: string; courseId: string; updatedAt: num
 export const editId = (courseId: string, c: Pick<Change, 'field' | 'target'> & { key?: string }): string =>
   [courseId, c.field, c.target, c.key].filter((x) => x !== undefined).join('|');
 
+/** Something the player added, as against something on the map that they changed. */
+export const isMine = (id: string): boolean => id.startsWith('user:');
+export const newTarget = (): string => `user:${crypto.randomUUID()}`;
+/** Two holes played along one line on the map have this in common. */
+export const mapLine = (id: string): string => id.split('#')[0]!;
+/** The separate parts of one shape on the map have this in common. */
+export const mapShape = (id: string): string => id.split('/')[0]!;
+
 /** Whether the player has starred a course, and when they last opened it. */
 export interface MyCourse {
   id: string;
@@ -96,7 +104,7 @@ export interface Course {
   edits: CourseEdit[];
   /**
    * Changes the map has moved on from: the thing has gone from the map, or the map now draws it differently.
-   * The player is asked what to do. See `questions` in edits.ts.
+   * The player is asked what to do. See `orphanChoices` in update.ts.
    */
   orphans: CourseEdit[];
 }
