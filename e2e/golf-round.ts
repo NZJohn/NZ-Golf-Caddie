@@ -53,8 +53,11 @@ export class Golfer {
   readonly outing: Outing;
   readonly course: Course;
   readonly holes: RoundHole[];
+  /** Locks the phone and puts it in a pocket for every walk, so the app hears nothing on the way. */
+  readonly pocket: boolean;
   readonly #next: () => number;
-  constructor(page: Page, outing: Outing, course: Course, holes: RoundHole[], seed: string) {
+  constructor(page: Page, outing: Outing, course: Course, holes: RoundHole[], seed: string, pocket = false) {
+    this.pocket = pocket;
     this.page = page;
     this.outing = outing;
     this.course = course;
@@ -87,12 +90,17 @@ export class Golfer {
   get markButton() {
     return this.page.getByRole('button', { name: /^Mark shot/ });
   }
-  /** Stand at the ball, look, tap. */
+  async walk(to: LngLat): Promise<void> {
+    if (this.pocket) await this.outing.away(Math.ceil(distanceM(this.outing.at, to) / 1.35), to);
+    else await this.outing.walkTo(to);
+  }
+  /** Stand at the ball, look, tap. Straight out of a pocket the app may have to find them first, and marks it by itself then. */
   async mark(to: Played): Promise<void> {
     const n = to.balls.length + 1;
     await expect(this.markButton).toContainText(new RegExp(`Mark shot\\s*${n}\\b`));
     await this.markButton.tap();
     to.balls.push(this.outing.at);
+    if (this.pocket) await this.outing.stand(8);
     await expect(this.markButton).toContainText(new RegExp(`Mark shot\\s*${n + 1}\\b`));
   }
   /** Where the ball goes: at the green or down the middle, and never quite straight. */
@@ -117,6 +125,7 @@ export class Golfer {
     this.#log(h.number);
     await this.outing.stand(12);
     await this.showing(h);
+    const settle = this.pocket ? 1 : 12;
     for (let n = 1; !onGreen(this.course, hole, this.outing.at); n++) {
       if (n > 9) throw new Error(`Never got to the ${h.number}th green`);
       await at(n, now);
@@ -126,8 +135,8 @@ export class Golfer {
       if (really > 60) await this.club();
       await this.mark(now);
       await this.outing.stand(15);
-      await this.outing.walkTo(this.hit(h));
-      await this.outing.stand(12);
+      await this.walk(this.hit(h));
+      await this.outing.stand(settle);
     }
     await this.outing.stand(20);
     await this.outing.walkTo(hole.green.centre, 0.8);
@@ -164,7 +173,7 @@ export class Golfer {
    * and a club out. Nobody hits within half a minute of getting there.
    */
   async leaveGreen(to: LngLat): Promise<void> {
-    await this.outing.walkTo(to);
+    await this.walk(to);
     const began = this.outing.seconds;
     for (let i = 0; i < 4 && !(await this.scoreSheet.isVisible()); i++) await this.outing.stand(10);
     this.waited.push(this.outing.seconds - began);
