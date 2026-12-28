@@ -25,7 +25,9 @@ export function CourseScreen({ courseId, wide, units, resting }: CourseProps & {
   const download = useDownload(courseId);
   const mine = useMyCourses();
   const favourite = !!mine?.find((m) => m.id === courseId)?.favourite;
-  const ready = download.saved !== undefined && (!download.saved || !!course);
+  // Once shown it stays: when a download ends, there is a moment with a course saved and not yet read.
+  const shown = useRef(false);
+  const ready = (shown.current ||= download.saved !== undefined && (!download.saved || !!course));
   const top = usePlace<HTMLDivElement>(`courses/${courseId}`, ready, wide, (from) => from.startsWith(`${coursePath(courseId)}/`));
   useEffect(() => {
     if (about && !resting) void saveMyCourse(courseId, { openedAt: Date.now() });
@@ -76,7 +78,7 @@ export function CourseScreen({ courseId, wide, units, resting }: CourseProps & {
                 <LinkRow href={link('cards')} icon="card" colour="#b0561c" label="Scorecards" value={course.cards.length ? String(course.cards.length) : 'None yet'} />
                 <LinkRow href={link('edit')} icon="edit" colour="#5a5a60" label="Fix the map" value={changes(course)} />
               </Group>
-              <Missing c={c} link={link} />
+              <Missing id={courseId} c={c} link={link} />
               <Holes course={course} units={units} link={link} />
             </>
           )}
@@ -101,7 +103,8 @@ function Lead({ about, course, units: u, at }: { about: CourseSummary; course: C
   const count = n ? (course || n % 9 === 0 ? holeCount(n) : `${holeCount(n)} mapped`) : 'No holes mapped';
   const say = par.length > 1 ? `par ${par.map((p) => `${p.par} for ${p.label.replace('Par, ', '')}`).join(' and ')}` : par.map((p) => `par ${p.par}`).join('');
   const length = holes.length > 0 && `About ${u.show(holes.reduce((s, h) => s + h.lineLengthM, 0)).toLocaleString('en-NZ')} ${u.short} on the map`;
-  const away = position && `${sayKm(distanceM(position.at, about.centre))} from you`;
+  const km = position && sayKm(distanceM(position.at, about.centre));
+  const away = km && `${length ? km.toLowerCase() : km} from you`;
   return (
     <div className="lead" ref={at}>
       {isUnnamed(about) && <p>{whereabouts(about, provider.list())}. The map has no name for it.</p>}
@@ -188,17 +191,20 @@ const WARNINGS: Record<string, string> = {
   'No heights': 'There are no heights for this course.',
 };
 
-function Missing({ c, link }: { c: Completeness; link: (...rest: string[]) => string }) {
+/** Kept while the app is open, so that it is as the player left it when they come back from putting something right. */
+const opened = new Map<string, boolean>();
+
+function Missing({ id, c, link }: { id: string; c: Completeness; link: (...rest: string[]) => string }) {
   const [how, setHow] = useState(false);
   const jobs = c.gaps.filter((g) => g.kind !== 'fact');
-  // Open to begin with only when it stops a round. After that it is the player's to open and close.
-  const [open] = useState(!c.playable);
+  // Open to begin with only when it stops a round.
+  const [open] = useState(opened.get(id) ?? !c.playable);
   return (
     <Group className="missing">
-      <details open={open}>
+      <details open={open} onToggle={(e) => opened.set(id, e.currentTarget.open)}>
         <summary className="row">
           <span className="row-text">
-            How complete it is
+            What’s known
             <small>
               {jobs.length === 0 ? 'Nothing missing.' : jobs.length === 1 ? '1 thing missing.' : `${jobs.length} things missing.`}
               {jobs.length > 0 && (c.playable ? ' Enough for a round.' : ' Not ready for a round yet.')}
@@ -319,7 +325,7 @@ function About({ about: a, course }: { about: CourseSummary; course: Course | nu
   const facts: [string, string][] = [
     ['Bunkers', a.bunkers ? `${a.bunkers} mapped` : 'Not mapped'],
     ['Heights', a.ground === 'lidar-1m' ? `Laser survey${surveys.length ? ` ${surveys.join(', ')}` : ''}` : a.ground ? 'Rough, no laser survey' : 'None'],
-    ['Aerial photo', a.photo ? `Taken ${a.photo.year}` : 'None yet'],
+    ['Aerial photo', a.photo ? `Taken ${a.photo.year.replace('-', ' to ')}` : 'None yet'],
     ...(course ? ([['Map as of', day(course.pack.osmTimestamp)]] as [string, string][]) : []),
   ];
   return (

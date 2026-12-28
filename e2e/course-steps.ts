@@ -41,6 +41,8 @@ export const star = (within: Page | Locator, course: string): Locator => within.
 export async function download(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^Download/ }).tap();
   await expect(page.getByRole('main').last().getByRole('link', { name: 'Map', exact: true })).toBeVisible({ timeout: 15_000 });
+  // The photo comes last, or says why it didn't.
+  await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 15_000 });
 }
 export const holeRow = (page: Page, n: number): Locator => page.getByRole('link', { name: new RegExp(`^Hole ${n},`) });
 export { button };

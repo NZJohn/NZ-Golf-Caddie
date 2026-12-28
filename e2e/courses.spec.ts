@@ -138,6 +138,7 @@ test.describe('the list', () => {
     await expect(heading(page, 'Courses')).toBeAttached();
     await expect(row).toBeInViewport();
     expect(Math.abs((await scrollY(page)) - y)).toBeLessThan(3);
+    await expect(row).toBeFocused();
     // The phone's own Back does the same.
     await row.tap();
     await expect(heading(page, 'Reefton Golf Club')).toBeVisible();
@@ -218,9 +219,9 @@ test.describe('one course', () => {
     await expect(page.getByRole('link', { name: /^Course website/ })).toHaveAttribute('target', '_blank');
     await expect(page.getByText('90 of 100')).toBeVisible();
     await shot(page, 'course-after');
-    await page.getByText('How complete it is').tap();
+    await page.getByText('What’s known').tap();
     await expect(page.getByRole('link', { name: /^No scorecard yet/ })).toHaveAttribute('href', '#courses/wanaka-golf-club/cards/new');
-    await page.getByText('How complete it is').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.getByText('What’s known').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await shot(page, 'course-missing');
     await button(page, 'How the score works').tap();
     await expect(page.getByRole('dialog')).toContainText('Stroke index');
@@ -229,13 +230,15 @@ test.describe('one course', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
     // To a hole and back, to where the list of holes was.
     await holeRow(page, 14).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const y = await scrollY(page);
+    const y = (await holeRow(page, 14).boundingBox())!.y;
     await shot(page, 'course-holes');
     await holeRow(page, 14).tap();
     await expect(page).toHaveURL(/#courses\/wanaka-golf-club\/map\/osm%3A/);
     await page.goBack();
     await expect(holeRow(page, 14)).toBeInViewport();
-    expect(Math.abs((await scrollY(page)) - y)).toBeLessThan(3);
+    await settled(page);
+    expect(Math.abs((await holeRow(page, 14).boundingBox())!.y - y)).toBeLessThan(3);
+    await expect(page.locator('details').last()).toHaveAttribute('open', '');
     // Then Back goes to the list, which knows it is on this phone.
     await button(page, 'Courses').tap();
     await expect(courseLinks(groupOf(page, 'On this phone'))).toHaveText(/Wanaka Golf Club/);
@@ -343,6 +346,63 @@ test.describe('side by side', () => {
     await expect(searchBox(page)).toHaveValue('gor');
   });
 });
+
+test('a course sliding in doesn’t widen the page or move the tabs', async ({ page }) => {
+  await startWithBag(page, 'courses');
+  await courseLinks(page).first().waitFor();
+  const seen = page.evaluate(async () => {
+    const out = { wide: 0, tabs: new Set<number>() };
+    const end = performance.now() + 900;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      out.wide = Math.max(out.wide, document.documentElement.scrollWidth - innerWidth);
+      out.tabs.add(Math.round(document.querySelector('nav')!.getBoundingClientRect().bottom));
+    }
+    return { wide: out.wide, tabs: [...out.tabs] };
+  });
+  await page.evaluate(() => void (location.hash = 'courses/wanaka-golf-club'));
+  const { wide, tabs } = await seen;
+  await expect(heading(page, 'Wanaka Golf Club')).toBeVisible();
+  expect(wide).toBeLessThanOrEqual(0);
+  expect(tabs).toHaveLength(1);
+});
+
+test('the four tabs stay on one line with their words inside them, zoomed in too', async ({ page }) => {
+  await startWithBag(page, 'courses');
+  // 260 is a 390 screen at 150%.
+  for (const width of [390, 360, 320, 260]) {
+    await page.setViewportSize({ width, height: 568 });
+    const tabs = await page.getByRole('navigation').evaluate((nav) =>
+      [...nav.querySelectorAll('a')].map((a) => {
+        const range = document.createRange();
+        range.selectNodeContents(a);
+        const [box, text] = [a.getBoundingClientRect(), range.getBoundingClientRect()];
+        return { top: Math.round(box.top), spare: Math.min(text.left - box.left, box.right - text.right) };
+      }),
+    );
+    expect(tabs).toHaveLength(4);
+    expect(new Set(tabs.map((t) => t.top)).size, `${width}: one line`).toBe(1);
+    for (const t of tabs) expect(t.spare, `${width}: words fit`).toBeGreaterThanOrEqual(1);
+  }
+});
+
+for (const [width, height] of [[320, 568], [382, 600], [640, 360], [669, 902], [852, 393]] as const) {
+  test(`pictures: ${width}x${height}`, async ({ page, context }, info) => {
+    test.skip(info.project.name !== 'pixel', 'one set is enough');
+    await page.setViewportSize({ width, height });
+    await standAt(context, WANAKA);
+    await startWithBag(page, 'courses');
+    await expect(courseLinks(groupOf(page, 'Closest to you'))).toHaveCount(5);
+    await settled(page);
+    await shot(page, `list-${width}`);
+    await page.goto('./?go#courses/te-anau-golf-club');
+    await download(page);
+    await settled(page);
+    await shot(page, `course-${width}`);
+    await holeRow(page, 8).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await shot(page, `holes-${width}`);
+  });
+}
 
 for (const screen of ['dark', 'outdoor'] as const) {
   test(`pictures: ${screen}`, async ({ page, context }) => {
