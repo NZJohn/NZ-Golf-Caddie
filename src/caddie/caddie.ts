@@ -445,7 +445,6 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     const grass = strokesAt(table, 'rough', d);
     const off = offLine(x, y);
     const astray = ASTRAY * Math.max(0, Math.min(1, (off - OWN) / (ELSEWHERE - OWN)));
-    if (kind === ON.green && Math.hypot(x - scene.green[0], y - scene.green[1]) > 45) return strokesAt(table, 'fairway', d) + astray; // another hole's
     if (kind === ON.green) return strokesAt(table, 'green', d);
     if (kind === ON.fairway || kind === ON.tee) return strokesAt(table, 'fairway', d) + view(x, y, d) + astray;
     if (kind === ON.rough || kind === ON.path) {
@@ -565,7 +564,9 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       const end = caught || rising ? px : px + run(px, py);
       const wx = bx + ux * end + uy * py;
       const wy = by + uy * end - ux * py;
-      const kind = caught ? ON.trees : kindAt(wx, wy);
+      let kind = caught ? ON.trees : kindAt(wx, wy);
+      // Another hole's green is only somewhere to drop beside.
+      if (kind === ON.green && Math.hypot(wx - scene.green[0], wy - scene.green[1]) > OTHER_GREEN) kind = ON.fairway;
       const v = after(wx, wy, kind, ux, uy, end);
       const bad = kind === ON.green || kind === ON.fairway || kind === ON.tee || kind === ON.rough || kind === ON.path ? 0 : Math.max(0, v - strokesAt(table, 'rough', Math.hypot(flag[0] - wx, flag[1] - wy)));
       counts[kind]!++;
@@ -714,6 +715,8 @@ const HIGH = 32;
 const CLEAR_START = 15;
 /** Metres from the middle of the hole where it starts to be another hole's ground, where it is all the way, and what being there costs. */
 const [OWN, ELSEWHERE, ASTRAY] = [30, 50, 0.35];
+/** Further than this from the middle of the green is a different one. */
+const OTHER_GREEN = 45;
 /** Six metres each way: with trees on every side a ball is often lost. */
 const ROUND: XY[] = [[6, 0], [-6, 0], [0, 6], [0, -6]];
 /**

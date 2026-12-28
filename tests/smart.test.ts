@@ -138,6 +138,16 @@ describe('what the player asks for', () => {
   });
 });
 
+describe('what counts as the green', () => {
+  it('is this hole’s, and not one it passes on the way', () => {
+    const shared = madeUp(420, [box('green', 170, 230, -40, 40, 'other')]);
+    const { best } = ask(shared, up(0), { lie: 'tee' });
+    expect(best.option.finish).toBeGreaterThan(180);
+    expect(best.chances.green).toBe(0);
+    expect(best.chances.fairway).toBeGreaterThan(0.5);
+  });
+});
+
 describe('when it can’t say', () => {
   const par3 = madeUp(140);
   const asked = (from: LngLat, more: Asked = {}) => chooseShot(question(par3.course, null, par3.hole, par3.scene, from, more), par3.scene, mid.bag, mid.tuned);
