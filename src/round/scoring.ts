@@ -11,6 +11,7 @@ export interface PlayerHole {
 }
 const NOTHING: PlayerHole = { par: null, strokeIndex: null, lengthM: null };
 
+const add = (values: (number | null)[]): number | null => (values.length && values.every((v) => v !== null) ? values.reduce<number>((a, v) => a + v!, 0) : null);
 const playerOf = (round: Round, id: string): Player | undefined => round.players.find((p) => p.id === id);
 export const cardOf = (round: Round, playerId: string): Scorecard | null => {
   const id = playerOf(round, playerId)?.cardId;
@@ -37,18 +38,36 @@ const nameOf = (round: Round, p: Player): string => {
 /** The player, or the whole team in Ambrose. */
 export const sideName = (round: Round, player: Player): string => (round.format === 'ambrose' ? join(round.players.map((p) => nameOf(round, p))) : nameOf(round, player));
 
+/** Par over 18 holes from someone's tees. Null when their card has none, or not all of it. */
+function parOver18(round: Round, playerId: string): number | null {
+  const card = cardOf(round, playerId);
+  const par = card && add(card.holes.map((h) => h.par));
+  return par === null || !card || (card.holes.length !== 9 && card.holes.length !== 18) ? null : par * (18 / card.holes.length);
+}
+/**
+ * Extra strokes over 18 holes for tees with a higher par than the others', when gross scores less handicaps are compared.
+ * A course handicap is counted from par, so without them someone who plays to theirs off a par of 72 loses by two to someone
+ * who does the same off a par of 70. Rules of Handicapping, 6.2b. Points are counted from par already, so Stableford needs none.
+ */
+export function extraFor(round: Round, playerId: string): number {
+  if (!round.net || round.format === 'stableford' || round.format === 'ambrose' || (playerOf(round, playerId)?.courseHandicap ?? null) === null) return 0;
+  const mine = parOver18(round, playerId);
+  return mine === null ? 0 : mine - Math.min(...round.players.map((p) => parOver18(round, p.id) ?? mine));
+}
+
 /** Strokes over this round before anyone else's are looked at. Half the index counts over nine holes. */
 function ownHandicap(round: Round, player: Player | undefined): number | null {
   if (!round.net || !player || player.courseHandicap === null) return null;
   if (round.format === 'ambrose') return player.courseHandicap;
-  if (span(round.holes.length) === 18) return roundHandicap(player.courseHandicap);
+  const extra = extraFor(round, player.id);
+  if (span(round.holes.length) === 18) return roundHandicap(player.courseHandicap) + extra;
   // Halving a figure that is already rounded can be a stroke out, so go back to the index unless they typed their own figure.
   const index = player.handicapIndex;
   const exact = courseHandicap(index, cardOf(round, player.id));
   // With no slope and rating the index stands in for it, as it did when the round was set up.
   const eighteen = exact.eighteen ?? index;
-  if (eighteen === null || roundHandicap(eighteen) !== roundHandicap(player.courseHandicap)) return roundHandicap(player.courseHandicap / 2);
-  return roundHandicap(exact.nine ?? halfIndex(index!));
+  const typed = eighteen === null || roundHandicap(eighteen) !== roundHandicap(player.courseHandicap);
+  return roundHandicap((typed ? player.courseHandicap / 2 : (exact.nine ?? halfIndex(index!))) + extra / 2);
 }
 const isMatch = (round: Round): boolean => round.format === 'match' && round.players.length === 2;
 
@@ -135,7 +154,6 @@ export interface Sum {
   /** Holes the putts were noted on. */
   puttsOn: number;
 }
-const add = (values: (number | null)[]): number | null => (values.length && values.every((v) => v !== null) ? values.reduce<number>((a, v) => a + v!, 0) : null);
 
 function sumUp(results: HoleResult[]): Sum {
   const done = results.filter((r) => r.score);

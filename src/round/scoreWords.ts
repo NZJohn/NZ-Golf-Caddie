@@ -1,6 +1,6 @@
 /** The sentences about scores. Pure. */
 import { sayHandicap, span } from './handicap.ts';
-import { cardOf, join, scoreHole, sideName, type HoleResult, type PlayerScore, type RoundScore } from './scoring.ts';
+import { cardOf, extraFor, join, scoreHole, sideName, type HoleResult, type PlayerScore, type RoundScore } from './scoring.ts';
 import type { Format, Round, RoundHole, RoundState } from './types.ts';
 
 const repeats = (round: Round, hole: RoundHole): boolean => hole.lap === 2 && round.holes.some((h) => h.key !== hole.key && h.number === hole.number);
@@ -120,6 +120,12 @@ export function cardNotes(state: RoundState, score: RoundScore): string[] {
   if (round.net) {
     const none = score.players.filter((p) => p.handicap === null).map((p) => p.name);
     if (none.length && score.format !== 'ambrose') out.push(`${join(none)} ${verb(none, 'has', 'have')} no handicap, so ${none.length > 1 ? 'they play' : none[0] === 'You' ? 'you play' : `${none[0]} plays`} without strokes.`);
+    for (const p of score.players) {
+      const extra = extraFor(round, p.player.id);
+      const you = p.name === 'You';
+      const more = span(round.holes.length) === 18 ? `, so ${you ? 'you get' : `${p.name} gets`} ${plural(extra, 'extra stroke')}` : ` over 18 holes, so ${you ? 'you get' : `${p.name} gets`} half of that in extra strokes`;
+      if (extra) out.push(`Par is ${extra} higher from ${you ? 'your' : `${p.name}’s`} tees${more}.`);
+    }
     if (none.length && score.format === 'ambrose') out.push('The team has no handicap, so there’s no net score.');
   }
   if (score.format === 'stroke' || score.format === 'ambrose') {

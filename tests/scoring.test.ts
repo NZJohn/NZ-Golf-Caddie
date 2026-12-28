@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cardOrder, handicapHere, halves, matchOf, playerHole, scoreHole, scorePlayer, scoreRound, scorers, sideName, skinsOf, strokesOn } from '../src/round/scoring.ts';
+import { cardNotes, headline } from '../src/round/scoreWords.ts';
+import type { Round } from '../src/round/types.ts';
 import { dice } from './round.ts';
 import { card, holes, INDEX, PARS, played, player, round, twice } from './roundHelp.ts';
 
@@ -101,6 +103,25 @@ describe('different cards and loops', () => {
     expect(playerHole(s, 'Ana', second!)).toEqual({ par: 5, strokeIndex: 18, lengthM: 301 });
     expect(scoreHole(s, 'Ana', second!)).toMatchObject({ strokes: 0, points: 1, toPar: 1 });
     expect(scoreHole(s, 'Ben', second!)).toMatchObject({ strokes: 1, points: 1, toPar: 2 });
+  });
+  it('gives the difference in par to whoever has the higher one, except for points', () => {
+    // Rules of Handicapping 6.2b. Red is par 73 and white par 71, so a 90 off 17 from the red ones beats an 88 off 16 by one: 71 to 72.
+    const red = card({ id: 'red', tee: 'Red', gender: 'women', pars: PARS.map((p, i) => (i < 2 ? 5 : p)) });
+    const mixed = (format: 'stroke' | 'match' | 'skins' | 'stableford', more = {}) => round({ format, cards: [card(), red], players: [player('Ana', 17, { gender: 'women', cardId: 'red' }), player('Ben', 16)], ...more });
+    const s = played(mixed('stroke'), { Ana: EIGHTY_EIGHT.map((v, i) => (i < 2 ? v + 1 : v)), Ben: EIGHTY_EIGHT });
+    const [ana, ben] = scoreRound(s).players;
+    expect(ana!.total).toMatchObject({ gross: 90, net: 71 });
+    expect(ben!.total).toMatchObject({ gross: 88, net: 72 });
+    expect(headline(s, scoreRound(s))).toBe('Ana won by 1 stroke');
+    expect(cardNotes(s, scoreRound(s))).toEqual(['Par is 2 higher from Ana’s tees, so Ana gets 2 extra strokes.']);
+    const get = (r: Round) => ['Ana', 'Ben'].map((id) => handicapHere(r, id));
+    expect(get(mixed('match'))).toEqual([3, 0]);
+    expect(get(mixed('skins'))).toEqual([19, 16]);
+    expect(get(mixed('stableford'))).toEqual([17, 16]);
+    expect(get(mixed('stroke', { net: false }))).toEqual([null, null]);
+    expect(get(mixed('stroke', { holes: holes(9) })), '9.5 and 8').toEqual([10, 8]);
+    // Playing alone there is nobody to be fair to.
+    expect(handicapHere(round({ cards: [red], players: [player('Ana', 17, { cardId: 'red' })] }), 'Ana')).toBe(17);
   });
   it('halves the index for nine holes, and not the rounded handicap', () => {
     // 11.2 x 125 / 113 - 0.6 = 11.789, so 12 over 18 and 6 by halving it. By the rules: 5.6 x 125 / 113 - 0.3 = 5.895, 6.
