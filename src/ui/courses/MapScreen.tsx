@@ -13,7 +13,7 @@ import { announce } from '../announce.tsx';
 import { Estimate, Icon, type IconName } from '../controls.tsx';
 import { useGps } from '../gps.ts';
 import { BackButton, Group, Sheet } from '../layout.tsx';
-import CourseMap, { useMap, type Edges } from '../map/CourseMap.tsx';
+import CourseMap, { credit, useMap, type Edges } from '../map/CourseMap.tsx';
 import { GreenSlopes, hasSlopes, SlopeKey } from '../map/GreenSlopes.tsx';
 import { GreenCloseUp } from '../map/GreenCloseUp.tsx';
 import { HoleDetails, sayClimb, Sources } from '../map/HoleDetails.tsx';
@@ -134,7 +134,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
   const area = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const edges = useEdges(area, panel, side);
+  const edges = useEdges(area, panel, side, credit(photo, !!sharper).length);
 
   const measure = useMemo(() => {
     if (!hole || !from || !to) return null;
@@ -172,11 +172,11 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
   );
   const start = here ? (gps.old ? 'From where you were' : 'From you') : 'From the tee';
   const rest = here ? climb(terrain, here.at, hole!.green.centre) : rise;
-  const origin = `${start}${here ? ` (±${units.say(here.accuracyM)})` : ''}${rest === null ? '' : `, ${sayClimb(rest, units)} to the green`}`;
+  const origin = `${start}${here ? ` (±${units.say(here.accuracyM)})` : ''}${rest === null ? '' : `, green ${sayClimb(rest, units)}`}`;
 
   return (
     <div className="map-screen" data-hole={hole?.id} data-side={side || undefined}>
-      <div className="map-area" ref={area} style={{ '--panel': `${side ? 0 : edges.bottom - 34}px` } as React.CSSProperties}>
+      <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
         <CourseMap
           course={course}
           photo={photo}
@@ -296,7 +296,16 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
         ) : (
           <div className="hole-scroll">
             <h1 tabIndex={-1}>{pack.name}</h1>
-            {order.length ? <HoleGrid course={course} current={null} onPick={goTo} /> : <NoHoles id={course.id} />}
+            {order.length ? (
+              <>
+                <p className="hole-count">
+                  {order.length} {order.length === 1 ? 'hole' : 'holes'}, {units.say(order.reduce((sum, h) => sum + h.lineLengthM, 0))} <Estimate>From map</Estimate>
+                </p>
+                <HoleGrid course={course} current={null} onPick={goTo} />
+              </>
+            ) : (
+              <NoHoles id={course.id} />
+            )}
             {side && <Sources course={course} photo={photo} />}
           </div>
         )}
@@ -350,7 +359,7 @@ function Reading({ title, figures, unit, action }: { title?: string; figures: [l
                   <small> {unit}</small>
                 </>
               )}
-              {more && <span>{more}</span>}
+              {!title && <span>{more}</span>}
             </dd>
           </div>
         ))}
@@ -477,15 +486,18 @@ function useHeights(course: Course, needed: boolean): Terrain | null {
 }
 
 /** How much of the map is under the buttons and the panel, so the hole can be fitted into what's left. */
-function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean): Edges {
-  const [edges, setEdges] = useState<Edges>({ top: 72, right: 80, bottom: 280, left: 16 });
+function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean, letters: number): Edges & { panel: number } {
+  const [edges, setEdges] = useState({ top: 72, right: 80, bottom: 280, left: 16, panel: 240 });
   useLayoutEffect(() => {
     const look = () => {
       const a = area.current!.getBoundingClientRect();
-      const p = panel.current!.getBoundingClientRect();
       const top = Math.ceil(area.current!.querySelector('.map-top')!.getBoundingClientRect().bottom - a.top) + 12;
+      const under = side ? 0 : Math.round(a.bottom - panel.current!.getBoundingClientRect().top);
+      // Room for the longest credit there will be, so changing look doesn't move the map.
+      const bottom = under + 14 + 14 * Math.ceil(letters / ((a.width - 110) / 5.6));
       // Tools are down the right-hand side of a phone, and down the left of a wide screen, away from the fold.
-      const next = side ? { top, right: 28, bottom: 40, left: 88 } : { top, right: 84, bottom: Math.round(a.bottom - p.top) + 34, left: 20 };
+      const tools = area.current!.querySelector('.map-tools')!.getBoundingClientRect();
+      const next = { top, bottom, panel: under, ...(side ? { right: 28, left: Math.round(tools.right - a.left) + 16 } : { right: Math.round(a.right - tools.left) + 14, left: 20 }) };
       setEdges((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };
     look();
@@ -493,6 +505,6 @@ function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElem
     o.observe(area.current!);
     o.observe(panel.current!);
     return () => o.disconnect();
-  }, [side]);
+  }, [side, letters]);
   return edges;
 }

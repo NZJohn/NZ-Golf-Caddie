@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addDigit, cells, finished, firstEmpty, getCell, paste, readTyped, setCell, showCell, showTyped, step, type Cell, type CellField } from '../src/course/cardTyping.ts';
 import type { Course, Scorecard, ScorecardHole } from '../src/course/mine.ts';
 import {
-  cardHole, cardIssues, cardShapes, confirmMap, holeInfo, mapHasIndex, mapHole, mapTees, newCard, printed, sayFact, setHole, setUnit, totals, unconfirmed, type CardStart,
+  cardHole, cardIssues, cardShapes, confirmMap, holeInfo, mapHasIndex, mapHole, mapTees, newCard, printed, remap, sayFact, setHole, setUnit, totals, unconfirmed, type CardStart,
 } from '../src/course/scorecard.ts';
 import type { CoursePack, Hole } from '../src/course/types.ts';
 
@@ -80,6 +80,15 @@ describe('what to show for a hole', () => {
     expect(both.strokeIndex.value).toBe(3);
     expect(both.lengthM).toEqual({ value: 400, source: 'derived' });
   });
+  it('lets a tag for one tee or for women beat the plain one', () => {
+    const t = course([hole(1, { par: 4, index: 3, byTee: { women: { par: 5 }, 'men:red': { strokeIndex: 8 } } })]);
+    const blank = { holes: [{ number: 1, par: null, strokeIndex: null, lengthM: null }] };
+    expect(holeInfo(t, 'osm:w1', card({ gender: 'women', ...blank })).par.value).toBe(5);
+    expect(holeInfo(t, 'osm:w1', card(blank))).toMatchObject({ par: { value: 4 }, strokeIndex: { value: 3 } });
+    expect(holeInfo(t, 'osm:w1', card({ tee: 'Red', colour: 'red', ...blank })).strokeIndex.value).toBe(8);
+    expect(holeInfo(t, 'osm:w1').par.varies).toMatchObject([{ label: 'Other tees', value: 4 }, { label: 'Women', value: 5 }]);
+    expect(mapTees(t)).toEqual([{ tee: 'Red', colour: 'red', genders: ['men'] }]);
+  });
   it('gives Wānaka’s first hole two pars', () => {
     const pack = JSON.parse(readFileSync('data/courses/wanaka-golf-club.json', 'utf8')) as CoursePack;
     const w: Course = { id: pack.id, pack, original: pack, teeSpots: {}, cards: [], edits: [], orphans: [] };
@@ -142,6 +151,16 @@ describe('starting a card', () => {
     expect(k.holes.every((h) => h.lengthM === null)).toBe(true);
     expect(firstEmpty(k, 'down')).toEqual({ field: 'lengthM', number: 1 });
     expect(k).toMatchObject({ tee: 'Yellow', id: 'n', rating: null });
+  });
+  it('asks the map again when the card turns out to be for women, but keeps what was typed', () => {
+    const t = [1, 2].map((n) => hole(n, { byTee: { 'men:white': { par: 4, strokeIndex: n }, 'women:white': { par: 5 } } }));
+    const w = course(t);
+    const men = setHole(newCard(w, start(w, { shape: { loopId: 'all', numbers: [1, 2, 3] } })), 2, 'par', 3);
+    expect(remap(w, { ...men, gender: 'women' }).holes).toEqual([
+      { number: 1, par: 5, strokeIndex: null, lengthM: null, fromMap: ['par'] },
+      { number: 2, par: 3, strokeIndex: null, lengthM: null },
+      { number: 3, par: null, strokeIndex: null, lengthM: null },
+    ]);
   });
   it('knows when the map has this tee’s own stroke index', () => {
     const t = [hole(1, { byTee: { 'men:white': { strokeIndex: 5 } } })];

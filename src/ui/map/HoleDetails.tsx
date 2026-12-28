@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { goodHeights, holeName, shapeOf, trouble, type Trouble } from '../../course/measure.ts';
+import { goodHeights, shapeOf, trouble, type Trouble } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
 import type { PhotoPack } from '../../course/photo.ts';
 import { sayFact, type Fact, type HoleInfo } from '../../course/scorecard.ts';
@@ -77,7 +77,7 @@ export function HoleDetails({ course, hole, info, climbM, photo, units, children
   };
   return (
     <>
-      <Group title={hole.name ? `${holeName(pack, hole)}, ${hole.name}` : 'This hole'}>
+      <Group>
         {fact('Par', info.par)}
         {fact('Stroke index', info.strokeIndex)}
         {row(
@@ -109,7 +109,7 @@ export function HoleDetails({ course, hole, info, climbM, photo, units, children
 /** Where the map comes from, with the full credits. */
 export const Sources = ({ course, photo }: { course: Course; photo: PhotoPack | null }) => (
   <p className="note">
-    Course map © OpenStreetMap contributors, ODbL.{photo && ` Photo taken ${photo.meta.year}: ${photo.meta.attribution}.`}
+    Course map © OpenStreetMap contributors, ODbL.{photo && ` ${photo.meta.attribution}.`}
     {goodHeights(course.pack) ? ' Heights from the LINZ laser survey, CC BY 4.0.' : ' There is no laser survey here, so heights are left out.'}
   </p>
 );

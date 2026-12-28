@@ -26,6 +26,13 @@
   stroke-width: 0.18px;
 }
 
+/* Takes the lettering colour of whatever it sits on: a white page or the green board. */
+.slope-key {
+  padding: 8px 4px;
+}
+.green-close .slope-key {
+  padding: 0;
+}
 .slope-key ul {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -45,12 +52,9 @@
 .slope-key li svg {
   display: block;
   width: 100%;
-  height: 26px;
+  height: 30px;
   margin-bottom: 3px;
-  border: 1.5px solid #111;
-}
-[data-theme='dark'] .slope-key li svg {
-  border-color: #fff;
+  border: 1.5px solid;
 }
 .slope-key li:first-child svg {
   border-radius: 8px 0 0 8px;
@@ -64,22 +68,25 @@
 .slope-key li b {
   font-weight: 600;
 }
-.slope-key li span {
-  color: var(--soft);
-}
 .slope-key figcaption {
   margin-top: 8px;
-  color: var(--soft);
   font-size: 14px;
   line-height: 1.3;
 }
 
+/* Its own card, so it reads the same on a page, in a sheet or on the green board. */
 .green-close {
+  padding: 14px;
+  border-radius: var(--round);
+  background: var(--cell);
+  color: var(--ink);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .green-close[aria-busy] {
+  align-content: center;
+  justify-items: center;
   min-height: 320px;
 }
 .green-picture {
@@ -87,12 +94,14 @@
   justify-items: center;
   gap: 4px;
   padding: 8px 0;
+  overflow: hidden;
   border-radius: 16px;
   background: var(--land);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
 }
+[data-theme='outdoor'] .green-close,
 [data-theme='outdoor'] .green-picture {
   border: 2px solid #000;
 }
@@ -101,6 +110,9 @@
   max-width: 100%;
   height: min(56vh, 440px);
   min-height: 200px;
+  /* Bunkers and water beside the green carry on to the edges of the card, but not over the words. */
+  overflow: visible;
+  clip-path: inset(0 -600px);
 }
 .green-edge-under,
 .green-edge {
