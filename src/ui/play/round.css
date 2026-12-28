@@ -190,6 +190,7 @@ button.hole-sign {
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.08;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .round-do .side-btn {

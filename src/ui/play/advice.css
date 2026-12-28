@@ -117,15 +117,11 @@ p.advice-chance {
   height: 20px;
   color: var(--letter);
 }
-/* Where the words run too long for a small phone, these stay at the bottom of the board, over the end of them, until it is scrolled. */
 .advice-lies {
-  position: sticky;
-  bottom: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   padding: 4px 0 5px;
-  background: var(--board);
 }
 .advice-lies button {
   min-height: 46px;
@@ -170,6 +166,13 @@ p.advice-chance {
   }
   .advice-near {
     font-size: 15px;
+  }
+  /* Where the words run too long, these stay at the bottom of the board, over the end of them, until it is scrolled. With a
+     background that is solid all over, Chromium at times leaves a piece of the map undrawn. */
+  .advice-lies {
+    position: sticky;
+    bottom: 0;
+    background: linear-gradient(transparent, var(--board) 5px);
   }
   /* What says so is down a scroll here, and a club nobody is sure of mustn't look like any other. */
   .not-sure {

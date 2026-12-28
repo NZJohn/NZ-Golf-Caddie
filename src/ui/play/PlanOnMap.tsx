@@ -20,8 +20,8 @@ export function PlanOnMap({ plan, units }: { plan: HolePlan; units: Units }) {
     [plan],
   );
   if (!next.length) return null;
-  // With two or more still to come there is only room for the short names.
-  const name = (s: (typeof next)[number]) => (s.clubId === null ? 'Chip' : next.length > 1 ? shortName({ name: s.clubName }) : s.clubName);
+  // Short, to hide less of the map. The whole names are on the card above it.
+  const name = (s: (typeof next)[number]) => (s.clubId === null ? 'Chip' : shortName({ name: s.clubName }));
   return (
     <>
       <Shapes id="plan" data={data} layers={DOTTED} />

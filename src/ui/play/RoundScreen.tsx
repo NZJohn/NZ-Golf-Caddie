@@ -839,7 +839,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             ) : (
               <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onClick={(e) => (round.practice || !bounced(e)) && void mark()}>
                 {waiting ? 'Finding you…' : round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
-                <small>{waiting ? 'Tap again to use the map' : [shots.length + 1, clubName, lie && lie !== 'tee' && LIE_NAMES[lie].toLowerCase()].filter(Boolean).join(', ')}</small>
+                <small>{waiting ? 'Tap again to use the map' : [shots.length + 1, clubName, lie && lie !== 'tee' && LIE_NAMES[lie].toLowerCase()].filter(Boolean).map(unbroken).join(', ')}</small>
               </button>
             )}
             <button className="side-btn" onClick={() => setOpen('score')}>
@@ -877,6 +877,9 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     </main>
   );
 }
+
+/** Two lines break between the club and the lie, and not in the middle of either. */
+const unbroken = (part: unknown): string => String(part).replace(/ /g, '\u00a0');
 
 interface Note {
   text: string;
