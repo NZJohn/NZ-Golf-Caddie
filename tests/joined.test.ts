@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaddieAnswer, CaddieQuestion, Choice } from '../src/caddie/caddie.ts';
-import { eitherSide, offLineM, stillHolds, withSmart } from '../src/caddie/joined.ts';
+import { eitherSide, goesTo, offLineM, stillHolds, withSmart } from '../src/caddie/joined.ts';
 import type { ShotAdvice } from '../src/caddie/shot.ts';
 import { besideWords, chanceWords, shareWords, unmappedWords, whereWords } from '../src/caddie/words.ts';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
@@ -34,6 +34,7 @@ describe('how long a smart answer stays up', () => {
   it('ends when anything else about the shot changes, and not over what was said before', () => {
     expect(stillHolds(ask(), ask({}, { lie: 'heavyRough' }))).toBe(false);
     expect(stillHolds(ask(), ask({}, { wind: { kmh: 10, fromDeg: 0, source: 'player' } }))).toBe(false);
+    expect(stillHolds(ask(), ask({}, { wind: { kmh: 10, fromDeg: 0, source: 'forecast' }, tempC: 12 }))).toBe(true);
     expect(stillHolds(ask(), ask({}, { laserM: 140 }))).toBe(false);
     expect(stillHolds(ask(), ask({ strategy: 'safe' }))).toBe(false);
     expect(stillHolds(ask(), ask({ picked: true }))).toBe(false);
@@ -64,6 +65,13 @@ describe('the smart club on the plain board', () => {
     const got = withSmart(plain, answer(choice('8i', -2, to(125)), [choice('7i', 9, to(135))]), ask(), goes);
     expect(got.answer.best.past).toBeCloseTo(0, 1);
     expect(got.answer.longer!.past).toBeCloseTo(10, 1);
+  });
+  it('has somewhere else to go when it isn’t a shot at the flag, but never when the player chose the target', () => {
+    const chip = choice('9i', -100, { aimDeg: -60, lands: { at: at([-30, 20]), alongM: 8, acrossM: 6, bearing: 300 } });
+    expect(goesTo(answer(choice('7i', 0), []), ask(), false)).toBeNull();
+    expect(goesTo(answer(choice('7i', 0), []), ask(), true)).toEqual(at([-4, 128]));
+    expect(goesTo(answer(chip, []), ask(), false)).toEqual(chip.lands.at);
+    expect(goesTo(answer(chip, []), ask({ picked: true }), false)).toBeNull();
   });
   it('knows left from right', () => {
     expect(offLineM(BALL, FLAG, at([-5, 130]))).toBeCloseTo(-5, 1);

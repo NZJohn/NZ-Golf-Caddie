@@ -6,6 +6,7 @@
  * ordinary round has to find plenty, or this would prove nothing.
  */
 import type { Page } from '@playwright/test';
+import { localFrame } from '../src/geo/geo.ts';
 import type { RoundEvent } from '../src/round/types.ts';
 import { forecast } from './forecast.ts';
 import { button, expect, settled, test, turn } from './golfer.ts';
@@ -30,7 +31,8 @@ const BANNED: RegExp[] = [
   /\bfront to back, .{0,40}(?:fall|lean|tilt|drop)/i,
   /\btight lie|\bsuggest|\brecommend/i,
   /\b(?:about|under|over) \d+%/i, // "About 60% hit the green"
-  /\bconfidence\b|\bin play\b|\bleaves about\b/i,
+  /\bconfidence\b|\bin play\b|\bleaves (?:about )?\d/i,
+  /\bland it\b|\balong the ground\b|\bpunched\b|\bstrokes on average\b|\bshot by shot\b/i, // around the green, past trees and the plan
 ];
 /** The words that name what is off are allowed, and so is the example in an empty note. */
 const NAMING = /Such as: aim left of the bunker|Plays-like distances|Heights, climbs and slopes|Which club to hit and where to aim|What was suggested in earlier rounds|Climbs, plays-like distances and club advice stay hidden[^.]*\./gi;
@@ -260,6 +262,48 @@ test('the same walk in an ordinary round finds plenty, so it would have seen it'
   expect(round).toMatch(/worker: shot[\s\S]*said: advice/);
   expect(round).toMatch(/worker: scene[\s\S]*worker: caddie/);
   expect(round).toMatch(/confidence/i);
+});
+
+test('none of the smart caddie: no plan, no chances, nowhere to land it, and nothing worked out behind the screen', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const h = holeOf(COURSE, 1);
+  const f = localFrame(h.green.centre);
+  const near = (metres: number) => {
+    const p = f.toXY(h.line.at(-2)!);
+    const d = Math.hypot(...p);
+    return f.toLngLat([(p[0] * metres) / d, (p[1] * metres) / d]);
+  };
+  const smart = page.locator('.plan-card, .advice-chance, .advice-past, .land-spot, .short-side, .plan-dot');
+  const found: Record<string, string[]> = {};
+  await spy(page);
+  for (const competition of [true, false]) {
+    const kind = competition ? 'competition' : 'ordinary';
+    found[kind] = [];
+    await putRounds(page, [roundOf('now', { competition })]);
+    for (const [where, at] of [['tee', from(1)], ['approach', near(130)], ['green', near(28)]] as const) {
+      const stop = await standAt(context, at);
+      await page.goto('./#play/now');
+      await page.reload();
+      await expect(page.locator('[data-hole]')).toBeVisible();
+      await page.waitForTimeout(3500);
+      if (competition) {
+        await expect(smart, where).toHaveCount(0);
+        await expect(page.locator('.sign.advice .sign-club'), where).toHaveText(/^\d+ m$/);
+        await shot(page, `comp-${where}-${test.info().project.name}`);
+      } else if (await smart.count()) found[kind]!.push(where);
+      await page.getByRole('button', { name: 'More', exact: true }).tap();
+      const plan = page.getByRole('dialog').getByRole('button', { name: /^Plan for this hole/ });
+      if (competition) await expect(plan, where).toHaveCount(0);
+      else if (await plan.count()) found[kind]!.push(`${where}, menu`);
+      const asked = (await spied(page)).filter((s) => /worker: (scene|caddie|plan|trees|shot)/.test(s));
+      if (competition) expect(asked, where).toEqual([]);
+      else if (asked.some((s) => /caddie/.test(s))) found[kind]!.push(`${where}, worker`);
+      await button(page, 'Done').tap();
+      await stop();
+    }
+  }
+  // The same places in an ordinary round have all of it, or this would prove nothing.
+  expect(found.ordinary).toEqual(expect.arrayContaining(['tee', 'tee, menu', 'tee, worker', 'approach', 'approach, worker', 'green']));
 });
 
 test('the lock holds through a reload and in another tab, and ends with the round', async ({ page, context }) => {
