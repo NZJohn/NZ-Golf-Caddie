@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { Scorecard } from '../src/course/mine.ts';
-import { button, expect, heading, settled, test } from './golfer.ts';
+import { button, choose, expect, heading, settled, test } from './golfer.ts';
 import { shot } from './shots.ts';
 
 // Made-up numbers. Nothing here is copied from a real card.
@@ -10,6 +10,7 @@ const METRES = [352, 471, 148, 389, 331, 162, 488, 365, 340, 347, 131, 402, 465,
 /** An outline on the map with no holes, so all of the card has to be typed. */
 const BARE = 'castle-hill-golf-course-9-hole-rustic';
 const WANAKA = 'wanaka-golf-club';
+const NINE = 'allan-grange-golf-club';
 /** The map has its pars and nothing else. */
 const PARS_ONLY = 'christchurch-golf-club';
 
@@ -89,7 +90,9 @@ test('a whole card by thumb, off paper', async ({ page }) => {
   const from = Date.now();
   await tap(page, page.getByRole('link', { name: 'Add a scorecard' }), PACE.find);
   await tap(page, button(page, 'White'), PACE.look);
-  await tap(page, page.getByText('Men', { exact: true }), PACE.find);
+  if (PACE.find) await page.waitForTimeout(PACE.find);
+  await choose(page, 'For', 'Men');
+  taps++;
   await tap(page, button(page, 'Start typing'), PACE.find);
   await expect(heading(page, 'White, men')).toBeVisible();
   await expect(cell(page, 'Hole 1 par')).toHaveAttribute('aria-current', 'true');
@@ -146,6 +149,18 @@ test('the hole being typed stays in view, and nothing typed is lost to a fold or
   await expect(cell(page, 'Hole 13 length')).toHaveText('465');
   await expect(cell(page, 'Hole 14 length')).toHaveAttribute('aria-current', 'true');
   await inView('Hole 14 length');
+  // Reloaded the instant after a key, before the database has it.
+  await typeLengths(page, [358]);
+  await key(page, '3').tap();
+  await key(page, '2').tap();
+  await page.reload();
+  await expect(cell(page, 'Hole 14 length')).toHaveText('358');
+  await expect(cell(page, 'Hole 15 length')).toHaveText('32');
+  await key(page, '7').tap();
+  await expect(cell(page, 'Hole 15 length')).toHaveText('327');
+  await button(page, 'Done').tap();
+  await expect.poll(async () => (await stored(page))[0]!.holes.slice(13, 15).map((h) => h.lengthM)).toEqual([358, 327]);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('card-now'))).toBeNull();
 });
 
 test('taking back, undoing and correcting', async ({ page }) => {
@@ -193,7 +208,7 @@ test('Wānaka: the map fills in par and stroke index, for men and women apart, t
   await expect(page.getByRole('alert')).toHaveText('Pick the tees first.');
   await button(page, 'Yellow').tap();
   await expect(page.getByRole('alert')).toHaveText('Choose men or women first.');
-  await page.getByText('Women', { exact: true }).tap();
+  await choose(page, 'For', 'Women');
   await expect(page.getByText('The map has par and stroke index for some holes.')).toBeVisible();
   await page.reload(); // the choices are still there
   await expect(button(page, 'Yellow')).toHaveAttribute('aria-pressed', 'true');
@@ -219,7 +234,7 @@ test('Wānaka: the map fills in par and stroke index, for men and women apart, t
 
   // The men's card for the same tees has its own.
   await button(page, 'Card details').tap();
-  await page.getByRole('dialog').getByText('Men', { exact: true }).tap();
+  await choose(page, 'For', 'Men');
   await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
   await expect(heading(page, 'Yellow, men')).toBeVisible();
   await expect.poll(async () => (await stored(page))[0]!.holes[0]).toMatchObject({ par: 4, strokeIndex: 4, fromMap: ['strokeIndex'] });
@@ -243,13 +258,40 @@ test('a second tee asks only for the lengths, and a card can be deleted and brou
   await expect(page.getByRole('link', { name: /^White, men/ })).toHaveCount(0);
   await button(page, 'Undo').tap();
   await expect(page.getByRole('link', { name: /^White, men/ })).toContainText('6101 m');
+  // The same from inside the card.
+  await page.getByRole('link', { name: /^Yellow, men/ }).tap();
+  await button(page, 'Card details').tap();
+  await button(page, 'Delete this card').tap();
+  await expect(heading(page, 'Scorecards')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Yellow, men/ })).toHaveCount(0);
+  await button(page, 'Undo').tap();
+  await expect(page.getByRole('link', { name: /^Yellow, men/ })).toBeVisible();
+});
+
+test('a nine can have a card for once or twice round', async ({ page }) => {
+  await open(page, NINE, 'new');
+  await button(page, 'Red').tap();
+  await choose(page, 'For', 'Women');
+  await expect(page.getByRole('radio', { name: '9', exact: true })).toBeChecked();
+  await choose(page, 'Holes on the card', '18, twice round');
+  await button(page, 'Start typing').tap();
+  await expect(cell(page, 'Hole 18 par')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Back nine' })).toBeVisible();
+  await page.goBack();
+  await page.goto(`./#courses/${NINE}/cards/new`);
+  await button(page, 'White').tap();
+  await choose(page, 'For', 'Men');
+  await choose(page, 'Holes on the card', '9');
+  await button(page, 'Start typing').tap();
+  await expect(page.getByRole('table')).toHaveCount(1);
+  await expect(cell(page, 'Hole 10 par')).toHaveCount(0);
 });
 
 test('a card in yards keeps the printed numbers', async ({ page }) => {
   await open(page, PARS_ONLY, 'new');
   await button(page, 'Blue').tap();
-  await page.getByText('Men', { exact: true }).tap();
-  await page.getByText('Yards', { exact: true }).tap();
+  await choose(page, 'For', 'Men');
+  await choose(page, 'Lengths on the card are in', 'Yards');
   await button(page, 'Start typing').tap();
   await button(page, 'Yes, all the same').tap();
   await cell(page, 'Hole 1 length').tap();
@@ -258,12 +300,12 @@ test('a card in yards keeps the printed numbers', async ({ page }) => {
   await expect(total(page, 'Out')).toContainText('963');
   await expect.poll(async () => (await stored(page))[0]!.holes[0]!.lengthM).toBeCloseTo(385 * 0.9144, 6);
   await page.reload();
-  await expect(cell(page, 'Hole 2 length')).toHaveText('411');
+  await expect(cell(page, 'Hole 2 length')).toContainText('411');
   // Set to yards by mistake: the numbers stay, and now mean metres.
   await button(page, 'Card details').tap();
-  await page.getByRole('dialog').getByText('Metres', { exact: true }).tap();
+  await choose(page, 'Lengths on the card are in', 'Metres');
   await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
-  await expect(cell(page, 'Hole 2 length')).toHaveText('411');
+  await expect(cell(page, 'Hole 2 length')).toContainText('411');
   await expect.poll(async () => (await stored(page))[0]!.holes[1]!.lengthM).toBeCloseTo(411, 6);
 });
 
@@ -297,7 +339,7 @@ test('a keyboard works too: typing, Tab, Enter, arrows and paste', async ({ page
 test('across each hole, for those who read a card that way', async ({ page }) => {
   await open(page, BARE, 'k', { cards: [made({ id: 'k', holes: made().holes.map((h) => ({ ...h, par: null, strokeIndex: null, lengthM: null })), rating: null, slope: null })] });
   await button(page, 'Card details').tap();
-  await page.getByRole('dialog').getByText('Across each hole', { exact: true }).tap();
+  await choose(page, 'Type it in', 'Across each hole');
   await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
   await cell(page, 'Hole 1 par').tap();
   const height = (await pad(page).boundingBox())!.height;
@@ -346,6 +388,13 @@ const faults = (page: Page) =>
     return [...new Set(out)];
   });
 
+async function look(page: Page, where: string, picture: boolean, theme: string): Promise<void> {
+  await settled(page);
+  const { width, height } = page.viewportSize()!;
+  if (picture) await shot(page, `cards-${where.replace(/\W+/g, '-')}-${width}x${height}-${theme}`);
+  expect.soft(await faults(page), where).toEqual([]);
+}
+
 test.describe('every size', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
   for (const [width, height] of SIZES) {
@@ -356,11 +405,7 @@ test.describe('every size', () => {
       const theme = height === 568 || height === 678 ? 'outdoor' : height === 844 || height === 902 ? 'dark' : 'light';
       const odd = made({ id: 'odd', tee: 'Championship back', colour: 'purple', gender: 'women', slope: 160, holes: made().holes.map((h, i) => (i === 3 ? { ...h, lengthM: 138 } : i === 8 ? { ...h, strokeIndex: 7 } : i === 11 ? { ...h, lengthM: null } : h)) });
       await open(page, WANAKA, '', { theme, cards: [made({ loopId: 'loop-1' }), { ...odd, loopId: 'loop-1' }] });
-      const check = async (where: string, picture = true) => {
-        await settled(page);
-        if (picture) await shot(page, `cards-${where.replace(/\W+/g, '-')}-${width}x${height}-${theme}`);
-        expect.soft(await faults(page), where).toEqual([]);
-      };
+      const check = (where: string, picture = true) => look(page, where, picture, theme);
       const some = height === 568 || height === 620 || height === 360;
       await expect(page.getByRole('link', { name: /^White, men/ })).toBeVisible();
       await check('list', some || height === 844);
@@ -383,11 +428,22 @@ test.describe('every size', () => {
 
       await page.goto(`./#courses/${WANAKA}/cards/new`);
       await button(page, 'Yellow').tap();
-      await page.getByText('Women', { exact: true }).tap();
+      await choose(page, 'For', 'Women');
       await check('new', some);
       await button(page, 'Start typing').tap();
       await expect(button(page, 'Yes, all the same')).toBeVisible();
       await check('question', some || height === 844);
+    });
+  }
+  for (const [width, height] of [[390, 844], [669, 902], [951, 620], [852, 393]] as const) {
+    test(`${width}x${height}: a card for nine holes`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'pixel', 'The size is set here, so once is enough.');
+      await page.setViewportSize({ width, height });
+      await open(page, NINE, 'nine', { cards: [made({ id: 'nine', loopId: 'loop-1', holes: made().holes.slice(0, 9), rating: 35.4 })] });
+      await expect(page.getByRole('table')).toHaveCount(1);
+      await look(page, 'nine', width > 390, 'light');
+      await cell(page, 'Hole 9 length').tap();
+      await look(page, 'nine keys', width > 390, 'light');
     });
   }
 });

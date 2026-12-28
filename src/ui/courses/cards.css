@@ -78,6 +78,9 @@
   outline: 2px solid #000;
   outline-offset: -2px;
 }
+.row.tee-name > input.text {
+  flex-basis: 150px;
+}
 /* Nothing is chosen for the player, so there is no thumb to show yet. */
 .for-whom .segments:not(:has(:checked)) > i {
   display: none;
@@ -99,9 +102,9 @@
 }
 .card-editor > header {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: calc(env(safe-area-inset-top) + 4px) var(--edge) 4px;
   border-bottom: var(--hair) solid var(--glass-edge);
 }
@@ -112,6 +115,7 @@
   justify-self: end;
   display: flex;
   gap: 6px;
+  margin: 0;
 }
 .card-editor h1 {
   display: flex;
@@ -281,12 +285,6 @@
   height: 23px;
   margin-left: 2px;
   background: currentColor;
-  animation: blink 1.1s step-end infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
 }
 [data-theme='outdoor'] .cell.empty:not(.on)::before {
   background: #fff;
@@ -322,12 +320,19 @@
   outline-offset: -2px;
 }
 .card-page > :is(.section, .note, .btn) {
+  align-self: start;
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
 }
 .card-page .row {
   min-height: 52px;
+}
+
+.card-page .use {
+  color: var(--tint);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* The keys. Always the same height, so the holes above don't move when the kind of number changes. */
@@ -396,6 +401,7 @@
 }
 .ask {
   display: grid;
+  grid-template-columns: 3fr 2fr;
   gap: 8px;
   width: 100%;
   max-width: 560px;
@@ -403,7 +409,11 @@
   padding-top: 12px;
 }
 .ask p {
+  grid-column: 1 / -1;
   padding: 0 6px 4px;
+}
+.ask .btn {
+  padding: 0 10px;
 }
 
 /* Messages go at the top here, clear of the keys. */
@@ -440,7 +450,6 @@ body:has(.card-editor) .toaster {
   .card-editor {
     --key: 52px;
     --edge: 20px;
-    --half: calc(50% - 20px);
   }
   .card-page {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -475,8 +484,20 @@ body:has(.card-editor) .toaster {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: 40px;
   }
-  .ask p {
-    grid-column: 1 / -1;
+}
+/* A nine has only one table, so what follows it goes on the other half. */
+@media (min-width: 600px) and (min-height: 560px) {
+  .card-page:not(:has(table + table)) .nines {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card-page:not(:has(table + table)) > :is(.extras, .section, .note, .btn) {
+    grid-column: 2;
+  }
+  .card-page:not(:has(table + table)) .extras {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 30px;
   }
 }
 @media (min-width: 600px) and (min-height: 800px) {
@@ -503,13 +524,14 @@ body:has(.card-editor) .toaster {
   .pad,
   .ask {
     border-top: 0;
-    padding-left: 20px;
+    padding-left: 14px;
   }
   .pad {
     grid-template-rows: repeat(4, minmax(0, 74px));
     align-content: center;
   }
   .ask {
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
   }
   /* Looking it over: both nines at once. */
@@ -530,5 +552,16 @@ body:has(.card-editor) .toaster {
   }
   .card-editor:not(:has(.pad, .ask)) .card-page > .btn {
     grid-column: 2;
+  }
+  .card-editor:not(:has(.pad, .ask)) .card-page:not(:has(table + table)) .nines {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card-editor:not(:has(.pad, .ask)) .card-page:not(:has(table + table)) > :is(.extras, .section, .note, .btn) {
+    grid-column: 2;
+  }
+  .card-editor:not(:has(.pad, .ask)) .card-page:not(:has(table + table)) .extras {
+    padding-top: 30px;
   }
 }

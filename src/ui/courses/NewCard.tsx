@@ -126,9 +126,9 @@ export function NewCard({ course, like: likeId, settings }: { course: Course; li
       </section>
       {d.pick !== '' && (
         <Group>
-          <label className="row">
+          <label className="row tee-name">
             <span className="row-text">
-              Name<small>As the card has it</small>
+              Name<small>On the card</small>
             </span>
             <input
               className="text"
