@@ -36,7 +36,8 @@ import { clock, sayEvent, sayShot, sayStrokes } from './say.ts';
 import './round.css';
 import { useWakeLock } from './wakelock.ts';
 
-const RoundMap = lazy(() => import('./RoundMap.tsx'));
+const loadMap = () => import('./RoundMap.tsx');
+let RoundMap = lazy(loadMap);
 
 export default function RoundScreen(props: RoundProps) {
   const open = useRound(props.roundId);
@@ -552,7 +553,12 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
       <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
         {course && opened !== undefined && showMap && (
-          <MapSafety>
+          <MapSafety
+            onRetry={() => {
+              RoundMap = lazy(loadMap); // the old one remembers that it failed
+              setRecentred((n) => n + 1);
+            }}
+          >
             <Suspense fallback={null}>
               <RoundMap
                 {...{ course, photo, look, sharper, state, shots, placing, aim, flag, practice, units, fit }}
@@ -718,7 +724,7 @@ interface Note {
   actions?: [label: string, run: () => void][];
 }
 /** If the map fails, only the map is lost. Distances, marking and scoring carry on. */
-class MapSafety extends Component<{ children: ReactNode }, { failed: boolean }> {
+class MapSafety extends Component<{ children: ReactNode; onRetry: () => void }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -730,7 +736,7 @@ class MapSafety extends Component<{ children: ReactNode }, { failed: boolean }> 
         <p>
           <b>The map stopped working.</b> Distances, marking and scoring still work.
         </p>
-        <button className="btn small" onClick={() => this.setState({ failed: false })}>
+        <button className="btn small" onClick={() => (this.props.onRetry(), this.setState({ failed: false }))}>
           Try the map again
         </button>
       </div>
