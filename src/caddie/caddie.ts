@@ -602,7 +602,9 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
 
   // A ball on a slope comes out higher or lower, and off to one side.
   const slope = stanceAt(scene, f.toLngLat(ball), targetDeg, { lie: s.lie, accuracyM }) ?? LEVEL;
-  usable = usable.map(({ club, t }) => ({ club, t: fromSlope(t, slope) }));
+  const tipped = usable.map(({ club, t }) => ({ club, t: fromSlope(t, slope), flat: t.launch.launchDeg }));
+  const up = tipped.filter(({ t, flat }) => t.launch.launchDeg >= GETS_UP * flat);
+  usable = up.length ? up : tipped;
   const wild = effect.spread * slopeSpread(slope);
 
   const swings: SwingHere[] = usable.map(({ club, t }) => {
@@ -623,14 +625,12 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
 
   const c = new Here({ q, scene, ball, flag, target, base, table, flagM, reachM: 0, air, here: strokesAt(table, PLACE_OF[s.lie], flagM) });
   // A gale or a big drop puts the flag in reach or out of it. The longest few are flown, as a low one can meet a rise that the
-  // next goes over, and the others gain or lose about as much.
+  // next goes over, and the others gain or lose about as much. One that a bank stops goes no further than the bank.
   const byUsual = [...swings].sort((a, b) => b.usual - a.usual);
-  const gains = byUsual.slice(0, 3).map((x) => {
-    const f = fly(c, x, flagDeg);
-    return f ? (f.landingDeg < 0 ? f.carry : f.far) / x.pattern.carryM : 1;
-  });
+  const flights = byUsual.slice(0, 3).map((x) => fly(c, x, flagDeg));
+  const gains = flights.map((f, i) => (f ? f.far / byUsual[i]!.pattern.carryM : 1));
   byUsual.forEach((x, i) => (x.goes *= gains[i] ?? Math.max(...gains)));
-  const reachM = (c.reachM = Math.max(...swings.map((x) => x.goes)));
+  const reachM = (c.reachM = Math.max(...byUsual.map((x, i) => (flights[i] && flights[i].landingDeg < 0 ? flights[i].carry : x.goes))));
 
   /** The middle of the hole at a distance from the ball, or the flag for a shot that gets that far. */
   function wayFor(x: SwingHere): number {
@@ -782,6 +782,12 @@ export const OWN_TREE = 10;
 export const UNDER = { tall: 6, gap: BRANCHES_M };
 /** Higher than any tree. */
 const HIGH = 32;
+/**
+ * Estimate: a club that a downhill lie leaves with less than this share of its launch isn't one to hit from there. It rules out a
+ * 3-wood down about 10%, a 5-iron down 13% and a 7-iron down 17%. They would skim the ground, and the caddie took them to be stopped
+ * by the first rise.
+ */
+const GETS_UP = 0.6;
 /** A bank this close doesn't stop the ball either, as in `scene.ts`. */
 const CLEAR_START = 15;
 /** Metres from the middle of the hole where it starts to be another hole's ground, where it is all the way, and what being there costs. */

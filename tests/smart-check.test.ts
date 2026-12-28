@@ -74,3 +74,12 @@ it('between a club that brings water in and one that is as good, it stays dry', 
   expect(a.best.chances.water).toBeLessThan(0.05);
   expect(a.why).toBe('3-wood brings water on the left into play');
 });
+
+it('takes loft off a steep downhill lie, and not a club that would skim the ground', () => {
+  // 88 m into a gale from a 17% downslope with a bank in front: it said 5-iron. And 138 m from one of 18%: 3-wood.
+  for (const [id, number, m, right, w, worst] of [['kaitangata-golf-club', 1, 17, -14, wind(40, 179), 24], ['millbrook-coronet-18-course', 6, 21, -1, wind(15, 117), 24]] as const) {
+    const h = realHole(id, number);
+    const a = chooseShot(question(h.course, h.terrain, h.hole, h.scene, spot(h.hole, m, right), { ...w, accuracyM: 4, pressureHpa: null }), h.scene, mid.bag, mid.tuned)!;
+    for (const c of [a.best, ...a.others]) expect(mid.clubs.find((x) => x.id === c.option.clubId)!.loft, `${id} ${c.option.name}`).toBeGreaterThan(worst);
+  }
+});
