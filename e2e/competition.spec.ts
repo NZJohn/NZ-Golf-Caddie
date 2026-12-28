@@ -109,7 +109,7 @@ const PLACES = {
   play: ['play', 'play/new', `play/new/${COURSE}`, 'play/practice', `play/practice/${COURSE}`, 'play/now', 'play/now/card', `play/now/card/${enc(holeOf(COURSE, 1).id)}`, 'play/now/summary'],
   before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary'],
   courses: ['courses', `courses/${COURSE}`, `courses/${COURSE}/map`, `courses/${COURSE}/map/${enc(map)}`, `courses/${COURSE}/cards`, `courses/${COURSE}/cards/new`, `courses/${COURSE}/edit`, `courses/${COURSE}/edit/${enc(map)}`],
-  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'settings', 'settings/bag', 'settings/wind', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about'],
+  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'settings', 'settings/bag', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about'],
 };
 /** These end the round, take something away, leave the app, or start something slow. What they lead to is on another address. */
 const LEAVE = /^(finish|delete|remove|start|save|load|download|update|cancel download|end|undo|redo|put back|share|install|check this phone|get |course website|clear|abandon|yes|resume|back$)/i;
