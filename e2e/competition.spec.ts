@@ -107,7 +107,7 @@ const map = holeOf(COURSE, 5).id;
 const enc = encodeURIComponent;
 const PLACES = {
   play: ['play', 'play/new', `play/new/${COURSE}`, 'play/practice', `play/practice/${COURSE}`, 'play/now', 'play/now/card', `play/now/card/${enc(holeOf(COURSE, 1).id)}`, 'play/now/summary'],
-  before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary'],
+  before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary', 'play/chair'],
   courses: ['courses', `courses/${COURSE}`, `courses/${COURSE}/map`, `courses/${COURSE}/map/${enc(map)}`, `courses/${COURSE}/cards`, `courses/${COURSE}/cards/new`, `courses/${COURSE}/edit`, `courses/${COURSE}/edit/${enc(map)}`],
   rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'settings', 'settings/bag', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about'],
 };
@@ -207,10 +207,11 @@ const old = (id: string): RoundEvent[] => [
   },
   { kind: 'score', id: 'e2', roundId: id, n: 2, at: 6, hole: holeOf(COURSE, 1).id, player: 'me', score: { strokes: 5, putts: 2, penalties: 0, pickedUp: false } },
 ];
-async function onCourse(page: Page, competition: boolean): Promise<void> {
+/** `chair` leaves a practice round unfinished as well. */
+async function onCourse(page: Page, competition: boolean, chair = false): Promise<void> {
   const context = page.context();
   await standAt(context, from(1));
-  await putRounds(page, [roundOf('old', { startedAt: 1, finishedAt: 7, updatedAt: 7 }), roundOf('now', { competition })], old('old'));
+  await putRounds(page, [roundOf('old', { startedAt: 1, finishedAt: 7, updatedAt: 7 }), ...(chair ? [roundOf('chair', { startedAt: 2, practice: true })] : []), roundOf('now', { competition })], old('old'));
   await spy(page);
   await page.goto('./#play/now');
   await page.reload();
@@ -226,7 +227,7 @@ test.beforeEach(async ({ watch, context }) => {
 for (const [area, places] of Object.entries(PLACES)) {
   test(`in a competition nothing the Rules forbid is anywhere in the app: ${area}`, async ({ page }) => {
     test.setTimeout(240_000);
-    await onCourse(page, true);
+    await onCourse(page, true, true);
     // Every address at both sizes, and everything that can be tapped at one of them: it takes minutes.
     const tapping = test.info().project.name === 'pixel';
     const began = Date.now();
