@@ -199,33 +199,31 @@ test('where am I, with the whole course showing', async ({ page, context }) => {
 });
 
 // The panel changes height with what is in it, while the map is still turning to its new view.
-for (const [width, height] of [[320, 568], [390, 844]] as const) {
+for (const [width, height] of [[320, 568], [390, 664]] as const) {
   test(`going from hole to hole and out to the whole course, everything lands in the clear, ${width} by ${height}`, async ({ page, context }) => {
-    const id = 'queenstown-golf-club';
-    const me = holeOf(id, 5).line[0]!;
+    const me = holeOf(WANAKA, 4).line[0]!;
     const stop = await standAt(context, me, 5);
     await page.setViewportSize({ width, height });
-    await openMap(page, id, 5);
+    await openMap(page, WANAKA, 4, { photo: true, records: theme('light', { courseLook: 'photo' }) });
     await button(page, 'Show where I am').tap();
     const dot = page.getByRole('img', { name: 'You are here, to within 5 m' });
     await expect(dot).toBeVisible({ timeout: 15_000 });
-    const landed = async (hole: number | null) => {
+    const landed = async (hole: number | null, how: string) => {
       await page.waitForTimeout(1200);
       const box = (await dot.boundingBox())!;
-      const [x, y] = await onScreen(page, id, hole, me);
-      expect(Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y), `off by, ${hole === null ? 'the whole course' : `hole ${hole}`}`).toBeLessThan(5);
+      const [x, y] = await onScreen(page, WANAKA, hole, me);
+      expect.soft(Math.round(Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y)), how).toBeLessThan(5);
     };
-    const pick = async (name: RegExp) => {
-      await page.locator('.pick').tap();
-      await page.getByRole('dialog').getByRole('button', { name }).tap();
-    };
-    await landed(5);
-    await pick(/^Whole course/);
-    await landed(null);
-    await page.getByRole('button', { name: /^Hole 13/ }).tap();
-    await landed(13);
-    await pick(/^Hole 5/);
-    await landed(5);
+    await landed(4, 'hole 4');
+    await page.locator('.pick').tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'Whole course' }).tap();
+    await landed(null, 'whole course, picked');
+    await page.getByRole('button', { name: /^Hole 4/ }).tap();
+    await landed(4, 'back to hole 4');
+    await button(page, 'Next hole').tap();
+    await landed(5, 'hole 5');
+    await page.goto(`./#courses/${WANAKA}/map`);
+    await landed(null, 'whole course, from a link');
     await stop();
   });
 }

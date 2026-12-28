@@ -32,6 +32,10 @@ for (const [width, height] of [[320, 568], [640, 360], [669, 902], [412, 839], [
     await openMap(page, 'wanaka-golf-club', 6, settings('light', 'photo', 'yards'));
     await button(page, 'Show where I am').tap();
     await snap(page);
+    await page.evaluate(() => (window as unknown as { no: (e: unknown) => void }).no({ code: 1, PERMISSION_DENIED: 1 }));
+    await snap(page);
+    await button(page, 'Show where I am').tap();
+    await button(page, 'Show where I am').tap();
     await say(h.line[0]![0], h.line[0]![1], 65);
     await snap(page);
     await later(40_000);
@@ -39,8 +43,6 @@ for (const [width, height] of [[320, 568], [640, 360], [669, 902], [412, 839], [
     await snap(page);
     await later(15 * 60_000);
     await say(h.line[0]![0] + 0.02, h.line[0]![1], 10);
-    await snap(page);
-    await page.evaluate(() => (window as unknown as { no: (e: unknown) => void }).no({ code: 1, PERMISSION_DENIED: 1 }));
     await snap(page);
     await page.goto('./#courses/wanaka-golf-club/map');
     await drawn(page);
