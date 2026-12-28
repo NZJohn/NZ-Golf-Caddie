@@ -55,8 +55,8 @@ export function sideView(scene: Scene, from: LngLat, choice: Pick<Choice, 'optio
   for (let m = -BEHIND; m <= Math.max(option.finish, shown ? flagM : 0, down[0]) + PAST; m += STEP) {
     const p = at(m);
     const c = cellAt(scene, ...p);
-    if (c < 0) break;
-    ground.push({ alongM: m, heightM: height(p), treeM: scene.canopy ? trees[c]! : 0, on: SURFACES[scene.surface[c]!]! });
+    // Past the edge of what is known the ground goes on level, with nothing on it.
+    ground.push({ alongM: m, heightM: height(p), treeM: scene.canopy && c >= 0 ? trees[c]! : 0, on: c < 0 ? 'rough' : SURFACES[scene.surface[c]!]! });
   }
   const far = Math.max(20, option.finish);
   return {

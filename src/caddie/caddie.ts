@@ -535,7 +535,8 @@ export function hit(c: Here, x: SwingHere, line: Line, n: number): Tried | null 
     const end = caught || rising ? px : px + run(px, py);
     const wx = bx + ux * end + uy * py;
     const wy = by + uy * end - ux * py;
-    let kind = caught ? ON.trees : kindAt(c, wx, wy);
+    let kind = kindAt(c, wx, wy);
+    if (caught && kind !== ON.out) kind = ON.trees;
     // Another hole's green is only somewhere to drop beside.
     if (kind === ON.green && Math.hypot(wx - scene.green[0], wy - scene.green[1]) > OTHER_GREEN) kind = ON.fairway;
     const v = after(c, wx, wy, kind, ux, uy, end);

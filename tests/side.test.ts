@@ -9,6 +9,7 @@ import { buildCourse } from '../src/course/edits.ts';
 import { decodeTerrain } from '../src/course/terrain.ts';
 import { simulate } from '../src/flight/physics.ts';
 import { bearing, distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
+import { scaleOf } from '../src/ui/play/SidePicture.tsx';
 import { UNITS } from '../src/ui/units.ts';
 import { BALL, block, made, spot } from './made-scene.ts';
 import { readPack } from './packs.ts';
@@ -66,6 +67,15 @@ describe('the shot from the side', () => {
     expect(sideWords(seen(made({ ground: (_, on) => (on > 135 ? 4 : 0) })), '7-iron', UNITS.metres)).toBe(
       '7-iron from the side. It climbs to 23 m, 80 m away, and lands 129 m away at 44 degrees. The flag is 140 m away, 4 m above you.',
     );
+  });
+  it('still has a picture right on the edge of the hole’s ground, with nothing known behind the ball', () => {
+    for (const on of [-79, 250]) {
+      const v = sideView(made(), spot(on), choice(), spot(on + 130))!;
+      const { minX, maxX } = scaleOf(v);
+      expect(minX).toBe(-6);
+      expect(maxX).toBeGreaterThan(v.finish.alongM);
+      expect(v.ground.every((g) => Number.isFinite(g.heightM) && g.treeM === 0 && g.on === 'rough')).toBe(true);
+    }
   });
   it('is nothing off the edge of the hole', () => expect(sideView(made(), spot(-500), choice(), spot(100))).toBeNull());
 });

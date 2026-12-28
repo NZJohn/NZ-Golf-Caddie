@@ -242,7 +242,7 @@ function flyThemAll(q: CaddieQuestion, scene: Scene, who: Golfer, r: NonNullable
       const stops: number[] = [ON.water, ON.trees, ON.building];
       end += runOut(ground, end, side, usual, (m) => grips.includes(kind(m, side)), (m) => stops.includes(kind(m, side)));
     }
-    const k = caught ? ON.trees : kind(end, side);
+    const k = caught && kind(end, side) !== ON.out ? ON.trees : kind(end, side);
     counts[k]!++;
     strokes += after(r.here, r.ball[0] + ux * end + uy * side, r.ball[1] + uy * end - ux * side, k, ux, uy, end) / n;
   }
