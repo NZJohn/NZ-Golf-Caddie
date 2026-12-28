@@ -1,7 +1,6 @@
-import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { button, test } from './golfer.ts';
-import { drawn, holeOf, openMap } from './on-course.ts';
+import { test } from './golfer.ts';
+import { drawn, openMap } from './on-course.ts';
 
 const settings = (t: string, look: string, units = 'metres') => ({ records: { settings: [{ id: 'app', units, theme: t, activeBagId: 'bag', courseLook: look }] }, photo: look === 'photo' });
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
@@ -15,37 +14,21 @@ async function sheet(name: string, pics: Buffer[], cols: number): Promise<void> 
     .jpeg({ quality: 52 })
     .toFile(`shots/${name}.jpg`);
 }
-for (const [width, height] of [[320, 568], [640, 360], [669, 902], [412, 839], [382, 600]] as const)
-  test(`bad gps at ${width}x${height}`, async ({ page }) => {
-    test.setTimeout(90_000);
-    await page.addInitScript(() => {
-      const w = window as unknown as { ok: PositionCallback; no: PositionErrorCallback; later: (ms: number) => void };
-      Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: (ok: PositionCallback, no: PositionErrorCallback) => ((w.ok = ok), (w.no = no), 1), clearWatch: () => {} } });
-      w.later = (ms) => { const now = Date.now; Date.now = () => now() + ms; };
-    });
-    const pics: Buffer[] = [];
-    const snap = async (p: Page) => (await p.waitForTimeout(500), pics.push(await p.screenshot({ scale: 'css' })));
+test('whole courses after a hole', async ({ page }) => {
+  test.setTimeout(120_000);
+  const pics: Buffer[] = [];
+  for (const [width, height, id, n] of [[320, 568, 'queenstown-golf-club', 5], [320, 568, 'wanaka-golf-club', 4], [320, 568, 'wanaka-golf-club', 11]] as const) {
     await page.setViewportSize({ width, height });
-    const h = holeOf('wanaka-golf-club', 6);
-    const say = (lng: number, lat: number, accuracy: number) => page.evaluate(([a, b, c]) => (window as unknown as { ok: (p: unknown) => void }).ok({ coords: { longitude: a, latitude: b, accuracy: c, speed: null }, timestamp: Date.now() }), [lng, lat, accuracy] as const);
-    const later = (ms: number) => page.evaluate((x) => (window as unknown as { later: (n: number) => void }).later(x), ms);
-    await openMap(page, 'wanaka-golf-club', 6, settings('light', 'photo', 'yards'));
-    await button(page, 'Show where I am').tap();
-    await snap(page);
-    await page.evaluate(() => (window as unknown as { no: (e: unknown) => void }).no({ code: 1, PERMISSION_DENIED: 1 }));
-    await snap(page);
-    await button(page, 'Show where I am').tap();
-    await button(page, 'Show where I am').tap();
-    await say(h.line[0]![0], h.line[0]![1], 65);
-    await snap(page);
-    await later(40_000);
-    await page.waitForTimeout(1500);
-    await snap(page);
-    await later(15 * 60_000);
-    await say(h.line[0]![0] + 0.02, h.line[0]![1], 10);
-    await snap(page);
-    await page.goto('./#courses/wanaka-golf-club/map');
+    await openMap(page, id, n, settings('light', 'photo'));
+    await page.goto(`./#courses/${id}/map`);
     await drawn(page);
-    await snap(page);
-    await sheet(`gps-${width}x${height}`, pics, width > height ? 3 : 6);
-  });
+    await page.waitForTimeout(800);
+    pics.push(await page.screenshot({ scale: 'css' }));
+  }
+  for (const look of ['drawn', 'photo']) {
+    await openMap(page, 'queenstown-golf-club', undefined, settings('dark', look));
+    await page.waitForTimeout(800);
+    pics.push(await page.screenshot({ scale: 'css' }));
+  }
+  await sheet('after', pics, 5);
+});

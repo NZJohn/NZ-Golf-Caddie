@@ -72,10 +72,15 @@ export default function CourseMap(props: CourseMapProps) {
     const h = c.pack.holes.find((x) => x.id === id);
     return h ? (near ? greenView : holeView)(c.pack, h, space) : courseView(c.pack, space);
   };
+  /** Which way up the map is about to be. A jump puts the middle in place before it turns, and `stayNear` has to know. */
+  const turningTo = useRef<number | null>(null);
   const show = (m: MapLibre, ms: number) => {
     moved.current = false;
-    if (ms) m.easeTo({ ...target(), duration: ms });
-    else m.jumpTo(target());
+    const to = target();
+    if (ms) return void m.easeTo({ ...to, duration: ms });
+    turningTo.current = to.bearing;
+    m.jumpTo(to);
+    turningTo.current = null;
   };
 
   // The map is only ever rebuilt for another course, or when the phone has dropped it.
@@ -102,7 +107,7 @@ export default function CourseMap(props: CourseMapProps) {
         pixelRatio: Math.min(devicePixelRatio, 2),
         canvasContextAttributes: { powerPreference: 'low-power' },
         locale: { 'Map.Title': label },
-        transformConstrain: stayNear(() => now.current.course, () => now.current.padding ?? CLEAR, el, () => made?.getBearing() ?? start.bearing),
+        transformConstrain: stayNear(() => now.current.course, () => now.current.padding ?? CLEAR, el, () => turningTo.current ?? made?.getBearing() ?? start.bearing),
       });
     } catch {
       el.replaceChildren();
@@ -123,7 +128,7 @@ export default function CourseMap(props: CourseMapProps) {
       if (e.originalEvent) moved.current = true;
     });
     m.on('resize', () => {
-      if (!moved.current) m.jumpTo(target());
+      if (!moved.current) show(m, 0);
     });
     const tapped = (point: { x: number; y: number }, at: LngLat) => {
       const { hole: id, onHole, onTap, course: c } = now.current;
