@@ -263,15 +263,18 @@ export function CardEditor({ course, card: saved }: { course: Course; card: Scor
     const onPaste = (e: ClipboardEvent) => pasted.current(e);
     window.addEventListener('keydown', onKey);
     window.addEventListener('paste', onPaste);
+    const { card: c, at: cell, ask: asked } = now.current;
+    if (asked) announce(question(c, asked));
+    else if (cell) announce(`Now ${place(cell)}.`);
     // Picked up from before a reload: the database may not have it yet.
     if (JSON.stringify({ ...now.current.card, updatedAt: 0 }) !== JSON.stringify({ ...saved, updatedAt: 0 })) save(now.current.card);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('paste', onPaste);
       // Leaving with a number half typed keeps it if it could stand.
-      const { card: c, at: cell, digits: d } = now.current;
-      const v = cell && readTyped(cell.field, d);
-      if (cell && v) save(setCell(c, cell, v));
+      const last = now.current;
+      const v = last.at && readTyped(last.at.field, last.digits);
+      if (last.at && v) save(setCell(last.card, last.at, v));
       void saving.current.then(forget);
     };
   }, []);

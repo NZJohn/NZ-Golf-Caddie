@@ -78,8 +78,8 @@
   outline: 2px solid #000;
   outline-offset: -2px;
 }
-.tee-name input.text {
-  flex-basis: 170px;
+.row.tee-name > input.text {
+  flex-basis: 150px;
 }
 /* Nothing is chosen for the player, so there is no thumb to show yet. */
 .for-whom .segments:not(:has(:checked)) > i {
@@ -115,6 +115,7 @@
   justify-self: end;
   display: flex;
   gap: 6px;
+  margin: 0;
 }
 .card-editor h1 {
   display: flex;
@@ -443,7 +444,6 @@ body:has(.card-editor) .toaster {
   .card-editor {
     --key: 52px;
     --edge: 20px;
-    --half: calc(50% - 20px);
   }
   .card-page {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -477,6 +477,21 @@ body:has(.card-editor) .toaster {
     max-width: 1120px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: 40px;
+  }
+}
+/* A nine has only one table, so what follows it goes on the other half. */
+@media (min-width: 600px) and (min-height: 560px) {
+  .card-page:not(:has(table + table)) .nines {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card-page:not(:has(table + table)) > :is(.extras, .section, .note, .btn) {
+    grid-column: 2;
+  }
+  .card-page:not(:has(table + table)) .extras {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 30px;
   }
 }
 @media (min-width: 600px) and (min-height: 800px) {
