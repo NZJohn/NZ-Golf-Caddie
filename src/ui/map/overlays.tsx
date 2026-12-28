@@ -4,9 +4,10 @@ import type { FeatureCollection } from 'geojson';
 import type { LngLat } from '../../geo/geo.ts';
 import { useMap } from './CourseMap.tsx';
 import { BELOW_NUMBERS } from './drawn.ts';
-import { Marker, type AddLayerObject, type GeoJSONSource } from './maplibre.ts';
+import { Marker, type AddLayerObject, type GeoJSONSource, type LayerSpecification } from './maplibre.ts';
 
-type Layer = Omit<Extract<AddLayerObject, { type: string }>, 'source' | 'id'> & { id?: never };
+type Without<T, K extends string> = T extends unknown ? Omit<T, K> : never;
+type Layer = Without<LayerSpecification, 'id' | 'source'>;
 
 /** Shapes drawn over the map. `layers` is fixed when it first appears. `data` can change at any time. */
 export function Shapes({ id, data, layers, onTop }: { id: string; data: FeatureCollection; layers: Layer[]; onTop?: boolean }) {

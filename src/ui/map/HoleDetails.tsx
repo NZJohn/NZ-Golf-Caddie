@@ -1,0 +1,102 @@
+import type { ReactNode } from 'react';
+import { goodHeights, holeName, shapeOf, trouble, type Trouble } from '../../course/measure.ts';
+import type { Course } from '../../course/mine.ts';
+import type { PhotoPack } from '../../course/photo.ts';
+import { sayFact, type Fact, type HoleInfo } from '../../course/scorecard.ts';
+import type { Hole } from '../../course/types.ts';
+import { Estimate } from '../controls.tsx';
+import { Group, LinkRow } from '../layout.tsx';
+import { coursePath } from '../route.ts';
+import type { Units } from '../units.ts';
+
+const SHAPES = { straight: 'Straight', left: 'Bends left', right: 'Bends right', both: 'Bends both ways' } as const;
+
+/** "6 m up", from where someone stands to where they are going. */
+export const sayClimb = (m: number, units: Units): string => (units.show(Math.abs(m)) === 0 ? 'level' : `${units.say(Math.abs(m))} ${m > 0 ? 'up' : 'down'}`);
+
+/** "Men 4, women 5" where it depends who is playing. */
+const sayEach = (f: Fact): string => (f.varies ? f.varies.map((v, i) => `${i ? v.label.toLowerCase() : v.label} ${v.value}`).join(', ') : sayFact(f));
+
+const where = (t: Trouble, units: Units): string => {
+  const side = t.side === 'across' ? 'across the hole' : t.side;
+  if (t.atGreen) return t.side === 'across' ? 'By the green' : `By the green, ${side}`;
+  const [a, b] = [units.show(t.from), units.show(t.to)];
+  return `${side[0]!.toUpperCase()}${side.slice(1)}, ${b - a < 3 ? b : `${a} to ${b}`} ${units.short} from the tee`;
+};
+
+interface Props {
+  course: Course;
+  hole: Hole;
+  info: HoleInfo;
+  climbM: number | null;
+  photo: PhotoPack | null;
+  units: Units;
+  /** The close-up of the green, where there is one. */
+  children?: ReactNode;
+}
+/** Everything the map shows about a hole, in words. */
+export function HoleDetails({ course, hole, info, climbM, photo, units, children }: Props) {
+  const { pack } = course;
+  const all = trouble(pack, hole);
+  const row = (label: string, value: ReactNode) => (
+    <div className="row fact">
+      <span className="row-text">{label}</span>
+      <b>{value}</b>
+    </div>
+  );
+  const missing = <span className="missing">Not known</span>;
+  const list = (kind: Trouble['kind'], name: string, none: string) => {
+    const some = all.filter((t) => t.kind === kind);
+    if (!some.length) return <div className="row fact">{none}</div>;
+    return (
+      <div className="row fact each">
+        <span className="row-text">
+          {name}
+          <small>
+            {some.map((t) => (
+              <span key={t.id}>{where(t, units)}</span>
+            ))}
+          </small>
+        </span>
+        <b>{some.length}</b>
+      </div>
+    );
+  };
+  return (
+    <>
+      <Group title={hole.name ? `${holeName(pack, hole)}, ${hole.name}` : 'This hole'}>
+        {row('Par', sayEach(info.par) || missing)}
+        {row('Stroke index', sayEach(info.strokeIndex) || missing)}
+        {row(
+          'Length',
+          info.lengthM.value === null ? missing : (
+            <>
+              {info.lengthM.source === 'derived' && <Estimate>From the map</Estimate>} {units.say(info.lengthM.value)}
+            </>
+          ),
+        )}
+        {row('Shape', SHAPES[shapeOf(hole)])}
+        {row('Tee to green', climbM === null ? <span className="missing">{goodHeights(pack) ? 'Height not known' : 'Only rough heights'}</span> : sayClimb(climbM, units))}
+        {row('Green', hole.green.depthM === null ? <span className="missing">Edge not mapped</span> : `${units.say(hole.green.depthM)} deep`)}
+      </Group>
+      <Group title="On the map" note="Only what someone has mapped. There may be more out there.">
+        {list('bunker', 'Bunkers', 'Bunkers not mapped')}
+        {list('water', 'Water', 'Water not mapped')}
+      </Group>
+      {children}
+      <Group>
+        <LinkRow href={`#${coursePath(course.id, 'edit', hole.id)}`} icon="edit" colour="#5a5a60" label="Fix this hole" />
+        <LinkRow href={`#${coursePath(course.id, 'cards')}`} icon="card" colour="#b0561c" label="Scorecards" />
+      </Group>
+      <Sources course={course} photo={photo} />
+    </>
+  );
+}
+
+/** Where the map comes from, with the full credits. */
+export const Sources = ({ course, photo }: { course: Course; photo: PhotoPack | null }) => (
+  <p className="note">
+    Course map © OpenStreetMap contributors, ODbL.{photo && ` Photo taken ${photo.meta.year}: ${photo.meta.attribution}.`}
+    {goodHeights(course.pack) ? ' Heights from the LINZ laser survey, CC BY 4.0.' : ' There is no laser survey here, so heights are left out.'}
+  </p>
+);

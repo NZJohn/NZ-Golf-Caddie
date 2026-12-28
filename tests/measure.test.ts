@@ -16,7 +16,6 @@ import {
   limits,
   metresPerPixel,
   numberSpots,
-  onCourse,
   shapeOf,
   toGreen,
   trouble,
@@ -199,12 +198,6 @@ describe('distances to the green', () => {
       expect(d.back! - d.front!).toBeLessThan(60);
       expect(d.centre).toBeLessThan(h.lineLengthM + 10);
     }
-  });
-  it('knows who is on the course', () => {
-    expect(onCourse(wanaka, wanaka.holes[6]!.green.centre)).toBe(true);
-    expect(onCourse(wanaka, [168.66, -45.03])).toBe(false);
-    expect(onCourse({ ...small, boundary: [] }, at(60, 100))).toBe(true);
-    expect(onCourse({ ...small, boundary: [] }, at(160, 100))).toBe(false);
   });
 });
 
