@@ -293,6 +293,39 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   await expect(page.getByText(/^The round was finished at .* and carried on with at .*\. In between, everything was on\.$/)).toBeVisible();
 });
 
+test('how far each club went in this round waits until it is over', async ({ page, context }) => {
+  await standAt(context, from(1));
+  const [a, b] = [holeOf(COURSE, 1).line[0]!, holeOf(COURSE, 1).green.centre];
+  const hits = [0, 0.5, 0.8].map((part, i): RoundEvent => ({
+    kind: 'shot', id: `e${i}`, roundId: 'now', n: i + 1, at: Date.now() - (9 - i) * 60_000,
+    shot: {
+      id: `s${i}`, hole: holeOf(COURSE, 1).id, from: [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part], accuracyM: 4, lie: 'fairway', clubId: '7i', clubName: '7-iron', size: 'full',
+      target: null, advised: null, wind: null, tempC: null, end: null, provisional: false, dead: false, at: Date.now() - (9 - i) * 60_000,
+    },
+  }));
+  for (const competition of [false, true]) {
+    await putRounds(page, [roundOf('now', { competition })], hits);
+    await page.goto('./#play/now');
+    await page.reload();
+    await page.getByRole('button', { name: 'More', exact: true }).tap();
+    await page.getByRole('dialog').getByRole('button', { name: /^Shots on this hole/ }).tap();
+    const sheet = page.getByRole('dialog', { name: 'Shots on hole 1' });
+    await expect(sheet).toContainText('7-iron');
+    if (competition) await shot(page, `comp-shots-${test.info().project.name}`);
+    expect(/\d+\s?m\b/.test(await sheet.innerText()), `lengths, competition ${competition}`).toBe(!competition);
+    await button(page, 'Done').tap();
+    await page.locator('.round-do').getByRole('button', { name: /^Mark/ }).tap();
+    const strip = page.locator('.round-strip');
+    await expect(strip).toContainText('Shot 4 saved');
+    expect(/went/.test(await strip.innerText()), `the one before, competition ${competition}`).toBe(!competition);
+  }
+  await page.goto('./#play/now/summary');
+  await expect(page.getByRole('region', { name: 'Your shots' })).toHaveCount(0);
+  await button(page, 'Finish the round').tap();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Finish' }).tap();
+  await expect(page.getByRole('region', { name: 'Your shots' })).toBeVisible();
+});
+
 test('practising stays shut until the round is over, even a practice round begun before it', async ({ page, context }) => {
   await standAt(context, from(1));
   const chair = { practice: true, startedAt: 2 };

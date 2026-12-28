@@ -513,7 +513,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (saidShot) {
     const n = shots.indexOf(saidShot);
     const before = shots[n - 1];
-    const went = before && shotLength(state, before);
+    const went = before && !strict && shotLength(state, before);
     saidNote = {
       text: `${saidShot.provisional ? 'Provisional' : `Shot ${n + 1}`} saved: ${sayShot(saidShot)}.${went ? ` The one before went ${units.say(went)}.` : ''}`,
       actions: [[saidShot.clubName ? 'Change' : 'Add club', () => setOpen({ shot: saidShot.id })]],
