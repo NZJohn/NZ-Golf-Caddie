@@ -57,12 +57,13 @@ describe('saving what happens in a round', () => {
     const from: Shot['from'] = [169.1, -44.7];
     vi.useFakeTimers({ toFake: ['Date'], now: 10_000 });
     await record('r', hit({ from }));
-    vi.setSystemTime(12_000);
+    await record('r', hit({ from, provisional: true })); // straight after, in case the first is lost
+    vi.setSystemTime(13_000);
     await record('r', hit({ from }));
     await record('r', { kind: 'penalty', hole: 'h1', why: 'water', strokes: 1, at: null });
     await record('r', { kind: 'penalty', hole: 'h1', why: 'lost', strokes: 1, at: null });
     vi.useRealTimers();
-    expect(await kept()).toHaveLength(4);
+    expect(await kept()).toHaveLength(5);
   });
   it('keeps going after the database stumbles', async () => {
     await startRound(round());
