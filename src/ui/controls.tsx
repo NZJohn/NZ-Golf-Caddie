@@ -7,12 +7,19 @@ function useHold(action: () => void) {
   latest.current = action;
   const timer = useRef<number | undefined>(undefined);
   const held = useRef(false);
+  const from = useRef({ x: 0, y: 0 });
   const stop = () => window.clearTimeout(timer.current);
   useEffect(() => {
     // iPhones don't always say that a press has turned into a scroll or left the app, so a hold
-    // also ends on any other sign of it. Otherwise the number would run on by itself.
-    const signs = ['scroll', 'touchend', 'touchcancel', 'blur', 'pagehide', 'visibilitychange'];
-    const end = (e: Event) => (e.type !== 'blur' || e.target === window) && stop(); // the app losing focus, not a number box
+    // also ends on any other sign of it. Otherwise the number would run on by itself. The page
+    // moving isn't one: it can shift under a still finger when the answer changes size.
+    const signs = ['touchmove', 'touchend', 'touchcancel', 'blur', 'pagehide', 'visibilitychange'];
+    const end = (e: Event) => {
+      if (e.type === 'blur' && e.target !== window) return; // a number box losing focus, not the app
+      const finger = e.type === 'touchmove' && (e as TouchEvent).touches[0];
+      if (finger && Math.hypot(finger.clientX - from.current.x, finger.clientY - from.current.y) < 10) return;
+      stop();
+    };
     for (const s of signs) window.addEventListener(s, end, { capture: true, passive: true });
     return () => {
       stop();
@@ -23,6 +30,7 @@ function useHold(action: () => void) {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0) return;
       held.current = false;
+      from.current = { x: e.clientX, y: e.clientY };
       const again = (wait: number) => {
         timer.current = window.setTimeout(() => {
           held.current = true;

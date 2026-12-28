@@ -505,7 +505,9 @@ details[open] > summary .icon {
   color: var(--board-text);
   border-radius: 30px;
   padding: 12px 20px 6px;
+  overflow-anchor: none; /* a row coming or going must not scroll the page under a thumb */
 }
+
 .sign:empty {
   min-height: 330px;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Bag, Club, Settings } from '../bag/model.ts';
 import type { Answer, Conditions, Option, PlaysLike, Result } from '../caddie/calculator.ts';
 import { aimWords, finishWords, reasonWords, SWING_WORDS } from '../caddie/words.ts';
@@ -172,8 +172,11 @@ function Sign({ result, failed, c, u }: { result: Result | null; failed: boolean
   return <AnswerSign a={result} c={c} u={u} />;
 }
 
+/** A notice stands as tall as the last answer, so the buttons don't move from under a thumb holding one. */
+let answerHeight = 0;
+
 const Notice = ({ title, text, link, linkText }: { title: string; text: string; link?: string; linkText?: string }) => (
-  <section className="sign" role="status">
+  <section className="sign" role="status" style={{ minHeight: answerHeight }}>
     <p className="sign-title">{title}</p>
     <p className="sign-swing">{text}</p>
     {link && (
@@ -199,13 +202,17 @@ function AnswerSign({ a, c, u }: { a: Answer; c: Conditions; u: Units }) {
   ]
     .filter(Boolean)
     .join('. ');
+  const board = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    answerHeight = board.current!.offsetHeight;
+  });
   const said = useRef(spoken);
   useEffect(() => {
     if (said.current !== spoken) announce(spoken);
     said.current = spoken;
   }, [spoken]);
   return (
-    <section className="sign">
+    <section ref={board} className="sign">
       <p className="sign-club" style={{ '--chars': best.name.length } as React.CSSProperties}>
         {best.name}
       </p>
