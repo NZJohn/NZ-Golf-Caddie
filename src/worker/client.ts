@@ -36,24 +36,29 @@ interface Asked<K extends Ask['kind']> {
   failed: boolean;
 }
 
+/** The same question gives the same words. Heights go with the place and the course, so how many there are is enough. */
+const keyOf = (question: Ask | null): string => JSON.stringify(question, (_, v: unknown) => (v instanceof Float32Array ? v.length : v));
+
 /**
  * The latest reply. The previous one stays up until the next arrives, so nothing flashes. One question
  * is asked at a time, then the newest: holding a button down must not leave a slow phone with a queue.
+ * Null asks nothing.
  */
-export function useAsk<K extends Ask['kind']>(question: Extract<Ask, { kind: K }>): Asked<K> {
+export function useAsk<K extends Ask['kind']>(question: Extract<Ask, { kind: K }> | null): Asked<K> {
   const [state, setState] = useState<Asked<K>>({ reply: null, asked: null, failed: false });
-  const key = JSON.stringify(question);
-  const latest = useRef(key);
+  const key = keyOf(question);
+  const latest = useRef({ key, question });
   const busy = useRef(false);
   const here = useRef(true);
   const next = () => {
     const now = latest.current;
-    const asked = JSON.parse(now) as Extract<Ask, { kind: K }>;
+    const asked = now.question;
+    if (!asked) return;
     const done = (reply: Replies[K] | null) => {
       busy.current = false;
       if (!here.current) return;
       setState({ reply, asked, failed: !reply });
-      if (latest.current !== now) next();
+      if (latest.current.key !== now.key) next();
     };
     busy.current = true;
     ask<K>(asked).then(done, () => done(null));
@@ -65,7 +70,7 @@ export function useAsk<K extends Ask['kind']>(question: Extract<Ask, { kind: K }
     };
   }, []);
   useEffect(() => {
-    latest.current = key;
+    latest.current = { key, question };
     if (!busy.current) next();
   }, [key]);
   return state;
