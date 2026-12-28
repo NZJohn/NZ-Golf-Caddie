@@ -30,6 +30,8 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
   const hole = round.holes.find((h) => h.key === editing) ?? null;
   const me = score.players.find((p) => p.player.me) ?? score.players[0]!;
   const mark = stamp(round, events);
+  // In a competition, what this round's own shots add up to has to wait until it is over.
+  const review = finished || !round.competition;
   const path = `play/${encodeURIComponent(roundId)}`;
 
   const finish = () => {
@@ -70,7 +72,7 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
       <div className="far">
         <RoundCard state={state} score={score} onHole={(h: RoundHole) => setEditing(h.key)} />
         <Notes notes={cardNotes(state, score)} net={round.net || round.format === 'stableford'} />
-        {course && state.shots.length > 0 && (
+        {review && course && state.shots.length > 0 && (
           <Suspense fallback={null}>
             <ShotMap course={course} state={state} units={units} />
           </Suspense>
