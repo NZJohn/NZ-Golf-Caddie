@@ -254,6 +254,7 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
         offer = null;
         holed = false;
         astray = 0;
+        quiet = true; // not seen out on this one yet
       } else if (touched !== last.touched) settle(here);
       last = { hole, touched };
 

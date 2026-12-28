@@ -181,6 +181,30 @@ describe('one hole at a time', () => {
     for (let t = 0; t < 180; t++) said = w.see({ at: t < 100 ? green : tee, accuracyM: 5, time: START + t * 1000, still: true }, { hole: twice[8]!.key, done: twice.slice(0, 8).map((h) => h.key), touched: 0 }).offer;
     expect(said).toEqual({ kind: 'next', hole: twice[9]!.key });
   });
+  it('knows a very short hole is over the second time round too', () => {
+    const { course: nine, holes: twice } = open('frankton-golf-centre');
+    const f = localFrame(nine.pack.centre);
+    const line = (i: number): XY[] => mapHoleOf(nine, twice[i]!)!.line.map(f.toXY);
+    const after = (lap: 0 | 9): number => {
+      const w = holeWatcher(nine, twice);
+      let time = START;
+      let said: Offer | null = null;
+      const go = (i: number, at: XY, seconds: number): void => {
+        const done = twice.slice(0, i).map((h) => h.key);
+        for (let t = 0; t < seconds; t++) said = w.see({ at: f.toLngLat(at), accuracyM: 6, time: (time += 1000), still: true }, { hole: twice[i]!.key, done, touched: 0 }).offer;
+      };
+      // Out on the 9th, where the phone had them in sight all the way.
+      const ninth = line(8);
+      if (lap) go(8, [(ninth[0]![0] + ninth.at(-1)![0]) / 2, (ninth[0]![1] + ninth.at(-1)![1]) / 2], 60);
+      go(lap, line(lap)[0]!, 30);
+      // The signal never put them on the green, and the next tee is beside the hole they have just played.
+      const begun = time;
+      while (!said && time - begun < 300_000) go(lap, line(lap + 1)[0]!, 1);
+      return (time - begun) / 1000;
+    };
+    expect(after(9)).toBeLessThanOrEqual(after(0) + 5);
+    expect(after(0)).toBeLessThan(120);
+  });
   it('gets what it needs from the round', () => {
     const { events, add } = diary();
     add({ kind: 'score', hole: 'h1', player: 'me', score: { strokes: 4, putts: 2, penalties: 0, pickedUp: false } });

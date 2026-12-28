@@ -230,7 +230,6 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
       saw.current = p;
       if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
       const { offer: now } = watcher.current.see(p, known);
-      ((window as unknown as { spy?: unknown[] }).spy ??= []).push([p.at, p.accuracyM, p.time, p.still, known.hole, known.touched, known.done.length, now && `${now.kind} ${now.hole}`]); // TEMPORARY
       setOffered((was) => (was?.on === known.hole && was.offer.kind === now?.kind && was.offer.hole === now.hole ? was : now && { on: known.hole, offer: now }));
     };
     if (saw.current) follow.current(saw.current); // what they just did can change what the same place means
@@ -320,9 +319,10 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     };
     setPlacing(null);
     setSpot(null);
+    // It is safe from the moment of the tap and shows at once. A slow phone can take a while longer to put it with the round.
+    setSaid({ shot: shot.id });
     if (!(await save({ kind: 'shot', shot }))) return;
     navigator.vibrate?.(60);
-    setSaid({ shot: shot.id });
     announce(`Shot ${shots.length + 1} marked. ${sayShot(shot)}.`);
   };
   /** Where a tap on Mark shot would put it. Null when the GPS has to catch up first, or only the player can say. */
