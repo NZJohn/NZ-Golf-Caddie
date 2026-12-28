@@ -23,7 +23,8 @@ export function diary(roundId = 'r1') {
   const events: RoundEvent[] = [];
   const add = (body: EventBody, at = START + (events.length + 1) * MINUTE): string => {
     const n = events.length + 1;
-    events.push({ ...body, id: `e${n}`, roundId, n, at } as RoundEvent);
+    // As `record` saves it: the event's own time is in `at`.
+    events.push({ ...body, ...(body.kind === 'penalty' && { place: body.at }), id: `e${n}`, roundId, n, at } as RoundEvent);
     return `e${n}`;
   };
   return { events, add };
