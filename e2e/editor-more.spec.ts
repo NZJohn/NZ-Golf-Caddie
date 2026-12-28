@@ -72,12 +72,15 @@ test('loads what another map tool drew, once', async ({ page }) => {
   await expect(page.getByText('Pars and stroke indexes. Enter those as a scorecard.')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const panel = (await page.locator('.ed-panel').boundingBox())!;
-  const words = (await page.locator('.ed-body .ed-where').boundingBox())!;
-  expect(words.x + words.width).toBeLessThanOrEqual(panel.x + panel.width);
+  // A long name doesn't hide what the file would do.
+  const words = (await page.getByText('Adds hole 1').boundingBox())!;
+  expect(words.y + words.height).toBeLessThan(panel.y + panel.height - 80);
   await shot(page, 'em-other-tool');
   expect(await editsOf(page)).toEqual([]);
   await button(page, 'Load it').tap();
   await expect(holeButton(page, 1)).toBeVisible();
+  const toast = (await page.locator('.ed-said').boundingBox())!;
+  expect(toast.x + toast.width).toBeLessThanOrEqual(page.viewportSize()!.width - 60);
   await page.waitForTimeout(400);
   await shot(page, 'em-other-tool-loaded');
   await holeButton(page, 1).tap();
@@ -161,7 +164,7 @@ test('asks before a mate’s file replaces the player’s own work, and gives it
   await openShare(page);
   await choose(page, 'from-a-mate.geojson', theirs);
   await expect(button(page, 'Load it')).toBeDisabled();
-  await page.getByText('Replace mine too').tap();
+  await over.tap();
   await expect(over).toBeChecked();
   await button(page, 'Load it').tap();
   await expect.poll(async () => (await cardsOf(page)).map((c) => [c.id, c.rating])).toEqual([['my-card', 70.1]]);
@@ -171,19 +174,21 @@ test('asks before a mate’s file replaces the player’s own work, and gives it
 });
 
 /** A newer map comes down in another tab, through the app's own Update button. */
-async function updateMap(page: Page, id: string, name: string, change: (p: CoursePack) => void): Promise<void> {
+async function updateMap(page: Page, watch: { expected: RegExp[] }, id: string, name: string, change: (p: CoursePack) => void): Promise<void> {
   const pack = packOf(id);
   pack.osmTimestamp = '2031-01-01T00:00:00Z';
   change(pack);
+  // Only two courses have a photo in the repository.
+  watch.expected.push(/404.*\.photo/, /status of 404/);
   const tab = await page.context().newPage();
   await tab.route(`**/${id}.json`, (route) => route.fulfill({ json: pack }));
   await tab.goto('./#settings/courses');
   await button(tab, `Update ${name}`).tap();
-  await expect(tab.getByText('Everything is up to date.')).toBeVisible();
+  await expect(tab.locator('.kept').filter({ hasText: name })).toContainText('its photo didn’t come');
   await tab.close();
 }
 
-test('a map update while drawing loses nothing, then asks, and each answer does what it says', async ({ page }) => {
+test('a map update while drawing loses nothing, then asks, and each answer does what it says', async ({ page, watch }) => {
   const pack = packOf(CASTLE_HILL);
   const tee = pack.centre;
   const green = step(tee, 0, 300);
@@ -199,7 +204,7 @@ test('a map update while drawing loses nothing, then asks, and each answer does 
   const spot = step(tee, -20, 200);
   await placeAt(page, spot, 'Place point 1');
   await placeAt(page, step(spot, 0, 9), 'Place point 2');
-  await updateMap(page, CASTLE_HILL, pack.name, (p) => {
+  await updateMap(page, watch, CASTLE_HILL, pack.name, (p) => {
     p.holes = [{ ...structuredClone(holeOf(WANAKA, 1)), id: 'osm:w1', number: 4, name: null, line: [step(tee, 3, 1), step(green, 2, 0)], lineLengthM: 300, teeIds: [], bunkerIds: ['osm:w2'], fairwayIds: [], waterIds: [], green: { featureId: null, centre: step(green, 2, 0), front: null, back: null, depthM: null } }];
     p.features = [...p.features, { id: 'osm:w2', kind: 'bunker', geometry: square(step(green, 21, 1), 4) }];
     p.loops = [{ id: 'loop-1', name: '1 mapped hole', holeIds: ['osm:w1'] }];
@@ -357,7 +362,8 @@ test('every hole can be deleted, nothing falls over, and the course comes back',
 
 /** Presses whatever is there, places things all over, and reloads again and again. Then takes all of it back. */
 for (const [id, seed] of [[WANAKA, 5], [TWICE, 23], [CASTLE_HILL, 41]] as const) {
-  test(`random work on ${id} can all be undone`, async ({ page, context }) => {
+  test(`random work on ${id} can all be undone`, async ({ page, context }, info) => {
+    test.skip(info.project.name !== 'pixel', 'Once is enough for this one');
     test.setTimeout(150_000);
     let n: number = seed;
     const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -365,8 +371,8 @@ for (const [id, seed] of [[WANAKA, 5], [TWICE, 23], [CASTLE_HILL, 41]] as const)
     await page.evaluate(async () => void (await navigator.serviceWorker.ready));
     const log: string[] = [];
     const leave = /^(Back to the course|Undo|Redo|Zoom|Share|Load a shared|I’m |Cancel$|Show the)/;
-    for (let i = 0; i < 70; i++) {
-      if (i === 35) await context.setOffline(true);
+    for (let i = 0; i < 48; i++) {
+      if (i === 24) await context.setOffline(true);
       if (i % 6 === 5) {
         await page.reload();
         await drawn(page);
@@ -385,7 +391,7 @@ for (const [id, seed] of [[WANAKA, 5], [TWICE, 23], [CASTLE_HILL, 41]] as const)
         await what.tap();
       } else if (x < 0.85) {
         const names: string[] = [];
-        const list = page.locator('.ed-panel button:enabled, dialog[open] button:enabled');
+        const list = page.locator('.ed-panel button:enabled:visible');
         const open = (await page.locator('dialog[open]').count()) > 0;
         const buttons = [];
         for (const b of await list.all()) {

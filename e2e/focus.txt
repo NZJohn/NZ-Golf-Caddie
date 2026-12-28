@@ -1,2 +1,1 @@
 e2e/editor-more.spec.ts
-e2e/editor.spec.ts

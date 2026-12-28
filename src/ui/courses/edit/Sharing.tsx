@@ -25,6 +25,11 @@ async function give(f: File): Promise<boolean> {
   return true;
 }
 
+/** A long name would push what would change off the screen. */
+const short = (name: string): string => {
+  const s = [...name.replace(/[\p{Cc}\p{Cf}]/gu, '')];
+  return s.length > 36 ? `${s.slice(0, 22).join('')}…${s.slice(-12).join('')}` : s.join('');
+};
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function SharePanel({ acts, onUp }: { acts: Acts; onUp: () => void }) {
@@ -44,7 +49,7 @@ export function SharePanel({ acts, onUp }: { acts: Acts; onUp: () => void }) {
     setProblem('');
     try {
       if (f.size > MAX_FILE_BYTES) throw new Error(TOO_BIG);
-      setFound({ name: f.name, shared: readShared(await f.text(), course) });
+      setFound({ name: short(f.name), shared: readShared(await f.text(), course) });
     } catch (e) {
       setProblem((e as Error).message);
     }
