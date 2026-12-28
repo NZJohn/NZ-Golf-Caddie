@@ -4,6 +4,7 @@ import { teeColours } from '../../../course/link.ts';
 import { mapLine, TEE_COLOURS, type Course, type CourseEdit, type TeeColour, type TeeSpot } from '../../../course/mine.ts';
 import type { CourseFeature, FeatureKind, Hole } from '../../../course/types.ts';
 import { localFrame, nearestOnLine, type LngLat } from '../../../geo/geo.ts';
+import { locate } from '../../../course/update.ts';
 import type { Units } from '../../units.ts';
 
 export type Part = 'tee' | 'green' | 'line' | 'bunker' | 'water' | 'fairway' | 'out_of_bounds' | 'number';
@@ -140,8 +141,11 @@ export function ownEdits(course: Course, hole: Hole): CourseEdit[] {
     ...(was ? parts.flatMap((p) => shapesOf({ pack: course.original }, was, p).map((x) => x.id)) : []),
   ]);
   const green = greenEdit(course, hole.id);
-  return course.edits.filter((e) => (e.field === 'shape' ? shapes.has(e.target) : e.target === hole.id || e === green));
+  return course.edits.filter((e) => (e.field === 'shape' ? shapes.has(e.target) : onHole(course, e, hole.id) || e === green));
 }
+/** Whether a change is to this hole, whose id on the map may be a new one since. */
+export const onHole = (course: Course, e: CourseEdit, holeId: string): boolean =>
+  e.target === holeId || (e.field !== 'shape' && !isDrawn(e.target) && mapLine(e.target) === mapLine(holeId) && locate(course.original, e)?.id === holeId);
 
 type GreenEdit = Extract<CourseEdit, { field: 'green' }>;
 /** On a nine played twice the 3rd and the 12th share a green, so a change made on one is a change to the other. */

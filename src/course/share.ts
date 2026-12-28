@@ -6,10 +6,10 @@
  * It says what would change, and the player decides.
  */
 import type { Feature, FeatureCollection } from 'geojson';
-import { distanceM, localFrame, signedRingArea, type LngLat } from '../geo/geo.ts';
-import { isChange, isGeometry, isKind, isLine, isObject, isScorecard, MAX_POINTS } from './check.ts';
-import { holeNumbers, parts, perTee } from './link.ts';
-import { editId, isMine, mapLine, newTarget, TEE_COLOURS, type Change, type Course, type Scorecard, type TeeColour } from './mine.ts';
+import { distanceM, distToPolygon, localFrame, nearestOnLine, signedRingArea, type LngLat } from '../geo/geo.ts';
+import { isChange, isGeometry, isKind, isLine, isObject, isScorecard } from './check.ts';
+import { GREEN_REACH, holeNumbers, parts, perTee } from './link.ts';
+import { editId, isMine, mapLine, newTarget, TEE_COLOURS, type Change, type Course, type CourseEdit, type Scorecard, type TeeColour } from './mine.ts';
 import type { CourseFeature, FeatureKind, Geometry, Hole } from './types.ts';
 import { bare, listWords, locate, measure, resized, twinHole, twinShape } from './update.ts';
 
@@ -20,6 +20,8 @@ export const MAX_FILE_BYTES = 10_000_000;
 const MAX_FEATURES = 20_000;
 const MAX_CHANGES = 5000;
 const MAX_CARDS = 60;
+/** Well short of what a backup takes, so that a shape can still be added to. */
+const MAX_POINTS = 4000;
 /** How far past the course's edge something can be and still belong to it. */
 const REACH_M = 1500;
 
@@ -165,10 +167,11 @@ export interface Shared {
 
 const NOT_A_MAP = 'That file isn’t a course the app can read. It needs to be a GeoJSON file.';
 const DAMAGED = 'That file is damaged, so nothing was loaded.';
+export const TOO_BIG = 'That file is too big to be a golf course.';
 
 /** Reads a file against the course on this phone, or throws a message fit to show the player. */
 export function readShared(text: string, course: Course): Shared {
-  if (text.length > MAX_FILE_BYTES) throw new Error('That file is too big to be a golf course.');
+  if (text.length > MAX_FILE_BYTES) throw new Error(TOO_BIG);
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -177,7 +180,7 @@ export function readShared(text: string, course: Course): Shared {
   }
   if (isObject(data) && data.type === 'Feature') data = { type: 'FeatureCollection', features: [data] };
   if (!isObject(data) || data.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw new Error(NOT_A_MAP);
-  if (data.features.length > MAX_FEATURES) throw new Error('That file is too big to be a golf course.');
+  if (data.features.length > MAX_FEATURES) throw new Error(TOO_BIG);
   const own = Object.hasOwn(data, 'golfCaddie') ? data.golfCaddie : undefined;
   if (own === undefined) return compare(course, 'other', readPlain(data.features, course), []);
 
@@ -188,18 +191,20 @@ export function readShared(text: string, course: Course): Shared {
   if (!Array.isArray(changes) || !Array.isArray(scorecards) || changes.length > MAX_CHANGES || scorecards.length > MAX_CARDS) throw new Error(DAMAGED);
   if (!changes.every(isChange) || !scorecards.every(isScorecard) || !scorecards.every((c) => c.courseId === course.id)) throw new Error(DAMAGED);
   const near = nearCourse(course);
-  if (!changes.every((c) => pointsOf(c).every(near))) throw new Error(DAMAGED);
+  // Tidying up a name can leave nothing of it. What isn't fit to be saved here would spoil every backup made after.
+  const copies = changes.map(copyChange);
+  if (!copies.every((c) => isChange(c) && pointsOf(c).length <= MAX_POINTS && pointsOf(c).every(near))) throw new Error(DAMAGED);
   const cards = scorecards.map(copyCard);
   if (own.print !== print(data.features)) {
     const plain = readPlain(data.features, course);
     // Something taken off leaves no shape behind, so only the app's own part of the file knows about it.
     const ids = new Set(data.features.map((x) => (isObject(x) ? x.id : null)));
-    const off = changes.filter((c) => c.value === null && (c.field === 'hole' || c.field === 'shape') && !ids.has(c.target)).map(copyChange);
+    const off = copies.filter((c) => c.value === null && (c.field === 'hole' || c.field === 'shape') && !ids.has(c.target));
     const missing = own.what === 'course' && own.mapDate === course.original.osmTimestamp ? course.original.features.filter((x) => !ids.has(x.id) && !off.some((c) => c.target === x.id)).length : 0;
     const notes = missing ? [`${count(missing, 'shape is', 'shapes are')} missing from the file. ${missing === 1 ? 'It stays' : 'They stay'} on this phone.`] : [];
     return compare(course, 'other', { changes: [...off, ...plain.changes], ignored: [...notes, ...plain.ignored] }, cards);
   }
-  return compare(course, own.what === 'mine' ? 'mine' : 'course', { changes: changes.map(copyChange), ignored: [] }, cards);
+  return compare(course, own.what === 'mine' ? 'mine' : 'course', { changes: copies, ignored: [] }, cards);
 }
 
 /** Printable, one line, and short enough for a button. */
@@ -220,8 +225,10 @@ function copyChange(c: Change): Change {
       return { field: c.field, target, value: c.value.map(at) };
     case 'green':
       return { field: c.field, target, value: { centre: at(c.value.centre), front: c.value.front && at(c.value.front), back: c.value.back && at(c.value.back) } };
-    case 'tee':
-      return { field: c.field, target, key: clean(c.key), value: c.value && { name: clean(c.value.name), colour: c.value.colour, point: at(c.value.point), accuracyM: c.value.accuracyM } };
+    case 'tee': {
+      const name = c.value && clean(c.value.name);
+      return { field: c.field, target, key: (name ?? clean(c.key)).toLowerCase(), value: c.value && { name: name!, colour: c.value.colour, point: at(c.value.point), accuracyM: c.value.accuracyM } };
+    }
     case 'shape':
       return { field: c.field, target, value: c.value && { kind: c.value.kind, geometry: copyGeometry(c.value.geometry), ...(c.value.name ? { name: clean(c.value.name) } : {}) } };
   }
@@ -284,7 +291,7 @@ function readGeometry(g: unknown): Geometry[] | null {
     !Array.isArray(v) || v.length > MAX_POINTS ? null : depth === 0 ? (v.length <= 4 ? [v[0], v[1]] : null) : v.map((x) => flat(x, depth - 1));
   const make = (type: string, coordinates: unknown): Geometry | null => {
     const out = { type, coordinates };
-    return isGeometry(out) ? copyGeometry(out) : null;
+    return isGeometry(out) && corners(out).length <= MAX_POINTS ? copyGeometry(out) : null;
   };
   const many = (type: string, depth: number): Geometry[] | null => {
     if (!Array.isArray(g.coordinates) || g.coordinates.length > 200) return null;
@@ -462,6 +469,7 @@ function readPlain(list: unknown[], course: Course): Read {
   if (list.some((x) => isObject(x) && isObject(x.properties) && Object.keys(perTee(textOnly(x.properties))).concat(textOnly(x.properties).par ?? []).length)) {
     ignored.push('Pars and stroke indexes. Enter those as a scorecard.');
   }
+  if (changes.length > MAX_CHANGES) throw new Error(TOO_BIG);
   return { changes: [...new Map(changes.map((c) => [editId('', c), c])).values()], ignored };
 }
 const textOnly = (p: Record<string, unknown>): Record<string, string> => Object.fromEntries(Object.entries(p).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : [])));
@@ -479,8 +487,54 @@ const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(round(a)) 
 
 const cardBody = (x: Scorecard) => [x.tee, x.colour, x.gender, x.loopId, x.holes.map((h) => [h.number, h.par, h.strokeIndex, h.lengthM]), x.rating, x.slope, x.unit ?? 'metres'];
 
+type GreenSpots = Extract<Change, { field: 'green' }>['value'];
+/** Whether an outline drawn now would move a green this player has placed. The later of the two counts, see `playerGreen`. */
+function movesGreen(g: Geometry, own: GreenSpots): boolean {
+  if (g.type !== 'Polygon') return false;
+  const f = localFrame(own.centre);
+  const poly = g.coordinates.map((r) => r.map(f.toXY));
+  const d = distToPolygon([0, 0], poly);
+  return d > 0 ? d <= GREEN_REACH : [own.front, own.back].some((p) => p && nearestOnLine(f.toXY(p), poly[0]!).distance > 3);
+}
+
+/** Finds what this player has done that a change from a file would take the place of. */
+function ownWork(course: Course): (c: Change) => CourseEdit | undefined {
+  // Under the ids the map has now, and the latest where there are two.
+  const own = [...course.edits]
+    .sort((a, b) => a.updatedAt - b.updatedAt)
+    .map((e): CourseEdit => (isMine(e.target) ? e : { ...e, target: locate(course.original, e)?.id ?? e.target }));
+  const byId = new Map(own.map((e) => [editId(course.id, e), e]));
+  const on = new Map<string, CourseEdit[]>();
+  for (const e of own) on.set(e.target, [...(on.get(e.target) ?? []), e]);
+  const greens = own.filter((e) => e.field === 'green');
+  const outlineOf = new Map(course.original.holes.map((h) => [h.id, h.green.featureId]));
+  return (c) => {
+    const same = byId.get(editId(course.id, c));
+    if (same) return same;
+    const here = on.get(c.target) ?? [];
+    const drawn = here.find((e) => e.field === 'hole' && e.value);
+    switch (c.field) {
+      case 'hole':
+        // Taking off a hole hides whatever this player did to it.
+        return c.value ? here.find((e) => e.field !== 'tee') : here[0];
+      case 'number':
+      case 'line':
+        return drawn;
+      case 'green':
+        // Holes along one line share a green.
+        return greens.find((e) => mapLine(e.target) === mapLine(c.target)) ?? drawn ?? on.get(outlineOf.get(c.target) ?? '')?.find((e) => e.value);
+      case 'shape':
+        return c.value?.kind === 'green' ? greens.find((e) => movesGreen(c.value!.geometry, e.value)) : undefined;
+      case 'tee':
+        return undefined;
+    }
+  };
+}
+
 function compare(course: Course, from: Shared['from'], read: Read, cards: Scorecard[]): Shared {
   const mine = new Map(course.edits.map((e) => [e.id, e]));
+  const own = ownWork(course);
+  const holes = new Map(course.pack.holes.map((h) => [h.id, h]));
   const out: Shared = { from, changes: [], cards: [], replacing: { changes: [], cards: [], words: [] }, words: [], ignored: [...read.ignored] };
   const { original } = course;
   const removed = new Set(read.changes.flatMap((c) => (c.value === null && (c.field === 'hole' || c.field === 'shape') ? [c.target] : [])));
@@ -518,11 +572,11 @@ function compare(course: Course, from: Shared['from'], read: Read, cards: Scorec
       gone++;
       continue;
     }
-    const was = mine.get(editId(course.id, c));
-    if (was ? sameValue(was.value, c.value) : isMine(c.target) && !c.value) continue;
-    // Taking off a hole hides whatever this player did to it.
-    const theirs = was || (c.field === 'hole' && !c.value && course.edits.some((e) => e.target === c.target));
-    (theirs ? out.replacing : out).changes.push(c);
+    const was = own(c);
+    if (was?.field === c.field ? sameValue(was.value, c.value) : isMine(c.target) && !c.value) continue;
+    const h = holes.get(c.target);
+    if ((c.field === 'number' && h && h.number === c.value) || (c.field === 'line' && h && sameValue(h.line, c.value))) continue;
+    (was ? out.replacing : out).changes.push(c);
   }
   for (const card of cards) {
     const was = course.cards.find((x) => x.id === card.id) ??

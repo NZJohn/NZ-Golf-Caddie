@@ -1,7 +1,7 @@
 /** Giving a course to a mate, and taking one from them. Nothing is saved until they have seen what would change. */
 import { useRef, useState } from 'react';
 import type { Course } from '../../../course/mine.ts';
-import { exportCourse, exportName, readShared, type Shared } from '../../../course/share.ts';
+import { exportCourse, exportName, MAX_FILE_BYTES, readShared, TOO_BIG, type Shared } from '../../../course/share.ts';
 import { Icon, Switch } from '../../controls.tsx';
 import { isIPhone } from '../../phone.ts';
 import { Panel, Up, type Acts } from './Panels.tsx';
@@ -43,6 +43,7 @@ export function SharePanel({ acts, onUp }: { acts: Acts; onUp: () => void }) {
   const load = async (f: File) => {
     setProblem('');
     try {
+      if (f.size > MAX_FILE_BYTES) throw new Error(TOO_BIG);
       setFound({ name: f.name, shared: readShared(await f.text(), course) });
     } catch (e) {
       setProblem((e as Error).message);
@@ -100,10 +101,14 @@ function Preview({ name, shared, course, acts, onUp, onDone }: { name: string; s
   const clashes = replacing.changes.length + replacing.cards.length > 0;
   const [over, setOver] = useState(false);
   const nothing = !words.length && !clashes;
+  const busy = useRef(false);
   const save = async () => {
+    if (busy.current) return;
+    busy.current = true;
     const changes = over ? [...shared.changes, ...replacing.changes] : shared.changes;
     const cards = over ? [...shared.cards, ...replacing.cards] : shared.cards;
     if (await acts.commit({ changes, drops: [] }, `Loaded ${name}`, { cards })) onDone();
+    busy.current = false;
   };
   return (
     <Panel

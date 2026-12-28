@@ -1,6 +1,6 @@
 /** Pure helpers for drawing on the map: lines, outlines, where things are on a hole, and undo. */
 import { boxOf, bearing, dist, distToPolygon, lineLength, localFrame, nearestOnLine, type LngLat, type XY } from '../geo/geo.ts';
-import { editId, type Change, type CourseEdit, type Scorecard } from './mine.ts';
+import { editId, mapLine, type Change, type CourseEdit, type Scorecard } from './mine.ts';
 import type { CourseFeature, FeatureKind, Geometry } from './types.ts';
 
 /** Two points closer than this are the same spot. */
@@ -234,8 +234,9 @@ export function removeShape(edits: CourseEdit[], id: string): Plan {
   const mine = edits.filter((e) => e.field === 'shape' && e.target === id).map((e) => e.id);
   return isDrawn(id) ? { changes: [], drops: mine } : save({ field: 'shape', target: id, value: null });
 }
-export function removeHole(courseId: string, edits: CourseEdit[], id: string): Plan {
-  const mine = edits.filter((e) => e.field !== 'shape' && e.target === id).map((e) => e.id);
+/** `shared` when another hole is played along the same line on the map. It keeps the green, wherever the player has moved it. */
+export function removeHole(courseId: string, edits: CourseEdit[], id: string, shared = false): Plan {
+  const mine = edits.filter((e) => (e.field === 'green' ? !shared && mapLine(e.target) === mapLine(id) : e.field !== 'shape' && e.target === id)).map((e) => e.id);
   if (isDrawn(id)) return { changes: [], drops: mine };
   // Its other changes go too, or they would be left with nothing to belong to.
   const gone: Change = { field: 'hole', target: id, value: null };
@@ -284,3 +285,6 @@ export const sideOf = (s: Step, to: 'before' | 'after'): { changes: CourseEdit[]
   const all = Object.entries(s[to]);
   return { changes: all.flatMap(([, e]) => (e ? [e] : [])), drops: all.flatMap(([id, e]) => (e ? [] : [id])) };
 };
+/** Whether a card is still as it was left, whenever it was last saved. */
+export const sameCard = (a: Scorecard | null | undefined, b: Scorecard | null | undefined): boolean =>
+  a && b ? JSON.stringify({ ...a, updatedAt: 0 }) === JSON.stringify({ ...b, updatedAt: 0 }) : !a && !b;

@@ -8,7 +8,7 @@ import { Alert } from '../../layout.tsx';
 import { coursePath } from '../../route.ts';
 import type { Units } from '../../units.ts';
 import {
-  aboutHole, capital, greenEdit, holeName, inOrder, isMine, nameOf, NAMES, nextNumber, ownEdits, partOf, partOfEdit, placeWords, shapesOf, shapeWords, teesOf, type About,
+  aboutHole, capital, greenEdit, holeName, inOrder, isMine, nameOf, NAMES, nextNumber, ownEdits, partOf, partOfEdit, onHole, placeWords, shapesOf, shapeWords, teesOf, type About,
   type Part, type ShapePart, type State, type Tee,
 } from './about.ts';
 import type { Tool } from './tools.ts';
@@ -118,14 +118,15 @@ export function HolePanel({ hole, holes, added, acts }: { hole: Hole; holes: Hol
           <Icon name="next" />
         </a>
         {mine.length > 0 && !isDrawn(hole.id) && (
-          <button className="row action" onClick={() => void acts.commit({ changes: [], drops: mine.map((e) => e.id) }, `${holeName(hole)} put back`)}>
+          <button className="row action" onClick={() => void acts.commit({ changes: [], drops: [...new Set(mine.flatMap((e) => sameAs(course, e)))] }, `${holeName(hole)} put back`)}>
             Put this hole back how the map had it
           </button>
         )}
         <button
           className="row action danger"
           onClick={async () => {
-            const p = removeHole(course.id, course.edits, hole.id);
+            const shared = course.pack.holes.some((h) => h.id !== hole.id && mapLine(h.id) === mapLine(hole.id));
+            const p = removeHole(course.id, course.edits, hole.id, shared);
             if (await acts.commit(p, `${holeName(hole)} deleted`)) acts.goHole(null);
           }}
         >
@@ -151,8 +152,7 @@ interface PartProps {
   up: ReactNode;
 }
 
-const editFor = (course: Course, field: CourseEdit['field'], target: string, key?: string): CourseEdit | undefined =>
-  course.edits.find((e) => e.field === field && e.target === target && (key === undefined || (e.field === 'tee' && e.key === key)));
+const editFor = (course: Course, field: CourseEdit['field'], target: string): CourseEdit | undefined => course.edits.find((e) => e.field === field && onHole(course, e, target));
 
 const Swatch = ({ colour }: { colour: string | null }) => <span className={`ed-swatch tee-${colour ?? 'none'}`} aria-hidden />;
 
@@ -165,7 +165,7 @@ function TeePanel({ hole, acts, up }: PartProps) {
   const others = TEE_COLOURS.filter((c) => !have.has(c)).sort((a, b) => Number(used.has(b)) - Number(used.has(a)));
   const line = editFor(course, 'line', hole.id);
   const about = (t: Tee): string =>
-    t.spot ? (t.spot.accuracyM === null ? 'You placed it on the map' : `You stood on it, to within ${units.say(Math.max(1, t.spot.accuracyM))}`) : t.colour ? 'From the map' : 'From the map, colour not known';
+    t.spot ? (t.spot.accuracyM === null ? 'Placed on the map' : `Marked by standing on it, to within ${units.say(Math.max(1, t.spot.accuracyM))}`) : t.colour ? 'From the map' : 'From the map, colour not known';
   return (
     <Panel title="Tees" left={up}>
       <div className="group">
@@ -185,7 +185,7 @@ function TeePanel({ hole, acts, up }: PartProps) {
               <button
                 className="ed-round"
                 aria-label={`Remove your ${t.name.toLowerCase()} tee`}
-                onClick={() => void acts.commit({ changes: [], drops: [editFor(course, 'tee', hole.id, t.key)!.id] }, `${t.name} tee removed`)}
+                onClick={() => void acts.commit({ changes: [], drops: course.edits.flatMap((e) => (e.field === 'tee' && e.key === t.key && onHole(course, e, hole.id) ? [e.id] : [])) }, `${t.name} tee removed`)}
               >
                 <Icon name="bin" />
               </button>

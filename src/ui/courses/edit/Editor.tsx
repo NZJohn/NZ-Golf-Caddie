@@ -167,10 +167,18 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     if (!o.draft && draft) setView({ hole: at, part: partFor(draft.tool), selected: null });
     if (!o.draft && hole) hands.current?.home(hole);
   };
+  /** A second tap while the first is being saved would draw the same thing twice. */
+  const busy = useRef(false);
+  const once = (o: () => Outcome) => {
+    if (busy.current) return;
+    busy.current = true;
+    void apply(o()).finally(() => (busy.current = false));
+  };
   const press = () => {
     if (!draft || !cross.at) return;
     const here = standing && distanceM(standing.at, cross.at) < 1 ? standing : null;
-    void apply(place(course, draft, here?.at ?? cross.at, here?.accuracyM ?? null, newId));
+    const spot = here?.at ?? cross.at;
+    once(() => place(course, draft, spot, here?.accuracyM ?? null, newId));
   };
   const pick = (d: Draft, i: number | null) => {
     setProblem('');
@@ -308,9 +316,9 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
               if (f) hands.current?.go(f.at, CLOSE);
             }}
             onPlace={press}
-            onFinish={() => void apply(finish(draft, newId))}
-            onRemove={() => void apply(removePoint(course, draft))}
-            onStraighten={() => void apply(straighten(course, draft))}
+            onFinish={() => once(() => finish(draft, newId))}
+            onRemove={() => once(() => removePoint(course, draft))}
+            onStraighten={() => once(() => straighten(course, draft))}
             onPick={(i) => pick(draft, i)}
             onClose={close}
           />

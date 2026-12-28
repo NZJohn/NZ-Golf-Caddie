@@ -12,7 +12,7 @@ import {
   type XY,
 } from '../geo/geo.ts';
 import { toNZTM } from '../geo/nztm.ts';
-import type { Course } from './mine.ts';
+import { mapLine, type Course } from './mine.ts';
 import { sampleTerrain, type Terrain } from './terrain.ts';
 import type { CourseFeature, CoursePack, Hole } from './types.ts';
 
@@ -169,7 +169,7 @@ export function toGreen(course: Course, h: Hole, from: LngLat): ToGreen {
   const onGreen = ring.length > 2 && pointInRing([0, 0], ring);
   if (onGreen) return { centre: far, front: null, back: null, onGreen };
   // Points the player placed themselves beat the outline.
-  const placed = course.edits.some((e) => e.field === 'green' && e.target === h.id && (e.value.front || e.value.back));
+  const placed = course.edits.some((e) => e.field === 'green' && mapLine(e.target) === mapLine(h.id) && (e.value.front || e.value.back));
   if (placed || ring.length < 3) {
     const to = (p: LngLat | null) => (p ? distanceM(from, p) : null);
     return { centre: far, front: to(h.green.front), back: to(h.green.back), onGreen };
