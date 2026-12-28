@@ -193,6 +193,7 @@ function paint(pack: CoursePack, g: Grid, f: LocalFrame, canopy: Float32Array | 
       disc(out, g, f.toXY(h.green.centre), ON_COURSE, ON.rough);
     }
   }
+  const course = out.slice();
   draw('trees', HALF_WIDTHS.tree, 'wood');
   if (canopy) thin(out, g, canopy);
   else {
@@ -209,6 +210,8 @@ function paint(pack: CoursePack, g: Grid, f: LocalFrame, canopy: Float32Array | 
   draw('bunker', 0, 'bunker');
   draw('water', HALF_WIDTHS.stream, ...WET);
   draw('building', 3, 'building', 'clubhouse');
+  // A wood, a path or a building goes on past the edge of the course, and the course doesn't. With no laser, the wood is all that says there are trees there.
+  for (let i = 0; i < out.length; i++) if (course[i] === ON.out && (out[i] === ON.rough || out[i] === ON.path || out[i] === ON.building || (canopy && out[i] === ON.trees))) out[i] = ON.out;
   return out;
 }
 
@@ -348,6 +351,12 @@ const cellIn = (g: Grid, x: number, y: number): number => {
 };
 /** Which square of the grid a place is in, metres east and north of `origin`. −1 is off the grid. */
 export const cellAt = (s: Scene, x: number, y: number): number => cellIn(s, x, y);
+/** What is off the grid, as a number: more of the same where the edge of the grid is off the course, and otherwise grass nobody has looked at. */
+export function beyond(s: Scene, x: number, y: number): number {
+  const i = Math.max(0, Math.min(s.columns - 1, Math.floor((x - s.west) / s.stepM)));
+  const j = Math.max(0, Math.min(s.rows - 1, Math.floor((y - s.south) / s.stepM)));
+  return s.surface[j * s.columns + i] === ON.out ? ON.out : ON.rough;
+}
 /** What the map has at a place. Null is off the grid. */
 export function surfaceAt(s: Scene, p: LngLat): Surface | null {
   const [x, y] = localFrame(s.origin).toXY(p);

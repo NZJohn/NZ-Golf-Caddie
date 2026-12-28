@@ -171,6 +171,29 @@ describe('water and the edge of the course', () => {
       for (const h of c.pack.holes) for (const p of [...h.line, h.green.centre]) expect(at(p)).not.toBe('out');
     }
   });
+  // Rakaia's 16th has a wood on the map across the edge of the course, with no trees left in it. The caddie took that for grass
+  // and aimed there, and a practice round sent every ball back for ever.
+  it.each([['rakaia-golf-club', 16], ['arrowtown-golf-club', 3], ['otakou-golf-club', 5]])('goes off the course where the caddie says it would: %s %i', (id, number) => {
+    const c = courseOf(id);
+    const s = buildScene(c, terrainOf(c), c.pack.holes.find((h) => h.number === number)!.id)!;
+    const at = troubleAt(c);
+    const f = localFrame(s.origin);
+    let [n, off] = [0, 0];
+    for (let i = 0; i < s.surface.length; i += 97) {
+      const p = f.toLngLat([s.west + ((i % s.columns) + 0.5) * s.stepM, s.south + (Math.floor(i / s.columns) + 0.5) * s.stepM]);
+      n++;
+      off += +((at(p) === 'out') !== (surfaceAt(s, p) === 'out'));
+    }
+    expect(off / n).toBeLessThan(0.002);
+  });
+  it('never calls a mapped fairway off the course, however its edge was drawn', () => {
+    const c = courseOf('arrowtown-golf-club');
+    const [x, y] = c.pack.centre;
+    const far = (dx: number, dy: number): LngLat => [x + 0.03 + dx, y + dy];
+    expect(troubleAt(c)(far(0, 0))).toBe('out');
+    const pack = { ...c.pack, features: [...c.pack.features, { id: 'new', kind: 'fairway' as const, geometry: { type: 'Polygon' as const, coordinates: [[far(-0.001, -0.001), far(0.001, -0.001), far(0.001, 0.001), far(-0.001, 0.001), far(-0.001, -0.001)]] } }] };
+    expect(troubleAt({ ...c, pack })(far(0, 0))).toBeNull();
+  });
   it('sends an out of bounds ball back to where it was hit', () => {
     const f = localFrame(alexandra.pack.centre);
     const far = f.toLngLat([5000, 5000]);

@@ -11,7 +11,7 @@ import { bearing, dist, localFrame, nearestOnLine, type LngLat, type XY } from '
 import { airFor, type Option, type TunedBag } from './calculator.ts';
 import type { TunedSwing } from './calibrate.ts';
 import { canHit, effectOf } from './lies.ts';
-import { cellAt, groundAlong, heightAt, ON, SURFACES, type Scene, type Surface } from './scene.ts';
+import { beyond, cellAt, groundAlong, heightAt, ON, SURFACES, type Scene, type Surface } from './scene.ts';
 import { fromHere, type ShotQuestion } from './shot.ts';
 import { fromSlope, LEVEL, slopeSpread, stanceAt } from './stance.ts';
 import { bell, curveAt, ovalOf, patternOf, RING, scatter, spaced, type Pattern } from './spread.ts';
@@ -368,7 +368,7 @@ function scaled(x: SwingHere, w: Air, d: Down, startDeg: number): Flown {
 /** What is on the ground there, and how high the trees are. */
 const kindAt = (c: Here, x: number, y: number): number => {
   const i = cellAt(c.scene, x, y);
-  return i < 0 ? ON.rough : c.scene.surface[i]!;
+  return i < 0 ? beyond(c.scene, x, y) : c.scene.surface[i]!;
 };
 const treeAt = (c: Here, i: number): number => (c.trees[i] && !c.scene.canopy ? MAPPED_TREE : c.trees[i]!);
 

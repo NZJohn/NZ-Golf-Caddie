@@ -588,9 +588,11 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const to = spot?.hole === rh.key && !placing ? spot.at : null;
   const measure = useMemo(() => {
     if (!to || !from) return null;
-    const t = course && goodHeights(course.pack) ? terrain : null;
+    // On the green a climb would be help with a putt, so there it is only how far.
+    const putt = lie === 'green' && !!flag && distanceM(to, flag) < 40;
+    const t = course && goodHeights(course.pack) && !putt ? terrain : null;
     return { there: distanceM(from.at, to), up: climb(t, from.at, to), on: flag && distanceM(to, flag), onUp: flag && climb(t, to, flag) };
-  }, [to, from, flag, terrain, course]);
+  }, [to, from, flag, terrain, course, lie]);
   useEffect(() => {
     if (measure) announce(`${units.say(measure.there)} there.${measure.on === null ? '' : ` Then ${units.say(measure.on)} to the flag.`}`);
   }, [to]);

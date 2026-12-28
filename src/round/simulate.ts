@@ -79,6 +79,7 @@ function groundFrom(course: Course, terrain: Terrain | null, from: LngLat, along
 
 export type Trouble = 'water' | 'out';
 const WATER = new Set(['water', 'water_hazard', 'lateral_water_hazard', 'stream']);
+const PLAYED = new Set(['fairway', 'green', 'tee', 'bunker']);
 /** Mapped creeks are a line with no width. */
 const CREEK_M = 1;
 const known = new WeakMap<CoursePack, (at: LngLat) => Trouble | null>();
@@ -91,7 +92,9 @@ function findTrouble(pack: CoursePack): (at: LngLat) => Trouble | null {
   const f = localFrame(pack.centre);
   const wet: ((p: XY) => boolean)[] = [];
   const out: XY[][][] = [];
+  const mown: XY[][][] = [];
   for (const { kind, geometry: g } of pack.features) {
+    if (g.type === 'Polygon' && PLAYED.has(kind)) mown.push(g.coordinates.map((r) => r.map(f.toXY)));
     if (g.type === 'Polygon' && (WATER.has(kind) || kind === 'out_of_bounds')) {
       const poly = g.coordinates.map((r) => r.map(f.toXY));
       if (kind === 'out_of_bounds') out.push(poly);
@@ -110,7 +113,7 @@ function findTrouble(pack: CoursePack): (at: LngLat) => Trouble | null {
     if (out.some((poly) => pointInPolygon(p, poly))) return 'out';
     // The outline of some courses cuts a corner off a hole, so near a hole is never off the course.
     const away = edges.length > 0 && edges.every((poly) => distToPolygon(p, poly) > 5);
-    return away && greens.every((g) => dist(p, g) > 40) && lines.every((l) => nearestOnLine(p, l).distance > 40) ? 'out' : null;
+    return away && greens.every((g) => dist(p, g) > 40) && lines.every((l) => nearestOnLine(p, l).distance > 40) && !mown.some((poly) => pointInPolygon(p, poly)) ? 'out' : null;
   };
 }
 

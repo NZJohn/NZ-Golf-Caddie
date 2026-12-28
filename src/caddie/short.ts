@@ -14,7 +14,7 @@ import type { Firmness } from '../flight/roll.ts';
 import type { LngLat, XY } from '../geo/geo.ts';
 import { fromNZTM, toNZTM } from '../geo/nztm.ts';
 import type { Lie, Wind } from '../round/types.ts';
-import { GREEN, greenside, heightAt, letRoll, MOWN, PLAIN, riseAt, ROUGH, SAND, treeAt, WET, whatIsAt, type Greenside, type On, type Rest } from './greenside.ts';
+import { GREEN, greenside, heightAt, letRoll, MOWN, nearGreen, PLAIN, riseAt, ROUGH, SAND, treeAt, WET, whatIsAt, type Greenside, type On, type Rest } from './greenside.ts';
 import type { StrokesTable } from './caddie.ts';
 import { effectOf, type LieChanges } from './lies.ts';
 import { spaced } from './spread.ts';
@@ -146,8 +146,8 @@ interface Shot {
   /** Height of the ball. NaN without a survey. */
   base: number;
 }
-/** One ball, let go at an angle of `aim` (radians, clockwise from `line`). Null if it can't get up there. */
-function hit({ g, from, base }: Shot, s: Stroke, line: number, carry: number, runs = 1): { rest: Rest; land: XY } | null {
+/** One ball sent along `line` (radians, clockwise from north). `runs` is luck with the bounce, and `struck` how much faster or slower a bad one comes off the ground. Null if it can't get up there. */
+function hit({ g, from, base }: Shot, s: Stroke, line: number, carry: number, runs = 1, struck = 1): { rest: Rest; land: XY } | null {
   const [ue, un] = [Math.sin(line), Math.cos(line)];
   const land: XY = [from[0] + ue * carry, from[1] + un * carry];
   const up = heightAt(g, ...land) - base || 0;
@@ -161,7 +161,8 @@ function hit({ g, from, base }: Shot, s: Stroke, line: number, carry: number, ru
   // The first bounce on a green is much the same every time. Anywhere else it is a gamble.
   const luck = 1 + (runs - 1) * (on === GREEN ? 1 : on === MOWN ? 2 : 3);
   const keeps = s.keeps * clamp(Math.sqrt(s.up / Math.max(0.05, falls)), 0.7, 1.35) * (s.way === 'soft' ? Math.sqrt(clamp(1.25 - carry / 100, 0.8, 1.25)) : 1);
-  return { rest: letRoll(g, ...land, ue, un, speed * keeps * Math.max(0.2, luck)), land };
+  // However thin it was hit, it never leaves the ground faster than it came down.
+  return { rest: letRoll(g, ...land, ue, un, speed * Math.min(1, keeps * Math.max(0.2, luck) * struck)), land };
 }
 
 /** What a low ball has to get over on the way: a bank, the lip of a bunker or a tree. In metres short of clearing it. */
@@ -231,6 +232,8 @@ interface Tried {
   cost: number;
 }
 interface Aim extends Shot {
+  /** The map has the ball on the green, whatever the player calls the lie. A slope there would be help with a putt, so none is used or told. */
+  onIt: boolean;
   t: Strokes;
   flag: XY;
   line: number;
@@ -249,7 +252,7 @@ function settle(a: Aim, s: Stroke, carry: number): { line: number; rest: Rest; l
     if (!best || off < best.off) best = { line: a.line + turn, off, ...got };
     const [de, dn] = [got.rest.e - a.from[0], got.rest.n - a.from[1]];
     const wide = Math.atan2(de * Math.cos(a.line) - dn * Math.sin(a.line), de * Math.sin(a.line) + dn * Math.cos(a.line));
-    if (Math.abs(wide) * a.far < 0.4) break;
+    if (a.onIt || Math.abs(wide) * a.far < 0.4) break;
     // Slopes are only known roughly, so it never goes far off the straight way.
     const most = Math.min(MOST_TURN, MOST_ASIDE / carry);
     const next = clamp(turn - (i ? 0.6 : 1) * wide, -most, most);
@@ -262,9 +265,10 @@ function settle(a: Aim, s: Stroke, carry: number): { line: number; rest: Rest; l
 const MOST_TURN = 0.22;
 const MOST_ASIDE = 4;
 
-/** How far a bad one flies, and what its run is multiplied by. */
-const FAT = (carry: number): [carry: number, runs: number] => [Math.max(1, carry * 0.4), 0.5];
-const THIN = (carry: number): [carry: number, runs: number] => [Math.min(carry * 1.3, carry + 12), 1.8];
+/** How far a bad one flies, its luck with the bounce, and what its speed off the ground is multiplied by. */
+type Bad = [carry: number, runs: number, struck: number];
+const FAT = (carry: number): Bad => [Math.max(1, carry * 0.4), 1, 0.5];
+const THIN = (carry: number): Bad => [Math.min(carry * 1.3, carry + 12), 1, 1.4];
 
 /** Strokes for landing it somewhere else than on the green. Short grass is nearly as good, and nobody means to land it in the rough. */
 const OFF_GREEN: Record<On, number> = [0.4, 0.2, 0.1, 0, 9, 9];
@@ -297,7 +301,7 @@ function price(a: Aim, s: Stroke, carry: number, e: Errors, over: boolean): Trie
   const long = Math.hypot(e.long * carry, 0.35);
   let sum = 0;
   for (const [l, w, r] of LUCK) sum += from(hit(a, s, mid.line + w * e.wide, Math.max(1, carry + l * long), Math.max(0.3, 1 + r * e.run)));
-  const [fat, thin] = [FAT(carry), THIN(carry)].map(([c, r]) => from(hit(a, s, mid.line, c, r))) as [number, number];
+  const [fat, thin] = [FAT(carry), THIN(carry)].map((bad) => from(hit(a, s, mid.line, ...bad))) as [number, number];
   const lip = stopped(a, s, mid.line, carry);
   const cost = (1 - e.mis) * (sum / LUCK.length) + (e.mis * (fat + thin)) / 2 + s.dislike + (over && s.way === 'run' ? LOW_OVER : 0) + (lip > 0.1 ? 0.6 + 0.5 * Math.min(2, lip) : 0) + (lands === GREEN && whatIsAt(a.g, mid.land[0] - ROOM * Math.sin(mid.line), mid.land[1] - ROOM * Math.cos(mid.line)) !== GREEN ? TOO_CLOSE : OFF_GREEN[lands]) + runUp(a.g, mid.land, mid.line, lands) + NEAR_IT * wayOff(a.flag, mid.rest);
   return { s, carry, line: mid.line, land: mid.land, rest: mid.rest, early: lands !== GREEN, cost };
@@ -310,6 +314,9 @@ const ALSO = 0.25;
 
 const kindOf = (t: Pick<Tried, 's' | 'early'>, far: number): ShortKind =>
   t.s.sand ? 'sand' : t.s.way === 'soft' ? 'pitch' : far >= 14 && t.s.club.loft < (t.early ? 49 : 44) ? 'bump' : 'chip';
+
+/** A flag can be this far off the green on the map, because either can be out. Any further and it is a spot on the way that they picked, which this knows nothing about. */
+const OFF_IT = 8;
 
 /** The place, and every shot worth thinking about there. */
 function tryAll(course: Course, terrain: Terrain | null, hole: Hole, q: ShortQuestion): { a: Aim; ground: Between; tried: Tried[] } | null {
@@ -324,7 +331,8 @@ function tryAll(course: Course, terrain: Terrain | null, hole: Hole, q: ShortQue
   }
   if (!isShort(far, q.lie, !!q.last)) return null;
   const g = greenside(course, terrain, hole, q.firmness);
-  const a: Aim = { g, t: tableFor(q.strokes, q.handicap), from, flag, far, base: heightAt(g, ...from), line: Math.atan2(flag[0] - from[0], flag[1] - from[1]) };
+  if (!nearGreen(g, ...flag, OFF_IT)) return null;
+  const a: Aim = { g, onIt: whatIsAt(g, ...from) === GREEN, t: tableFor(q.strokes, q.handicap), from, flag, far, base: heightAt(g, ...from), line: Math.atan2(flag[0] - from[0], flag[1] - from[1]) };
   const ground = between(a);
   const tried: Tried[] = [];
   const step = Math.max(0.75, far / 24);
@@ -388,10 +396,10 @@ export function hitShort(course: Course, terrain: Terrain | null, hole: Hole, q:
   const luck = (): number => clamp(bell(next()), -2.6, 2.6);
   let carry = Math.max(1, best.carry + luck() * Math.hypot(e.long * best.carry, 0.35));
   const line = best.line + luck() * e.wide;
-  let runs = Math.max(0.3, 1 + luck() * e.run);
-  if (next() < e.mis) [carry, runs] = next() < 0.5 ? FAT(best.carry) : THIN(best.carry);
+  let [runs, struck] = [Math.max(0.3, 1 + luck() * e.run), 1];
+  if (next() < e.mis) [carry, runs, struck] = next() < 0.5 ? FAT(best.carry) : THIN(best.carry);
   // One that can't get up a bank stops in it.
-  const got = hit(all.a, best.s, line, carry, runs) ?? hit(all.a, best.s, line, 1, 0.3);
+  const got = hit(all.a, best.s, line, carry, runs, struck) ?? hit(all.a, best.s, line, 1, 0.3);
   return got && { land: fromNZTM(got.land), end: fromNZTM([got.rest.e, got.rest.n]) };
 }
 
@@ -469,7 +477,7 @@ const SOFTER = 'Higher and softer, with less run.';
 const GOES_WITHOUT_SAYING = new Set([ONTO_IT, SOFTER]);
 /** Why, in one or two short sentences with no figures in them. */
 function reason(a: Aim, t: Tried, b: Between, lie: Lie, side: number): string {
-  const slope = runsUp(a, t);
+  const slope = a.onIt ? 0 : runsUp(a, t);
   const tilt = slope <= -0.025 ? 'Downhill from there' : slope >= 0.025 ? 'Uphill from there' : null;
   const past = along(a, t.rest) - a.far;
   const run = Math.hypot(t.rest.e - t.land[0], t.rest.n - t.land[1]);
@@ -481,6 +489,7 @@ function reason(a: Aim, t: Tried, b: Between, lie: Lie, side: number): string {
   else if (b.sand) out.push('Sand on the way, so carry it.');
   else if (past > 4 && b.room >= 9 && t.carry > a.far - 3) out.push('Long is better than short here.');
   else if (past > (b.room < 6 ? 2.5 : 4)) out.push(b.room < 9 ? 'Little green before the flag, so it won’t stop beside it.' : 'It won’t stop beside the flag from here.');
+  else if (kind === 'pitch' && t.early) out.push(b.room < 9 ? 'Little green before the flag, so land it short and let it run on.' : 'Land it short, and let it run on.');
   else if (kind === 'pitch' && t.carry < 1.25 * run) out.push('Carry the edge of the green, then let it run.');
   else if (kind === 'pitch') out.push(b.room < 9 ? 'Little green before the flag, so it has to stop.' : b.rough > 3 ? 'Too much rough on the way to run it.' : a.far > 25 ? 'Too far to run it.' : SOFTER);
   else if (t.early) out.push(a.far < 14 ? 'Just short of the green, then let it run on.' : 'Land it short, and let it run up.');

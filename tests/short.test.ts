@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { Club } from '../src/bag/model.ts';
 import { greenside, letRoll, SAND, WET, whatIsAt } from '../src/caddie/greenside.ts';
-import { shortGame, type ShortAnswer, type ShortQuestion, type ShortShot } from '../src/caddie/short.ts';
+import { hitShort, shortGame, type ShortAnswer, type ShortQuestion, type ShortShot } from '../src/caddie/short.ts';
 import type { Course } from '../src/course/mine.ts';
 import { decodeTerrain, type Terrain } from '../src/course/terrain.ts';
 import type { CourseFeature, Hole } from '../src/course/types.ts';
@@ -197,6 +197,41 @@ describe('around the green', () => {
     const far = ask({ laserM: 27 })!.best;
     expect(far.carryM + far.runM).toBeCloseTo(27 + far.pastM, 0);
     expect(ask({ laserM: 70 })).toBeNull();
+  });
+
+  it('has nothing to say about a target that is nowhere near the green', () => {
+    expect(ask({ from: at(0, -95), flag: at(0, -60) })).toBeNull();
+    // A flag they put just over the edge is still a flag, whichever is right about where the edge is.
+    expect(ask({ from: at(0, -40), flag: at(0, -18) })).not.toBeNull();
+    expect(ask({ from: at(0, -95), flag: at(0, -60) }, LEVEL, place([FAIRWAY], false))).toBeNull();
+  });
+
+  it('says nothing of the slope for a ball the map has on the green, whatever they call the lie', () => {
+    const tilted = land((e, n) => -0.04 * e - 0.03 * n);
+    for (const lie of ['fairway', 'lightRough', 'bare'] as const)
+      for (const clubs of [CLUBS, CLUBS.filter((c) => c.kind !== 'putter')])
+        for (const w of ways(ask({ from: at(-9, 9), flag: at(4, -4), lie, clubs }, tilted))) {
+          expect(w.sideM).toBe(0);
+          expect(w.why).not.toMatch(/hill|falls|slope/);
+        }
+  });
+
+  it('doesn’t say it has to stop, or can’t be run, when it is landed short to run on', () => {
+    for (let far = 24; far <= 48; far += 2)
+      for (const flag of [at(0, -11), at(0, 0)])
+        for (const w of ways(ask({ from: at(0, -far - 11), flag, lie: 'lightRough', clubs: only('5i', '7i', '9i'), firmness: 'firm', handicap: 36 }, LEVEL, place([feature('f', 'fairway', box(-60, -100, 60, -60))]))))
+          if (w.ontoM! < -0.5) expect(w.why).not.toMatch(/has to stop|to run it/);
+  });
+
+  it('a thin chip runs on, but never leaves the ground faster than it came down', () => {
+    const { course, hole } = place([]);
+    const seed = [0.5, 0.5, 0.5, 0, 0.9]; // the bounce it meant, then a bad one, hit thin
+    for (const [lie, far] of [['trees', 36], ['lightRough', 30], ['fairway', 48], ['fairway', 20]] as const) {
+      let i = 0;
+      const { end } = hitShort(course, LEVEL, hole, question({ from: at(0, -far), lie }), () => seed[i++]!)!;
+      expect(distanceM(at(0, -far), end), `${far} m, ${lie}`).toBeGreaterThan(1.1 * far);
+      expect(distanceM(at(0, -far), end), `${far} m, ${lie}`).toBeLessThan(2.2 * far);
+    }
   });
 
   it('doesn’t change its mind at every step', () => {
