@@ -308,6 +308,16 @@ test('a men’s card copied for women doesn’t give them the men’s par', asyn
   await expect(total(page, 'Total')).toContainText('72');
 });
 
+test('a card with one hole to go isn’t called empty', async ({ page }) => {
+  const last = made().holes.map((h) => (h.number === 18 ? { ...h, par: null, lengthM: null } : h));
+  const none = made().holes.map((h) => ({ ...h, par: null, strokeIndex: null, lengthM: null }));
+  await open(page, BARE, '', { cards: [made({ id: 'a', holes: last }), made({ id: 'b', tee: 'Red', colour: 'red', holes: none, rating: null, slope: null })] });
+  const white = page.getByRole('link', { name: /^White, men/ });
+  await expect(white).toContainText('Not finished');
+  await expect(white).not.toContainText('Not filled in yet');
+  await expect(page.getByRole('link', { name: /^Red, men/ })).toContainText('Not filled in yet');
+});
+
 test('a phone call halfway through, and the app shut before coming back', async ({ page, context }) => {
   await open(page, BARE, 'k', { cards: [made({ id: 'k', rating: null, slope: null, holes: made().holes.map((h) => ({ ...h, lengthM: null })) })] });
   await typeLengths(page, [352, 471]);
