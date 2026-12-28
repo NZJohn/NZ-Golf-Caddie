@@ -1,3 +1,4 @@
 e2e/review.spec.ts
 e2e/map.spec.ts
---project=pixel
+e2e/slopes.spec.ts
+e2e/gps.spec.ts
