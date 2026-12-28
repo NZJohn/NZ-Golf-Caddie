@@ -1,10 +1,25 @@
 # NZ golf caddie
 
-A golf caddie that runs in your phone's browser. Tell it how far you hit two or three clubs, and it estimates the rest. Then give it the distance, height and wind, and it tells you which club to hit, where to aim and why. It works this out by simulating the flight of the ball with each club.
+A golf caddie that runs in your phone's browser. Tell it how far you hit two or three clubs, and it estimates the rest. On the course it finds you by GPS and tells you which club to hit, where to aim and why. It works this out by simulating the flight of the ball with each club, over the real ground and in the forecast wind. It keeps the score too.
 
-**Where it's up to:** the club calculator and your bag (Phase 1) and the courses (Phase 2) are built. Phase 2 is 164 South Island courses to download, with a map, aerial photos, green slopes, scorecards and a map editor. Playing a round, with club advice on the map and scoring, comes next.
+**Where it's up to:** Phases 1 to 3 are built.
 
-**What has been tested:** the calculations, and the app in Chromium at phone screen sizes, on GitHub's computers. **What has not:** a real iPhone, a real Android phone, Safari, a Windows PC, or a real LINZ key in the app.
+- **Phase 1:** your bag, and a calculator for any shot you type in.
+- **Phase 2:** 164 South Island courses to download, with a map, aerial photos, green slopes, scorecards and a map editor.
+- **Phase 3:** playing a round, practising one from a chair, and competition mode.
+
+Phase 4 comes next. It will plan each hole, and weigh up trees, bunkers and water. For now the app picks the club that finishes nearest your target.
+
+**What has been tested:** the calculations, and the app in Chromium at phone screen sizes, on GitHub's computers. That includes whole rounds with made-up GPS, one of them with no signal from the 6th hole on.
+
+**What has not been tested:**
+
+- a real iPhone or Android phone, or Safari
+- a round on a real course
+- how long the battery lasts over a round
+- a Windows PC, or a real LINZ key in the app
+
+So take a paper card and a power bank to your first round.
 
 ## Put it on your phone
 
@@ -38,6 +53,59 @@ When there's a new version, the app shows an Update button. Save a backup before
 
 To give a course to a mate, open **Fix the map** and tap **Share this course, or load one**. They need the same course downloaded, and they see what would change before anything is saved.
 
+## Play a round
+
+Download the course at home, and type in the scorecard if you have one. Without it, the app uses any par and stroke index that the map has.
+
+1. Tap **Play**, then **Start a round**, and pick the course.
+2. Check the tees, holes and players. **Before you start** lists anything that needs a look. Then tap **Start round**.
+3. If the app asks, tap **Turn on** and let it use your location.
+4. Stand at your ball and look at the green board. It shows the club, where to aim, the distance, and how far that distance plays.
+5. Tap **Mark shot** before you hit. That saves the place, the club and the lie. If you hit a different club, tap **Change** straight after.
+6. When you leave the green, the score slides up, filled in from the shots you marked. Put it right and tap **Save, next hole**.
+7. After the last hole, tap **Finish the round**, then **Save a backup**.
+
+Other things you may need:
+
+- **Undo** takes back the last thing you did.
+- **The lie is wrong:** tap the right one on the green board.
+- **You want to aim somewhere else:** tap the spot on the map, then **Aim here**.
+- **The GPS is wrong or missing:** tap **•••**, then **Put my ball on the map**.
+- **You lost a ball:** tap **•••** for the 3-minute clock, a provisional ball, and penalties.
+- **It's on the wrong hole:** tap the hole number and pick the right one.
+
+A round can be stroke play, Stableford, match play, skins or Ambrose, for up to four players. Handicaps are worked out by the app and aren't official.
+
+A downloaded course needs no signal. The app keeps the screen on during a round, if the phone lets it, because a locked phone gets no GPS. If you lock it, the app finds you again when you unlock it.
+
+### Wind and weather
+
+The wind is a forecast from Open-Meteo for the area, not a measurement at the course, and trees and hills can shelter a hole. To change it, tap the button with two sliders on the green board. There you can also type in a laser distance.
+
+The app looks for a new forecast once the last one is half an hour old, if there's a signal. With no forecast, it leaves wind out and says so. It sends Open-Meteo only the course's place, to about a kilometre.
+
+## Practise from a chair
+
+Tap **Play**, then **Practise from a chair**, and pick a course. **Hit it** plays the club shown, and the ball goes where that club might send it, with some luck. On the green, tap **Putt out**. **Show hole** walks you along the hole first.
+
+It works anywhere, so you can try a course before you play it. Practice rounds are marked as practice, and nothing in them counts in your real rounds.
+
+## Competition mode
+
+**Check the local rules first. A committee can ban distance devices completely.**
+
+Turn on **Competition round** when you set up the round. Until the round is finished, it hides these in the whole app:
+
+- plays-like distances, heights, climbs and slopes
+- which club to hit and where to aim
+- the shot calculator, practice rounds, and what was suggested in earlier rounds
+
+You still get distances, the forecast wind and the score, and you can note the club you hit.
+
+You can't switch it off part way. If you finish the round by mistake, tap **Finished by mistake? Carry on playing**. The card then says when everything was back on.
+
+It follows our reading of Rule 4.3a on the R&A's website in December 2026. No rules official has checked it, and it covers only this app, not the rest of your phone.
+
 ## Back up and restore
 
 Everything you put in is stored only on your phone. Go to Settings, Backup, and tap **Save a backup**. Keep the file somewhere other than the phone.
@@ -46,9 +114,14 @@ A backup holds your rounds, your bags, clubs and settings, your scorecards, your
 
 To put a backup on a new phone, install the app, tap **Load a backup** at the bottom of the first screen and pick the file. Then download your courses again.
 
-On a phone that already has clubs, go to Settings, Backup, **Load a backup**. That adds what's missing and keeps the newer copy of anything you already have. It never replaces a distance you've confirmed with a guess, and it doesn't change your units or screen colours. A club, scorecard, round or change that you deleted after making the backup comes back. Older backups still load, but an older app can’t read a newer one.
+On a phone that already has clubs, go to Settings, Backup, **Load a backup**. That adds what's missing and keeps the newer copy of anything you already have. It never replaces a distance you've confirmed with a guess, and it doesn't change your units or screen colours. A club, scorecard, round or change that you deleted after making the backup comes back. Older backups still load, but an older app can't read a newer one.
 
-After each round the app asks you to save a backup. You can also save one round, or all of them, in a file of its own that loads the same way.
+After each round the app asks you to save a backup. To save rounds on their own:
+
+- **One round:** open it under **Play** and tap **Save only this round to a file**.
+- **All of them:** go to Settings, Backup, and tap **Save all rounds to a file**.
+
+These files load the same way as a backup, on this phone or another. Only this app reads them. Files for a spreadsheet come in Phase 5.
 
 ## Closer photos with a LINZ key
 
@@ -90,7 +163,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 |---|---|
 | `npm run dev` | Runs the app on your PC and updates it as files change |
 | `npm run typecheck` | Checks the code for type mistakes |
-| `npm test` | Tests the ball flight, club choice, bag, backup and course code |
+| `npm test` | Tests the ball flight, club choice, scoring, rounds, backup and course code |
 | `npm run e2e` | Builds the app and tests it in Chromium at phone screen sizes. It isn't a test of Safari |
 | `npm run build` | Checks for type mistakes, then builds the finished app into `dist`, with the courses and any photos you have |
 | `npm run preview` | Shows that build at http://localhost:4173. Run `npm run build` first |
@@ -198,6 +271,7 @@ Do them in that order. Publishing the app stops with an error if a photo it list
 
 - Course maps © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `data/courses` are made from this data, so the same licence covers reusing it.
 - Ground and tree heights from Toitū Te Whenua Land Information New Zealand (LINZ) and survey partners, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped and repacked for this app.
+- Weather by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Aerial photos from LINZ and the councils named with each photo, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped, scaled, evened out in brightness and repacked for this app.
 - The app shows these in Settings, About the numbers, and on every map.
 - Inter typeface by The Inter Project Authors, under the SIL Open Font Licence 1.1.

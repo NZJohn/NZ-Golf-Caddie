@@ -2,7 +2,7 @@
 
 Phone web app (PWA) that recommends a golf club by simulating ball flight. The full brief is `docs/BRIEF.md`, the owner's own words, so don't edit it. The plan is `docs/PLAN.md`. Choices are logged in `DECISIONS.md`.
 
-**Status: Phases 0 to 2 are built and tested in a browser, never on a real phone, in Safari, on Windows or with a real LINZ key. On 28 December 2026 the owner said yes to publishing each stage once all its tests pass, and to building Phases 3 to 6 straight on. Later phases go on branches `phase-3`, `phase-4` and so on. `main` publishes to the owner's phone, which holds the only copy of their bag, so merge a stage only when it is finished and everything passes.**
+**Status: Phases 0 to 3 are built and tested in a browser, never on a real phone or a real course, in Safari, on Windows or with a real LINZ key. Phase 2 was published on 29 December 2026 NZ time as `54e7a48`. Phase 3, playing a round, is built. Phases 4 to 6 follow on branches `phase-4` and so on. On 28 December 2026 the owner said yes to building them straight on, and to publishing each stage once all its tests pass. `main` publishes to the owner's phone, which holds the only copy of their bag and rounds, so merge a stage only when it is finished and everything passes. What is live is the last commit on `main` that passed everything.**
 
 ## Commands
 
@@ -35,19 +35,23 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
   - What screens show: `scorecard.ts` (par, stroke index and length to show, card warnings), `cardTyping.ts`, `completeness.ts` (score and gaps), `search.ts`, `measure.ts` (distances, climbs, map views), `slope.ts` (green slopes), `fix.ts` (steadies raw GPS)
 - `src/worker`: `caddie.worker.ts`, asked through `useAsk` in `client.ts`. `terrain.ts` and its worker unpack heights
 - `src/store`: `db.ts` (Dexie), `backup.ts` (backup file checks and merging), `downloads.ts` (getting courses, the queue), `courses.ts` (`useCourse`, `loadTerrain`, `loadPhoto`, `useLinz`, saving changes and cards)
-  - Rounds: `rounds.ts` (`record` is the only way to add to a round), `held.ts` (each tap is in localStorage until the database has it, so a killed app or a full phone loses nothing), `competition.ts` (`useCompetition`)
-- `src/round/check.ts` checks rounds from files, and `competition.ts` says what competition mode takes away
-- `src/round/setup.ts` turns a few choices into a `Round`, `weather.ts` reads a forecast, `headline.ts` puts a round in a few words. `src/store/weather.ts` keeps one forecast a course: `useWeather` fetches it again when it is over half an hour old and there is a signal
-- Practice rounds: `src/round/simulate.ts` (where a shot finishes, putts), `practice.ts` (where the ball is now, worked out from the round's events) and `src/ui/play/Practice.tsx`. All chance comes from the shot's id, so nothing extra is saved and a reload or an undo gives the same ball. `useGps(on, round.practice)` reads the pretend position. Without the second argument a screen always gets the real one
-- The hole being played, in `src/ui/play`: `RoundScreen` (where the player is, what to aim at, marking, moving on), `RoundSheets` (everything that slides up), `RoundMap` (loaded by itself, so the club never waits for the map library), `Clock` (pace and sunset), `kept.ts` (what is set for the next shot, kept over a reload), `say.ts` (words), `wakelock.ts`. Its pure part is `src/round/aim.ts`. The figures and buttons it shares with the course map are in `src/ui/courses/board.tsx`, which must not import the map
-- `src/ui/play`: `HomeScreen` (the list), `NewRound` with `PickCourse`, `PlayerSheet`, `Checks` (before the start) and `draft.ts` (choices kept until it starts). `App.tsx` opens on a real round touched in the last 12 hours
-- `src/ui`: screens. `App.tsx` picks one from the address after `#`, and `route.ts` moves between them. `layout.tsx`, `controls.tsx`, `styles.css`, `toast.tsx`, `announce.tsx` and `units.ts` are shared. `gps.ts` is the one GPS watch for the whole app. `phone.ts` holds the install, GPS and storage checks. From 700 px wide (`WIDE` in `layout.tsx`) two screens show side by side in `Panes`
-- `src/ui/settings`: Courses on this phone, Aerial photos, credits
+  - Rounds: `rounds.ts` (`record` is the only way to add to a round, `openRound` and `useRound` read one), `held.ts` (each tap is in localStorage until the database has it), `competition.ts` (`useCompetition`), `weather.ts` (one forecast a course, `useWeather`)
+- `src/round`: a round of golf, pure. Read the comments in `types.ts` first
+  - What happened: `replay.ts` (events to `RoundState`, and undo), `holes.ts` (which holes, the shots on each, adding them up), `check.ts` (rounds from files), `competition.ts` (what a competition takes away, and the stamp)
+  - Scores: `scoring.ts`, `handicap.ts`, `marks.ts` (a first guess at a score from marked shots), `scoreWords.ts`, `headline.ts`
+  - On the course: `detect.ts` (which hole they are on, which only makes offers), `aim.ts` (the flag and the target), `pace.ts`, `sun.ts`, `weather.ts` (reads a forecast), `setup.ts` (choices to a `Round`)
+  - Practice: `simulate.ts` (where a shot finishes, putts) and `practice.ts` (where the ball is now). All chance comes from the shot's id, so nothing extra is saved and a reload gives the same ball
+- `src/ui/play`: everything under `#play`, picked by `PlayArea.tsx`
+  - Before: `HomeScreen` (the list), `NewRound` with `PickCourse`, `PlayerSheet`, `Checks` and `draft.ts` (choices kept until it starts)
+  - The hole being played: `RoundScreen` (where the player is, marking, moving on), `Advice` and `ShotSheet` (the club, and what can change it), `RoundSheets` (everything else that slides up), `RoundMap` (loaded by itself, so the club never waits for the map library), `Practice`, `Clock`, `kept.ts` (what is set for the next shot, kept over a reload), `say.ts`, `wakelock.ts`. The figures and buttons it shares with the course map are in `src/ui/courses/board.tsx`, which must not import the map
+  - Scores: `ScoreEntry`, `CardScreen` with `RoundCard`, `ChangeRound` with `change.ts` (players and format part way), `SummaryScreen` with `ShotMap` and `BackupPrompt`. `Competition` has the locked screen and the stamp
+- `src/ui`: screens. `App.tsx` picks one from the address after `#`, and `route.ts` moves between them. `layout.tsx`, `controls.tsx`, `styles.css`, `toast.tsx`, `announce.tsx` and `units.ts` are shared. `gps.ts` is the one GPS watch for the whole app. `phone.ts` holds the install, GPS and storage checks, and `saveFile.ts` gives the player a backup or a round as a file. From 700 px wide (`WIDE` in `layout.tsx`) two screens show side by side in `Panes`
+- `src/ui/settings`: Courses on this phone, Aerial photos, Lies, credits
 - `src/ui/courses`: one file per screen, picked by `CoursesArea.tsx` from `#courses/<course>/<map, cards or edit>/<hole or card>`. Build links with `coursePath`. `CoursesScreen` is the list. `place.ts` keeps the scroll place
 - `src/ui/courses/edit`: the course editor. `Editor.tsx` (state and taps), `EditMap.tsx` (cross and drawing), `tools.ts` (what each tool saves, pure), `visit.ts` (save, undo, reload), `about.ts` (words), and the panels
 - `src/ui/map`: `CourseMap.tsx` (children get the map from `useMap`), `drawn.ts` (colours and layers), `overlays.tsx` (`Shapes`, `Pin`), `HoleDetails`, `WhereAmI`, `GreenSlopes`, `GreenCloseUp`, `slopeLook.tsx`, `maplibre.ts` (the only file that imports the map library). Loaded only when a map opens
 - `scripts`: one file per command. `scripts/lib`: `overpass.ts`, `nz.ts` (the queries), `osm.ts` (parsing), `facilities.ts` (find courses, own features), `features.ts` (tag to kind), `holes.ts`, `lidar.ts` (LINZ COG reads), `pack.ts` (build and write one pack), `version.ts`, `photos.ts` (cut tiles), `photo-sets.ts` (choose photos), `photo-files.ts` (are they all there), `report.ts`, `preview.ts`, `args.ts` (flags)
-- `tests`: Vitest. `e2e`: Playwright. `server.ts` builds into `e2e/.dist` and serves it from a folder, as GitHub Pages does. Steps to reuse are in `golfer.ts`, `course-steps.ts`, `on-course.ts` (puts a course on the phone), `drawing.ts` (the editor) and `gps/stand.ts`. `full-round.spec.ts` plays whole rounds: `gps/outing.ts` is a phone whose GPS and clock walk the course, and `golf-round.ts` the golfer who reads the screen and taps. `update.spec.ts` updates from the version that is live now to this one and checks nothing is lost. `live.ts` builds that live version into `.live`, which isn't in git
+- `tests`: Vitest. `e2e`: Playwright. `server.ts` builds into `e2e/.dist` and serves it from a folder, as GitHub Pages does. Steps to reuse are in `golfer.ts`, `course-steps.ts`, `on-course.ts` (puts a course on the phone), `drawing.ts` (the editor), `play-steps.ts` (puts rounds on the phone), `forecast.ts`, `sizes.ts` (every screen size and the layout checks) and `gps/stand.ts`. `full-round.spec.ts` plays whole rounds: `gps/outing.ts` is a phone whose GPS and clock walk the course, and `golf-round.ts` the golfer who reads the screen and taps. In `tests`, `walk.ts` walks real courses for the hole detection. `update.spec.ts` updates from the version that is live now to this one and checks nothing is lost. `live.ts` builds that live version into `.live`, which isn't in git
 - `data/courses`: built packs. `data/photos` and `data/cache` aren't in git. `e2e/photos` holds two real photos, Wānaka and Queenstown, for the browser tests
 - `reports/photo-check.md`: each course's map compared with its photo
 
@@ -58,12 +62,14 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
 - Never change a distance the player has confirmed, or a change they made to a course. If new map data disagrees, ask.
 - The player's work is only on their phone. For a new table add a new `version()` in `db.ts`, never change an old one. Then add it to `makeBackup`, `loadBackup` and the checks in `backup.ts`, and raise `BACKUP_VERSION`. Old backups must still load.
 - The caddie never makes up an answer. Out of range, too high and no clubs each have their own reply.
-- A round is its events. They are only ever added, never changed. An undo is one more event.
-- While a competition round is under way, `getCourse` leaves out heights, `loadTerrain` gives none and `openRound` drops old advice. A screen that shows a height, a club, a line or a lie must also ask `useCompetition()`. `e2e/competition.spec.ts` walks every address in the app, so add new ones to its list.
+- A round is its events. They are only ever added, with `record`, and never changed. An undo is one more event.
+- A new kind of event, or a new field on a shot, needs its check in `src/round/check.ts`, or backups with one in them are turned down. Raise `BACKUP_VERSION` too, so an older app says to update and not that the file is damaged. Older rounds won't have the field.
+- Competition mode works where values are made, not in the screens: `shot.ts` gives the distance and nothing else, `getCourse` leaves out heights, `loadTerrain` gives none and `openRound` drops old advice. Any unfinished competition round locks the whole app. A screen that shows a height, a club, a line or a lie must also ask `useCompetition()`. `e2e/competition.spec.ts` walks every address in the app, so add new ones to its list.
 - The flight tests come from the brief. Don't loosen one without telling the user.
 - "None mapped" is not "none there". Say "bunkers not mapped", never "no bunkers".
 - Player height comes from the DEM, never from GPS. Climbs and slopes need the laser survey (`lidar-1m`), never the 8 m model.
-- Never bring up the phone's location question by itself. Wait for a tap.
+- Never bring up the phone's location question by itself. Wait for a tap. The one exception is a round where the GPS has already worked.
+- `useGps(on, round.practice)`: only a practice round reads the pretend position. Without the second argument a screen always gets the real one.
 - Everything is metres inside and is converted only for display (`units.ts`). Wind speed is km/h.
 - Wind direction is where it comes from. `windFromDeg` is clockwise from the target line: 0 is a headwind.
 - Coordinates are `[lng, lat]`. Rasters are EPSG:2193, heights NZVD2016.
@@ -89,7 +95,11 @@ The user wants every South Island course covered. Rebuild the region after chang
 - Chromium keeps the time a fake position was set, and the app ignores one older than ten seconds. Use `standAt` in `e2e/gps/stand.ts`.
 - `layers()` in `drawn.ts` must return the same layers in the same order for every look and theme, because the map changes only what differs.
 - Open-Meteo's gusts and rain are for the hour just gone. `parseWeather` moves them to the hour they fall in.
-- A browser test that opens a round, or sets one up, asks for a forecast. Call `forecast(context, watch)` from `e2e/forecast.ts` first, or it fails for asking another computer. `e2e/sizes.ts` has every screen size and the layout checks.
+- A browser test that opens a round, or sets one up, asks for a forecast. Call `forecast(context, watch)` from `e2e/forecast.ts` first, or it fails for asking another computer.
+- `useGps` gives only the positions worth drawing. Anything that adds up where the player has been listens to `onPosition`, or it misses some.
+- Until the phone has answered, `useCompetition()` says true, to be safe. `useCompetitionKnown()` says whether it has.
+- A browser remembers a file that failed to load and won't ask again, so a map that never arrived needs the app opened again (`missing` in `RoundScreen.tsx`).
+- Slowing the browser down in a test doesn't slow its workers. The speed test for the club multiplies by six instead.
 - One sheet can open another. The first one's `onClose` comes a moment later, so it may only close itself: see `shut` in `RoundSheets.tsx`.
 - A fresh copy of the project has no photos. Fetch them from `course-photos` (see the README). Making them again can change every version, and then every phone is offered an update.
 - PowerShell drops the bare `--`, so npm keeps the flags for itself. Read `process.env.npm_config_<flag>` as well as `process.argv`.
