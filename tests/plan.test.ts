@@ -145,8 +145,8 @@ it('reads as one line', () => {
   const s = (clubName: string, size: 'full' | 'half' | 'threeQuarter' = 'full', clubId: string | null = 'x') => ({ clubName, size, clubId }) as HolePlan['shots'][number];
   const say = (...shots: HolePlan['shots']) => planLine({ shots, strokes: 0, warnings: [], missing: [] });
   expect(say(s('Driver'), s('8-iron'))).toBe('Driver, then 8-iron');
-  expect(say(s('Driver'), s('3-wood'), s('Sand wedge', 'threeQuarter'))).toBe('Driver, 3-wood, then ¾ sand wedge');
-  expect(say(s('5-hybrid'), s('Chip or pitch', 'half', null))).toBe('5-hybrid, then a chip or pitch');
+  expect(say(s('Driver'), s('3-wood'), s('Sand wedge', 'threeQuarter'))).toBe('Driver, 3-wood, ¾ sand wedge');
+  expect(say(s('5-hybrid'), s('Chip or pitch', 'half', null))).toBe('5-hybrid, then chip or pitch');
   expect(say(s('Gap wedge', 'half'))).toBe('Half gap wedge');
 });
 

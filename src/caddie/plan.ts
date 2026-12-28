@@ -179,7 +179,7 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
     const longest = Math.max(...swingsFor(lie).map((x) => arcFor(x, lie, ux, uy)?.level ?? 0));
     const short = arc.level < longest - 8 && arc.level < toFlag - 30 ? justPast(end, ux, uy) : null;
     const text = short ? `short of the ${short}, ${leaves}` : leaves;
-    return `${text[0]!.toUpperCase()}${text.slice(1)}`;
+    return upper(text);
   }
   /** The first water or sand on the same line, within a club or so. */
   function justPast([x, y]: XY, ux: number, uy: number): string | null {
@@ -234,6 +234,7 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
     return last && last < far - 4 ? last : null;
   }
 }
+const upper = (name: string): string => `${name[0]!.toUpperCase()}${name.slice(1)}`;
 const low = (name: string): string => `${name[0]!.toLowerCase()}${name.slice(1)}`;
 /** About what each costs, in strokes, to tell which matters most. */
 const TROUBLE: [Surface, number][] = [['water', 1.2], ['out', 2], ['trees', 0.7], ['bunker', 0.5], ['rough', 0.2]];
@@ -244,11 +245,11 @@ const notKnown = ({ setup }: PlanQuestion, { known, ground }: Scene): string[] =
 
 /** "D, 3w, SW", for where there is no room for more. */
 export const planShort = ({ shots }: HolePlan): string => shots.map((s) => (s.clubId === null ? 'chip' : `${s.size === 'full' ? '' : s.size === 'half' ? '½ ' : '¾ '}${shortName({ name: s.clubName })}`)).join(', ');
-/** "Driver, 3-wood, then half sand wedge". */
+/** "Driver, then 8-iron", or "Driver, 3-wood, half sand wedge". */
 export function planLine({ shots }: HolePlan): string {
   const names = shots.map((s, i) => {
-    const name = i ? low(s.clubName) : s.clubName;
-    return s.clubId === null ? 'a chip or pitch' : s.size === 'full' ? name : `${s.size === 'half' ? (i ? 'half' : 'Half') : '¾'} ${low(s.clubName)}`;
+    const name = s.clubId === null ? 'chip or pitch' : `${{ full: '', half: 'half ', threeQuarter: '¾ ' }[s.size]}${low(s.clubName)}`;
+    return i ? name : upper(name);
   });
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')}, then ${names.at(-1)!}`;
+  return names.join(names.length === 2 ? ', then ' : ', ');
 }
