@@ -84,7 +84,6 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
     // ---- Off to the next tee ----
     const next = holes[i + 1];
     await g.leaveGreen(next ? near(tee(next.number), 1, 1) : near(outing.at, 60, 40));
-    await expect(g.scoreSheet, `the score for hole ${n} is offered by itself`).toBeVisible();
     await expect(g.scoreSheet).toContainText(`Hole ${n}`);
     if (n === 1 || n === 5) await shot(page, `full-score-${n}`);
     if (now.putts !== 2) await g.scoreSheet.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: String(now.putts), exact: true }).tap();
@@ -92,6 +91,8 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
     await button(page, next ? 'Save, next hole' : 'Save').tap();
     if (next) await g.showing(next);
   }
+
+  console.log('Waited on the tee for the score, seconds:', g.waited.join(' '));
 
   // ---- The end ----
   await button(page, 'Finish the round').tap();
@@ -186,7 +187,6 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
     const now = await g.playHole(h);
     const next = holes[i + 1];
     await g.leaveGreen(next ? near(tee(next), -1, 1) : near(outing.at, 50, 50));
-    await expect(g.scoreSheet, `the score for hole ${h.number} is offered by itself`).toBeVisible();
     const keys = (name: string) => g.scoreSheet.getByRole('group', { name: `Score for ${name}` });
     if (now.putts !== 2) await g.scoreSheet.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: String(now.putts), exact: true }).tap();
     scores.Me!.push(g.strokes(now));
@@ -206,6 +206,7 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
     if (next) await g.showing(next);
   }
 
+  console.log('Waited on the tee for the score, seconds:', g.waited.join(' '));
   await button(page, 'Finish the round').tap();
   await expect(page).toHaveURL(/\/summary$/);
   await expect(page.getByRole('main')).toContainText('Kiri');

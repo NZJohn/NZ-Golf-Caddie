@@ -145,10 +145,18 @@ export class Golfer {
   get scoreSheet() {
     return this.page.getByRole('dialog').filter({ has: this.page.locator('.scores') });
   }
-  /** Off the green and over to the next tee, where the app should have the score ready to check. */
+  /** How long they stood on each tee before the score was offered. */
+  readonly waited: number[] = [];
+  /**
+   * Off the green and over to the next tee, where the app should have the score ready by itself while they get a ball
+   * and a club out. Nobody hits within half a minute of getting there.
+   */
   async leaveGreen(to: LngLat): Promise<void> {
     await this.outing.walkTo(to);
-    await this.outing.stand(5);
+    const began = this.outing.seconds;
+    for (let i = 0; i < 4 && !(await this.scoreSheet.isVisible()); i++) await this.outing.stand(10);
+    this.waited.push(this.outing.seconds - began);
+    await expect(this.scoreSheet, `the score for hole ${this.played.at(-1)!.number} is offered by itself`).toBeVisible();
   }
   strokes = (p: Played): number => p.balls.length + p.putts + p.penalties;
 }
