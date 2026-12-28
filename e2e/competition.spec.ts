@@ -43,7 +43,7 @@ const banned = (text: string): string[] => {
 /** Notes what is drawn, what the workers are asked and say, and any heights read from storage. */
 const spy = (page: Page) =>
   page.addInitScript(() => {
-    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    const seen: string[] = ((window as unknown as { spiedOn: string[] }).spiedOn = []);
     const note = (s: string) => void (seen.length < 5000 && seen.push(s));
     const say = (d: unknown): void => {
       const m = d as { ask?: { kind: string }; reply?: { kind?: string; best?: unknown }; meta?: unknown } | null;
@@ -92,7 +92,7 @@ const words = (page: Page): Promise<string> =>
     }
     return out.filter(Boolean).join('\n');
   });
-const spied = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { seen: string[] }).seen.splice(0));
+const spied = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { spiedOn: string[] }).spiedOn.splice(0));
 const BAD_WORK = /worker: (?:answer|shot)|said: (?:answer|advice|problem|short)|heights|slope/;
 
 /** What is wrong with the screen as it is now. */
@@ -121,7 +121,7 @@ async function goTo(page: Page, hash: string): Promise<void> {
 }
 const TAPPABLE = 'button, summary, [role="switch"], input[type="radio"], label:has(input[type="radio"])';
 /** One name for each sort of thing: a list of holes or courses is one thing to tap, not eighteen. */
-const sort = (name: string): string => name.replace(/\d+/g, '#').replace(/^Favourite, .*/, 'Favourite');
+const sort = (name: string): string => name.replace(/\d+/g, '#').replace(/^(Favourite|(?:More|Less) (?:distance|backspin|scatter)), .*/i, '$1');
 /** What can be tapped now, on whatever is on top. */
 async function taps(page: Page): Promise<{ name: string; at: number }[]> {
   const all = await page.evaluate((what) => {
