@@ -1,80 +1,337 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { courseView, greenView, holeView, limits, numberSpots, type Space, type View } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
 import type { PhotoPack } from '../../course/photo.ts';
-import { bearing, localFrame, type LngLat } from '../../geo/geo.ts';
-import { Map as MapLibre, LngLatBounds, showPhoto, type StyleSpecification } from './maplibre.ts';
+import type { LngLat } from '../../geo/geo.ts';
+import { layers, patterns, shapes, type Look, type Theme } from './drawn.ts';
+import './map.css';
+import {
+  LngLat as MapLngLat,
+  Map as MapLibre,
+  setSharper,
+  showPhoto,
+  type GeoJSONSource,
+  type LayerSpecification,
+  type StyleSpecification,
+} from './maplibre.ts';
 
 const MapContext = createContext<MapLibre | null>(null);
 /** The map around this component. Only used inside a CourseMap, and only once the map is ready. */
 export const useMap = (): MapLibre => useContext(MapContext)!;
 
+export type Edges = Pick<Space, 'top' | 'right' | 'bottom' | 'left'>;
+
 export interface CourseMapProps {
   course: Course;
   photo: PhotoPack | null;
-  look: 'photo' | 'drawn';
+  look: Look;
   /** Fills the screen with this hole, green at the top. Null shows the whole course, north up. */
   hole: string | null;
-  /** A tap, not a drag or a pinch. */
-  onTap?: (at: LngLat) => void;
+  /** A tap, not a drag or a pinch. With the keyboard, Enter taps the cross in the middle. */
+  onTap?: ((at: LngLat) => void) | undefined;
   /** Extra layers and markers, drawn over the course. They get the map from `useMap`. */
   children?: ReactNode;
+  /** How much of each side is under buttons and panels, in pixels. The hole is fitted into the rest. */
+  padding?: Edges | undefined;
+  /** Close on this hole's green instead of all of it. */
+  close?: boolean | undefined;
+  /** With the whole course in view, a tap on a hole's number or its line. */
+  onHole?: ((id: string) => void) | undefined;
+  /** Address of sharper photos, with {z}, {x} and {y} in it. Used only with signal, and only closer in than the course's own photo. */
+  sharper?: string | null | undefined;
+  /** What a screen reader calls the map. */
+  label?: string | undefined;
 }
 
-export default function CourseMap({ course, photo, look, hole, onTap, children }: CourseMapProps) {
+const CLEAR: Edges = { top: 40, right: 40, bottom: 40, left: 40 };
+const FADE = 220;
+
+export default function CourseMap(props: CourseMapProps) {
+  const { course, photo, look, hole, padding = CLEAR, close = false, sharper = null, label = 'Course map', children } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
-  const tap = useRef(onTap);
-  tap.current = onTap;
+  const [attempt, setAttempt] = useState(0);
+  const [broken, setBroken] = useState(false);
+  const theme = useTheme();
+  const now = useRef(props);
+  now.current = props;
 
+  /** Set once the player has moved the map, so nothing pulls it back until they change hole. */
+  const moved = useRef(false);
+  const showing = useRef('');
+  /** Where the map was when the phone dropped it. */
+  const keep = useRef<View | null>(null);
+  const drops = useRef<number[]>([]);
+  const applied = useRef<{ look: Look; layers: LayerSpecification[]; pack: unknown }>({ look, layers: [], pack: null });
+
+  const target = (): View => {
+    const { course: c, hole: id, close: near, padding: p = CLEAR } = now.current;
+    const el = box.current!;
+    const space = { width: el.clientWidth, height: el.clientHeight, ...p };
+    const h = c.pack.holes.find((x) => x.id === id);
+    return h ? (near ? greenView : holeView)(c.pack, h, space) : courseView(c.pack, space);
+  };
+  const show = (m: MapLibre, ms: number) => {
+    moved.current = false;
+    if (ms) m.easeTo({ ...target(), duration: ms });
+    else m.jumpTo(target());
+  };
+
+  // The map is only ever rebuilt for another course, or when the phone has dropped it.
   useEffect(() => {
+    const el = box.current!;
     showPhoto(course.id, photo);
-    const m = new MapLibre({ container: box.current!, style: baseStyle(course, look === 'photo' ? photo : null), attributionControl: { compact: true }, maxPitch: 0, ...view(course, hole) });
+    setSharper(sharper);
+    const first = layers({ look, theme, hole });
+    const start = keep.current ?? target();
+    keep.current = null;
+    let m: MapLibre;
+    try {
+      m = new MapLibre({
+        container: el,
+        style: style(course, first),
+        ...start,
+        maxPitch: 0,
+        maxZoom: 21,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        attributionControl: false,
+        fadeDuration: 0,
+        // Three pixels to the point costs battery and looks the same in the sun.
+        pixelRatio: Math.min(devicePixelRatio, 2),
+        canvasContextAttributes: { powerPreference: 'low-power' },
+        locale: { 'Map.Title': label },
+        transformConstrain: stayNear(() => now.current.course, () => now.current.padding ?? CLEAR, el),
+      });
+    } catch {
+      el.replaceChildren();
+      setBroken(true);
+      return;
+    }
+    setBroken(false);
+    applied.current = { look, layers: first, pack: course.pack };
+    showing.current = `${hole}/${close}`;
     m.touchZoomRotate.disableRotation();
-    m.on('click', (e) => tap.current?.([e.lngLat.lng, e.lngLat.lat]));
-    m.once('load', () => setMap(m));
-    return () => {
-      setMap(null);
-      m.remove();
+    m.keyboard.disableRotation();
+    m.setMissingStyleImageResolver((id) => {
+      const p = (['light', 'dark', 'outdoor'] as const).flatMap((t) => (id.endsWith(t) ? patterns(t) : [])).find((x) => x.id === id);
+      if (p && !m.hasImage(id)) m.addImage(id, p.image, { pixelRatio: 2 });
+      return Promise.resolve();
+    });
+    m.on('movestart', (e) => {
+      if (e.originalEvent) moved.current = true;
+    });
+    m.on('resize', () => {
+      if (!moved.current) m.jumpTo(target());
+    });
+    const tapped = (point: { x: number; y: number }, at: LngLat) => {
+      const { hole: id, onHole, onTap, course: c } = now.current;
+      const found = id === null && onHole ? holeAt(m, c, point) : null;
+      if (found) onHole!(found);
+      else onTap?.(at);
     };
-  }, [course.id, photo, look]);
-  useEffect(() => {
-    map?.fitBounds(view(course, hole).bounds, { ...view(course, hole).fitBoundsOptions, bearing: view(course, hole).bearing, duration: 0 });
-  }, [map, hole]);
+    m.on('click', (e) => tapped(e.point, [e.lngLat.lng, e.lngLat.lat]));
+    m.getCanvas().addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const p = middle(el, now.current.padding ?? CLEAR);
+      const at = m.unproject([p.x, p.y]);
+      tapped(p, [at.lng, at.lat]);
+    });
+    m.once('style.load', () => setMap(m));
+    m.on('error', ({ error }) => console.warn('Map:', error.message));
 
+    // iPhones take the graphics memory back while the app is in the background. Start again from the same view.
+    let revive = () => undefined as void;
+    m.on('webglcontextlost', () => {
+      const c = m.getCenter();
+      keep.current = { center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing() };
+      setMap(null);
+      drops.current = [...drops.current.filter((t) => t > Date.now() - 60_000), Date.now()];
+      if (drops.current.length > 3) return setBroken(true);
+      revive = () => {
+        if (document.visibilityState === 'visible') setAttempt((n) => n + 1);
+      };
+      document.addEventListener('visibilitychange', revive);
+      window.setTimeout(revive, 200);
+    });
+    return () => {
+      document.removeEventListener('visibilitychange', revive);
+      setMap(null);
+      try {
+        m.remove();
+      } catch {
+        // It was already half gone.
+      }
+      el.replaceChildren();
+    };
+  }, [course.id, attempt]);
+
+  useEffect(() => {
+    if (!map) return;
+    const want = `${hole}/${close}`;
+    if (showing.current === want) return;
+    showing.current = want;
+    show(map, calm() ? 0 : 650);
+  }, [map, hole, close]);
+  useEffect(() => {
+    if (map && !moved.current) show(map, 0);
+  }, [map, padding.top, padding.right, padding.bottom, padding.left]);
+
+  useEffect(() => {
+    if (!map || applied.current.pack === course.pack) return;
+    applied.current.pack = course.pack;
+    void map.getSource<GeoJSONSource>('course')?.setData(shapes(course.pack));
+  }, [map, course.pack]);
+
+  // Photos sit under everything drawn. They are only in the map while they show, or are about to.
+  useEffect(() => {
+    if (!map) return;
+    showPhoto(course.id, photo);
+    setSharper(sharper);
+    if (look !== 'photo') return;
+    const close = photo ? photo.meta.maxZoom + 0.4 : 12;
+    if (photo) {
+      map.addSource('photo', { type: 'raster', tiles: [`photo://${course.id}/{z}/{x}/{y}`], tileSize: 512, minzoom: photo.meta.minZoom, maxzoom: photo.meta.maxZoom });
+      map.addLayer({ id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-fade-duration': 0 } }, 'ground');
+    }
+    if (sharper) {
+      map.addSource('sharper', { type: 'raster', tiles: ['sharper://{z}/{x}/{y}'], tileSize: 256, maxzoom: 22 });
+      map.addLayer({ id: 'sharper', type: 'raster', source: 'sharper', minzoom: close, paint: { 'raster-fade-duration': 0 } }, 'ground');
+    }
+    return () => {
+      // Taken away after the drawn style has faded in over it.
+      const remove = () => {
+        if (!map.style) return;
+        for (const id of ['photo', 'sharper']) {
+          if (map.getLayer(id)) map.removeLayer(id);
+          if (map.getSource(id)) map.removeSource(id);
+        }
+      };
+      remove();
+    };
+  }, [map, course.id, photo, sharper, look]);
+
+  useEffect(() => {
+    if (!map) return;
+    const next = layers({ look, theme, hole });
+    const change = () => {
+      restyle(map, applied.current.layers, next);
+      applied.current = { ...applied.current, look, layers: next };
+    };
+    if (look !== 'photo' || applied.current.look === 'photo') return change();
+    // Keep the drawn course up until the photo is there to take its place.
+    map.once('idle', change);
+    const late = window.setTimeout(change, 1500);
+    return () => {
+      map.off('idle', change);
+      window.clearTimeout(late);
+    };
+  }, [map, look, theme, hole]);
+
+  useEffect(() => {
+    map?.getCanvas().setAttribute('aria-label', label);
+  }, [map, label]);
+
+  const cross = { '--top': `${padding.top}px`, '--right': `${padding.right}px`, '--bottom': `${padding.bottom}px`, '--left': `${padding.left}px` } as React.CSSProperties;
   return (
-    <div className="map" ref={box}>
+    <div className="map" style={cross} data-look={look} data-ready={!!map || undefined}>
+      <div className="map-gl" ref={box} />
       {map && <MapContext value={map}>{children}</MapContext>}
+      {broken ? (
+        <div className="map-broken" role="alert">
+          <p>
+            <b>The map can’t be drawn right now.</b> The phone has run short of graphics memory, or this browser can’t draw maps. Distances and hole details still work.
+          </p>
+          <button className="btn small" onClick={() => ((drops.current = []), setAttempt((n) => n + 1))}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <p className="map-credit">{credit(look === 'photo' ? photo : null, look === 'photo' && !!sharper)}</p>
+      )}
     </div>
   );
 }
 
-function view(course: Course, holeId: string | null) {
-  const h = course.pack.holes.find((x) => x.id === holeId);
-  const points = h ? [...h.line, h.green.centre] : course.pack.holes.length ? course.pack.holes.flatMap((x) => x.line) : course.pack.boundary.flatMap((p) => p[0]!);
-  const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds(points[0]!, points[0]!));
-  const f = localFrame(points[0]!);
-  return { bounds, bearing: h ? bearing(f.toXY(h.line[0]!), f.toXY(h.green.centre)) : 0, fitBoundsOptions: { padding: 40 } };
-}
+const credit = (photo: PhotoPack | null, sharper: boolean): string =>
+  ['© OpenStreetMap contributors, ODbL', photo && `Photo ${photo.meta.year}: ${photo.meta.attribution}`, !photo && sharper && 'Photo: LINZ, CC BY 4.0'].filter(Boolean).join(' · ');
 
-function baseStyle(course: Course, photo: PhotoPack | null): StyleSpecification {
-  const shapes = {
-    type: 'FeatureCollection' as const,
-    features: course.pack.features.map((x) => ({ type: 'Feature' as const, id: undefined, properties: { id: x.id, kind: x.kind }, geometry: x.geometry })),
-  };
+const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** The colours in use, whether picked in Settings or taken from the phone. */
+const useTheme = (): Theme =>
+  useSyncExternalStore(
+    (changed) => {
+      const attribute = new MutationObserver(changed);
+      attribute.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+      const dark = matchMedia('(prefers-color-scheme: dark)');
+      dark.addEventListener('change', changed);
+      return () => {
+        attribute.disconnect();
+        dark.removeEventListener('change', changed);
+      };
+    },
+    () => {
+      const t = document.documentElement.dataset.theme;
+      if (t === 'outdoor' || t === 'dark' || t === 'light') return t;
+      return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    },
+  );
+
+function style(course: Course, first: LayerSpecification[]): StyleSpecification {
   return {
     version: 8,
-    sources: {
-      shapes: { type: 'geojson', data: shapes, attribution: '© OpenStreetMap contributors, ODbL' },
-      ...(photo && {
-        photo: { type: 'raster', tiles: [`photo://${course.id}/{z}/{x}/{y}`], tileSize: 512, minzoom: photo.meta.minZoom, maxzoom: photo.meta.maxZoom, attribution: photo.meta.attribution },
-      }),
-    },
-    layers: [
-      { id: 'ground', type: 'background', paint: { 'background-color': '#8fb573' } },
-      ...(photo ? [{ id: 'photo', type: 'raster' as const, source: 'photo' }] : []),
-      ...(photo
-        ? []
-        : [{ id: 'greens', type: 'fill' as const, source: 'shapes', filter: ['==', ['get', 'kind'], 'green'] as never, paint: { 'fill-color': '#4f9d4a' } }]),
-    ],
+    transition: { duration: calm() ? 0 : FADE, delay: 0 },
+    sources: { course: { type: 'geojson', data: shapes(course.pack), tolerance: 0.2 } },
+    // Shows for a moment before a photo has loaded, and past its edges.
+    layers: [{ id: 'under-photo', type: 'background', paint: { 'background-color': '#59694c' } }, ...first],
   };
+}
+
+/** Changes only what differs, so the map never starts again. */
+function restyle(m: MapLibre, from: LayerSpecification[], to: LayerSpecification[]): void {
+  if (!m.style) return;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  to.forEach((b, i) => {
+    const a = from[i]!;
+    const [pa, pb, la, lb] = [a.paint ?? {}, b.paint ?? {}, a.layout ?? {}, b.layout ?? {}] as Record<string, unknown>[];
+    for (const k of Object.keys({ ...pa, ...pb })) if (!same(pa![k], pb![k])) m.setPaintProperty(b.id, k as never, pb![k] as never);
+    for (const k of Object.keys({ ...la, ...lb })) if (!same(la![k], lb![k])) m.setLayoutProperty(b.id, k as never, lb![k] as never);
+    if ('filter' in a && 'filter' in b && !same(a.filter, b.filter)) m.setFilter(b.id, b.filter);
+  });
+}
+
+const middle = (el: HTMLElement, p: Edges) => ({ x: (p.left + el.clientWidth - p.right) / 2, y: (p.top + el.clientHeight - p.bottom) / 2 });
+
+/** Keeps the course on screen: no closer than 21, no further out than all of it, and never off its edge. */
+function stayNear(course: () => Course, padding: () => Edges, el: HTMLElement) {
+  let done: { pack: unknown; size: string; box: ReturnType<typeof limits>; least: number } | null = null;
+  return (at: MapLngLat, zoom: number) => {
+    const { pack } = course();
+    const p = padding();
+    const size = [el.clientWidth, el.clientHeight, p.top, p.right, p.bottom, p.left].join();
+    if (done?.pack !== pack || done.size !== size) {
+      done = { pack, size, box: limits(pack), least: courseView(pack, { width: el.clientWidth, height: el.clientHeight, ...p }).zoom - 0.3 };
+    }
+    const [w, s, e, n] = done.box;
+    return {
+      center: new MapLngLat(Math.max(w, Math.min(e, at.lng)), Math.max(s, Math.min(n, at.lat))),
+      zoom: Math.max(done.least, Math.min(21, zoom)),
+    };
+  };
+}
+
+/** The hole whose number or line is under a finger. */
+function holeAt(m: MapLibre, course: Course, p: { x: number; y: number }): string | null {
+  let best: { id: string; d: number } | null = null;
+  for (const [id, at] of numberSpots(course.pack.holes)) {
+    const q = m.project(at);
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d < 30 && d < (best?.d ?? Infinity)) best = { id, d };
+  }
+  if (best) return best.id;
+  const r = 14;
+  const line = m.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['holes'] })[0];
+  return (line?.properties?.hole as string | undefined) ?? null;
 }
