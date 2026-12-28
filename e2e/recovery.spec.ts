@@ -80,6 +80,7 @@ test('two quick taps mark one shot', async ({ page }) => {
 
 test('a tap on Undo that bounces takes back one shot, and one right after Mark shot takes back nothing older', async ({ page }) => {
   await standAt(page.context(), hole(1).line[0]!);
+  const next = (n: number) => expect(mark(page)).toContainText(new RegExp(`^Mark shot\\s*${n}\\b`));
   const at = Date.now() - 30 * 60_000;
   const three = [0, 0.4, 0.7].map((part, i): RoundEvent => ({
     kind: 'shot', id: `e${i}`, roundId: 'now', n: i + 1, at: at + i * 60_000,
@@ -88,7 +89,7 @@ test('a tap on Undo that bounces takes back one shot, and one right after Mark s
   await putRounds(page, [roundOf('now', { startedAt: at, updatedAt: at })], three);
   await page.goto('./#play/now');
   await page.reload();
-  await expect(mark(page)).toContainText('4');
+  await next(4);
   const bounce = async (first: 'Undo' | 'Mark shot') => {
     const middle = async (name: RegExp) => {
       const box = (await page.locator('.round-do').getByRole('button', { name }).boundingBox())!;
@@ -101,16 +102,16 @@ test('a tap on Undo that bounces takes back one shot, and one right after Mark s
     await page.waitForTimeout(1000);
   };
   await bounce('Undo');
-  await expect(mark(page)).toContainText('3');
+  await next(3);
   await page.waitForTimeout(1500);
   await bounce('Mark shot');
-  await expect(mark(page)).toContainText('4');
+  await next(4);
   // A second one meant as a second one does count.
   await page.getByRole('button', { name: /^Undo/ }).tap();
-  await expect(mark(page)).toContainText('3');
+  await next(3);
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: /^Undo/ }).tap();
-  await expect(mark(page)).toContainText('2');
+  await next(2);
   await expectWhole(page);
 });
 

@@ -66,8 +66,8 @@ export function held(roundId?: string): Tap[] {
   const taps: Tap[] = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)!;
-      if (!key.startsWith(KEY)) continue;
+      const key = localStorage.key(i);
+      if (!key?.startsWith(KEY)) continue;
       try {
         const t = JSON.parse(localStorage.getItem(key)!) as Tap;
         if (!roundId || t.roundId === roundId) taps.push(t);

@@ -1,3 +1,5 @@
 e2e/competition.spec.ts
 e2e/recovery.spec.ts
---grep=bounces|practising|fails.every
+e2e/practice.spec.ts
+e2e/play.spec.ts
+e2e/score.spec.ts
