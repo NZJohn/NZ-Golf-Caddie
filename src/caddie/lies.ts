@@ -61,6 +61,8 @@ export interface LieGuess {
 }
 /** Metres round the edge of a green where a bunker counts as beside it. */
 const GREENSIDE = 30;
+/** And from the middle of this hole's green, a green under the ball is taken to be this one, however it was drawn. */
+const OWN_GREEN = 40;
 /** Metres round a tee where a first shot is taken from it. Tees move from day to day, and so does GPS. */
 const TEE_AREA = 40;
 /** Leaves and branches this high over the ball are trees and not a bush. */
@@ -86,7 +88,8 @@ export function guessLie(course: Course, holeId: string, at: LngLat, terrain: Te
     const spots = [hole.line[0]!, ...(course.teeSpots[hole.id] ?? []).map((t) => t.point)].map((p) => Math.hypot(...f.toXY(p)));
     if (Math.min(...spots, ...hole.teeIds.map(away)) <= TEE_AREA) return { lie: 'tee', sure: true };
   }
-  if (on('green')) return { lie: 'green', sure: true };
+  // Nobody putts from another hole's green: the Rules have them drop beside it.
+  if (on('green')) return !hole || away(hole.green.featureId) === 0 || Math.hypot(...f.toXY(hole.green.centre)) < OWN_GREEN ? { lie: 'green', sure: true } : { lie: 'fairway', sure: false };
   if (on('bunker')) {
     const toGreen = hole ? Math.min(away(hole.green.featureId), Math.hypot(...f.toXY(hole.green.centre)) - 12) : Infinity;
     return { lie: toGreen <= GREENSIDE ? 'greensideBunker' : 'fairwayBunker', sure: true };

@@ -215,23 +215,23 @@ export function adviseShot(q: ShotQuestion, bag: Bag, tuned: TunedBag): ShotAdvi
     (x) => q.rough.some(([a, b]) => x >= a && x < b),
   );
   if (answer.problem !== null) return { kind: 'problem', distanceM: distance, problem: answer.problem, climbM };
-  if (answer.verdict === 'too-close') return { kind: 'short', distanceM: distance, climbM, where: s.lie === 'greensideBunker' ? 'bunker' : 'near' };
+  if (answer.verdict === 'too-close') return { kind: 'short', distanceM: distance, climbM, where: s.lie === 'greensideBunker' || s.lie === 'fairwayBunker' ? 'bunker' : 'near' };
   const wider = (m: number) => Math.hypot(m * effect.spread, s.laserM === null ? (s.accuracyM ?? 0) : 0);
   const spread = { depth: wider(answer.spread.depth), side: wider(answer.spread.side) };
   return { kind: 'advice', distanceM: distance, climbM, answer: { ...answer, spread }, missing: missing(q) };
 }
 
-/** Kept for the next question, which is nearly always from the same bag and the same lie. */
-let kept: { key: string; from: TunedBag } | null = null;
+/** Kept for the next question, which is nearly always from the same bag and the same lie. `of` is the very swings it came from. */
+let kept: { key: string; of: TunedBag; from: TunedBag } | null = null;
 function fromHere(tuned: TunedBag, effect: LieEffect, bag: Bag): TunedBag {
   if (effect.carry === 1 && effect.spin === 1) return tuned;
-  const key = JSON.stringify([effect, bag, tuned.map((x) => [x.club.id, x.t.size, x.t.carry])]);
-  if (kept?.key !== key) {
+  const key = JSON.stringify([effect, bag]);
+  if (kept?.key !== key || kept.of.length !== tuned.length || kept.of.some((x, i) => x.t !== tuned[i]!.t)) {
     const from = tuned.flatMap(({ club, t }) => {
       const got = fromLie(t, effect, bag);
       return got ? [{ club, t: got }] : [];
     });
-    kept = { key, from };
+    kept = { key, of: tuned, from };
   }
   return kept.from;
 }

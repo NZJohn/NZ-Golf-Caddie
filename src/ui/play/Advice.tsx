@@ -176,11 +176,13 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
   }
   const { answer } = advice;
   const { best, longer, shorter, verdict } = answer;
+  // What a lie does is a guess until the player puts in their own figures.
+  const guessed = best.estimate || (!s.effect && s.lie !== 'tee' && s.lie !== 'fairway');
   const notes = [...advice.missing, ...(old ? [old] : []), ...(s.wind?.source === 'player' ? ['Using the wind you set'] : [])];
   return (
     <>
       <p className="sign-swing">
-        {SWING_WORDS[best.size]}. <b>{aimWords(best.drift, u)}.</b> {best.estimate && <Estimate>est.</Estimate>}
+        {SWING_WORDS[best.size]}. <b>{aimWords(best.drift, u)}.</b> {guessed && <Estimate>est.</Estimate>}
       </p>
       <p className="sign-plays">
         <b>
@@ -217,10 +219,10 @@ const Finish = ({ o, on, units }: { o: Option; on: boolean; units: Units }) => (
 );
 
 /** The likely ones, a tap each. The rest are behind the button. */
-function Lies({ lie, onLie, from, course, target }: AdviceProps) {
-  // Which bunker it is depends on how near a green is, and the player just knows they are in sand.
-  const nearGreen = useMemo(() => Math.min(distanceM(from, target), ...course.pack.holes.map((h) => distanceM(from, h.green.centre))) < 45, [from, target, course]);
-  const usual: Lie[] = ['fairway', 'lightRough', 'heavyRough', nearGreen ? 'greensideBunker' : 'fairwayBunker'];
+function Lies({ lie, onLie, from, target }: AdviceProps) {
+  // Which bunker it is depends on how far there is to go, and the player just knows they are in sand. One beside another hole's
+  // green can still be a long way from this one.
+  const usual: Lie[] = ['fairway', 'lightRough', 'heavyRough', distanceM(from, target) < 45 ? 'greensideBunker' : 'fairwayBunker'];
   const four = usual.includes(lie) ? usual : [lie, ...usual.filter((l) => l !== (lie === 'green' ? 'heavyRough' : 'fairwayBunker'))].slice(0, 4);
   return (
     <div className="advice-lies" role="group" aria-label="Your ball is on">

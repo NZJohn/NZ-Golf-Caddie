@@ -195,7 +195,7 @@ function Working({ advice, asked, units: u }: Props & { advice: Extract<ShotAdvi
   const parts = verdict === 'ok' && playsLike && wholeParts(advice.distanceM, playsLike, u);
   return (
     <>
-      <Group title="Plays like" note={parts ? undefined : verdict === 'ok' ? 'No single swing would get this far, so there is no “plays like” number.' : 'It’s out of reach, so there is no “plays like” number.'}>
+      <Group title="Plays like" note={parts ? 'The same shot off a good lie on level ground, with no wind. It is to where the ball stops, run and all.' : verdict === 'ok' ? 'No single swing would get this far, so there is no “plays like” number.' : 'It’s out of reach, so there is no “plays like” number.'}>
         <Fact label={asked.laserM === null ? 'Distance' : 'Laser distance'} value={u.say(advice.distanceM)} />
         {parts && (
           <>

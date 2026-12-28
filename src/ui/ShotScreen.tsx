@@ -280,7 +280,7 @@ function Working({ a, c, u }: { a: Answer; c: Conditions; u: Units }) {
           Your {best.name.toLowerCase()} distance is an estimate. <a href={`#bag/club/${best.clubId}`}>Confirm it</a> to be surer of this.
         </p>
       )}
-      <Group title="Plays like" note={p ? undefined : 'No single swing would carry this one, so there is no “plays like” number.'}>
+      <Group title="Plays like" note={p ? `The same shot on level ground with no wind, to where the ball ${c.aimFor === 'stop' ? 'stops, run and all' : 'lands'}.` : 'No single swing would carry this one, so there is no “plays like” number.'}>
         <Fact label="Distance" value={u.say(c.distance)} />
         {p && (
           <>

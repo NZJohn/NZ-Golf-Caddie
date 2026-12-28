@@ -3,7 +3,7 @@ import type { Club } from '../bag/model.ts';
 import { canHit, effectOf, type LieChanges } from '../caddie/lies.ts';
 import type { Course } from '../course/mine.ts';
 import type { Hole } from '../course/types.ts';
-import { bearing, chordThrough, dist, localFrame, nearestOnLine, type LngLat, type XY } from '../geo/geo.ts';
+import { bearing, chordThrough, dist, distanceM, localFrame, nearestOnLine, type LngLat, type XY } from '../geo/geo.ts';
 import type { Lie, PinPlace } from './types.ts';
 
 /** The front and back of a green, the way the hole comes into it. Null when its edge isn't known. */
@@ -90,6 +90,26 @@ export function reach(clubs: Club[], lie: Lie | null, mine?: LieChanges): number
   const on = lie ?? 'fairway';
   const far = clubs.filter((c) => c.enabled && c.carry && canHit(c, on)).map((c) => (c.total ?? c.carry!.metres * 1.05) * effectOf(on, mine).carry);
   return far.length ? Math.max(...far) : null;
+}
+
+/** How far the longest club goes from one spot in this wind and over this ground, once the caddie has worked it out. */
+export interface Stretch {
+  /** The shot and the lie it is for. */
+  on: string;
+  at: LngLat;
+  m: number;
+  /** How many times it has changed for this spot. */
+  tries: number;
+}
+/** On broken ground a few metres can change where the longest club stops, there and back for ever. So after this many answers from one spot the target only comes nearer. */
+const TRIES = 4;
+/**
+ * A hole out of reach wants the longest club, so the target moves to where that one stops. With the usual reach it could suit a
+ * shorter one. `m` is how far that club goes by the latest answer, and `far` what the target went by. Null when it can stay there.
+ */
+export function stretchTo(was: Stretch | null, on: string, at: LngLat, m: number, far: number): Stretch | null {
+  const tries = was?.on === on && distanceM(was.at, at) < 0.1 ? was.tries : 0;
+  return Math.abs(m - far) > 3 && (tries < TRIES || m < far) ? { on, at, m, tries: tries + 1 } : null;
 }
 
 export const headingTo = (from: LngLat, to: LngLat): number => bearing([0, 0], localFrame(from).toXY(to));

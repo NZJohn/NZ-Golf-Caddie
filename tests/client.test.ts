@@ -1,0 +1,76 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { gzipSync } from 'node:zlib';
+import { encodeTerrain } from '../src/course/terrain.ts';
+import type { TerrainMeta } from '../src/course/types.ts';
+import type { Ask } from '../src/worker/caddie.worker.ts';
+
+const question = { kind: 'flights', bag: {}, clubs: [] } as unknown as Extract<Ask, { kind: 'flights' }>;
+/** Answers after `ms`, or never. */
+class Phone {
+  static made: Phone[] = [];
+  static ms: number | null = 10;
+  onmessage: ((e: { data: object }) => void) | null = null;
+  onerror: unknown = null;
+  stopped = false;
+  constructor() {
+    Phone.made.push(this);
+  }
+  postMessage({ id }: { id: number }) {
+    if (Phone.ms !== null) setTimeout(() => this.stopped || this.onmessage?.({ data: { id, reply: 'yes' } }), Phone.ms);
+  }
+  terminate() {
+    this.stopped = true;
+  }
+}
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  vi.stubGlobal('Worker', Phone);
+  Phone.made = [];
+  Phone.ms = 10;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('a background worker the phone shut down without a word is replaced by a new one', async () => {
+  const { ask } = await import('../src/worker/client.ts');
+  const first = ask(question);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(await first).toBe('yes');
+  Phone.ms = null;
+  const lost = ask(question).then(() => 'yes', () => 'no answer');
+  await vi.advanceTimersByTimeAsync(7000);
+  expect(await Promise.race([lost, Promise.resolve('still waiting')])).toBe('no answer');
+  expect(Phone.made[0]!.stopped).toBe(true);
+  Phone.ms = 10;
+  const next = ask(question);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(await next).toBe('yes');
+  expect(Phone.made).toHaveLength(2);
+});
+
+it('gives a slow phone longer each time, so that it gets there in the end', async () => {
+  const { ask } = await import('../src/worker/client.ts');
+  Phone.ms = 15_000;
+  const tries: string[] = [];
+  for (let i = 0; i < 4 && tries.at(-1) !== 'yes'; i++) {
+    const one = ask(question).then(String, () => 'no answer');
+    await vi.advanceTimersByTimeAsync(60_000);
+    tries.push(await one);
+  }
+  expect(tries.at(-1)).toBe('yes');
+});
+
+it('a course’s heights still open when the worker that unpacks them never answers', async () => {
+  const { unpackTerrain } = await import('../src/worker/terrain.ts');
+  Phone.ms = null;
+  const meta = { file: '', originE: 0, originN: 0, resolutionM: 1, width: 2, height: 2, ground: { source: 'lidar-1m', coverage: 1, surveys: [], baseM: 100, unitM: 0.02 }, canopy: null, bytes: 0 } satisfies TerrainMeta;
+  const bytes = new Uint8Array(gzipSync(encodeTerrain(new Float32Array([101, 102, 103, 104]), null, 2, 100, 0.02, 0.25)));
+  const heights = unpackTerrain(bytes, meta).then((t) => [...t.ground].map(Math.round));
+  await vi.advanceTimersByTimeAsync(20_000);
+  vi.useRealTimers();
+  expect(await Promise.race([heights, new Promise((ok) => setTimeout(ok, 2000, 'still waiting'))])).toEqual([101, 102, 103, 104]);
+  expect(Phone.made[0]!.stopped).toBe(true);
+});

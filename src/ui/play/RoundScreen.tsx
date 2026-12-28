@@ -19,6 +19,7 @@ import { useCompetition } from '../../store/competition.ts';
 import { newId, saveSettings } from '../../store/db.ts';
 import { oldNotes, record, useRound, useWaiting } from '../../store/rounds.ts';
 import { useWeather } from '../../store/weather.ts';
+import { stretchTo, type Stretch } from '../../round/aim.ts';
 import { announce } from '../announce.tsx';
 import { bounced } from '../bounce.ts';
 import { Estimate, Icon } from '../controls.tsx';
@@ -317,8 +318,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const flag = useMemo(() => (course && hole ? (placing?.what === 'flag' ? placing.at : flagAt(course, hole, state.pins[rh.key])) : null), [course, hole, state.pins, rh.key, placing]);
   // In a competition the app may not suggest a line, so it measures to the flag until the player picks something else.
   const usual = useMemo(() => (strict ? null : reach(clubs, lie, settings.lies)), [clubs, lie, settings.lies, strict]);
-  /** How far the longest club goes from here in this wind and over this ground, once the caddie has worked it out. */
-  const [stretch, setStretch] = useState<{ on: string; m: number; tries: number } | null>(null);
+  const [stretch, setStretch] = useState<Stretch | null>(null);
   const stretchOn = `${shotKey}/${lie}`;
   const far = usual !== null && stretch?.on === stretchOn ? stretch.m : usual;
   const aim: Aim | null = useMemo(() => {
@@ -328,12 +328,10 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   }, [hole, from, flag, drag, next.target, far]);
 
   useEffect(() => {
-    // A hole out of reach wants the longest club, so the target moves to where that one stops. With the usual reach it could suit a shorter one.
     if (!aim?.far || !from || far === null || advice?.kind !== 'advice' || Math.abs(advice.distanceM - distanceM(from.at, aim.at)) > 3) return;
     const { best, longer } = advice.answer;
-    const m = advice.distanceM + (longer ?? best).past;
-    const tries = stretch?.on === stretchOn ? stretch.tries : 0;
-    if (Math.abs(m - far) > 3 && tries < 12) setStretch({ on: stretchOn, m, tries: tries + 1 });
+    const further = stretchTo(stretch, stretchOn, from.at, advice.distanceM + (longer ?? best).past, far);
+    if (further) setStretch(further);
   }, [advice]);
 
   const forecast = useWeather(course ? round.courseId : null);
@@ -554,6 +552,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     if (!first.current) announce(spoken);
     first.current = false;
     setSaid(null);
+    setAdvice(null); // or a hole that isn't on the map would be marked with the last one's club
   }, [rh.key]);
 
   const to = spot?.hole === rh.key && !placing ? spot.at : null;

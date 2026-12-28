@@ -100,6 +100,12 @@ describe('guessing the lie from the map', () => {
       }
     }
   });
+  it('another hole’s green isn’t somewhere to putt from', () => {
+    const real = buildCourse(readPack('queenstown-golf-club'), [], []);
+    const [h, other] = [real.pack.holes[0]!, real.pack.holes[4]!];
+    expect(guessLie(real, other.id, other.green.centre, null, false)).toEqual({ lie: 'green', sure: true });
+    expect(guessLie(real, h.id, other.green.centre, null, false)).toEqual({ lie: 'fairway', sure: false });
+  });
   it('sees tall trees in the survey', () => {
     const pack = readPack('queenstown-golf-club');
     const t = decodeTerrain(new Uint8Array(gunzipSync(readFileSync(new URL(`../data/courses/${pack.terrain!.file}`, import.meta.url)))), pack.terrain!);

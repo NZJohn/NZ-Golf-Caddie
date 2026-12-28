@@ -33,6 +33,8 @@ const PAST = 40;
 /** The edge of a hazard isn't square to the line, so the nearest and furthest parts of it in a strip this wide each way are what count. */
 const STRIP = 4;
 const TOGETHER = 8;
+/** What crosses the line does so at a slant, so this near to where it does is all one thing. */
+const SLANT = 30;
 const WATER = new Set(['water', 'water_hazard', 'lateral_water_hazard', 'stream']);
 
 export function hazardsAhead({ pack }: Course, from: LngLat, target: LngLat): HazardsAhead {
@@ -78,13 +80,21 @@ function along(shape: XY[][], filled: boolean, far: number): Where[] {
       if (last && w[0] - last[1] < TOGETHER) last[1] = Math.max(last[1], w[1]);
       else joined.push(w);
     }
-    return joined.map(([reachM, carryM]) => ({ reachM, carryM, side: 'across', offM: 0 }));
+    // A lake can run beside the line for a long way before it crosses, or after.
+    const ends = [0, ...ahead.flat(), Infinity];
+    const alongside = ends.flatMap((start, i) => {
+      const end = ends[i + 1]!;
+      return i % 2 ? [] : [-1, 1].map((side) => near.filter(([x, y]) => x > start && x < end && y * side > 0)).filter((p) => p.some(([x]) => x > (i && start + SLANT) && x < end - SLANT));
+    });
+    return [...joined.map(([reachM, carryM]): Where => ({ reachM, carryM, side: 'across', offM: 0 })), ...alongside.map(beside)];
   }
-  if (!near.length) return [];
+  return near.length ? [beside(near)] : [];
+}
+function beside(near: XY[]): Where {
   const how = near.map((p) => dist([0, 0], p));
   const offM = Math.min(...near.map(([, y]) => Math.abs(y)));
   const right = near.reduce((sum, [, y]) => sum + y, 0) > 0;
-  return [{ reachM: Math.min(...how), carryM: Math.max(...how), side: right ? 'right' : 'left', offM }];
+  return { reachM: Math.min(...how), carryM: Math.max(...how), side: right ? 'right' : 'left', offM };
 }
 /** Points along an outline no more than 2 m apart, so that a long straight bank isn't only its two ends. */
 function bits(line: XY[]): XY[] {

@@ -27,7 +27,7 @@ function roundAt(course: string, number: number, more: Partial<Round> = {}): Rou
   const holes = packOf(course).holes.filter((h) => h.number !== null).sort((a, b) => a.number! - b.number!);
   const first = holes.findIndex((h) => h.number === number);
   const order = [...holes.slice(first), ...holes.slice(0, first)];
-  return { ...roundOf('now', more), courseId: course, courseName: packOf(course).name, holes: order.map((h) => ({ key: h.id, holeId: h.id, lap: 1, number: h.number! })), cards: [], players: [{ ...roundOf('now').players[0]!, cardId: null }] };
+  return { ...roundOf('now', more), courseId: course, courseName: packOf(course).name, holes: more.holes ?? order.map((h) => ({ key: h.id, holeId: h.id, lap: 1, number: h.number! })), cards: [], players: [{ ...roundOf('now').players[0]!, cardId: null }] };
 }
 /** The shot is the second on the hole, so that it isn't from a tee. */
 const teeShot = (course: string, number: number) => ({
@@ -70,6 +70,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   const before = await plays(page);
   await button(page, 'Heavy rough').tap();
   await expect(board(page)).toContainText('from heavy rough');
+  await expect(board(page).locator('.est')).toHaveText('est.');
   await expect.poll(() => plays(page)).toBeGreaterThan(before + 15);
   await expect(button(page, 'Heavy rough')).toHaveAttribute('aria-pressed', 'true');
   await shot(page, `advice-rough-${test.info().project.name}`);
@@ -78,6 +79,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   await expect(board(page)).toContainText('from heavy rough');
   await button(page, 'Fairway').tap();
   await expect.poll(() => plays(page)).toBeLessThan(before + 5);
+  await expect(board(page).locator('.est')).toHaveCount(0);
 
   // The working adds up.
   let sheet = await openSheet(page);
@@ -131,6 +133,72 @@ test('on the green, beside it and in the sand there is no full swing', async ({ 
   await expect(board(page)).toContainText('Chip or pitch, shorter than any swing in your bag.', { timeout: 20_000 });
   await button(page, 'Bunker').tap();
   await expect(board(page)).toContainText('Bunker shot, shorter than any swing in your bag.');
+  await stop();
+});
+
+test('a bunker beside another hole’s green isn’t a greenside one', async ({ page, context, watch }) => {
+  await forecast(context, watch, { kmh: 0 });
+  // 112 m from this green and 15 m from another.
+  const sand = packOf('otago-golf-club').features.find((f) => f.id === 'osm:w789749672')!.geometry;
+  if (sand.type !== 'Polygon') throw new Error('It has gone from the map');
+  const ring = sand.coordinates[0]!;
+  const stop = await standAt(context, [0, 1].map((i) => ring.reduce((sum, p) => sum + p[i]!, 0) / ring.length) as LngLat, 3);
+  await open(page, 'otago-golf-club', 15);
+  const mark = page.getByRole('button', { name: /^Mark shot/ });
+  await expect(mark).toContainText('fairway bunker');
+  const before = await club(page).innerText();
+  await button(page, 'Fairway').tap();
+  await expect(mark).not.toContainText('bunker');
+  await button(page, 'Bunker').tap();
+  await expect(mark).toContainText('fairway bunker');
+  await expect(club(page)).toHaveText(before);
+  await expect(board(page)).not.toContainText('Out of reach');
+  await stop();
+});
+
+test('the club for one hole isn’t kept for the next when that one isn’t on the map', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  const stop = await standAt(context, short(COURSE, 16, 130));
+  const round = roundAt(COURSE, 16);
+  round.holes[1] = { key: 'card:17', holeId: 'card:17', lap: 1, number: 17 };
+  await open(page, COURSE, 16, { holes: round.holes });
+  const mark = page.getByRole('button', { name: /^Mark shot/ });
+  await expect(club(page)).toHaveText(CLUB);
+  await expect(mark).toContainText((await club(page).innerText()).trim());
+  await page.getByRole('button', { name: /Choose another hole/ }).tap();
+  await settled(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Hole 17, no score' }).tap();
+  await expect(page.locator('.round-strip')).toContainText('Hole 17 isn’t on the map');
+  await expect(mark).not.toContainText(/wood|hybrid|iron|wedge|Driver/);
+  await mark.tap();
+  await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'shot', shot: { hole: 'card:17', clubId: null, advised: null } });
+  await stop();
+});
+
+test('when the phone shuts the calculator down without a word, the club still follows the player', async ({ page, context, watch }) => {
+  await forecast(context, watch, { kmh: 0 });
+  await page.addInitScript(() => {
+    const Real = Worker;
+    const all: { hushed: boolean }[] = [];
+    Object.assign(window, { hush: () => all.forEach((w) => (w.hushed = true)) });
+    window.Worker = class extends Real {
+      hushed = false;
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        all.push(this);
+        const post = this.postMessage.bind(this);
+        this.postMessage = ((...m: [unknown]) => this.hushed || post(...m)) as Worker['postMessage'];
+      }
+    };
+  });
+  let stop = await standAt(context, short(COURSE, 16, 130));
+  await open(page, COURSE, 16);
+  await expect(board(page)).toContainText(/1[23]\d m, plays/);
+  await page.evaluate(() => (window as unknown as { hush(): void }).hush());
+  await stop();
+  stop = await standAt(context, short(COURSE, 16, 90));
+  // Until it is found out, the old club is up with the old distance beside it.
+  await expect(board(page)).toContainText(/(8|9)\d m, plays/, { timeout: 25_000 });
   await stop();
 });
 
