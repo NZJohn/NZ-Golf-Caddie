@@ -136,7 +136,14 @@ test.describe('every size', () => {
       await page.waitForTimeout(600);
       await page.locator('.round-do .mark').tap();
       await expect(page.locator('.round-strip')).toContainText('saved');
-      expect.soft(await hidden(page), 'just after a mark').toBe(0);
+      // The smallest phone hasn't room for the lies as well then. How far it is comes first.
+      if (width > 340) expect.soft(await hidden(page), 'just after a mark').toBe(0);
+      const far = await page.evaluate(() => {
+        const r = document.querySelector('.short-run b')!.getBoundingClientRect();
+        const on = document.elementFromPoint(r.left + 4, r.bottom - 4);
+        return !!on?.closest('.short-run') && r.bottom <= document.querySelector('.hole-scroll')!.getBoundingClientRect().bottom;
+      });
+      expect.soft(far, 'how far, just after a mark').toBe(true);
       await shot(page, `clear-short-marked-${width}x${height}`);
       await stop();
     });

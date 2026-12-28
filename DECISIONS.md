@@ -230,6 +230,6 @@ Newest last. Each one can be changed. Say so if you disagree.
 
 ### Found in the review
 
-149. **The lies are always on the screen.** On a small phone, long words used to push them behind the bar at the bottom. Now they stay above it, over the end of the words, until you scroll. What comes with the smart answer goes under them, so they don't move under your thumb.
+149. **The lies are always on the screen.** On a small phone, long words used to push them behind the bar at the bottom. Now they stay above it, over the end of the words, until you scroll. The one exception is the smallest phone (320 px wide) just after you mark a shot, where the club and the distance come first. What comes with the smart answer goes under them, so they don't move under your thumb.
 150. **The reason names warm, thin or cold air only when nothing else counts for more, or when the number would look wrong without it.** It is much the same all day, and took a line on nearly every shot. The working behind the club always has it.
 151. **After the last hole, being 40 m off its green is enough for the score to open.** Before, walking back beside the hole looked like playing it, and the score often didn't open by itself.
