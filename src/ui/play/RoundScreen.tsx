@@ -9,6 +9,7 @@ import { distanceM, localFrame, nearestOnLine, type LngLat } from '../../geo/geo
 import { aimAt, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
 import { holeWatcher, told, type HoleWatcher, type Offer } from '../../round/detect.ts';
 import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../../round/holes.ts';
+import { teeAt } from '../../round/practice.ts';
 import { cardOf, playerHole, scorers, strokesOn } from '../../round/scoring.ts';
 import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../round/types.ts';
 import { useCourse, useLinz, usePhoto, useTerrain } from '../../store/courses.ts';
@@ -162,7 +163,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const place = useMemo(() => (gps.fix && course ? whereOnCourse(gps.fix.at, course.pack, hole?.id) : null), [gps.fix, course, hole?.id]);
   const here = gps.fix && (!course || round.practice || (place && place.distanceM <= OFF_COURSE_M)) ? gps.fix : null;
-  const tee = hole?.line[0] ?? null;
+  const tee = useMemo(() => course && hole && teeAt(course, round, hole), [course, hole, round]);
   const lastShot = shots.findLast((s) => !s.dead && !s.provisional) ?? null;
   const spare = shots.some((s) => s.provisional && !s.dead);
 
@@ -174,7 +175,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** On the way to the tee, distances are still from the tee: that is the shot to think about. */
   const toTee = here && tee && hole && !shots.length && !next.ball ? distanceM(here.at, tee) : 0;
   const walkingToTee = useMemo(() => {
-    if (toTee < 40) return false;
+    // Any of the hole's tees will do. Nobody has to say which one they are playing from.
+    if (toTee < 20 || guessLie(course!, hole!.id, here!.at, null, true).lie === 'tee') return false;
     const f = localFrame(tee!);
     const n = nearestOnLine(f.toXY(here!.at), hole!.line.map(f.toXY));
     return n.along < 60 || n.distance > 60;

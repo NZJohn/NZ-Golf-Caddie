@@ -356,3 +356,28 @@ test('straight out of the pocket: a tap before the GPS has caught up is marked w
   expect(second.kind === 'shot' && Math.hypot((second.shot.from[0] - along(1, 0.5)[0]) * 79_000, (second.shot.from[1] - along(1, 0.5)[1]) * 111_200)).toBeLessThan(12);
   await stop();
 });
+
+test('the way to the tee, and distances that outlive the map', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  // On the 1st green, with the 2nd to play next.
+  const stop = await standAt(context, HOLE.green.centre);
+  await putRounds(page, [roundOf('now')], [{ id: 'g', roundId: 'now', n: 1, at: Date.now(), kind: 'goto', hole: holeOf(COURSE, 2).id, why: 'player' }]);
+  await openRound(page);
+  await expect(strip(page)).toContainText(/The tee is \d+ m/, { timeout: 15_000 });
+  await expect(page.getByText('From the tee')).toBeVisible();
+  await shot(page, `round-to-tee-${test.info().project.name}`);
+
+  watch.expected.push(/RoundMap/, /ERR_FAILED/, /dynamically imported module/);
+  await page.route(/RoundMap-.*\.js/, (r) => r.abort());
+  await page.evaluate(async () => {
+    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    for (const c of await caches.keys()) await caches.delete(c);
+  });
+  await page.reload();
+  await expect(page.getByText('The map stopped working.')).toBeVisible();
+  await expect(big(page)).toHaveText(/\w/);
+  await shot(page, `round-no-map-${test.info().project.name}`);
+  await markButton(page).tap();
+  await expect(markButton(page)).toContainText('2');
+  await stop();
+});
