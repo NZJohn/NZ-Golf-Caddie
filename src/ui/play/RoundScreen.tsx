@@ -31,6 +31,7 @@ import { coursePath, go, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
 import { Advice, type Shown } from './Advice.tsx';
 import { LockedScreen } from './Competition.tsx';
+import { HolePlanCard, usePlan, type HoleGlance } from './HolePlan.tsx';
 import { PracticeBar, usePractice } from './Practice.tsx';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
@@ -360,6 +361,12 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** What is drawn as the target. On a hole out of reach it is where the smart caddie would put the ball. */
   const ring: Aim | null = aim && shown?.goes && !picked ? { at: shown.goes, onTheWay: true } : aim;
 
+  // The whole hole from the tee, and what comes after this shot on the way. It starts with the club on the board.
+  const plan = usePlan(!strict && bag && shown?.smart && shown.asked && (!shots.length || ring?.onTheWay || open === 'more' || open === 'plan') ? { answer: shown.smart, asked: shown.asked, bag, clubs, units } : null);
+  const glance: HoleGlance | null = !strict && course && hole && from && flag ? { course, hole, terrain, units, from: from.at, flag, reachM: usual, plan, onTee: lie === 'tee' } : null;
+  const planKey = `${rh.key}/plan`;
+  const planUp = !!glance && !!shown && lie === 'tee' && !shots.length && !placing && !spot && !state.paused && !unsure && !kept.later.includes(planKey);
+
   const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
 
   // ---- What the buttons do ----
@@ -526,7 +533,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const edges = useEdges(area, panel, side, 1);
 
   // The credits are up beside Back here, so the hole can start just over the board.
-  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: round.practice ? edges.top + 22 : 68, bottom: edges.panel + 26 }), [edges, side]);
+  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: round.practice ? edges.top + 22 : planUp ? edges.top : 68, bottom: edges.panel + 26 }), [edges, side, planUp]);
 
   // The map shows what is left of the hole. It only moves when that has changed a good deal, which also saves the battery.
   const stage = useRef({ key: '', d: 0, n: 0 });
@@ -669,6 +676,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
               <RoundMap
                 {...{ course, photo, look, sharper, state, shots, placing, flag, practice, units, fit }}
                 aim={ring}
+                plan={!drag && plan && plan.shots.length > 1 ? plan : null}
                 smart={!strict && !drag ? (shown?.smart?.best ?? null) : null}
                 hole={hole?.id ?? null}
                 padding={room}
@@ -688,6 +696,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         <div className="map-top">
           <BackButton to="play" />
           {round.practice && <PracticeBar practice={practice} units={units} />}
+          {planUp && <HolePlanCard {...glance!} onOpen={() => setOpen('plan')} onHide={() => keep((k) => ({ later: [...k.later, planKey] }))} />}
           {kept.searching !== null && <Search since={kept.searching} onDone={(lost) => (keep(() => ({ searching: null })), spare ? void save({ kind: 'provisional', hole: rh.key, use: lost ? 'keep' : 'leave' }) : lost && setOpen('penalty'))} />}
         </div>
         <div className="map-tools">
@@ -832,7 +841,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         )}
       </section>
       <RoundSheets
-        {...{ open, setOpen, state, course, terrain, hole, rh, me, shots, clubs, units, photo, changeLook, next, setNext, save, goTo, screenOff, wrote }}
+        {...{ open, setOpen, state, course, terrain, hole, glance, rh, me, shots, clubs, units, photo, changeLook, next, setNext, save, goTo, screenOff, wrote }}
         look={photo || sharper ? look : null}
         scoreDone={(finished) => void scoreDone(finished)}
         place={startPlacing}

@@ -23,7 +23,8 @@
   left: max(10px, env(safe-area-inset-left));
 }
 /* What the practice bar says can be three lines long, so they go down over the board. */
-.round[data-practice] .map-credit {
+.round[data-practice] .map-credit,
+.round:has(.plan-card) .map-credit {
   top: auto;
   bottom: calc(var(--panel) + 5px);
   left: max(10px, env(safe-area-inset-left));
