@@ -9,7 +9,7 @@ import { distanceM, localFrame, nearestOnLine, type LngLat } from '../../geo/geo
 import { aimAt, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
 import { holeWatcher, type HoleWatcher, type Offer } from '../../round/detect.ts';
 import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../../round/holes.ts';
-import { cardOf, playerHole, strokesOn } from '../../round/scoring.ts';
+import { cardOf, playerHole, scorers, strokesOn } from '../../round/scoring.ts';
 import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../round/types.ts';
 import { useCourse, useLinz, usePhoto, useTerrain } from '../../store/courses.ts';
 import { useCompetition } from '../../store/competition.ts';
@@ -187,6 +187,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   // ---- Moving on ----
 
   const done = isDone(state, rh.key);
+  const unscored = state.skipped.includes(rh.key) ? [] : scorers(round).filter((p) => !state.scores[p.id]?.[rh.key]);
   const after = nextHole(state, rh.key);
   const watcher = useRef<{ course: Course; see: HoleWatcher['see'] } | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -206,10 +207,9 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   }, []);
   useEffect(() => {
     if (!offer || offer.kind === 'other' || open || placing || spot || Date.now() - touchedAt.current < 3000) return;
-    if (done) {
-      if (offer.kind === 'next') void goTo(offer.hole, 'auto');
-    } else if (!kept.later.includes(rh.key)) setOpen('score');
-  }, [offer, here, open, placing, spot, done]);
+    if (unscored.length && !kept.later.includes(rh.key)) return setOpen('score');
+    if (done && offer.kind === 'next') void goTo(offer.hole, 'auto');
+  }, [offer, here, open, placing, spot, done, unscored.length]);
 
   // ---- What to aim at ----
 
@@ -307,6 +307,8 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
       keep((k) => ({ later: [...new Set([...k.later, rh.key])], stay: Date.now() }));
       return setOpen(null);
     }
+    const key = rh.key;
+    if (done && unscored.length) toast(`No score yet for ${unscored.map((p) => p.name).join(' and ')} on hole ${rh.number}.`, { label: 'Add', run: () => go(`play/${encodeURIComponent(roundId)}/card/${encodeURIComponent(key)}`) });
     if (after) await goTo(after.key, 'auto');
     else setOpen('finish');
   };
@@ -394,12 +396,13 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     const went = before && shotLength(state, before);
     notes.push({
       text: `${saidShot.provisional ? 'Provisional' : `Shot ${n + 1}`} saved: ${sayShot(saidShot)}.${went ? ` The one before went ${units.say(went)}.` : ''}`,
-      actions: [['Change', () => setOpen({ shot: saidShot.id })]],
+      actions: [[saidShot.clubName ? 'Change' : 'Add club', () => setOpen({ shot: saidShot.id })]],
     });
   }
   if (spare) notes.push({ text: 'Is the first ball found?', actions: [['Found', () => void save({ kind: 'provisional', hole: rh.key, use: 'leave' })], ['Lost', () => void save({ kind: 'provisional', hole: rh.key, use: 'keep' })]] });
   if (!course) notes.push({ text: 'This course isn’t on this phone any more, so there are no distances. You can still keep score.', actions: [['Get it', () => go(coursePath(round.courseId))]] });
   else if (!hole) notes.push({ text: `Hole ${rh.number} isn’t on the map. You can still mark shots and keep score.` });
+  if (from?.how === 'shot' && !round.practice) notes.push({ text: 'Where is your ball now?', actions: [...(on || allowed === 'no' ? [] : [['Use GPS', () => setAsked(true)] as [string, () => void]]), ['Put it on the map', () => setPlacing({ what: 'ball', at: from.at, mark: false })]] });
   if (!on && !state.paused) notes.push({ text: allowed === 'no' ? 'Location is off for this app, so put your ball on the map by hand.' : 'Turn on location for distances from where you stand.', actions: allowed === 'checking' ? [] : [[allowed === 'no' ? 'Try again' : 'Turn on', () => setAsked(true)]] });
   else if (gps.problem && !here) notes.push({ text: gps.problem, warn: true });
   else if (gps.finding) notes.push({ text: 'Finding you…' });
@@ -411,7 +414,6 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     notes.push({ text: `The tee is ${units.say(toTee)}${facing === null ? ' away' : `, ${whichWay(headingTo(here.at, tee), facing)}`}.` });
   }
   if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
-  if (from?.how === 'shot') notes.push({ text: 'Where is your ball now?', actions: [['Put it on the map', () => setPlacing({ what: 'ball', at: from.at, mark: false })]] });
   if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.` });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   const note = notes[0];
@@ -457,7 +459,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
             label={placing ? 'Map. Enter puts it at the cross in the middle.' : `Map of hole ${rh.number}. Enter measures to the cross in the middle.`}
             onTap={put}
           >
-            <Trail shots={shots} skip={placing?.what === 'shot' ? placing.id : undefined} />
+            <Trail state={state} shots={shots} skip={placing?.what === 'shot' ? placing.id : undefined} />
             {from && aim && flag && !placing && <AimLine from={from.at} target={aim.at} flag={flag} onTheWay={aim.onTheWay} then={units.say(distanceM(aim.at, flag))} onMove={(at) => (setDrag(null), setNext({ target: at }))} onDrag={setDrag} />}
             {flag && <FlagPin at={flag} onMove={placing?.what === 'flag' ? put : undefined} />}
             {on && gps.fix && <WhereAmI gps={gps} units={units} />}
@@ -497,6 +499,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
               from &&
               aim && (
                 <Advice
+                  key={rh.key}
                   course={course}
                   terrain={heights}
                   bag={bag}
