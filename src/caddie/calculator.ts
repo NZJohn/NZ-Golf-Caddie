@@ -109,26 +109,33 @@ function flyAimed(launch: Launch, air: Air, options: SimOptions): { flight: Flig
 
 const placeOf = (c: Conditions, ground?: Ground): SimOptions => (ground ? { ground } : { targetHeight: c.height, targetDistance: c.distance });
 
-function runFor(t: TunedSwing, { landing }: Flight, firmness: Firmness, ground?: Ground): number {
+type Grips = (x: number) => boolean;
+function runFor(t: TunedSwing, { landing }: Flight, firmness: Firmness, ground?: Ground, grips?: Grips): number {
   if (!landing || landing.hitWhileRising) return 0; // stopped dead by a bank
   const { carry: x, side: y, landingDeg } = landing;
   const slope = ground ? (ground(x + 2, y) - ground(x - 2, y)) / 4 : 0;
   const run = roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg, firmness, slope });
-  return ground ? runOut(ground, x, y, run) : run;
+  return ground ? runOut(ground, x, y, run, grips) : run;
 }
 
-/** With `ground`, over the real ground from the ball to the target and beyond. Without, to a level spot `c.height` up or down. */
-export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Ground): Result {
+/**
+ * With `ground`, over the real ground from the ball to the target and beyond. Without, to a level spot `c.height` up or
+ * down. `grips` says how far along the line it is long grass or sand. It counts for where a ball stops, and not for
+ * plays-like, which is about the air and the slope.
+ */
+export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Ground, grips?: Grips): Result {
   const tuned = whole.filter(({ club }) => c.from === 'tee' || club.kind !== 'driver' || club.offGround);
   if (!tuned.length) return { problem: 'no-clubs' };
 
   const air = airFor(c);
   const all: { o: Option; club: Club; t: TunedSwing }[] = [];
+  const mown: Known = new Map();
   for (const { club, t } of tuned) {
     const { flight: f, startDeg } = flyAimed(t.launch, air, { ...placeOf(c, ground), pathStep: 0.12 });
     if (!f.landing) continue;
     const { carry, landingDeg } = f.landing;
-    const finish = carry + runFor(t, f, c.firmness, ground);
+    const finish = carry + runFor(t, f, c.firmness, ground, grips);
+    mown.set(t, c.aimFor === 'land' ? carry : grips ? carry + runFor(t, f, c.firmness, ground) : finish);
     const path: [number, number][] = [];
     for (let i = 0; i < f.path.length; i += 3) path.push([f.path[i]!, f.path[i + 2]!]);
     all.push({
@@ -183,7 +190,7 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Gro
     spread: estimateSpread(best.club.kind as Exclude<Club['kind'], 'putter'>, best.o.carry, bag.handicap),
     longer,
     shorter,
-    playsLike: playsLike(options.map((x) => x.t), bag, c, air, ground, new Map(all.map((x) => [x.t, x.o.past + c.distance]))),
+    playsLike: playsLike(options.map((x) => x.t), bag, c, air, ground, mown),
   };
 }
 
