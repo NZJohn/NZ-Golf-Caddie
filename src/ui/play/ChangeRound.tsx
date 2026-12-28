@@ -17,7 +17,8 @@ import { PlayerSheet, Regulars } from './PlayerSheet.tsx';
 export function ChangeRound({ course, state, to }: { course: Course; state: RoundState; to: string }) {
   const { round } = state;
   const rounds = useRounds();
-  const people = useMemo(() => known((rounds ?? []).filter((r) => !r.practice), course.id), [rounds, course.id]);
+  // From other rounds only, or a name just put right would be offered again the way it was.
+  const people = useMemo(() => known((rounds ?? []).filter((r) => !r.practice && r.id !== round.id), course.id), [rounds, course.id, round.id]);
   const [d, setDraft] = useState<Draft>(() => draftOf(course, round));
   const [editing, setEditing] = useState<string | null>(null);
   const set = (change: Partial<Draft>) => setDraft((was) => ({ ...was, ...change }));

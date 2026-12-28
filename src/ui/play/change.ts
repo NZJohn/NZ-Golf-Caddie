@@ -27,18 +27,24 @@ export function draftOf(course: Course, round: Round): Draft {
 }
 export const settleRound = (course: Course, round: Round, d: Draft, people: Known[]) => settle(withOld(course, round), d, people);
 
+/** What is on a card, with or without what it is called. */
+const holesOf = (cards: Round['cards'], id: string | null, named: boolean) => {
+  const c = cards.find((x) => x.id === id);
+  return c && [c.holes, c.rating, c.slope, ...(named ? [c.id, c.tee, c.gender] : [])];
+};
 export type Change = Pick<Round, 'players' | 'cards' | 'format' | 'net'>;
 /** What saving these choices would change about the round. Null when that is nothing. */
 export function changeTo(course: Course, round: Round, d: Draft, people: Known[]): Change | null {
   const s = settleRound(course, round, d, people);
   const next: Change = { ...dealt(s.tees, s.seats.map(toPlayer)), format: d.format, net: d.net };
-  const plain = ({ players, cards, format, net }: Change) => JSON.stringify([players, cards.map(({ updatedAt: _, ...c }) => c), format, net]);
+  // A round can hold a card that nobody plays from any more, and in any order.
+  const plain = ({ players, cards, format, net }: Change) => JSON.stringify([players, players.map((p) => holesOf(cards, p.cardId, true)), format, net]);
   return plain(next) === plain(round) ? null : next;
 }
 /** A card that has been filled in or put right since the round began. Null when they are all the same. */
 export const newerCards = (course: Course, round: Round): Change | null => {
   const next = changeTo(course, round, draftOf(course, round), []);
   // Only for the cards themselves: anything else that comes out differently wasn't asked for.
-  const text = (cards: Round['cards']) => JSON.stringify(cards.map(({ holes, rating, slope }) => [holes, rating, slope]));
-  return next && text(next.cards) !== text(round.cards) ? next : null;
+  const text = (r: Pick<Round, 'players' | 'cards'>) => JSON.stringify(r.players.map((p) => holesOf(r.cards, p.cardId, false)));
+  return next && text(next) !== text(round) ? next : null;
 };

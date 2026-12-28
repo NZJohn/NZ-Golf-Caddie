@@ -1,4 +1,1 @@
-e2e/advice.spec.ts
-e2e/calculator.spec.ts
-e2e/competition.spec.ts
 e2e/play.spec.ts

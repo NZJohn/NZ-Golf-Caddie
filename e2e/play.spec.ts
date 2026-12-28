@@ -96,7 +96,8 @@ test('by hand with no GPS: the ball goes on the map', async ({ page, context, wa
   await expect(strip(page)).toContainText('Turn on location');
   await markButton(page).tap();
   await expect(markButton(page)).toContainText('2');
-  // Nobody knows where it went, so it asks.
+  // Nobody knows where it went, so it asks. A second tap straight away would count as the same one.
+  await page.waitForTimeout(1300);
   await markButton(page).tap();
   await expect(strip(page)).toContainText('Tap where your ball is');
   const map = (await page.locator('.map-gl').boundingBox())!;
@@ -275,8 +276,8 @@ test.describe('fits every screen', () => {
         await putRounds(page, [roundOf('now')], [], { settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', theme }] });
         await openRound(page);
         await expect(big(page)).toHaveText(/\w/);
-        await check(page, `${theme}: playing`);
         if (theme === 'light' || width === 390) await shot(page, `fit-${width}-${theme}`);
+        await check(page, `${theme}: playing`);
         await markButton(page).tap();
         await expect(strip(page)).toContainText('saved');
         await check(page, `${theme}: just marked`);
@@ -353,5 +354,54 @@ test('straight out of the pocket: a tap before the GPS has caught up is marked w
   await expect(markButton(page)).toContainText('3', { timeout: 15_000 });
   const second = (await eventsOf(page))[1]!;
   expect(second.kind === 'shot' && Math.hypot((second.shot.from[0] - along(1, 0.5)[0]) * 79_000, (second.shot.from[1] - along(1, 0.5)[1]) * 111_200)).toBeLessThan(12);
+  await stop();
+});
+
+test('the way to the tee, and distances that outlive the map', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  // On the 1st green, with the 2nd to play next.
+  const stop = await standAt(context, HOLE.green.centre);
+  await putRounds(page, [roundOf('now')], [{ id: 'g', roundId: 'now', n: 1, at: Date.now(), kind: 'goto', hole: holeOf(COURSE, 2).id, why: 'player' }]);
+  await openRound(page);
+  await expect(strip(page)).toContainText(/The tee is \d+ m/, { timeout: 15_000 });
+  await expect(page.getByText('From the tee')).toBeVisible();
+  await shot(page, `round-to-tee-${test.info().project.name}`);
+
+  watch.expected.push(/RoundMap/, /ERR_FAILED/, /dynamically imported module/);
+  await page.route(/RoundMap-.*\.js/, (r) => r.abort());
+  await page.evaluate(async () => {
+    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    for (const c of await caches.keys()) await caches.delete(c);
+  });
+  await page.reload();
+  await expect(page.getByText('The map stopped working.')).toBeVisible();
+  await expect(big(page)).toHaveText(/\w/);
+  await shot(page, `round-no-map-${test.info().project.name}`);
+  await markButton(page).tap();
+  await expect(markButton(page)).toContainText('2');
+  await stop();
+});
+
+test('opening and closing a folding phone loses nothing', async ({ page, context, watch }) => {
+  test.skip(test.info().project.name !== 'pixel', 'The size is set here');
+  await forecast(context, watch);
+  await page.setViewportSize({ width: 466, height: 678 });
+  const stop = await standAt(context, along(1, 0.5));
+  await putRounds(page, [roundOf('now')]);
+  await openRound(page);
+  await more(page, /^Note/);
+  const box = page.getByRole('textbox', { name: 'Note for hole 1' });
+  await box.fill('Two bunkers you can’t see');
+  await page.setViewportSize({ width: 951, height: 620 });
+  await expect(box).toHaveValue('Two bunkers you can’t see');
+  await button(page, 'Done').tap();
+  await more(page, /Put my ball on the map/);
+  await expect(strip(page)).toContainText('Tap where your ball is');
+  await page.setViewportSize({ width: 466, height: 678 });
+  await expect(strip(page)).toContainText('Tap where your ball is');
+  await button(page, 'Put it here').tap();
+  await expect(page.getByText('From your ball on the map')).toBeVisible();
+  await page.setViewportSize({ width: 951, height: 620 });
+  await expect(page.getByText('From your ball on the map')).toBeVisible();
   await stop();
 });

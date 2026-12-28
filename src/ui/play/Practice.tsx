@@ -16,7 +16,6 @@ import type { RoundState } from '../../round/types.ts';
 import { record } from '../../store/rounds.ts';
 import { announce } from '../announce.tsx';
 import { pretend } from '../gps.ts';
-import { Pin } from '../map/overlays.tsx';
 import type { Units } from '../units.ts';
 import './practice.css';
 
@@ -174,11 +173,3 @@ export function PracticeBar({ practice: p, units }: { practice: Practice | null;
     </section>
   );
 }
-
-/** The ball on the map, for when the player has walked off somewhere else. A child of CourseMap. */
-export const PracticeDot = ({ practice: p }: { practice: Practice }) =>
-  p.holed || distanceM(p.me, p.at) < 2 ? null : (
-    <Pin at={p.at} passive>
-      <span className="practice-ball" role="img" aria-label="Your ball" />
-    </Pin>
-  );
