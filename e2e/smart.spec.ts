@@ -237,6 +237,7 @@ test('how the caddie decides can be changed, and put back', async ({ page, conte
   await chance(page).tap();
   await choose(page, 'How to play it', 'Safe');
   await expect(page.getByRole('dialog')).toContainText('Keeps away from water, sand and trees');
+  await expect(page.getByRole('dialog')).toContainText('Leaves the most room');
   await page.getByRole('dialog').getByRole('link', { name: 'Strokes and lay-ups' }).tap();
   await expect(page.getByRole('heading', { name: 'Caddie', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Safe/ })).toHaveAttribute('aria-pressed', 'true');

@@ -1,12 +1,16 @@
 /** Behind the club: where the shots finish, how the other clubs compare, and what isn't known. Never opened in a competition. */
-import type { Settings } from '../../bag/model.ts';
+import { useMemo } from 'react';
+import type { Bag, Club, Settings } from '../../bag/model.ts';
 import { STRATEGIES, type CaddieAnswer, type CaddieQuestion, type Choice as Shot } from '../../caddie/caddie.ts';
 import type { Scene } from '../../caddie/scene.ts';
+import { stanceAt } from '../../caddie/stance.ts';
 import { CONFIDENCE_WORDS, besideWords, STRATEGY_WORDS, SWING_WORDS, whereWords } from '../../caddie/words.ts';
 import { saveSettings } from '../../store/db.ts';
+import { useAsk } from '../../worker/client.ts';
 import { Choice, Estimate } from '../controls.tsx';
 import { Group } from '../layout.tsx';
 import type { Units } from '../units.ts';
+import { SideView } from './SideView.tsx';
 
 interface Props {
   smart: CaddieAnswer;
@@ -15,9 +19,13 @@ interface Props {
   scene: Scene;
   settings: Settings;
   units: Units;
-  toFlag: boolean;
+  bag: Bag;
+  clubs: Club[];
 }
-export function WhySheet({ smart, scene, settings, units: u }: Props) {
+export function WhySheet({ smart, asked, scene, settings, units: u, bag, clubs }: Props) {
+  const { from, lie, accuracyM } = asked.setup;
+  const { reply: trees } = useAsk<'trees'>(scene.known.trees === 'none' ? null : { kind: 'trees', bag, clubs, question: asked });
+  const stance = useMemo(() => stanceAt(scene, from, smart.best.lands.bearing, { lie, accuracyM: accuracyM ?? null }), [scene, from, lie, accuracyM, smart]);
   const { best, others } = smart;
   const strategy = settings.strategy ?? 'normal';
   return (
@@ -25,6 +33,7 @@ export function WhySheet({ smart, scene, settings, units: u }: Props) {
       <p className="lead">
         {smart.why} {CONFIDENCE_WORDS[smart.confidence]}.
       </p>
+      <SideView scene={scene} from={from} choice={best} flag={asked.flag} units={u} stance={stance} advice={trees} underTrees={lie === 'trees'} />
       <Group
         title={
           <>

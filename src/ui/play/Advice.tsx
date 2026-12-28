@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { shortName, type Bag, type Club, type Settings } from '../../bag/model.ts';
 import type { Option } from '../../caddie/calculator.ts';
-import type { CaddieAnswer, Choice } from '../../caddie/caddie.ts';
+import type { CaddieAnswer, CaddieQuestion, Choice } from '../../caddie/caddie.ts';
 import type { SwingSize } from '../../caddie/calibrate.ts';
 import { eitherSide, withSmart } from '../../caddie/joined.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
@@ -131,6 +131,9 @@ export function Advice(p: AdviceProps) {
   const base: Advised | null = !plain || !goes ? plain : there && thereReply && Math.abs(thereReply.distanceM - there.distanceM) < 15 ? to(plain, thereReply) : null;
   const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked, goes) : null;
   const shown = joined ?? advice;
+  // Changing how to play it asks again, and the sheet it is changed on stays up with the last answer until the next.
+  const why = useRef<{ smart: CaddieAnswer; asked: CaddieQuestion } | null>(null);
+  if (joined && smart && smartAsked) why.current = { smart, asked: smartAsked };
 
   const [open, setOpen] = useState<'shot' | 'why' | null>(null);
   const s = asked?.question.setup ?? question.setup;
@@ -160,8 +163,8 @@ export function Advice(p: AdviceProps) {
           <Sheet open={open === 'shot'} onClose={() => setOpen(null)} title="This shot">
             <ShotSheet {...p} advice={shown} asked={s} windNow={wind} />
           </Sheet>
-          <Sheet open={open === 'why' && !!smart && !!joined} onClose={() => setOpen(null)} title="Why this club">
-            {smart && smartAsked && p.scene && <WhySheet smart={smart} asked={smartAsked} scene={p.scene} settings={settings} units={u} toFlag={!p.onTheWay} />}
+          <Sheet open={open === 'why' && !competition} onClose={() => setOpen(null)} title="Why this club">
+            {why.current && p.scene && bag && <WhySheet {...why.current} scene={p.scene} settings={settings} units={u} bag={bag} clubs={clubs} />}
           </Sheet>
         </>,
         document.body,
