@@ -1,13 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useCompetition, useCompetitionKnown } from '../store/competition.ts';
 import { bagClubs, db, getSettings } from '../store/db.ts';
-import { saveHeld } from '../store/rounds.ts';
+import { saveHeld, useWaiting } from '../store/rounds.ts';
 import { activeBag, BagScreen, ChartsScreen } from './BagScreen.tsx';
 import { AddClub, ClubEditor } from './ClubEditor.tsx';
 import { Icon } from './controls.tsx';
 import { CoursesArea, coversTabs, keepsPlace } from './courses/CoursesArea.tsx';
 import { Announcer } from './announce.tsx';
+import { LockedScreen } from './play/Competition.tsx';
 import { PlayArea } from './play/PlayArea.tsx';
 import { Panes, useWide } from './layout.tsx';
 import { QuickSetup } from './QuickSetup.tsx';
@@ -38,7 +40,7 @@ async function openOnRound(): Promise<void> {
 export function App() {
   const [opened, setOpened] = useState(false);
   useEffect(() => {
-    // Whatever happens here, the app has to open.
+    // First whatever was tapped as the app was last closed. Whatever happens here, the app has to open.
     void saveHeld()
       .catch(() => undefined)
       .then(openOnRound)
@@ -58,6 +60,8 @@ export function App() {
   const route = useRoute();
   const [tab = 'shot', sub, id] = route;
   const wide = useWide();
+  const competition = useCompetition();
+  const known = useCompetitionKnown();
   const arrived = useRef(false);
 
   const theme = data?.settings.theme;
@@ -81,7 +85,7 @@ export function App() {
     arrived.current = !!data;
   }, [tab, sub, id, !data]);
 
-  if (!data || !opened) return null;
+  if (!data || !known || !opened) return null;
   const { settings, bag, bags, clubs } = data;
   const units = UNITS[settings.units];
 
@@ -118,11 +122,13 @@ export function App() {
       const right = open ?? (wide ? <ChartsScreen bag={bag} clubs={clubs} units={units} /> : null);
       screen = <Panes wide={wide} left={wide || !open ? list : null} right={right} />;
     }
-  } else screen = <ShotScreen bag={bag} clubs={clubs} settings={settings} units={units} wide={wide} />;
+  } else if (competition) screen = <LockedScreen title="Shot" what="The shot calculator" />;
+  else screen = <ShotScreen bag={bag} clubs={clubs} settings={settings} units={units} wide={wide} />;
 
   return (
     <>
       <Update />
+      <Waiting />
       {screen}
       <Toaster />
       <Announcer />
@@ -143,6 +149,25 @@ export function App() {
         </nav>
       )}
     </>
+  );
+}
+
+/** The database has no room for what was just tapped. It is safe for now, and goes in as soon as there is some. */
+function Waiting() {
+  const waiting = useWaiting() > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const again = window.setInterval(() => void saveHeld(), 15_000);
+    return () => window.clearInterval(again);
+  }, [waiting]);
+  if (!waiting) return null;
+  return (
+    <div className="update" role="status">
+      <span>This phone is full. Your round is safe so far, but it needs some space soon.</span>
+      <a className="btn small" href="#settings/courses">
+        Free some
+      </a>
+    </div>
   );
 }
 

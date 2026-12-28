@@ -163,7 +163,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
   const details = hole && info && (
     <HoleDetails course={course} hole={hole} info={info} climbM={rise} photo={photo} units={units}>
-      {hasSlopes(course) ? (
+      {course.heightsHidden ? null : hasSlopes(course) ? (
         <section className="section">
           <h2>Slope of the green</h2>
           <GreenCloseUp course={course} terrain={terrain} hole={hole.id} units={units} noKey={sloping && side} />
@@ -216,7 +216,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
           {said ?? (following ? (gps.problem ?? (gps.finding ? 'Finding you…' : null)) : null)}
         </div>
         <div className="map-tools">
-          {hole && <Tool icon="slope" text="Slopes" on={sloping} off={!hasSlopes(course)} onClick={changeSlopes} />}
+          {hole && !course.heightsHidden && <Tool icon="slope" text="Slopes" on={sloping} off={!hasSlopes(course)} onClick={changeSlopes} />}
           <Tool icon="layers" text={look === 'photo' ? 'Drawn' : 'Photo'} label={look === 'photo' ? 'Show the drawn map' : 'Show the aerial photo'} off={!photo && !sharper} onClick={changeLook} />
           <Tool icon="here" text="Me" label="Show where I am" on={following} onClick={() => setFollowing(!following)} />
         </div>
@@ -244,7 +244,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
                           {units.say(info.lengthM.value)} {info.lengthM.source === 'derived' && <Estimate>From map</Estimate>}
                         </span>
                       )}
-                      {!goodHeights(pack) && <span>Rough heights</span>}
+                      {!goodHeights(pack) && !course.heightsHidden && <span>Rough heights</span>}
                     </p>
                   </div>
                   {!side && (
@@ -475,7 +475,7 @@ function useHeights(course: Course, needed: boolean): Terrain | null {
     );
     return () => void (stay = false);
   }, [course.id, needed, have]);
-  return have ? got.terrain : null;
+  return have && !course.heightsHidden ? got.terrain : null;
 }
 
 /** How much of the map is under the buttons and the panel, so the hole can be fitted into what's left. */
