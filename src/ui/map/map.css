@@ -151,12 +151,6 @@
   text-align: center;
   font-weight: 500;
 }
-.map-hint:has(> .btn:first-child) {
-  padding: 0;
-}
-.map-hint .btn {
-  pointer-events: auto;
-}
 .map-label {
   display: block;
   padding: 3px 9px;
@@ -511,6 +505,9 @@
     border-radius: 28px;
     background: var(--board);
     color: var(--board-text);
+  }
+  .slope-box {
+    margin-top: 10px;
   }
   .hole-more {
     display: grid;

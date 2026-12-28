@@ -94,6 +94,11 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
   const from = here?.at ?? hole?.line[0] ?? null;
   const elsewhere = here && place?.hole && place.hole !== hole?.id ? (order.find((h) => h.id === place.hole) ?? null) : null;
 
+  const far = following && place && !here ? place.distanceM : null;
+  useEffect(() => {
+    if (far !== null) setSaid(`You’re ${far < 2000 ? units.say(far) : `${Math.round(far / 1000)} km`} from the course, so distances are from the tee.`);
+  }, [far === null]);
+
   const info = useMemo(() => hole && holeInfo(course, hole.id), [course, hole]);
   const rise = hole && holeClimb(pack, hole, terrain);
 
@@ -197,25 +202,19 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
 
         <div className="map-top">
           <BackButton to={coursePath(course.id)} />
+          {elsewhere && (
+            <button className="nav-btn" aria-label={`You look to be on ${holeName(pack, elsewhere).toLowerCase()}. Go there`} onClick={() => goTo(elsewhere)}>
+              {elsewhere.number === null ? 'Your hole' : `Go to hole ${elsewhere.number}`}
+            </button>
+          )}
           <a className="nav-btn" href={`#${coursePath(course.id, 'edit', ...(hole ? [hole.id] : []))}`} aria-label={hole ? 'Fix this hole on the map' : 'Fix the map'}>
             <Icon name="edit" />
             Fix
           </a>
         </div>
-        <Hint>
-          {said ??
-            (following && gps.problem) ??
-            (following && gps.finding
-              ? 'Finding you…'
-              : following && place && !here
-                ? `You’re ${place.distanceM < 2000 ? units.say(place.distanceM) : `${Math.round(place.distanceM / 1000)} km`} from the course.`
-                : null)}
-          {!said && elsewhere && (
-            <button className="btn small" onClick={() => goTo(elsewhere)}>
-              You look to be on {holeName(pack, elsewhere).toLowerCase()}
-            </button>
-          )}
-        </Hint>
+        <div className="map-hint" role="status">
+          {said ?? (following ? (gps.problem ?? (gps.finding ? 'Finding you…' : null)) : null)}
+        </div>
         <div className="map-tools">
           {hole && <Tool icon="slope" text="Slopes" on={sloping} off={!hasSlopes(course)} onClick={changeSlopes} />}
           <Tool icon="layers" text={look === 'photo' ? 'Drawn' : 'Photo'} label={look === 'photo' ? 'Show the drawn map' : 'Show the aerial photo'} off={!photo && !sharper} onClick={changeLook} />
@@ -330,12 +329,6 @@ const Tool = ({ icon, text, label, on, off, onClick }: { icon: IconName; text: s
     <Icon name={icon} />
     <span>{text}</span>
   </button>
-);
-
-const Hint = ({ children }: { children: ReactNode }) => (
-  <div className="map-hint" role="status">
-    {children}
-  </div>
 );
 
 /** "4 or 5", but not a string of numbers when every set of tees has its own. */
