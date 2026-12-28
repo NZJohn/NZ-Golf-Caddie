@@ -9,6 +9,7 @@ import type { Terrain } from '../../course/terrain.ts';
 import type { LngLat } from '../../geo/geo.ts';
 import type { Lie, Wind } from '../../round/types.ts';
 import type { WeatherHour } from '../../round/weather.ts';
+import { useCompetition } from '../../store/competition.ts';
 import { useAsk } from '../../worker/client.ts';
 import type { Units } from '../units.ts';
 import './advice.css';
@@ -39,7 +40,9 @@ export interface AdviceProps {
 
 /** What to hit and why. In a competition, only how far. */
 export function Advice(p: AdviceProps) {
-  const { course, terrain, bag, clubs, settings, units: u, from, target, lie, weather, competition } = p;
+  const { course, terrain, bag, clubs, settings, units: u, from, target, lie, weather } = p;
+  // Any competition, not only this round: another one can be opened to look at in the middle of it.
+  const competition = useCompetition() || p.competition;
   const wind: Wind | null = p.wind ?? (weather && { kmh: weather.windKmh, fromDeg: weather.windFromDeg, source: 'forecast' });
   const question = useMemo(
     () =>

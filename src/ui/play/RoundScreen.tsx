@@ -11,6 +11,7 @@ import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../
 import { cardOf, playerHole, strokesOn } from '../../round/scoring.ts';
 import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../round/types.ts';
 import { useCourse, useLinz, usePhoto, useTerrain } from '../../store/courses.ts';
+import { useCompetition } from '../../store/competition.ts';
 import { newId, saveSettings } from '../../store/db.ts';
 import { record, useRound } from '../../store/rounds.ts';
 import { useWeather } from '../../store/weather.ts';
@@ -89,6 +90,8 @@ interface PlayingProps extends RoundProps {
 }
 function Playing({ state, course, photo, settings, units, clubs, bag, roundId }: PlayingProps) {
   const { round } = state;
+  // Another round can be opened while a competition is on, and the same rules hold there.
+  const strict = useCompetition() || round.competition;
   const me = round.players.find((p) => p.me) ?? round.players[0]!;
   const rh = roundHole(state) ?? round.holes[0]!;
   const hole = course && mapHoleOf(course, rh);
@@ -183,13 +186,13 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const terrain = heights ?? null;
   const guess: Lie | null = useMemo(() => {
     if (!course || !hole || !from) return shots.length ? null : 'tee';
-    if (round.competition || from.how === 'shot') return shots.length ? null : 'tee';
+    if (strict || from.how === 'shot') return shots.length ? null : 'tee';
     return guessLie(course, hole.id, from.at, terrain, !shots.length).lie;
   }, [course, hole, from, terrain, shots.length]);
   const lie = next.lie ?? guess;
   const flag = useMemo(() => (course && hole ? (placing?.what === 'flag' ? placing.at : flagAt(course, hole, state.pins[rh.key])) : null), [course, hole, state.pins, rh.key, placing]);
   // In a competition the app may not suggest a line, so it measures to the flag until the player picks something else.
-  const far = useMemo(() => (round.competition ? null : reach(clubs, lie)), [clubs, lie, round.competition]);
+  const far = useMemo(() => (strict ? null : reach(clubs, lie)), [clubs, lie, strict]);
   const aim = useMemo(() => {
     if (!hole || !from || !flag) return null;
     if (drag ?? next.target) return { at: (drag ?? next.target)!, onTheWay: true };
@@ -199,7 +202,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const forecast = useWeather(course ? round.courseId : null);
   const wind: Wind | null = state.wind ?? (forecast.now && { kmh: forecast.now.windKmh, fromDeg: forecast.now.windFromDeg, source: 'forecast' });
 
-  const suggested = advice?.kind === 'advice' ? { id: advice.answer.best.clubId, size: advice.answer.best.size } : lie === 'green' ? putter(clubs) : null;
+  const suggested = advice?.kind === 'advice' ? { id: advice.answer.best.clubId, size: advice.answer.best.size } : lie === 'green' && !strict ? putter(clubs) : null;
   const club = next.club ?? suggested;
   const clubName = clubs.find((c) => c.id === club?.id)?.name ?? null;
 
@@ -271,7 +274,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const addForgotten = async (at: LngLat) => {
     const d = (p: LngLat) => (hole ? distanceM(p, hole.green.centre) : 0);
     const shot: Shot = {
-      id: newId(), hole: rh.key, from: at, accuracyM: null, lie: course && hole && !round.competition ? guessLie(course, hole.id, at, terrain, false).lie : null,
+      id: newId(), hole: rh.key, from: at, accuracyM: null, lie: course && hole && !strict ? guessLie(course, hole.id, at, terrain, false).lie : null,
       clubId: null, clubName: null, size: null, target: null, advised: null, wind: null, tempC: null, end: null, provisional: false, dead: false, at: Date.now(),
     };
     const before = shots.findLast((s) => d(s.from) > d(at));
@@ -465,7 +468,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
                   weatherAgeMs={forecast.ageMs}
                   wind={state.wind}
                   onWind={(w) => void save({ kind: 'wind', wind: w })}
-                  competition={round.competition}
+                  competition={strict}
                   onAdvice={setAdvice}
                 />
               )
