@@ -34,23 +34,25 @@ interface Props {
   units: Units;
   practice: boolean;
   rounds: Round[];
+  /** How many need a look, for the button that starts the round. */
+  onProblems: (n: number) => void;
 }
 
 /** What a round needs, looked at while there is still time to put it right. None of it stops the round. */
-export function Checks({ course, run, bag, clubs, settings, units, practice, rounds }: Props) {
+export function Checks({ course, run, bag, clubs, settings, units, practice, rounds, onProblems }: Props) {
+  const photo = usePhotoLine(course.id);
+  const gps = useGpsLine(units, !practice);
   const forecast = useWeather(practice ? null : course.id);
-  const lines = [
-    mapLine(course, run),
-    clubsLine(bag, clubs),
-    usePhotoLine(course.id),
-    ...(practice ? [] : [useGpsLine(units), forecastLine(forecast), useBatteryLine()]),
-    useStorageLine(),
-    ...(practice ? [] : [backupLine(settings, rounds)]),
-  ].filter((l) => l !== null);
+  const battery = useBatteryLine();
+  const storage = useStorageLine();
+  const outside = practice ? [] : [gps, forecastLine(forecast), battery];
+  const lines = [mapLine(course, run), clubsLine(bag, clubs), photo, ...outside, storage, practice ? null : backupLine(settings, rounds)].filter((l) => l !== null);
   const bad = lines.filter((l) => l.ok !== true);
   const good = lines.filter((l) => l.ok === true);
+  const count = bad.filter((l) => l.ok === false).length;
+  useEffect(() => onProblems(count), [count]);
   return (
-    <Group title="Before you start" className="checks" note={bad.some((l) => l.ok === false) ? 'You can start anyway.' : undefined}>
+    <Group title="Before you start" className="checks" note={count ? 'You can start anyway.' : undefined}>
       {bad.map((l) => (
         <Row key={l.id} line={l} />
       ))}
@@ -119,10 +121,10 @@ function usePhotoLine(id: string): Line | null {
   return { id: 'photo', name, ok: true, text: d.saved.photoVersion ? 'The course and its photo are on your phone.' : 'The course is on your phone. There’s no photo of it.' };
 }
 
-function useGpsLine(units: Units): Line {
+function useGpsLine(units: Units, on: boolean): Line {
   const allowed = useLocationAllowed();
   const [asked, setAsked] = useState(false);
-  const gps = useGps(allowed === 'yes' || asked);
+  const gps = useGps(on && (allowed === 'yes' || asked));
   const name = 'GPS';
   if (gps.problem) return { id: 'gps', name, ok: false, text: gps.problem };
   if (allowed === 'no') return { id: 'gps', name, ok: false, text: 'Location is turned off for this app. You can still play by hand on the map.', fix: { label: 'Why?', run: () => setAsked(true) } };

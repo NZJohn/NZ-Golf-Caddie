@@ -26,7 +26,7 @@ const saved = (page: Page): Promise<Round[]> =>
         };
       }),
   );
-const start = (page: Page) => button(page, 'Start round');
+const start = (page: Page) => page.getByRole('button', { name: /^Start round/ });
 const link = (page: Page, name: string | RegExp) => page.getByRole('main').getByRole('link', { name });
 const row = (page: Page, name: string) => page.getByRole('main').getByRole('button', { name: new RegExp(`^${name}`) });
 const playing = (page: Page) => expect(page).toHaveURL(/#play\/[0-9a-f-]{36}$/);
@@ -76,8 +76,7 @@ test('at the course: three taps from opening the app to the first tee', async ({
   await expect(link(page, 'Resume')).toHaveCount(0);
   await expect(link(page, /^Wanaka Golf Club.*Today/s).last()).toBeVisible();
   await openAgain(page);
-  await expect(heading(page, 'Shot')).toHaveCount(0);
-  await expect(page).not.toHaveURL(/play\//);
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Shot' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('anywhere else: search for a course, and it downloads by itself', async ({ page, context, watch }) => {
@@ -219,7 +218,7 @@ test('practice is set up apart from real rounds, and the app doesn’t open on i
   await expect(page).not.toHaveURL(/play/);
   await page.goto('./#play');
   await expect(page.getByText(/^Practice, started/)).toBeVisible();
-  void sky;
+  expect(sky.asked, 'practice needs no forecast').toEqual([]);
 });
 
 test('a round left overnight waits on the list, and isn’t opened in the player’s face', async ({ page, context, watch }) => {
