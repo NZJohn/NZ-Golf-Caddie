@@ -1,12 +1,13 @@
 /** What the app says about competition mode, wherever something is taken away. */
+import { useLiveQuery } from 'dexie-react-hooks';
 import { HIDDEN, type Stamp } from '../../round/competition.ts';
-import { useCurrentRound } from '../../store/rounds.ts';
+import { unfinished } from '../../store/db.ts';
 import { Icon } from '../controls.tsx';
 import { Group, Screen } from '../layout.tsx';
 
 /** In place of a whole screen that has to stay shut until the round is over. */
 export function LockedScreen({ title, what }: { title: string; what: string }) {
-  const round = useCurrentRound();
+  const round = useLiveQuery(async () => (await unfinished()).find((r) => r.competition), []);
   return (
     <Screen title={title}>
       <p className="lead">{what} is off while you play your competition round. It comes back when you finish the round.</p>

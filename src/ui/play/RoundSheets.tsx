@@ -401,7 +401,10 @@ function Finish({ state, me, save, setOpen, goTo }: SheetsProps) {
   const left = holesLeft(state);
   return (
     <>
-      <p className="lead">{left.length ? `${left.length === 1 ? 'One hole has' : `${left.length} holes have`} no score for ${me.name}. Tap one to fill it in, or finish anyway.` : 'Every hole has a score.'} You can come back to it afterwards.</p>
+      <p className="lead">
+        {left.length ? `${left.length === 1 ? 'One hole has' : `${left.length} holes have`} no score for ${me.name}. Tap one to fill it in, or finish anyway.` : 'Every hole has a score.'}{' '}
+        {state.round.competition ? 'Club advice and heights come back on. If you carry on playing after that, the round will say so.' : 'You can come back to it afterwards.'}
+      </p>
       {left.length > 0 && (
         <div className="hole-grid">
           <div>
