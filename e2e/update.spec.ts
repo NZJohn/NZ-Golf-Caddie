@@ -32,7 +32,7 @@ interface Seen {
   shot: string[];
   settings: Record<string, string[]>;
   colours: string | undefined;
-  /** The holes and scorecards of a course. Null in a version without courses. */
+  /** The holes and scorecards of the course on the phone. Null if there isn't one. */
   course: string[] | null;
 }
 
@@ -168,7 +168,7 @@ async function look(page: Page, s: Steps): Promise<Seen> {
   settings.backup = [await page.getByText('Last saved').locator('xpath=..').innerText()];
   const colours = await page.evaluate(() => document.documentElement.dataset.theme);
 
-  if (!(await hasCourses(page))) return { bags, clubs, shot: lastShot, settings, colours, course: null };
+  if (!(await kept(page)).tables['golf-caddie/downloads']?.length) return { bags, clubs, shot: lastShot, settings, colours, course: null };
   await page.goto(`./#courses/${COURSE.id}`);
   const holes = page.getByRole('link', { name: /^Hole \d+,/ });
   await expect(holes.first()).toBeVisible();
@@ -202,7 +202,8 @@ async function useCourses(page: Page, s: Steps): Promise<void> {
   await s.button(page, 'White').tap();
   await s.choose(page, 'For', 'Men');
   await s.button(page, 'Start typing').tap();
-  for (const par of [4, 5, 4]) await page.locator('.pad').getByRole('button', { name: `Par ${par}`, exact: true }).tap();
+  await page.getByRole('main').getByRole('button', { name: /^Hole 1 length/ }).tap();
+  for (const digit of '352471') await page.locator('.pad').getByRole('button', { name: digit, exact: true }).tap();
   await page.getByRole('main').getByRole('button', { name: 'Done' }).tap();
   await expect(page.getByRole('link', { name: /^White, men/ })).toBeVisible();
   await page.goto('./#settings');
