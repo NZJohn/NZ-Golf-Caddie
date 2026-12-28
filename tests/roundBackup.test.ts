@@ -150,6 +150,15 @@ describe('rounds in a backup', () => {
     expect((await db.rounds.get('r'))!.competition).toBe(true);
     expect(JSON.stringify(await eventsOf('r'))).not.toContain('playsLike');
   });
+  it('a slope typed wrong makes a silly handicap, and the backup still loads', async () => {
+    const at = (courseHandicap: number) => round('r', { players: [{ id: 'me', name: 'Me', me: true, gender: 'men', cardId: null, handicapIndex: 40, courseHandicap }] });
+    // 40 off a slope of 713 in place of 113, and a plus 6 off a rating of 20.
+    for (const silly of [Math.round((40 * 713) / 113), Math.round(-6 * 1.1 + 2 * (20 - 36))]) {
+      await wipe();
+      await startRound(at(silly));
+      expect((await file()).rounds![0]!.players[0]!.courseHandicap).toBe(silly);
+    }
+  });
   it('version 2 files still load, whatever they say about rounds', () => {
     const old = { app: BACKUP_APP, version: 2, exportedAt: '', bags: [bag], clubs: [club], settings: DEFAULT_SETTINGS, scorecards: [], courseEdits: [], myCourses: [] };
     expect(parseBackup(JSON.stringify({ ...old, rounds: 'rubbish' }))).toEqual(old);

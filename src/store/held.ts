@@ -4,6 +4,7 @@
  * Writing here happens at once, where the database takes a moment, so a tap survives the app being killed right after it.
  * It is also separate room: with a full phone the database turns a save away, and this still takes it.
  */
+import { distanceM } from '../geo/geo.ts';
 import { allowed } from '../round/competition.ts';
 import type { EventBody, Round, RoundEvent } from '../round/types.ts';
 
@@ -21,6 +22,22 @@ export function asEvent(t: Tap, round: Round, n: number): RoundEvent {
   const body = round.competition ? allowed(t.body) : t.body;
   // A penalty is the one event with a place in `at`, which is where every event keeps its time.
   return { ...body, ...(body.kind === 'penalty' && { place: body.at }), id: t.id, roundId: round.id, n, at: t.at } as RoundEvent;
+}
+
+/** Two taps this close together on the same thing are one tap that bounced. Nobody hits twice from one spot in the longer time. */
+const DOUBLE_MS = 700;
+const DOUBLE_SHOT_MS = 2500;
+export function sameTap(last: RoundEvent, t: Tap): boolean {
+  const { body } = t;
+  const apart = Math.abs(t.at - last.at);
+  if (last.kind === 'shot' && body.kind === 'shot') {
+    const [a, b] = [last.shot, body.shot];
+    return apart < DOUBLE_SHOT_MS && a.hole === b.hole && a.provisional === b.provisional && distanceM(a.from, b.from) < 3;
+  }
+  if (apart > DOUBLE_MS) return false;
+  if (last.kind === 'penalty' && body.kind === 'penalty') return last.hole === body.hole && last.why === body.why;
+  const { id: _i, roundId: _r, n: _n, at: _a, ...old } = last;
+  return JSON.stringify(old) === JSON.stringify(body);
 }
 
 /** One entry for each tap, so two tabs never overwrite each other's. */
@@ -41,7 +58,8 @@ export function letGo(ids: string[]): void {
   } catch {
     // Storage is blocked, so there was nothing here.
   }
-  if (ids.some((id) => stuck.delete(id))) tell();
+  // Every one of them, so not `some`, which stops at the first.
+  if (ids.filter((id) => stuck.delete(id)).length) tell();
 }
 /** Oldest first. */
 export function held(roundId?: string): Tap[] {
@@ -77,12 +95,21 @@ export function isStuck(ids: string[]): void {
   for (const id of ids) stuck.add(id);
   tell();
 }
-/** A round's events with those added on the end. */
+/** Another tab may have put some of them away since. */
+export function tidy(): void {
+  const here = new Set(held().map((t) => t.id));
+  letGo([...stuck].filter((id) => !here.has(id)));
+}
+/** A round's events with those added on the end, as they will be once they are saved. */
 export function withStuck(round: Round, events: RoundEvent[]): RoundEvent[] {
   if (!stuck.size) return events;
   const have = new Set(events.map((e) => e.id));
-  const more = held(round.id).filter((t) => stuck.has(t.id) && !have.has(t.id));
-  return [...events, ...more.map((t, i) => asEvent(t, round, (events.at(-1)?.n ?? 0) + 1 + i))];
+  const all = [...events];
+  for (const t of held(round.id)) {
+    const last = all.at(-1);
+    if (stuck.has(t.id) && !have.has(t.id) && !(last && sameTap(last, t))) all.push(asEvent(t, round, (last?.n ?? 0) + 1));
+  }
+  return all;
 }
 export const stuckChanges = {
   subscribe: (f: () => void) => {

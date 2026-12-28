@@ -7,8 +7,8 @@ type Loose = Record<string, unknown>;
 const yes = (v: unknown): v is boolean => typeof v === 'boolean';
 const oneOf = (v: unknown, all: readonly string[]): boolean => typeof v === 'string' && all.includes(v);
 const isId = (v: unknown): v is string => isText(v, MAX_ID);
-/** Handicaps are written as "+2" for the best players, which is kept as -2. */
-const isHandicap = (v: unknown): boolean => orNull(v, (n) => isNumber(n, -30, 200));
+/** Handicaps are written as "+2" for the best players, which is kept as -2. Wide, because a slope typed as 713 and not 113 makes one of 300, and the backup must still load. */
+const isHandicap = (v: unknown): boolean => orNull(v, (n) => isNumber(n, -1000, 1000));
 /** Everything named here, each with its own check, and nothing missing. */
 const has = (v: unknown, checks: Record<string, (x: unknown) => boolean>): v is Loose => isObject(v) && Object.entries(checks).every(([k, ok]) => ok(v[k]));
 

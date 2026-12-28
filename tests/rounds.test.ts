@@ -7,7 +7,7 @@ import { replay } from '../src/round/replay.ts';
 import type { EventBody, Shot } from '../src/round/types.ts';
 import { competitionUnderWay } from '../src/store/competition.ts';
 import { db } from '../src/store/db.ts';
-import { held } from '../src/store/held.ts';
+import { held, stuckChanges } from '../src/store/held.ts';
 import { currentRound, deleteRound, openRound, record, saveHeld, startRound, undeleteRound } from '../src/store/rounds.ts';
 import { hit, round, shot, SmallStore } from './phoneRound.ts';
 import { readPack } from './packs.ts';
@@ -95,6 +95,35 @@ describe('saving what happens in a round', () => {
     expect((await kept()).map((e) => [e.n, e.kind])).toEqual([[1, 'shot'], [2, 'shot'], [3, 'score'], [4, 'goto']]);
     expect((await openRound('r'))!.events.slice(0, 3)).toEqual(before.events);
     expect(small.length).toBe(0);
+    // Two were waiting. With one still counted, the app would go on saying that the phone is full.
+    expect(stuckChanges.count()).toBe(0);
+  });
+  it('stops saying the phone is full once another tab has put the taps away', async () => {
+    await startRound(round());
+    const stop = refuse(noRoom);
+    await record('r', hit());
+    await record('r', hit());
+    stop();
+    vi.resetModules();
+    const other = await import('../src/store/rounds.ts');
+    await other.saveHeld();
+    expect(await kept()).toHaveLength(2);
+    expect(stuckChanges.count()).toBe(2);
+    await saveHeld(); // as the app does every 15 seconds while any are waiting
+    expect(stuckChanges.count()).toBe(0);
+  });
+  it('a tap that bounced on a full phone counts once from the start, so taking it off takes it off for good', async () => {
+    await startRound(round());
+    const stop = refuse(noRoom);
+    const water: EventBody = { kind: 'penalty', hole: 'h1', why: 'water', strokes: 1, at: null };
+    await Promise.all([record('r', water), record('r', water)]);
+    const { penalties } = (await openRound('r'))!.state;
+    expect(penalties).toHaveLength(1);
+    await record('r', { kind: 'undo', event: penalties[0]!.event });
+    expect((await openRound('r'))!.state.penalties).toHaveLength(0);
+    stop();
+    await saveHeld();
+    expect((await openRound('r'))!.state.penalties).toHaveLength(0);
   });
   it('a tap made as the app was killed is there when it opens again, once only', async () => {
     await startRound(round());
@@ -163,6 +192,22 @@ describe('the round under way', () => {
     expect(await openRound('r')).toEqual(before);
     expect(await db.deleted.count()).toBe(0);
     expect(await deleteRound('nothing')).toBeNull();
+  });
+  it('and so do the taps that were waiting for room', async () => {
+    await startRound(round());
+    await record('r', hit());
+    const stop = refuse(noRoom);
+    await record('r', hit());
+    await record('r', hit());
+    stop();
+    const { events } = (await openRound('r'))!;
+    expect(events).toHaveLength(3);
+    const gone = (await deleteRound('r'))!;
+    expect(stuckChanges.count()).toBe(0);
+    await saveHeld(); // the app looks for room again before Undo is tapped
+    await undeleteRound(gone);
+    expect(await kept()).toEqual(events);
+    expect(held()).toHaveLength(0);
   });
 });
 
