@@ -1,12 +1,12 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { guessLie } from '../../caddie/lies.ts';
 import type { ShotAdvice } from '../../caddie/shot.ts';
-import { isRough, whereOnCourse } from '../../course/fix.ts';
+import { whereOnCourse } from '../../course/fix.ts';
 import { climb, goodHeights, holeBearing } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
 import { holeInfo, sayFact } from '../../course/scorecard.ts';
 import { distanceM, localFrame, nearestOnLine, type LngLat } from '../../geo/geo.ts';
-import { aimAt, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
+import { aimAt, type Aim, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
 import { holeWatcher, told, type HoleWatcher, type Offer } from '../../round/detect.ts';
 import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../../round/holes.ts';
 import { teeAt } from '../../round/practice.ts';
@@ -82,8 +82,9 @@ const OFF_COURSE_M = 100;
 /** The Rules give three minutes to look for a ball. */
 export const SEARCH_MS = 3 * 60_000;
 const SAID_MS = 40_000;
-/** The first position after the phone comes out of a pocket can be a rough one. Good enough, or how long to wait for better. */
+/** Within this far, a position is good enough to mark a shot with and say nothing. How far out it could be always shows. */
 const GOOD_M = 15;
+/** The first position after the phone comes out of a pocket can be a rough one, so give it this long to get better. */
 const SETTLE_MS = 6000;
 /** After this long with no position, the player puts the ball on the map instead. */
 const WAIT_MS = 12_000;
@@ -254,12 +255,25 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const lie = next.lie ?? guess;
   const flag = useMemo(() => (course && hole ? (placing?.what === 'flag' ? placing.at : flagAt(course, hole, state.pins[rh.key])) : null), [course, hole, state.pins, rh.key, placing]);
   // In a competition the app may not suggest a line, so it measures to the flag until the player picks something else.
-  const far = useMemo(() => (strict ? null : reach(clubs, lie, settings.lies)), [clubs, lie, settings.lies, strict]);
-  const aim = useMemo(() => {
+  const usual = useMemo(() => (strict ? null : reach(clubs, lie, settings.lies)), [clubs, lie, settings.lies, strict]);
+  /** How far the longest club goes from here in this wind and over this ground, once the caddie has worked it out. */
+  const [stretch, setStretch] = useState<{ on: string; m: number; tries: number } | null>(null);
+  const stretchOn = `${shotKey}/${lie}`;
+  const far = usual !== null && stretch?.on === stretchOn ? stretch.m : usual;
+  const aim: Aim | null = useMemo(() => {
     if (!hole || !from || !flag) return null;
     if (drag ?? next.target) return { at: (drag ?? next.target)!, onTheWay: true };
     return aimAt(hole, from.at, flag, far);
   }, [hole, from, flag, drag, next.target, far]);
+
+  useEffect(() => {
+    // A hole out of reach wants the longest club, so the target moves to where that one stops. With the usual reach it could suit a shorter one.
+    if (!aim?.far || !from || far === null || advice?.kind !== 'advice' || Math.abs(advice.distanceM - distanceM(from.at, aim.at)) > 3) return;
+    const { best, longer } = advice.answer;
+    const m = advice.distanceM + (longer ?? best).past;
+    const tries = stretch?.on === stretchOn ? stretch.tries : 0;
+    if (Math.abs(m - far) > 3 && tries < 12) setStretch({ on: stretchOn, m, tries: tries + 1 });
+  }, [advice]);
 
   const forecast = useWeather(course ? round.courseId : null);
   const wind: Wind | null = state.wind ?? (forecast.now && { kmh: forecast.now.windKmh, fromDeg: forecast.now.windFromDeg, source: 'forecast' });
@@ -480,7 +494,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   else if (gps.problem && !here) notes.push({ text: gps.problem, warn: true });
   else if (place && !here) notes.push({ text: `You’re ${place.distanceM < 2000 ? units.say(place.distanceM) : `${Math.round(place.distanceM / 1000)} km`} from the course, so distances are from ${from?.how === 'tee' ? 'the tee' : 'your ball on the map'}.` });
   else if (here && gps.old) notes.push({ text: 'No GPS for a while. Distances are from where you were.', warn: true });
-  else if (here && isRough(here) && !next.ball) notes.push({ text: `GPS is rough here: up to ${units.say(here.accuracyM)} out.`, warn: true });
+  else if (here && here.accuracyM > GOOD_M && !next.ball) notes.push({ text: `GPS is rough here: up to ${units.say(here.accuracyM)} out.`, warn: true });
   if (walkingToTee && tee && here) {
     const facing = walking(trail.current);
     notes.push({ text: `The tee is ${units.say(toTee)}${facing === null ? ' away' : `, ${whichWay(headingTo(here.at, tee), facing)}`}.` });
