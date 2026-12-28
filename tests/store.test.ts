@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { refreshEstimates, startingPartSwings } from '../src/bag/estimate.ts';
 import { CATALOGUE, DEFAULT_SETTINGS, newClub, shortName, type Bag, type Club } from '../src/bag/model.ts';
 import type { Answer, Conditions } from '../src/caddie/calculator.ts';
 import { aimWords, finishWords, reasonWords } from '../src/caddie/words.ts';
 import { BACKUP_APP, mergeClub, newerOnly, parseBackup, type Backup } from '../src/store/backup.ts';
-import { bagClubs, db, deleteClub, getSettings, loadBackup, saveBag, saveClubs, undeleteClub } from '../src/store/db.ts';
+import { bagClubs, db, deleteClub, getSettings, loadBackup, saveBag, saveClubs, saveSettings, undeleteClub } from '../src/store/db.ts';
 import { UNITS } from '../src/ui/units.ts';
 
 const make = (key: string, carry: Club['carry'] = null): Club => ({
@@ -155,4 +155,22 @@ describe('clubs kept on the phone', () => {
     await saveBag('b', { measuredAltitudeM: 1000 });
     expect((await bagClubs('b'))[0]!.carry!.metres).not.toBe(seven!.carry!.metres);
   });
+});
+
+it('a change that can’t be saved is heard about even when nobody waits for it', async () => {
+  await db.bags.put(bag);
+  const heard: unknown[] = [];
+  const listen = (e: unknown) => heard.push((e as Error).message);
+  process.on('unhandledRejection', listen);
+  const full = () => {
+    throw new Error('full');
+  };
+  const hooks = [db.settings.hook('creating'), db.settings.hook('updating'), db.bags.hook('updating'), db.clubs.hook('creating')];
+  for (const h of hooks) h.subscribe(full as never);
+  void saveSettings({ units: 'yards' });
+  void saveBag('b', { name: 'New' });
+  void saveClubs('b', [{ ...make('7i'), id: 'another' }]);
+  await vi.waitFor(() => expect(heard).toHaveLength(3));
+  for (const h of hooks) h.unsubscribe(full as never);
+  process.off('unhandledRejection', listen);
 });

@@ -5,7 +5,7 @@ import { PORT } from './site.ts';
 
 // What the app keeps for offline use comes out of the same room, and would make it a matter of luck which save fails.
 test.use({ serviceWorkers: 'block' });
-test.beforeEach(({ watch }) => void watch.expected.push(/^page error/, /quota/i));
+test.beforeEach(({ watch }) => void watch.expected.push(/^page error/, /quota/i, /Service Worker registration blocked/));
 
 const noRoom = (page: Page) => page.getByText('That didn’t save. This phone is out of room.');
 
@@ -87,8 +87,16 @@ test('a club that can’t be saved says so, keeps what was typed, and saves once
   await expect(clubRow(page, '9-iron')).toContainText('112');
 });
 
-test('a setting that can’t be saved says so and stays as it was', async ({ page }) => {
+test('a setting and a bag’s name that can’t be saved say so and stay as they were', async ({ page }) => {
   await setUp(page);
+  await openSettings(page, 'Player and bag');
+  await fill(page, true);
+  await page.getByRole('textbox', { name: 'Name' }).fill('Dry bag');
+  await expect(noRoom(page)).toBeVisible();
+  await expect(noRoom(page)).toHaveCount(0); // it goes by itself
+  await fill(page, false);
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('My bag');
   await openSettings(page);
   await fill(page, true);
   await page.getByRole('radio', { name: 'Yards' }).tap();

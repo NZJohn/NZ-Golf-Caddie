@@ -53,10 +53,15 @@ db.version(2).stores({ myCourses: 'id', scorecards: 'id, courseId', courseEdits:
 export const newId = (): string => crypto.randomUUID();
 
 export const getSettings = async (): Promise<Settings> => ({ ...DEFAULT_SETTINGS, ...(await db.settings.get('app')) });
-export const saveSettings = (change: Partial<Settings>): Promise<void> =>
-  db.transaction('rw', db.settings, async () => {
+/*
+ * Everything that saves is an async function, even where it only passes on the database's own promise. Those say
+ * nothing when they fail and nobody is waiting for them, so a full phone would lose a change without a word. See main.tsx.
+ */
+export const saveSettings = async (change: Partial<Settings>): Promise<void> => {
+  await db.transaction('rw', db.settings, async () => {
     await db.settings.put({ ...(await getSettings()), ...change });
   });
+};
 
 export const bagClubs = async (bagId: string): Promise<Club[]> =>
   (await db.clubs.where('bagId').equals(bagId).toArray()).sort((a, b) => a.order - b.order);
@@ -81,8 +86,8 @@ async function refresh(bagId: string): Promise<void> {
   await db.clubs.bulkPut(after.filter((c, i) => c !== before[i]));
 }
 
-export const saveClubs = (bagId: string, changed: Club[]): Promise<void> =>
-  db.transaction('rw', db.bags, db.clubs, async () => {
+export const saveClubs = async (bagId: string, changed: Club[]): Promise<void> => {
+  await db.transaction('rw', db.bags, db.clubs, async () => {
     if (!(await db.bags.get(bagId))) return; // the bag was deleted while a message still offered to save this
     const now = Date.now();
     const here = new Map((await bagClubs(bagId)).map((c) => [c.id, c]));
@@ -91,27 +96,31 @@ export const saveClubs = (bagId: string, changed: Club[]): Promise<void> =>
     await db.clubs.bulkPut(changed.map((c) => (onlyMoved(c) ? c : { ...c, updatedAt: now })));
     await refresh(bagId);
   });
+};
 
 /** Takes only what changed, so two quick edits can't undo each other. */
-export const saveBag = (id: string, change: Partial<Omit<Bag, 'id'>>): Promise<void> =>
-  db.transaction('rw', db.bags, db.clubs, async () => {
+export const saveBag = async (id: string, change: Partial<Omit<Bag, 'id'>>): Promise<void> => {
+  await db.transaction('rw', db.bags, db.clubs, async () => {
     await db.bags.update(id, { ...change, updatedAt: Date.now() });
     await refresh(id);
   });
+};
 
-export const deleteClub = (club: Club): Promise<void> =>
-  db.transaction('rw', db.bags, db.clubs, db.deleted, async () => {
+export const deleteClub = async (club: Club): Promise<void> => {
+  await db.transaction('rw', db.bags, db.clubs, db.deleted, async () => {
     await db.clubs.delete(club.id);
     await db.deleted.put({ id: club.id, table: 'clubs', at: Date.now() });
     await refresh(club.bagId);
   });
-export const undeleteClub = (club: Club): Promise<void> =>
-  db.transaction('rw', db.bags, db.clubs, db.deleted, async () => {
+};
+export const undeleteClub = async (club: Club): Promise<void> => {
+  await db.transaction('rw', db.bags, db.clubs, db.deleted, async () => {
     if (!(await db.bags.get(club.bagId))) return; // its bag has gone too
     await db.clubs.put(club);
     await db.deleted.delete(club.id);
     await refresh(club.bagId);
   });
+};
 
 /** Everything the player has put in. Not the downloaded courses, and never the LINZ key. */
 export const makeBackup = (now: Date): Promise<Backup> =>
@@ -172,8 +181,8 @@ async function loadClubs(b: Backup): Promise<number> {
   return bags.length + clubs.length;
 }
 
-export const deleteBag = (bag: Bag): Promise<void> =>
-  db.transaction('rw', db.bags, db.clubs, db.settings, db.deleted, async () => {
+export const deleteBag = async (bag: Bag): Promise<void> => {
+  await db.transaction('rw', db.bags, db.clubs, db.settings, db.deleted, async () => {
     const at = Date.now();
     const clubs = await bagClubs(bag.id);
     await db.clubs.bulkDelete(clubs.map((c) => c.id));
@@ -182,3 +191,4 @@ export const deleteBag = (bag: Bag): Promise<void> =>
     const next = await db.bags.toCollection().first();
     await saveSettings({ activeBagId: next?.id ?? null });
   });
+};

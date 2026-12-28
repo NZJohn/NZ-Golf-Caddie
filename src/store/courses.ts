@@ -134,8 +134,9 @@ export async function saveCard(card: Scorecard): Promise<void> {
     await db.deleted.delete(card.id);
   });
 }
-export const deleteCard = (id: string): Promise<void> =>
-  db.transaction('rw', db.scorecards, db.deleted, async () => {
+export const deleteCard = async (id: string): Promise<void> => {
+  await db.transaction('rw', db.scorecards, db.deleted, async () => {
     await db.scorecards.delete(id);
     await db.deleted.put({ id, table: 'scorecards', at: Date.now() });
   });
+};
