@@ -50,8 +50,11 @@ test('on the tee: how far, which club, then a shot marked, measured and taken ba
   // Out of reach, so it is the longest club.
   await expect(big(page)).toHaveText('Driver');
   expect(Math.abs((await middle(page)) - HOLE.lineLengthM)).toBeLessThan(25);
+  // Then the hazards are checked, which can change the club. The one on the board by then is the one that is saved.
+  await expect(page.locator('.advice button.advice-chance')).toBeVisible({ timeout: 10_000 });
   await shot(page, `round-tee-${test.info().project.name}`);
   const club = (await big(page).innerText()).trim();
+  await expect(markButton(page)).toContainText(club);
 
   await markButton(page).tap();
   await expect(strip(page)).toContainText('Shot 1 saved');
