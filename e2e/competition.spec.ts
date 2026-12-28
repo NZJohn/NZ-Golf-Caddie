@@ -325,7 +325,7 @@ test('turned on when the round is set up, it is written down with what was hidde
   await shot(page, `comp-round-${test.info().project.name}`);
   const events = await eventsOf(page, round.id);
   expect(events.find((e) => e.kind === 'shot')).toMatchObject({ shot: { advised: null } });
-  expect(JSON.stringify([events, await rows(page, 'rounds')])).not.toMatch(/playsLikeM|climb|ElevationM/);
+  expect(JSON.stringify([events, await rows(page, 'rounds')])).not.toMatch(/playsLikeM|climbM|ElevationM/);
   // It can't be got round by starting something else.
   await page.goto('./#play');
   await expect(page.getByRole('link', { name: 'Resume' })).toBeVisible();

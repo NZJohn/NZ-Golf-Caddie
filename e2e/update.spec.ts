@@ -123,9 +123,14 @@ async function values(area: Locator): Promise<string[]> {
   await area.evaluate((el) => el.querySelectorAll('details').forEach((d) => (d.open = true)));
   return (await area.ariaSnapshot()).split('\n').map((l) => l.trim()).filter((l) => /^- (textbox|combobox|option|radio|switch|slider|status)\b/.test(l));
 }
+/**
+ * The clubs it names and what was typed in, but not its metres: each version works those out afresh from the same clubs, and a
+ * better calculation is allowed to move them. The distances the player put in are compared to the last digit, under My bag.
+ */
 const answer = async (page: Page, s: Steps): Promise<string[]> => [
-  ...(await Promise.all([s.bestClub(page), s.swingLine(page), s.playsLine(page)].map((l) => l.innerText()))),
-  ...(await page.getByRole('main').first().getByRole('listitem').allInnerTexts()), // the clubs either side
+  await s.bestClub(page).innerText(),
+  ...(await Promise.all([s.swingLine(page), s.playsLine(page)].map((l) => l.innerText()))).map((words) => words.replace(/\d+/g, '#')),
+  ...(await page.getByRole('main').first().getByRole('listitem').allInnerTexts()).map((row) => row.replace(/\d+ (m|yd) (past|short)|right on it/, '# past or short')), // the clubs either side
   ...(await values(page.getByRole('main').first())),
 ];
 
@@ -473,7 +478,7 @@ test('Update keeps every club, bag, setting and the last shot, to the last field
   expect(before.tables['golf-caddie/settings']).toEqual([expect.objectContaining({ units: 'yards', theme: 'dark', windGrowsWithHeight: true })]);
   expect(before.tables['golf-caddie/settings'], 'a backup was saved').not.toEqual([expect.objectContaining({ lastBackupAt: null })]);
   expect(JSON.parse(before.words['golf-caddie-shot']!)).toMatchObject({ windKmh: 15, windFromDeg: 60, firmness: 'firm', tempC: 11 });
-  expect(seen.shot.join()).toContain('147 yd');
+  expect(seen.shot.join()).toContain('"147"');
 
   site.publish(next);
   await comeBack(page);

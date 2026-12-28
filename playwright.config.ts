@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { chromium, defineConfig, devices } from '@playwright/test';
 import { BASE, PORT } from './e2e/site.ts';
+// TEMPORARY: updates from a version that has rounds, to see that they are kept.
+process.env.LIVE_COMMIT ??= 'da5f74373bdbef02a3126e3ab565be5628432ef0';
 
 // Normally Playwright uses the Chromium that `npx playwright install chromium` downloaded. Some
 // build machines come with one already, which only matters if the versions differ.
