@@ -1,0 +1,37 @@
+/* The same in every theme, because it sits on a photo or a green map, not on the page. */
+.me {
+  position: relative;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+  background: #0a5bd8;
+  box-shadow:
+    0 0 0 1.5px #000000,
+    0 1px 5px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+/* Hollow as well as grey, so it doesn't rely on colour. */
+.me.old {
+  border: 6px solid #4a4a50;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 1px 5px 2px rgba(0, 0, 0, 0.5);
+}
+.me > span {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #000000;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}

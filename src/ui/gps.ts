@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { averageSpot, freshness, isRough, positionFilter, type Fix, type Position, type Reading } from '../course/fix.ts';
+import { averageSpot, freshness, isRough, positionFilter, type Fix, type Reading } from '../course/fix.ts';
 import { distanceM } from '../geo/geo.ts';
 import { isInstalled, isIPhone } from './phone.ts';
 
@@ -67,18 +67,15 @@ function take({ coords, timestamp }: GeolocationPosition): void {
   if (!isFresh(r, heard)) return;
   for (const f of readings) f(r);
   const p = filter.add(r);
+  if (!p) return;
+  // Drawing takes battery, so the place only changes by an amount someone could see.
+  const was = gps.fix;
+  const same = was && distanceM(p.at, was.at) < 0.5 && Math.abs(p.accuracyM - was.accuracyM) < 1;
+  if (same && !gps.old && !gps.problem && p.still === gps.still && heard - was.time < QUIET_MS) return;
   // Stamped with the phone's own clock, so its age comes out right even when that clock is wrong.
-  if (p && worthShowing(p, gps)) show({ fix: { at: p.at, accuracyM: p.accuracyM, time: heard }, still: p.still, problem: null, blocked: false, finding: false, old: false });
+  const fix = same ? { ...was, time: heard } : { at: p.at, accuracyM: p.accuracyM, time: heard };
+  show({ fix, still: p.still, problem: null, blocked: false, finding: false, old: false });
 }
-/** Drawing takes battery, so screens only hear about a change someone could see, or that the position is still good. */
-const worthShowing = (p: Position, now: Gps): boolean =>
-  !now.fix ||
-  now.old ||
-  now.problem !== null ||
-  p.still !== now.still ||
-  distanceM(p.at, now.fix.at) > 0.5 ||
-  Math.abs(p.accuracyM - now.fix.accuracyM) > 1 ||
-  heard - now.fix.time > QUIET_MS;
 
 function fail(e: GeolocationPositionError): void {
   if (watch === null) return;
@@ -89,9 +86,19 @@ function fail(e: GeolocationPositionError): void {
     const problem = turnedOff();
     show({ ...OFF, problem, blocked: true });
     for (const f of failures) f(problem);
-  } else if (!gps.fix) show({ problem: NOT_YET });
+    return;
+  }
+  setAllowed('yes'); // the time a phone gets to answer only starts once the player has
+  if (!gps.fix) show({ problem: NOT_YET });
 }
 
+const begin = (): number => navigator.geolocation.watchPosition(take, fail, OPTIONS);
+/** Nudges a phone that has gone quiet. Asking for one more reading doesn't work: Chrome waits for the watch to say something first. */
+function again(): void {
+  if (watch === null || allowed !== 'yes') return; // not while the phone's question is still up
+  navigator.geolocation.clearWatch(watch);
+  watch = begin();
+}
 function start(): void {
   if (watch !== null || !needed() || document.hidden) return;
   const problem = cannot();
@@ -107,9 +114,10 @@ function start(): void {
   }
   if (gps.fix && Date.now() - gps.fix.time > OLD_MS) show({ old: true });
   heard = began = Date.now();
-  watch = navigator.geolocation.watchPosition(take, fail, OPTIONS);
+  watch = begin();
   if (!gps.fix) show({ problem: null, blocked: false, finding: true });
   timer = window.setInterval(check, 1000);
+  void askAllowed();
 }
 function stop(): void {
   if (watch !== null) navigator.geolocation.clearWatch(watch);
@@ -118,11 +126,11 @@ function stop(): void {
 }
 function check(): void {
   const now = Date.now();
-  if (now - heard >= QUIET_MS && (now - heard) % QUIET_MS < 1000) ask();
+  if (allowed !== 'yes') began = now;
+  if (now - heard >= QUIET_MS && (now - heard) % QUIET_MS < 1000) again();
   if (gps.fix && !gps.old && now - gps.fix.time > OLD_MS) show({ old: true });
   if (!gps.fix && !gps.problem && now - began > FIND_MS) show({ problem: NOT_YET });
 }
-const ask = (): void => navigator.geolocation.getCurrentPosition(take, () => {}, OPTIONS);
 
 /** The next screen often wants it too, so wait a moment before letting go. */
 const letGo = (): number => window.setTimeout(() => !needed() && stop(), 1000);
@@ -168,10 +176,17 @@ export function markHere({ onProgress, signal }: MarkOptions = {}): Promise<Fix>
   return new Promise((resolve, reject) => {
     const got: Reading[] = [];
     let from = 0;
-    const started = Date.now();
+    let started = Date.now();
+    /** Also after the app was in the background, when they may have walked on. */
+    const startOver = () => {
+      got.length = 0;
+      from = 0;
+      started = Date.now();
+    };
     const finish = (done: () => void) => {
       readings.delete(onReading);
       failures.delete(onFailure);
+      document.removeEventListener('visibilitychange', startOver);
       clearInterval(tick);
       signal?.removeEventListener('abort', onAbort);
       letGo();
@@ -189,8 +204,9 @@ export function markHere({ onProgress, signal }: MarkOptions = {}): Promise<Fix>
       const spot = averageSpot(got);
       if (!from) {
         onProgress?.(0, null);
-        if (now - started > FIND_MS) onFailure(NOT_YET);
-        else if ((now - started) % 2000 < 250) ask(); // a phone lying still may have nothing new to say
+        if (allowed !== 'yes') started = now;
+        else if (now - started > FIND_MS) onFailure(NOT_YET);
+        else if ((now - started) % 5000 < 250) again(); // a phone lying still may have nothing new to say
         return;
       }
       const part = Math.min(1, (now - from) / MARK_MS);
@@ -203,9 +219,10 @@ export function markHere({ onProgress, signal }: MarkOptions = {}): Promise<Fix>
     signal?.addEventListener('abort', onAbort);
     readings.add(onReading);
     failures.add(onFailure);
+    document.addEventListener('visibilitychange', startOver);
     const running = watch !== null;
     start();
-    if (running) ask();
+    if (running) again();
   });
 }
 
@@ -226,15 +243,19 @@ function setAllowed(next: Allowed): Allowed {
   }
   return next;
 }
+const read = ({ state }: PermissionStatus): Allowed =>
+  // An iPhone can say "prompt" even while it is letting this app have readings.
+  state === 'prompt' && allowed === 'yes' ? 'yes' : setAllowed(state === 'granted' ? 'yes' : state === 'denied' ? 'no' : 'ask');
+let status: PermissionStatus | null = null;
 async function askAllowed(): Promise<Allowed> {
   if (cannot()) return setAllowed('no');
   try {
-    const { state } = await navigator.permissions.query({ name: 'geolocation' });
-    // An iPhone can say "prompt" even while it is letting this app have readings.
-    if (state === 'prompt' && allowed === 'yes') return 'yes';
-    return setAllowed(state === 'granted' ? 'yes' : state === 'denied' ? 'no' : 'ask');
+    const now = await navigator.permissions.query({ name: 'geolocation' });
+    // Kept, because a status nobody holds on to stops sending its news.
+    if (!status) (status = now).addEventListener('change', () => read(status!));
+    return read(now);
   } catch {
-    return allowed === 'checking' ? setAllowed('ask') : allowed;
+    return allowed === 'checking' ? setAllowed('ask') : allowed; // an older iPhone can't say without asking
   }
 }
 /** Whether location is allowed. Never puts the question to the player. */
@@ -243,11 +264,11 @@ export function useLocationAllowed(): Allowed {
     (f) => {
       waiting.add(f);
       void askAllowed();
-      const again = () => void (document.hidden || askAllowed());
-      document.addEventListener('visibilitychange', again);
+      const back = () => void (document.hidden || askAllowed()); // they may have been to the phone's settings
+      document.addEventListener('visibilitychange', back);
       return () => {
         waiting.delete(f);
-        document.removeEventListener('visibilitychange', again);
+        document.removeEventListener('visibilitychange', back);
       };
     },
     () => allowed,
