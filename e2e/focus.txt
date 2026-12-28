@@ -1,1 +1,1 @@
-e2e/gps.spec.ts
+e2e/start.spec.ts
