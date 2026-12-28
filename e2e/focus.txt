@@ -1,0 +1,4 @@
+e2e/full-round.spec.ts
+-g twice
+--project=iphone-size
+--repeat-each=8
