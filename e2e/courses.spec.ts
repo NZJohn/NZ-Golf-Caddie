@@ -408,7 +408,7 @@ test('a course sliding in doesn’t widen the page or move the tabs', async ({ p
   expect(tabs).toHaveLength(1);
 });
 
-test('the four tabs stay on one line with their words inside them, zoomed in too', async ({ page }) => {
+test('the five tabs stay on one line with their words inside them, zoomed in too', async ({ page }) => {
   await startWithBag(page, 'courses');
   // 260 is a 390 screen at 150%.
   for (const width of [390, 360, 320, 260]) {
@@ -421,7 +421,7 @@ test('the four tabs stay on one line with their words inside them, zoomed in too
         return { top: Math.round(box.top), spare: Math.min(text.left - box.left, box.right - text.right) };
       }),
     );
-    expect(tabs).toHaveLength(4);
+    expect(tabs).toHaveLength(5);
     expect(new Set(tabs.map((t) => t.top)).size, `${width}: one line`).toBe(1);
     for (const t of tabs) expect(t.spare, `${width}: words fit`).toBeGreaterThanOrEqual(1);
   }

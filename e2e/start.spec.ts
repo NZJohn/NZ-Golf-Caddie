@@ -26,7 +26,7 @@ const saved = (page: Page): Promise<Round[]> =>
         };
       }),
   );
-const start = (page: Page) => page.getByRole('button', { name: /^Start round/ });
+const start = (page: Page) => button(page, 'Start round');
 const link = (page: Page, name: string | RegExp) => page.getByRole('main').getByRole('link', { name });
 const row = (page: Page, name: string) => page.getByRole('main').getByRole('button', { name: new RegExp(`^${name}`) });
 const playing = (page: Page) => expect(page).toHaveURL(/#play\/[0-9a-f-]{36}$/);
@@ -245,7 +245,8 @@ test('a course with nothing but an outline can still be scored', async ({ page, 
   await choose(page, 'Holes', '9');
   await start(page).tap();
   await playing(page);
-  await expect(page.locator('main').last()).toContainText('1');
+  await expect(page.locator('[data-hole]')).toBeVisible();
+  await photo(page, 'outline-only');
   const [round] = await saved(page);
   expect(round!.holes.map((h) => h.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(round!.cards).toEqual([]);
