@@ -141,7 +141,7 @@ export function Advice(p: AdviceProps) {
 
   // The plain club is up first, and the smart caddie is only asked after it.
   const plain = !competition && !short && advice?.kind === 'advice' ? advice : null;
-  const { answer: smart, asked: smartAsked, coming } = useSmart(plain && bag && p.flag ? { question, bag, clubs, scene: p.scene, flag: p.flag, picked: !!p.picked, settings } : null);
+  const { answer: smart, asked: smartAsked, coming: thinking } = useSmart(plain && bag && p.flag ? { question, bag, clubs, scene: p.scene, flag: p.flag, picked: !!p.picked, settings } : null);
   // With the flag out of reach there is nothing to aim at but where the club goes, so how far and "plays like" are for there.
   const goes = smart && smartAsked ? goesTo(smart, smartAsked, !!p.onTheWay) : null;
   const there = useMemo(() => (goes ? shotQuestion(course, terrain ?? null, { ...question.setup, target: goes, laserM: null }) : null), [question, goes?.[0], goes?.[1]]);
@@ -149,6 +149,7 @@ export function Advice(p: AdviceProps) {
   const base: Advised | null = !plain || !goes ? plain : there && thereReply && Math.abs(thereReply.distanceM - there.distanceM) < 15 ? to(plain, thereReply) : null;
   const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked, goes) : null;
   const shown = joined ?? (short ? null : advice);
+  const coming = thinking || (!!smart && !joined);
   // Changing how to play it asks again, and the sheet it is changed on stays up with the last answer until the next.
   const why = useRef<{ smart: CaddieAnswer; asked: CaddieQuestion } | null>(null);
   if (joined && smart && smartAsked) why.current = { smart, asked: smartAsked };
@@ -173,10 +174,11 @@ export function Advice(p: AdviceProps) {
   useEffect(() => p.onShown?.(best && { best, playsLikeM, smart: joined && smart, asked: joined && smartAsked, goes: joined && goes }), [best?.clubId, best?.size, playsLikeM, joined && smart]);
   const said = useRef(best?.name);
   useEffect(() => {
-    // Only a new club. The distance changes at every step, and nobody wants that read out.
+    // Only a new club, and only once it is the last word on it. The distance changes at every step, and nobody wants that read out.
+    if (coming) return;
     if (best && said.current !== best.name) announce(`${best.name}. ${SWING_WORDS[best.size]}. ${aimWords(best.drift, u)}.`);
     if (best) said.current = best.name;
-  }, [best?.name]);
+  }, [best?.name, coming]);
 
   return (
     <section className="sign advice" aria-busy={!advice || undefined} aria-label={competition ? 'Distance' : 'Club'}>
