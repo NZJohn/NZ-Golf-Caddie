@@ -12,16 +12,23 @@ interface Deleted {
   at: number;
 }
 
-/** A course kept on the phone, as downloaded. It can always be fetched again, so it isn't in backups. */
+/** A course kept on the phone. It can always be fetched again, so it isn't in backups. */
+export interface SavedCourse {
+  id: string;
+  version: string;
+  /** Null when the phone has no photo of it. */
+  photoVersion: string | null;
+  /** Course and heights, then the photo. */
+  bytes: number;
+  photoBytes: number;
+  downloadedAt: number;
+}
+/** The course itself, apart from the line above so that listing courses doesn't read megabytes. */
 export interface SavedPack {
   id: string;
   pack: CoursePack;
-  version: string;
-  photoVersion: string | null;
-  bytes: number;
-  downloadedAt: number;
 }
-/** Terrain and photo, apart from the pack so that listing courses doesn't read megabytes. */
+/** Its terrain and photo, as "course/terrain" and "course/photo". */
 interface PackFile {
   id: string;
   courseId: string;
@@ -36,11 +43,12 @@ export const db = new Dexie('golf-caddie') as Dexie & {
   myCourses: EntityTable<MyCourse, 'id'>;
   scorecards: EntityTable<Scorecard, 'id'>;
   courseEdits: EntityTable<CourseEdit, 'id'>;
+  downloads: EntityTable<SavedCourse, 'id'>;
   packs: EntityTable<SavedPack, 'id'>;
   packFiles: EntityTable<PackFile, 'id'>;
 };
 db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', deleted: 'id' });
-db.version(2).stores({ myCourses: 'id', scorecards: 'id, courseId', courseEdits: 'id, courseId', packs: 'id', packFiles: 'id, courseId' });
+db.version(2).stores({ myCourses: 'id', scorecards: 'id, courseId', courseEdits: 'id, courseId', downloads: 'id', packs: 'id', packFiles: 'id, courseId' });
 
 export const newId = (): string => crypto.randomUUID();
 
