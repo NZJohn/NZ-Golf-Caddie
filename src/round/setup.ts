@@ -1,57 +1,27 @@
 /** Turning a few choices into a round. Pure. */
 import type { Course, Gender, Scorecard, TeeColour } from '../course/mine.ts';
-import { cardName, cardShapes, mapHole, mapTees, newCard, type CardShape } from '../course/scorecard.ts';
-import { keyOf } from './holes.ts';
+import { cardName, cardShapes, mapTees, newCard, type CardShape } from '../course/scorecard.ts';
+import { holeSets, startingAt, type HoleSet } from './holes.ts';
 import type { Format, Player, Round, RoundHole } from './types.ts';
 
-/** A run of holes to play. */
-export interface Run {
-  /** Unique within a course. */
-  id: string;
-  /** What a card for it covers: a front nine is played off an 18-hole card. */
+/** Something that can be played here, and the shape of card that goes with it. */
+export interface Run extends HoleSet {
+  /** A front nine is played off an 18-hole card, so its stroke indexes keep their meaning. */
   card: CardShape;
-  name: string;
   /** For a button. */
   short: string;
-  /** As printed. A nine played twice is 1 to 18. */
-  numbers: number[];
 }
-
 /** What can be played here, likeliest first. */
 export function runs(course: Course): Run[] {
-  const out = cardShapes(course).flatMap((card): Run[] => {
-    const make = (part: string, name: string, short: string, numbers: number[]): Run => ({ id: `${card.loopId}/${part}`, card, name, short, numbers });
-    const { numbers } = card;
-    const all = make(String(numbers.length), card.name, card.short, numbers);
-    if (numbers.length !== 18 || isTwice(course, card)) return [all];
-    return [all, make('front', 'Front nine', 'Front 9', numbers.slice(0, 9)), make('back', 'Back nine', 'Back 9', numbers.slice(9))];
-  });
-  const seen = new Set<string>();
-  return out.filter((r) => {
-    const same = r.numbers.join();
-    // Where holes are missing from the map, the first nine can turn up both as a front nine and as a card of nine.
-    if (r.card.loopId === 'all' && seen.has(same)) return false;
-    seen.add(same);
-    return true;
+  const shapes = cardShapes(course);
+  return holeSets(course).flatMap((set): Run[] => {
+    const part = set.id.endsWith('/front') ? 'Front 9' : set.id.endsWith('/back') ? 'Back 9' : null;
+    const card = shapes.find((s) => s.id === set.id.replace(/\/(front|back)$/, ''));
+    return card ? [{ ...set, card, short: part ?? card.short }] : [];
   });
 }
-const blank = (numbers: number[]): Scorecard['holes'] => numbers.map((number) => ({ number, par: null, strokeIndex: null, lengthM: null }));
-/** Hole 10 on this card is hole 1 again. */
-const isTwice = (course: Course, card: CardShape): boolean => {
-  const at = (n: number) => mapHole(course, { loopId: card.loopId, holes: blank(card.numbers) }, n);
-  return card.numbers.length === 18 && at(10) !== null && at(10) === at(1);
-};
-
-/** In the order they are played. A hole that isn't on the map is left out, since there is nothing to follow there. */
-export function holesOf(course: Course, run: Run, start: number): RoundHole[] {
-  const from = Math.max(0, run.numbers.indexOf(start));
-  const card = { loopId: run.card.loopId, holes: blank(run.card.numbers) };
-  return [...run.numbers.slice(from), ...run.numbers.slice(0, from)].flatMap((number): RoundHole[] => {
-    const hole = mapHole(course, card, number);
-    const lap = hole && hole.number !== null && hole.number !== number ? 2 : 1;
-    return hole ? [{ key: keyOf(hole.id, lap), holeId: hole.id, lap, number }] : [];
-  });
-}
+/** "Hole 10". A nine numbered 1 to 9 both times needs more. */
+export const sayHole = (h: RoundHole): string => `Hole ${h.number}${h.lap === 2 && h.number <= 9 ? ', second time' : ''}`;
 
 /** Something to take par and stroke index from. */
 export interface Tee {
@@ -73,7 +43,7 @@ export function tees(course: Course, run: Run): Tee[] {
   const covers = (c: Scorecard): boolean => {
     const has = new Set(c.holes.map((h) => h.number));
     const same = c.loopId === loopId || c.loopId === 'all' || loopId === 'all';
-    return same && run.numbers.every((n) => has.has(n) || (c.holes.length === 9 && isTwice(course, run.card) && has.has(n - 9)));
+    return same && run.holes.every((h) => has.has(h.number) || (h.lap === 2 && c.holes.length === 9 && has.has(h.number - 9)));
   };
   const mine = course.cards
     .filter(covers)
@@ -97,6 +67,9 @@ export function usualTee(list: Tee[], last?: { cardId: string | null; tee: strin
     (last?.cardId && list.find((t) => t.id === last.cardId)) ||
     (last?.tee && list.find((t) => like(t, last.tee))) ||
     (last && list.find((t) => t.gender === last.gender)) ||
+    // Most men play off the white ones. It is only where the choice starts.
+    list.find((t) => t.from === 'card') ||
+    list.find((t) => t.colour === 'white' && t.gender === 'men') ||
     list[0]!
   );
 }
@@ -121,8 +94,9 @@ export function known(rounds: Round[], courseId: string): Known[] {
   for (const r of [...rounds].sort((a, b) => b.startedAt - a.startedAt)) {
     for (const p of r.players) {
       const tee = r.cards.find((c) => c.id === p.cardId)?.tee ?? null;
+      const courseHandicap = r.format === 'ambrose' ? null : p.courseHandicap; // the team's, not their own
       const old = out.find((k) => (p.me && k.me) || (!p.me && !k.me && sameName(k.name, p.name)));
-      if (!old) out.push({ name: p.name, me: p.me, gender: p.gender, handicapIndex: p.handicapIndex, courseHandicap: p.courseHandicap, cardId: r.courseId === courseId ? p.cardId : null, tee, at: r.startedAt });
+      if (!old) out.push({ name: p.name, me: p.me, gender: p.gender, handicapIndex: p.handicapIndex, courseHandicap, cardId: r.courseId === courseId ? p.cardId : null, tee, at: r.startedAt });
       else if (old.cardId === null && r.courseId === courseId && p.cardId) Object.assign(old, { cardId: p.cardId, tee });
     }
   }
@@ -140,8 +114,8 @@ export function formatNeeds(format: Format, players: number): string | null {
 export interface Plan {
   course: Course;
   run: Run;
-  /** The number of the first hole. */
-  start: number;
+  /** The key of the first hole. */
+  start: string;
   format: Format;
   net: boolean;
   /** `cardId` is the id of one of `tees`. */
@@ -158,7 +132,7 @@ export function makeRound(p: Plan, id: string, now: number): Round {
     id,
     courseId: p.course.id,
     courseName: p.course.pack.name,
-    holes: holesOf(p.course, p.run, p.start),
+    holes: startingAt(p.run.holes, p.start),
     players: p.players.map((x) => ({ ...x, name: x.name.trim(), cardId: picked.get(x.id)?.id ?? null })),
     cards,
     format: p.format,

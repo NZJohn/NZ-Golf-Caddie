@@ -9,7 +9,7 @@
   display: block;
   margin-top: 8px;
 }
-.page:has(> .start-bar) {
+.page:has(+ .start-bar) {
   padding-bottom: calc(env(safe-area-inset-bottom) + 108px);
 }
 .start-bar {
@@ -24,6 +24,8 @@
 }
 .start-bar .btn {
   min-height: 64px;
+  text-align: center;
+  line-height: 1.15;
   border-radius: 32px;
   font-size: 20px;
 }
