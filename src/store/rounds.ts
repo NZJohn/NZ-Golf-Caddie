@@ -127,6 +127,17 @@ export function useRound(id: string): OpenRound | null | undefined {
   return useLiveQuery(() => openRound(id), [id, waiting]);
 }
 
+/** What the player wrote about the holes of a course in earlier rounds: the newest for each, by the hole's map id. */
+export async function oldNotes(courseId: string, except: string): Promise<Record<string, string>> {
+  const before = (await db.rounds.filter((r) => r.courseId === courseId && r.id !== except).toArray()).sort((a, b) => a.startedAt - b.startedAt);
+  const out: Record<string, string> = {};
+  for (const r of before) {
+    const notes = (await openRound(r.id))?.state.notes ?? {};
+    for (const h of r.holes) if (notes[h.key] !== undefined) out[h.holeId] = notes[h.key]!;
+  }
+  return out;
+}
+
 /** The round being played, if there is one. The app opens on it. */
 export const currentRound = async (): Promise<Round | null> => (await unfinished()).sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
 export const useCurrentRound = (): Round | null | undefined => useLiveQuery(currentRound, []);

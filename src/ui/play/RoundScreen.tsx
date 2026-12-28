@@ -14,7 +14,7 @@ import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../r
 import { useCourse, useLinz, usePhoto, useTerrain } from '../../store/courses.ts';
 import { useCompetition } from '../../store/competition.ts';
 import { newId, saveSettings } from '../../store/db.ts';
-import { record, useRound } from '../../store/rounds.ts';
+import { oldNotes, record, useRound } from '../../store/rounds.ts';
 import { useWeather } from '../../store/weather.ts';
 import { announce } from '../announce.tsx';
 import { Estimate, Icon } from '../controls.tsx';
@@ -349,6 +349,16 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     setPlacing(null);
   };
 
+  // A note is for the next time they play the hole, so earlier rounds' notes are here too. Read once: it goes through every round here.
+  const [before, setBefore] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let there = true;
+    oldNotes(round.courseId, round.id).then((n) => there && setBefore(n), () => undefined);
+    return () => void (there = false);
+  }, [round.id]);
+  const other = round.holes.find((h) => h.holeId === rh.holeId && h.key !== rh.key);
+  const wrote = state.notes[rh.key] ?? (other && state.notes[other.key]) ?? before[rh.holeId] ?? '';
+
   // ---- The map ----
 
   const area = useRef<HTMLDivElement>(null);
@@ -430,6 +440,8 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     notes.push({ text: `The tee is ${units.say(toTee)}${facing === null ? ' away' : `, ${whichWay(headingTo(here.at, tee), facing)}`}.` });
   }
   if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
+  if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `The screen may turn off while you play. ${screenOff}`, warn: true });
+  if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
   if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.` });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   const note = notes[0];
@@ -611,7 +623,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
         )}
       </section>
       <RoundSheets
-        {...{ open, setOpen, state, course, terrain, hole, rh, me, shots, clubs, units, photo, changeLook, next, setNext, save, goTo, screenOff }}
+        {...{ open, setOpen, state, course, terrain, hole, rh, me, shots, clubs, units, photo, changeLook, next, setNext, save, goTo, screenOff, wrote }}
         look={photo || sharper ? look : null}
         scoreDone={(finished) => void scoreDone(finished)}
         place={startPlacing}
