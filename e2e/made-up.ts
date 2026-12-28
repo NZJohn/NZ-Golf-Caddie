@@ -11,11 +11,12 @@ export interface Says {
   aimM: number;
   /** Metres past the target it finishes. */
   pastM: number;
-  /** How much longer than a real one the plain club takes, and a real plan. */
+  /** How much longer than usual the plain club takes, and the smart one and the plan when they are real. */
   plainMs: number;
+  smartMs: number;
   planMs: number;
 }
-export const USUAL_WORD: Says = { does: 'answer', club: '6i', name: '6-iron', afterMs: 300, aimM: -6, pastM: -2, plainMs: 0, planMs: 0 };
+export const USUAL_WORD: Says = { does: 'answer', club: '6i', name: '6-iron', afterMs: 300, aimM: -6, pastM: -2, plainMs: 0, smartMs: 0, planMs: 0 };
 
 /** From before the page opens. What it says can be changed later with `say`. Everything asked is kept in `window.askedSmart`. */
 export async function smartSays(page: Page, says: Partial<Says>): Promise<void> {
@@ -42,7 +43,8 @@ export async function smartSays(page: Page, says: Partial<Says>): Promise<void> 
           w.askedSmart.push(kind);
           const s = w.smartSays;
           if (kind === 'caddie') w.saidBefore.push([m.ask!.question!.was?.clubId ?? null, said]);
-          if (kind === 'plan' && s.does === 'real' && s.planMs) return void setTimeout(post, s.planMs, m);
+          const late = s.does === 'real' && { caddie: s.smartMs, plan: s.planMs }[kind];
+          if (late) return void setTimeout(post, late, m);
           if (s.does === 'real' || (['scene', 'trees'].includes(kind) && s.does !== 'quiet' && s.does !== 'falls over')) return post(m);
           if (s.does === 'falls over') return void setTimeout(() => this.dispatchEvent(new ErrorEvent('error', { message: 'made to fall over' })), s.afterMs);
           if (s.does === 'nothing' || (s.does === 'answer' && kind === 'plan')) return reply(m.id, null, s.afterMs);
