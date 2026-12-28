@@ -115,6 +115,8 @@ Add `--refresh` to the first three to download OpenStreetMap again instead of us
 
 The course id is the last column of `reports/nz-courses.csv`. Part of a name works if only one course matches, for example `npm run build-course -- "north otago"`.
 
+**To add new courses or bring them all up to date,** run `npm run build-region -- south-island --refresh`. It downloads the newest maps, adds any course that is new and updates the app's list. Then make photos for new courses as below. `build-course` is for looking at one course: it doesn't update the app's list, so phones won't be offered the change. Your own scorecards and changes live on your phone, not in these files, so rebuilding a course doesn't touch them.
+
 **To check a course,** open `reports/courses/<course id>.html` in a browser. It draws everything mapped over the ground shape. The `.md` file beside it lists what is missing. `reports/south-island.md` links to all of them.
 
 **If a download fails,** wait ten minutes and run it again. Overpass servers are free, shared and often busy. The script tries four in turn and retries. To use one server only:
@@ -123,6 +125,25 @@ The course id is the last column of `reports/nz-courses.csv`. Part of a name wor
 $env:OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 npm run audit
 ```
+
+## Aerial photos
+
+Each course has one photo file. They come from LINZ's open photo storage, which needs no key. They add up to hundreds of megabytes, so they aren't kept with the code: they sit in `data/photos` on your PC and on a branch of their own, `course-photos`, on GitHub.
+
+| Command | What it does |
+|---|---|
+| `npm run build-photos` | Makes a photo for every course that has none in `data/photos`. Safe to stop and run again |
+| `npm run build-photos -- wanaka-golf-club` | Makes just this one again |
+| `npm run build-photos -- --refresh` | Makes all of them again from the newest photos LINZ has |
+| `npm run check-packs` | Checks the photos too, if they are in `data/photos` |
+| `npm run publish-photos` | Puts all of them on the `course-photos` branch, replacing what was there |
+
+After making photos:
+
+1. Run `npm run publish-photos`. It needs every course's photo in `data/photos`, not only the new one, so run `npm run build-photos` first on a PC that doesn't have them.
+2. Then push to `main` as usual, with the changed `data/courses/photos.json` and `scripts/photo-sets.json`.
+
+Do them in that order. Publishing the app stops with an error if a photo it lists is missing or is an older one.
 
 ## Credits
 
