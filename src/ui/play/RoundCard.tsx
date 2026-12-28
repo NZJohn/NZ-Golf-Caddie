@@ -122,7 +122,7 @@ export function RoundCard({ state, score, onHole }: CardProps) {
                   const under = worth(p, h);
                   return (
                     <span key={p.player.id} className="card-score">
-                      {!!r.strokes && <i className={r.strokes > 0 && r.strokes < 4 ? 'dots' : ''}>{r.strokes < 0 ? `−${-r.strokes}` : r.strokes > 3 ? r.strokes : '•'.repeat(r.strokes)}</i>}
+                      {!!r.strokes && (r.strokes > 0 && r.strokes < 5 ? <i className="dots" style={{ height: r.strokes * 6 }} /> : <i>{r.strokes > 0 ? r.strokes : `−${-r.strokes}`}</i>)}
                       {r.gross !== null ? <b className={markOf(r)}>{r.gross}</b> : <b className="none">{r.pickedUp ? 'Up' : '–'}</b>}
                       {under && <small>{under}</small>}
                     </span>

@@ -249,10 +249,12 @@ button.card-line:active {
   font-weight: 700;
   line-height: 1;
 }
-/* One above the other, so three fit beside a score on the narrowest phone. */
+/* One above the other, so they fit beside a score on the narrowest phone. */
 .card-score .dots {
-  writing-mode: vertical-rl;
-  line-height: 6px;
+  top: 2px;
+  left: calc(50% + 20px);
+  width: 4px;
+  background: radial-gradient(circle at 2px 2px, currentColor 1.8px, transparent 2.2px) 0 0 / 4px 6px repeat-y;
 }
 .card-score :is(.under, .over) {
   height: 28px;
