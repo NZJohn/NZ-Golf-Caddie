@@ -103,6 +103,8 @@ const STEADY = 0.06;
 const SAME_LINE = 0.02;
 /** And the same for passing over the club that distance alone would pick. */
 const EXPECTED = 0.02;
+/** Between two clubs that are as good, the one that loses fewer balls. */
+const WARY = 0.1;
 const RAD = Math.PI / 180;
 
 /** Runs in the worker. Null when the scene can't support an answer, and then the plain advice stands. */
@@ -143,7 +145,8 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   // With next to nothing in it, the club anyone would expect.
   const usual = r.byDistance(first);
   closer(usual);
-  const value = (x: Tried) => x.score - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
+  const lost = (x: Tried) => (x.counts[ON.trees]! + x.counts[ON.water]! + x.counts[ON.out]!) / x.n;
+  const value = (x: Tried) => x.score + WARY * lost(x) - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
   const best = [...looked.values()].reduce((a, b) => (value(b) < value(a) ? b : a));
   const full = tried.filter((x) => x.swing.t.size === 'full' && x.swing.club !== best.swing.club).sort((a, b) => a.finish - b.finish);
   const [longer, shorter] = [full.find((x) => x.finish > best.finish), full.findLast((x) => x.finish < best.finish)];
@@ -671,21 +674,29 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   function why(best: Tried, looked: Tried[]): string {
     if (q.picked) return 'Finishes nearest the spot you picked';
     const inReach = reachM > flagM - NEAR;
-    if (best.counts[ON.trees]! > 0.25 * best.n) return 'Trees are close on every line, and this one has the least of them';
+    const words = (x: Tried, w: NonNullable<ReturnType<typeof worst>>) => (w.kind === 'bunker' && forFlag(x) ? 'the ' : '') + troubleWords(w.kind, w.way, forFlag(x), scene.known.outOfBounds);
+    const cost = (x: Tried, kind: Surface) => x.trouble.get(ON[kind])?.cost ?? 0;
+    if (best.counts[ON.trees]! > 0.25 * best.n) return 'Trees are close on every line from here';
+    if (!inReach && q.favouriteM !== null && Math.abs(Math.hypot(flag[0] - bx - best.finish * Math.sin(best.line.deg * RAD), flag[1] - by - best.finish * Math.cos(best.line.deg * RAD)) - q.favouriteM) < 15) return 'Leaves the distance you like';
     const usual = byDistance(looked);
+    const greens = (x: Tried) => x.counts[ON.green]! / x.n;
     if (usual && usual.swing.club !== best.swing.club) {
       const w = worst(usual);
-      const same = w && worst(best)?.kind === w.kind && (best.trouble.get(ON[w.kind])?.cost ?? 0) > 0.7 * usual.trouble.get(ON[w.kind])!.cost;
-      if (w && !same) return `${usual.swing.club.name} brings ${troubleWords(w.kind, w.way, forFlag(usual), scene.known.outOfBounds)} into play`;
+      if (w && cost(best, w.kind) < 0.7 * cost(usual, w.kind)) return `${usual.swing.club.name} brings ${words(usual, w)} into play`;
       if (best.finish < flagM - 30 && inReach) return 'Laying up leaves an easier shot than going for it';
       if (!inReach) return best.counts[ON.fairway]! > usual.counts[ON.fairway]! * 1.1 ? `Finds the fairway more often than ${usual.swing.club.name}` : 'Leaves a better next shot';
+      if (scene.known.greenOutline && greens(best) > greens(usual) + 0.04) return `Better chance of the green than ${usual.swing.club.name}`;
       return best.finish > usual.finish ? 'A bit more club, because poor strikes come up short' : 'Short of the flag is better than past it here';
     }
     if (Math.abs(best.line.off) >= 1.5) {
-      const w = worst(hit(best.swing, { ...best.line, deg: wayFor(best.swing), off: 0, flownDeg: wayFor(best.swing) }, FIRST * 2) ?? best);
-      if (w && w.way !== 'short' && w.way !== 'long') return `Aimed away from ${troubleWords(w.kind, w.way, forFlag(best), scene.known.outOfBounds)}`;
+      const middle = wayFor(best.swing);
+      const straight = hit(best.swing, { deg: middle, off: 0, flownDeg: middle }, SHOTS);
+      const w = straight && worst(straight);
+      if (w && w.way !== 'long' && cost(best, w.kind) < 0.7 * cost(straight, w.kind)) return `Aimed to miss ${words(straight, w)}`;
     }
-    return inReach ? (scene.known.greenOutline ? 'Best chance of the green' : 'Finishes nearest the flag') : 'Gets you furthest up the hole';
+    if (!inReach) return 'Gets you furthest up the hole';
+    if (!scene.known.greenOutline) return 'Finishes nearest the flag';
+    return looked.every((x) => greens(x) <= greens(best)) ? 'Best chance of the green' : 'Fewest strokes on average';
   }
   return { swings, lines, anyWay, hit, closer, choice, why, byDistance, after, air, ball, flagM, reachM };
 }
@@ -747,7 +758,7 @@ function tableFor(of: StrokesTable | null, handicap: number | null): Strokes {
 }
 
 const upper = (w: string): string => w[0]!.toUpperCase() + w.slice(1);
-/** "the front bunker", "water on the left". What is short or long is only called front or back of a green. */
+/** "front bunker", "water on the left". What is short or long is only called front or back of a green. */
 function troubleWords(kind: Surface, way: 'left' | 'right' | 'short' | 'long', atGreen: boolean, marked: boolean): string {
   if (kind === 'bunker' && atGreen) return `${{ left: 'left', right: 'right', short: 'front', long: 'back' }[way]} bunker`;
   const what = { bunker: 'bunker', water: 'water', trees: 'trees', out: marked ? 'out of bounds' : 'the edge of the course', building: 'buildings' }[kind as 'bunker'];
