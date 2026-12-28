@@ -65,9 +65,10 @@ test('the club on the button when the finger goes down is the one that is saved'
   await expect(club(page)).toHaveText('Sand wedge');
   await button(page, 'Heavy rough').tap();
   await expect(page.locator('.sign.advice')).toContainText('from heavy rough');
-  await expect(mark(page)).toContainText(/2, (?!Sand wedge)[\w -]+, heavy rough/);
+  // Its spaces are ones that don't break, so \s and not a space.
+  await expect(mark(page)).toContainText(/2, (?!Sand\swedge)[\w\s-]+, heavy\srough/);
   await page.waitForTimeout(200);
-  const wanted = /2, ([\w -]+), heavy rough/.exec(await mark(page).innerText())![1]!;
+  const wanted = /2, ([\w\s-]+), heavy\srough/.exec(await mark(page).innerText())![1]!.replace(/\s/g, ' ');
   const b = (await mark(page).boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();

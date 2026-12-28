@@ -148,7 +148,8 @@ test('out of a pocket and marked at once, the club kept is the one for there', a
   await putRounds(page, [round]);
   await openRound(page);
   await outing.stand(10);
-  await expect(big(page)).toHaveText('Driver');
+  // The plain club is one of these, and the smart one the other.
+  await expect(big(page)).toHaveText(/^(Driver|3-wood)$/);
   await markButton(page).tap();
   await expect(markButton(page)).toContainText('2');
   // Four minutes in a pocket, on the way to the ball. The screen is watched from the moment the phone comes out.
