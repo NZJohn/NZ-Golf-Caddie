@@ -7,6 +7,7 @@ import type { Course } from '../../course/mine.ts';
 import { holeInfo, sayFact } from '../../course/scorecard.ts';
 import { distanceM, localFrame, nearestOnLine, type LngLat } from '../../geo/geo.ts';
 import { aimAt, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
+import { holeWatcher, type HoleWatcher, type Offer } from '../../round/detect.ts';
 import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../../round/holes.ts';
 import { cardOf, playerHole, strokesOn } from '../../round/scoring.ts';
 import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../round/types.ts';
@@ -28,6 +29,7 @@ import { toast } from '../toast.tsx';
 import { Advice } from './Advice.tsx';
 import { PracticeBar, PracticeDot, usePractice } from './Practice.tsx';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
+import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
 import type { RoundProps } from './props.ts';
 import { AimLine, BallPin, FlagPin, Trail } from './RoundMap.tsx';
 import { RoundSheets, type Open, type Place } from './RoundSheets.tsx';
@@ -40,12 +42,12 @@ export default function RoundScreen(props: RoundProps) {
   const courseId = open?.state.round.courseId ?? '';
   const course = useCourse(courseId);
   const photo = usePhoto(courseId);
-  const done = open?.state.finished;
+  const over = open?.state.finished;
   useEffect(() => {
-    if (!done) return;
+    if (!over) return;
     forget(props.roundId);
     swap(`play/${props.roundId}/summary`);
-  }, [done]);
+  }, [over]);
   if (open === null) {
     return (
       <main className="page map-none">
@@ -55,7 +57,7 @@ export default function RoundScreen(props: RoundProps) {
       </main>
     );
   }
-  if (!open || done || course === undefined || photo === undefined) return null;
+  if (!open || over || course === undefined || photo === undefined) return null;
   return <Playing key={props.roundId} {...props} state={open.state} course={course} photo={photo} />;
 }
 
@@ -180,6 +182,35 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const trail = useRef<LngLat[]>([]);
   if (gps.fix && trail.current.at(-1) !== gps.fix.at) trail.current = [...trail.current.slice(-11), gps.fix.at];
 
+  const time = useRoundTime(state, course?.pack.centre ?? null, !state.paused);
+
+  // ---- Moving on ----
+
+  const done = isDone(state, rh.key);
+  const after = nextHole(state, rh.key);
+  const watcher = useRef<{ course: Course; see: HoleWatcher['see'] } | null>(null);
+  const [offer, setOffer] = useState<Offer | null>(null);
+  useEffect(() => {
+    if (!course || !here || gps.old || round.practice) return;
+    if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
+    const touched = Math.max(lastShot?.at ?? 0, kept.stay ?? 0) || null;
+    const { offer: now } = watcher.current.see({ ...here, still: gps.still }, { hole: rh.key, done, touched });
+    setOffer((was) => (was?.kind === now?.kind && was?.hole === now?.hole ? was : now));
+  }, [here, rh.key, done, lastShot?.id, kept.stay]);
+  // Nothing slides up or changes hole while someone is in the middle of something.
+  const touchedAt = useRef(0);
+  useEffect(() => {
+    const touch = () => void (touchedAt.current = Date.now());
+    window.addEventListener('pointerdown', touch, true);
+    return () => window.removeEventListener('pointerdown', touch, true);
+  }, []);
+  useEffect(() => {
+    if (!offer || offer.kind === 'other' || open || placing || spot || Date.now() - touchedAt.current < 3000) return;
+    if (done) {
+      if (offer.kind === 'next') void goTo(offer.hole, 'auto');
+    } else if (!kept.later.includes(rh.key)) setOpen('score');
+  }, [offer, here, open, placing, spot, done]);
+
   // ---- What to aim at ----
 
   const heights = useTerrain(course?.id ?? '');
@@ -206,7 +237,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   const club = next.club ?? suggested;
   const clubName = clubs.find((c) => c.id === club?.id)?.name ?? null;
 
-  const practice = usePractice({ state, course, terrain, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
+  const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
 
   // ---- What the buttons do ----
 
@@ -215,9 +246,9 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     if (Date.now() - tapped.current < AGAIN_MS || !course) return;
     tapped.current = Date.now();
     const shot: Shot = {
-      id: newId(), hole: rh.key, from: at, accuracyM, lie, clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
+      ...plain(rh.key, at, accuracyM), lie, clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
       advised: advice?.kind === 'advice' ? { clubId: advice.answer.best.clubId, size: advice.answer.best.size, playsLikeM: advice.answer.playsLike?.total ?? null } : null,
-      wind, tempC: forecast.now?.tempC ?? null, end: null, provisional: next.provisional, dead: false, at: Date.now(),
+      wind, tempC: forecast.now?.tempC ?? null, provisional: next.provisional,
     };
     setPlacing(null);
     setSpot(null);
@@ -228,7 +259,18 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   };
   /** Where a tap on Mark shot would put it. Null when only the player can say. */
   const ball = next.ball ? { at: next.ball, accuracyM: null } : here && !gps.old ? { at: here.at, accuracyM: here.accuracyM } : !here && !shots.length && tee ? { at: tee, accuracyM: null } : null;
-  const mark = () => {
+  const mark = async () => {
+    // Teeing off on the next hole with the last one's score still to come. The shot belongs to the hole they are on.
+    if (offer?.kind === 'next' && ball) {
+      if (Date.now() - tapped.current < AGAIN_MS) return;
+      tapped.current = Date.now();
+      await goTo(offer.hole, 'auto');
+      const shot: Shot = { ...plain(offer.hole, ball.at, ball.accuracyM), lie: 'tee' };
+      if (!(await save({ kind: 'shot', shot }))) return;
+      navigator.vibrate?.(60);
+      setSaid({ shot: shot.id });
+      return;
+    }
     if (ball) return void markAt(ball.at, ball.accuracyM);
     const start = from?.at ?? course?.pack.centre;
     if (start) setPlacing({ what: 'ball', at: start, mark: true });
@@ -249,9 +291,9 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     const e = state.lastEvent;
     if (!e) return;
     const what = sayEvent(e, state);
-    const done = await save({ kind: 'undo', event: e.id });
+    const took = await save({ kind: 'undo', event: e.id });
     setSaid(null);
-    if (done) toast(`Took back ${what}.`, { label: 'Put back', run: () => void save({ kind: 'undo', event: done.id }) });
+    if (took) toast(`Took back ${what}.`, { label: 'Put back', run: () => void save({ kind: 'undo', event: took.id }) });
   };
 
   const goTo = async (key: string, why: 'auto' | 'player' | 'skip' = 'player') => {
@@ -260,10 +302,9 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     setSpot(null);
     if (key !== rh.key) await save({ kind: 'goto', hole: key, why });
   };
-  const after = nextHole(state, rh.key);
   const scoreDone = async (finished: boolean) => {
     if (!finished) {
-      keep((k) => ({ later: [...new Set([...k.later, rh.key])] }));
+      keep((k) => ({ later: [...new Set([...k.later, rh.key])], stay: Date.now() }));
       return setOpen(null);
     }
     if (after) await goTo(after.key, 'auto');
@@ -273,10 +314,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   /** A shot nobody marked at the time goes in after the last one that was further from the green. */
   const addForgotten = async (at: LngLat) => {
     const d = (p: LngLat) => (hole ? distanceM(p, hole.green.centre) : 0);
-    const shot: Shot = {
-      id: newId(), hole: rh.key, from: at, accuracyM: null, lie: course && hole && !strict ? guessLie(course, hole.id, at, terrain, false).lie : null,
-      clubId: null, clubName: null, size: null, target: null, advised: null, wind: null, tempC: null, end: null, provisional: false, dead: false, at: Date.now(),
-    };
+    const shot: Shot = { ...plain(rh.key, at, null), lie: course && hole && !strict ? guessLie(course, hole.id, at, terrain, false).lie : null };
     const before = shots.findLast((s) => d(s.from) > d(at));
     if (await save({ kind: 'shot', shot, after: before?.id ?? (shots.length ? null : undefined) })) setOpen({ shot: shot.id });
   };
@@ -344,7 +382,11 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
 
   const spare = shots.some((s) => s.provisional && !s.dead);
   const notes: Note[] = [];
-  if (isDone(state, rh.key) && after) notes.push({ text: `You have a score for hole ${rh.number}.`, actions: [[`Go to hole ${after.number}`, () => void goTo(after.key, 'auto')]] });
+  const number = (key: string) => roundHole(state, key)?.number ?? '';
+  if (offer?.kind === 'other') notes.push({ text: `You look to be on hole ${number(offer.hole)}.`, actions: [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)], ['No', () => (keep(() => ({ stay: Date.now() })), setOffer(null))]] });
+  else if (offer && !done) {
+    notes.push({ text: `Hole ${rh.number} has no score yet.`, actions: [['Score', () => setOpen('score')], ...(offer.kind === 'next' ? [[`Go to ${number(offer.hole)}`, () => void goTo(offer.hole)] as [string, () => void]] : [])] });
+  } else if (done && after) notes.push({ text: `You have a score for hole ${rh.number}.`, actions: [[`Go to hole ${after.number}`, () => void goTo(after.key, 'auto')]] });
   const saidShot = said && shots.find((s) => s.id === said.shot);
   if (saidShot) {
     const n = shots.indexOf(saidShot);
@@ -368,6 +410,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     const facing = walking(trail.current);
     notes.push({ text: `The tee is ${units.say(toTee)}${facing === null ? ' away' : `, ${whichWay(headingTo(here.at, tee), facing)}`}.` });
   }
+  if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
   if (from?.how === 'shot') notes.push({ text: 'Where is your ball now?', actions: [['Put it on the map', () => setPlacing({ what: 'ball', at: from.at, mark: false })]] });
   if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.` });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
@@ -494,7 +537,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
           </div>
         ) : (
             <div className="round-strip" data-warn={note?.warn || undefined} role="status">
-              <span>{note?.text ?? 'Tap Mark shot at your ball, before you hit.'}</span>
+              <span>{note?.text ?? (shots.length || rh !== round.holes[0] ? sayRoundTime(time) : 'Tap Mark shot at your ball, before you hit it.')}</span>
               {note?.actions?.map(([label, run]) => (
                 <button key={label} className="btn small on-board" onClick={run}>
                   {label}
@@ -524,13 +567,23 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
               <Icon name="undo" />
               Undo
             </button>
-            <button className="mark" disabled={!course} onClick={mark}>
-              {next.provisional ? 'Mark provisional' : 'Mark shot'}
-              <small>
-                {shots.length + 1}
-                {clubName ? `, ${clubName}` : ''}
-              </small>
-            </button>
+            {practice?.instead ? (
+              <button className="mark" onClick={practice.instead.run}>
+                {practice.instead.label}
+              </button>
+            ) : practice?.holed ? (
+              <button className="mark" onClick={() => (after ? void goTo(after.key) : setOpen('finish'))}>
+                {after ? `Hole ${after.number}` : 'Finish'}
+              </button>
+            ) : (
+              <button className="mark" disabled={!course || (round.practice && (!practice || !!practice.walking))} onClick={() => void mark()}>
+                {round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
+                <small>
+                  {shots.length + 1}
+                  {clubName ? `, ${clubName}` : ''}
+                </small>
+              </button>
+            )}
             <button className="side-btn" onClick={() => setOpen('score')}>
               <Icon name="card" />
               Score
@@ -545,7 +598,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
         place={startPlacing}
         again={(shot) => setNext({ ball: shot.from, ballGps: gps.fix?.at ?? null, lie: shot.lie })}
         search={() => (keep(() => ({ searching: Date.now() })), setOpen(null))}
-        time={null}
+        time={<RoundClock time={time} />}
       />
     </div>
   );
@@ -556,6 +609,11 @@ interface Note {
   warn?: boolean;
   actions?: [label: string, run: () => void][];
 }
+/** A shot with nothing known about it but where. */
+const plain = (hole: string, from: LngLat, accuracyM: number | null): Shot => ({
+  id: newId(), hole, from, accuracyM, lie: null, clubId: null, clubName: null, size: null, target: null, advised: null, wind: null, tempC: null,
+  end: null, provisional: false, dead: false, at: Date.now(),
+});
 const putter = (clubs: PlayingProps['clubs']) => {
   const p = clubs.find((c) => c.kind === 'putter' && c.enabled);
   return p ? { id: p.id, size: 'full' as const } : null;

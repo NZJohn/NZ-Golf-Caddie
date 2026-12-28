@@ -2,6 +2,7 @@
 import type { Course } from '../course/mine.ts';
 import type { Hole } from '../course/types.ts';
 import { distanceM, distToPolygon, localFrame, type LngLat } from '../geo/geo.ts';
+import { myId, shotsOn, tally } from './holes.ts';
 import { finish, putts, type Finish, type PracticeSetup } from './simulate.ts';
 import type { HoleScore, PenaltyKind, Round, RoundState, Shot } from './types.ts';
 
@@ -36,13 +37,8 @@ export function onGreen(course: Course, hole: Hole, at: LngLat): boolean {
 
 /** The ball on the hole being played. `flag` is where it goes when it's holed. */
 export function practiceBall(state: RoundState, hole: Hole, flag: LngLat, setup: PracticeSetup): PracticeBall {
-  const me = state.round.players.find((p) => p.me) ?? state.round.players[0];
-  const holed = !!me && state.scores[me.id]?.[state.hole] !== undefined;
-  const played = state.shots.filter((x) => x.hole === state.hole && !x.dead).map((shot) => ({ shot, finish: shot.end ? null : finish(shot, setup) }));
-  const taken = state.penalties.filter((p) => p.hole === state.hole && (p.why === 'water' || p.why === 'outOfBounds'));
-  const lost = played.filter((x) => x.finish?.trouble);
-  const end = played.at(-1);
-  const tee = teeAt(setup.course, state.round, hole);
+  const me = myId(state);
+  const holed = me !== undefined && state.scores[me]?.[state.hole] !== undefined;
   const at = (p: LngLat, last: PracticeBall['last'], penalty: PracticeBall['penalty'] = null): PracticeBall => ({
     at: holed ? flag : p,
     last,
@@ -50,17 +46,20 @@ export function practiceBall(state: RoundState, hole: Hole, flag: LngLat, setup:
     onGreen: !holed && !penalty && !!last && onGreen(setup.course, hole, p),
     holed,
   });
-  if (!end) return at(tee, null);
-  if (!end.finish) return at(end.shot.end!, null);
-  const last = { shot: end.shot, finish: end.finish };
-  const { trouble, drop } = end.finish;
-  if (!trouble) return at(end.finish.at, last);
-  if (taken.length >= lost.length) return at(taken.at(-1)!.at ?? drop!, last);
-  return at(end.finish.at, last, { why: trouble === 'water' ? 'water' : 'outOfBounds', drop: drop! });
+  const shot = shotsOn(state).at(-1);
+  if (!shot) return at(teeAt(setup.course, state.round, hole), null);
+  if (shot.end) return at(shot.end, null);
+  const end = finish(shot, setup);
+  const { trouble, drop } = end;
+  const taken = state.penalties.findLast((p) => p.after === shot.id);
+  if (taken) return at(taken.at ?? drop ?? shot.from, { shot, finish: end });
+  if (trouble) return at(end.at, { shot, finish: end }, { why: trouble === 'water' ? 'water' : 'outOfBounds', drop: drop! });
+  return at(shot.dead ? shot.from : end.at, { shot, finish: end });
 }
 
 /** What the hole comes to once the ball is putted out from where it lies. */
-export function puttOut(state: RoundState, ball: PracticeBall, flag: LngLat, handicap: number | null, marked: { strokes: number; penalties: number }): HoleScore {
+export function puttOut(state: RoundState, ball: PracticeBall, flag: LngLat, handicap: number | null): HoleScore {
   const n = putts(distanceM(ball.at, flag), handicap, ball.last?.shot.id ?? state.round.id + state.hole);
-  return { strokes: marked.strokes + n, putts: n, penalties: marked.penalties, pickedUp: false };
+  const marked = tally(state);
+  return { strokes: marked.strokes + n, putts: marked.putts + n, penalties: marked.penalties, pickedUp: false };
 }
