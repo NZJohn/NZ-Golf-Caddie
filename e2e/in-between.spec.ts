@@ -166,6 +166,21 @@ test('the plan never starts with another club than the one on the board', async 
   await stop();
 });
 
+test('a plan that is on its way isn’t said to be missing', async ({ page, context, watch }) => {
+  await forecast(context, watch, { kmh: 0 });
+  await smartSays(page, { does: 'real', planMs: 2500 });
+  const stop = await standAt(context, short(16, 130), 4);
+  await open(page, 16);
+  await expect(chance(page)).toBeVisible();
+  await button(page, 'More').tap();
+  await page.getByRole('dialog').getByRole('button', { name: /^Plan for this hole/ }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Plan for hole 16' });
+  await expect(sheet).toContainText('Working out a plan…');
+  await expect(sheet.locator('.plan-shot').first()).toBeVisible();
+  await expect(sheet).not.toContainText('Working');
+  await stop();
+});
+
 test('a question about this shot doesn’t wait for the plan of the hole', async ({ page, context, watch }) => {
   test.skip(test.info().project.name !== 'pixel');
   await forecast(context, watch, { kmh: 0 });

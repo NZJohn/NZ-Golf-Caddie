@@ -377,8 +377,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const ring: Aim | null = aim && shown?.goes && !picked ? { at: shown.goes, onTheWay: true } : aim;
 
   // The whole hole from the tee, and what comes after this shot on the way. It starts with the club on the board.
-  const plan = usePlan(!strict && bag && shown?.smart && shown.asked && (!shots.length || ring?.onTheWay || open === 'more' || open === 'plan') ? { answer: shown.smart, asked: shown.asked, bag, clubs, units } : null);
-  const glance: HoleGlance | null = !strict && course && hole && from && flag ? { course, hole, terrain, units, from: from.at, target: ring?.at ?? flag, reachM: usual, plan, onTee: lie === 'tee' } : null;
+  const { plan, planning } = usePlan(!strict && bag && shown?.smart && shown.asked && (!shots.length || ring?.onTheWay || open === 'more' || open === 'plan') ? { answer: shown.smart, asked: shown.asked, bag, clubs, units } : null);
+  const glance: HoleGlance | null = !strict && course && hole && from && flag ? { course, hole, terrain, units, from: from.at, target: ring?.at ?? flag, reachM: usual, plan, planning, onTee: lie === 'tee' } : null;
   const planKey = `${rh.key}/plan`;
   /** It waits for the plan, unless there won't be one. */
   const planUp = !!glance && !!shown && (!!plan || scene === null) && lie === 'tee' && !shots.length && !placing && !spot && !state.paused && !unsure && !kept.later.includes(planKey);

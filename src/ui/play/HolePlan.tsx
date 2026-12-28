@@ -32,7 +32,7 @@ export interface PlanAsk {
 /** Further than this from where a plan was made, it was for another shot. */
 const ANOTHER_SHOT_M = 30;
 /** The plan from here to the green. The last one stays up while the next is worked out, if it starts with the same club. Null asks nothing and gives nothing. */
-export function usePlan(p: PlanAsk | null): HolePlan | null {
+export function usePlan(p: PlanAsk | null): { plan: HolePlan | null; /** There is none, but one is on its way. */ planning: boolean } {
   const held = useRef<PlanQuestion | null>(null);
   const now = useMemo(() => {
     if (!p) return null;
@@ -43,10 +43,11 @@ export function usePlan(p: PlanAsk | null): HolePlan | null {
     return held.current;
   }, [p?.answer, p?.asked, p?.units]);
   const { reply, asked } = useAsk<'plan'>(now && p ? { kind: 'plan', bag: p.bag, clubs: p.clubs, question: now } : null);
-  if (!now || !asked || asked.question.scene !== now.scene || distanceM(asked.question.setup.from, now.setup.from) > ANOTHER_SHOT_M) return null;
-  // Nor one that starts with another club than the board has now. Until the new one comes there is none.
-  const [was, first] = [asked.question.first, now.first];
-  return was?.clubId === first?.clubId && was?.size === first?.size ? reply : null;
+  // One that starts with another club than the board has now is for another shot as well. Until the new one comes there is none.
+  const [was, first] = [asked?.question.first, now?.first];
+  const holds = !!now && !!asked && asked.question.scene === now.scene && distanceM(asked.question.setup.from, now.setup.from) <= ANOTHER_SHOT_M && was?.clubId === first?.clubId && was?.size === first?.size;
+  const plan = holds ? reply : null;
+  return { plan, planning: !!now && !plan && asked?.question !== now };
 }
 
 const SHAPES = { straight: 'Straight', left: 'Bends left', right: 'Bends right', both: 'Bends both ways' } as const;
@@ -62,6 +63,7 @@ export interface HoleGlance {
   /** How far the longest club goes. Null without clubs. */
   reachM: number | null;
   plan: HolePlan | null;
+  planning: boolean;
   onTee: boolean;
 }
 function useGlance({ course, hole, terrain, units, from, target, reachM }: HoleGlance) {
@@ -110,7 +112,7 @@ export function HolePlanCard({ onOpen, onHide, ...p }: HoleGlance & { onOpen: ()
 export function HoleOverview({ gets, wrote, onNote, ...p }: HoleGlance & { gets: number; /** The player's note, or nothing. */ wrote: string; onNote: () => void }) {
   const strict = useCompetition();
   const { rows, shape, climb } = useGlance(p);
-  const { plan, units, course, onTee } = p;
+  const { plan, planning, units, course, onTee } = p;
   if (strict || course.heightsHidden) return null;
   return (
     <>
@@ -136,7 +138,7 @@ export function HoleOverview({ gets, wrote, onNote, ...p }: HoleGlance & { gets:
           </div>
         </Group>
       ) : (
-        <p className="lead">There’s no plan from here. Plans need clubs with distances in My bag, and a hole that is on the map.</p>
+        <p className="lead">{planning ? 'Working out a plan…' : 'There’s no plan from here. Plans need clubs with distances in My bag, and a hole that is on the map.'}</p>
       )}
       {plan?.warnings.map((w) => (
         <p key={w} className="plan-warning">
