@@ -638,8 +638,8 @@ const CLEAR_START = 15;
 const [OWN, ELSEWHERE, ASTRAY] = [35, 65, 0.25];
 /** Six metres each way: with trees on every side a ball is often lost. */
 const ROUND: XY[] = [[6, 0], [-6, 0], [0, 6], [0, -6]];
-/** What leaving a favourite distance is worth, in strokes. */
-const LIKED = 0.12;
+/** What leaving a favourite distance is worth, in strokes. The player asked for it, so it beats a longer club that gains less than about 25 m. */
+export const LIKED = 0.2;
 
 const soft = new WeakMap<TunedSwing, { launch: Launch; lost: number } | null>();
 /** The same swing hit with less, and how much shorter that is on a still, level day. */

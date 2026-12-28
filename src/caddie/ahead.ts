@@ -19,7 +19,7 @@ import { patternOf, scatter } from './spread.ts';
 import { strokesFor, usualStrokes, type Place } from './strokes.ts';
 
 /** Nearer the flag than this, what is left is read off the strokes table and not planned. */
-export const NEAR = 40;
+const NEAR = 40;
 /** Between the spots that are worked out, along the hole and across it. */
 const ALONG = 10;
 const ACROSS = [-24, -12, 0, 12, 24];
@@ -33,9 +33,6 @@ const TREE_M = 2.5;
 const PART_COST = 0.04;
 /** Strokes for each metre aimed off the middle, so that nothing is aimed away for no reason. */
 const ASIDE_COST = 0.001;
-/** The most a favourite distance is worth, in strokes. It is the player's word that they hit that one better than the rest. */
-const FAVOURITE = 0.15;
-const FAVOURITE_WITHIN = 14;
 /** Metres square that count as one place along the hole. */
 const PATCH = 4;
 const FEW = 32;
@@ -116,7 +113,7 @@ let kept: { key: string; tuned: TunedBag; scene: Scene; ahead: Ahead } | null = 
 /** Runs in the worker, and takes about as long as choosing a club. The next question about the same hole gets the same one. */
 export function lookAhead(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag): Ahead {
   const { setup: s } = q;
-  const key = JSON.stringify([bag, q.flag, q.strategy, q.strokes, q.favouriteM, s.wind?.kmh, s.wind?.fromDeg, s.tempC, s.pressureHpa, s.firmness, s.windGrowsWithHeight, s.effect && [s.lie, s.effect]]);
+  const key = JSON.stringify([bag, q.flag, q.strategy, q.strokes, s.wind?.kmh, s.wind?.fromDeg, s.tempC, s.pressureHpa, s.firmness, s.windGrowsWithHeight, s.effect && [s.lie, s.effect]]);
   if (kept?.key !== key || kept.tuned !== tuned || kept.scene !== scene) kept = { key, tuned, scene, ahead: work(q, scene, bag, tuned) };
   return kept.ahead;
 }
@@ -327,7 +324,6 @@ function work(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag): Ahead
       if (d >= NEAR) {
         const best = least(allFrom(at, good, 'fairway', [-10, 0, 10], FEW));
         if (best) w = best.strokes;
-        if (q.favouriteM !== null) w -= FAVOURITE * Math.max(0, 1 - Math.abs(d - q.favouriteM) / FAVOURITE_WITHIN);
       }
       worth[i * wide + j] = w;
     });

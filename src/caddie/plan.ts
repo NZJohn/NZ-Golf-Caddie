@@ -9,8 +9,8 @@ import type { Bag } from '../bag/model.ts';
 import { dist, distanceM, localFrame, type LngLat, type XY } from '../geo/geo.ts';
 import type { Lie } from '../round/types.ts';
 import { UNITS, type Units } from '../ui/units.ts';
-import { least, lookAhead, MANY, NEAR, type Tally, type Tried } from './ahead.ts';
-import { chooseShot, type CaddieAnswer, type CaddieQuestion } from './caddie.ts';
+import { least, lookAhead, MANY, type Tally, type Tried } from './ahead.ts';
+import { chooseShot, LIKED, type CaddieAnswer, type CaddieQuestion } from './caddie.ts';
 import type { TunedBag } from './calculator.ts';
 import type { SwingSize } from './calibrate.ts';
 import { stillHolds } from './joined.ts';
@@ -61,7 +61,11 @@ const THERE = 18;
 const LONGER = 0.08;
 /** And with another long one to come after it, this little. What that one leaves is soon enough to be fussy about. */
 const FAR_OFF = 0.16;
+/** Nearer than this and closer than any swing in the bag, it is a chip or a pitch. */
+const CHIP = 65;
 const MOST_SHOTS = 6;
+/** How many metres from their favourite distance still count for something. */
+const LIKED_WITHIN = 12;
 /** A shot that goes this share of its usual distance has come off. */
 const SOUND = 0.75;
 /** Metres each side of the usual way that a shot is tried. */
@@ -97,11 +101,11 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
     const settled = n ? null : asSettled(swings);
     const all = settled || !n && q.picked ? [] : allFrom(at, swings, lie, ASIDES, MANY);
     const best = settled ?? (n || !q.picked ? choose(all, toFlag) : towards(f.toXY(setup.target), swings));
-    if (!best) return null;
-    if (!n) strokes = first?.strokes ?? best.strokes;
+    if (!best && (!n || toFlag > CHIP)) return null;
+    if (!n) strokes = first?.strokes ?? best!.strokes;
     const from = f.toLngLat(at);
-    const gets = dist(at, best.end);
-    if (toFlag < NEAR + 25 && gets > toFlag + 12) {
+    const gets = best ? dist(at, best.end) : Infinity;
+    if (!best || (toFlag <= CHIP && gets > toFlag + 12)) {
       shots.push({ from, to: q.flag, clubId: null, clubName: 'Chip or pitch', size: 'half', distanceM: toFlag, note: null });
       break;
     }
@@ -149,9 +153,11 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
     );
   }
   function choose(all: Tried[], toFlag: number): Tried | null {
-    const best = least(all);
-    if (!best || dist(best.end, flag) <= THERE) return best;
-    const reach = Math.max(...all.map((t) => t.arc.level));
+    const reach = Math.max(0, ...all.map((t) => t.arc.level));
+    // What they like to leave is only a lay-up's business.
+    const liked = (t: Tried): number => (q.favouriteM === null || reach > toFlag - 15 ? 0 : LIKED * Math.exp(-(((dist(t.end, flag) - q.favouriteM) / LIKED_WITHIN) ** 2)));
+    const best = least(all.map((t) => ({ ...t, cost: t.cost - liked(t) })));
+    if (!best || dist(best.end, flag) <= THERE || liked(best) > LIKED / 2) return best;
     const close = all.filter((t) => {
       const d = dist(t.end, flag);
       return !t.blocked && t.arc.t.size === 'full' && d < toFlag && t.cost <= best.cost + (d > reach ? FAR_OFF : LONGER);
@@ -169,7 +175,7 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
   }
   /** What the shot is for: what it stops short of, and what it leaves. */
   function noteOn({ end, ux, uy, arc }: Tried, d: number, toFlag: number): string {
-    const leaves = `leaves ${u.say(d)}${q.favouriteM !== null && Math.abs(d - q.favouriteM) <= 8 ? ', your favourite' : ''}`;
+    const leaves = `leaves ${u.say(d)}${q.favouriteM !== null && Math.abs(d - q.favouriteM) <= LIKED_WITHIN * 0.7 ? ', your favourite' : ''}`;
     const longest = Math.max(...swingsFor(lie).map((x) => arcFor(x, lie, ux, uy)?.level ?? 0));
     const short = arc.level < longest - 8 && arc.level < toFlag - 30 ? justPast(end, ux, uy) : null;
     const text = short ? `short of the ${short}, ${leaves}` : leaves;
