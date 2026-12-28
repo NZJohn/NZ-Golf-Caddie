@@ -346,6 +346,7 @@ export function cardIssues(card: Scorecard, course?: Course | null): CardIssue[]
   const usual = ratios.length >= 6 ? median(ratios) : 1;
   const yards = unitOf(card) === 'metres' && ratios.length >= 9 && usual > 1.06 && usual < 1.13;
   if (yards) out.push({ field: 'unit', number: null, text: `These lengths come out about ${Math.round((usual - 1) * 100)}% longer than the map. Is the card in yards?` });
+  const far: CardIssue[] = [];
   for (const h of holes) {
     if (h.lengthM === null) continue;
     const [lo, hi] = (h.par !== null && LENGTHS[card.gender][h.par]) || [40, 800];
@@ -354,9 +355,13 @@ export function cardIssues(card: Scorecard, course?: Course | null): CardIssue[]
       const how = h.lengthM < lo ? 'short' : 'long';
       out.push({ field: 'lengthM', number: h.number, text: `Hole ${h.number}: ${say(h.lengthM)} is ${how} for a ${h.par === null ? 'golf hole' : `par ${h.par}`}.` });
     } else if (r !== null && Math.abs(r - 1) > 0.15 && Math.abs(r / usual - 1) > 0.15) {
-      out.push({ field: 'lengthM', number: h.number, text: `Hole ${h.number}: the map measures about ${say(map.get(h.number)!.lineLengthM)}, not ${say(h.lengthM)}. It may be a different tee.` });
+      far.push({ field: 'lengthM', number: h.number, text: `Hole ${h.number}: the map measures about ${say(map.get(h.number)!.lineLengthM)}, not ${say(h.lengthM)}. It may be a different tee.` });
     }
   }
+
+  // One or two may be slips. A lot of them means something is wrong with the whole card, so say that once.
+  if (far.length <= 3) out.push(...far);
+  else out.push({ field: 'lengthM', number: far[0]!.number, holes: far.map((i) => i.number!), text: `${far.length} lengths are a long way from what the map measures. Is it the right course, and the right column on the card?` });
 
   const [low, high] = n === 18 ? [55, 82] : [26, 42];
   if (card.rating !== null && (card.rating < low || card.rating > high)) out.push({ field: 'rating', number: null, text: `A rating of ${card.rating.toFixed(1)} is unusual for ${n} holes.` });

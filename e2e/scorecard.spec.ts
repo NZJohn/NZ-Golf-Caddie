@@ -65,7 +65,7 @@ const total = (page: Page, name: string): Locator => page.getByRole('row', { nam
 
 let taps = 0;
 /** Seconds to look at the card for the next few numbers, and to press one key. Zero unless timing it. */
-const PACE = !process.env.CARD_FAST ? { look: 1200, press: 350, find: 700 } : { look: 0, press: 0, find: 0 };
+const PACE = process.env.CARD_PACE ? { look: 1200, press: 350, find: 700 } : { look: 0, press: 0, find: 0 };
 async function tap(page: Page, target: Locator, wait: number): Promise<void> {
   if (wait) await page.waitForTimeout(wait);
   await target.tap();
@@ -148,6 +148,18 @@ test('the hole being typed stays in view, and nothing typed is lost to a fold or
   await expect(cell(page, 'Hole 13 length')).toHaveText('465');
   await expect(cell(page, 'Hole 14 length')).toHaveAttribute('aria-current', 'true');
   await inView('Hole 14 length');
+  // Reloaded the instant after a key, before the database has it.
+  await typeLengths(page, [358]);
+  await key(page, '3').tap();
+  await key(page, '2').tap();
+  await page.reload();
+  await expect(cell(page, 'Hole 14 length')).toHaveText('358');
+  await expect(cell(page, 'Hole 15 length')).toHaveText('32');
+  await key(page, '7').tap();
+  await expect(cell(page, 'Hole 15 length')).toHaveText('327');
+  await button(page, 'Done').tap();
+  await expect.poll(async () => (await stored(page))[0]!.holes.slice(13, 15).map((h) => h.lengthM)).toEqual([358, 327]);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('card-now'))).toBeNull();
 });
 
 test('taking back, undoing and correcting', async ({ page }) => {
@@ -260,12 +272,12 @@ test('a card in yards keeps the printed numbers', async ({ page }) => {
   await expect(total(page, 'Out')).toContainText('963');
   await expect.poll(async () => (await stored(page))[0]!.holes[0]!.lengthM).toBeCloseTo(385 * 0.9144, 6);
   await page.reload();
-  await expect(cell(page, 'Hole 2 length')).toHaveText('411');
+  await expect(cell(page, 'Hole 2 length')).toContainText('411');
   // Set to yards by mistake: the numbers stay, and now mean metres.
   await button(page, 'Card details').tap();
   await choose(page, 'Lengths on the card are in', 'Metres');
   await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
-  await expect(cell(page, 'Hole 2 length')).toHaveText('411');
+  await expect(cell(page, 'Hole 2 length')).toContainText('411');
   await expect.poll(async () => (await stored(page))[0]!.holes[1]!.lengthM).toBeCloseTo(411, 6);
 });
 

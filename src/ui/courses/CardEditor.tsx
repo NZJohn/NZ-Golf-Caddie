@@ -41,11 +41,41 @@ interface Here {
 }
 type Step = Pick<Here, 'card' | 'at' | 'ask'>;
 
+/**
+ * What is on the screen right now, half-typed number and all. The database takes a moment to write,
+ * and a reload in that moment would lose the last number. This is written at once.
+ */
+const NOW = 'card-now';
+function keep(here: Here): void {
+  try {
+    localStorage.setItem(NOW, JSON.stringify({ ...here, time: Date.now() }));
+  } catch {
+    // Without it, only the last moment before a reload is at risk.
+  }
+}
+function recall(saved: Scorecard): Here | null {
+  try {
+    const { time, ...here } = JSON.parse(localStorage.getItem(NOW) ?? 'null') as Here & { time: number };
+    return here.card.id === saved.id && here.card.holes.length === saved.holes.length && time > saved.updatedAt ? here : null;
+  } catch {
+    return null;
+  }
+}
+const forget = (): void => {
+  try {
+    localStorage.removeItem(NOW);
+  } catch {
+    // Nothing was kept.
+  }
+};
+
 export function CardEditor({ course, card: saved }: { course: Course; card: Scorecard }) {
   const [order, setOrder] = useState(readOrder);
   // The card here is the one being typed. It is saved after every number, and a live update from
   // the store never replaces it, since that could be a number behind.
   const [here, show] = useState<Here>(() => {
+    const cut = recall(saved);
+    if (cut) return cut;
     const ask = unconfirmed(saved)[0] ?? null;
     return { card: saved, at: ask ? null : firstEmpty(saved, order), digits: '', ask, moved: false };
   });
@@ -53,14 +83,19 @@ export function CardEditor({ course, card: saved }: { course: Course; card: Scor
   const put = (change: Partial<Here>) => {
     now.current = { ...now.current, ...change };
     show(now.current);
+    keep(now.current);
   };
   const past = useRef<Step[]>([]);
   const [details, setDetails] = useState(false);
   const { card, at, digits, ask } = here;
 
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const save = (next: Scorecard) => {
+    saving.current = saveCard(next).catch(() => toast('That didn’t save. The phone may be out of room.'));
+  };
   const store = (next: Scorecard) => {
     put({ card: next });
-    saveCard(next).catch(() => toast('That didn’t save. The phone may be out of room.'));
+    save(next);
   };
   const change = (next: Scorecard) => {
     past.current = [...past.current.slice(-199), { card: now.current.card, at: now.current.at, ask: now.current.ask }];
@@ -228,13 +263,16 @@ export function CardEditor({ course, card: saved }: { course: Course; card: Scor
     const onPaste = (e: ClipboardEvent) => pasted.current(e);
     window.addEventListener('keydown', onKey);
     window.addEventListener('paste', onPaste);
+    // Picked up from before a reload: the database may not have it yet.
+    if (JSON.stringify({ ...now.current.card, updatedAt: 0 }) !== JSON.stringify({ ...saved, updatedAt: 0 })) save(now.current.card);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('paste', onPaste);
       // Leaving with a number half typed keeps it if it could stand.
       const { card: c, at: cell, digits: d } = now.current;
       const v = cell && readTyped(cell.field, d);
-      if (cell && v) void saveCard(setCell(c, cell, v));
+      if (cell && v) save(setCell(c, cell, v));
+      void saving.current.then(forget);
     };
   }, []);
 
@@ -401,7 +439,7 @@ const question = (card: Scorecard, f: Asked): string => {
   const n = card.holes.filter((h) => h.fromMap?.includes(f)).length;
   const all = n === card.holes.length;
   const what = f === 'par' ? 'Par' : 'Stroke index';
-  return `${what} ${all ? 'came' : `for ${n} hole${n === 1 ? '' : 's'} came`} from the map. Is it the same as on your card? Tap any that aren’t.`;
+  return `${what} ${all ? 'came' : `for ${n} hole${n === 1 ? '' : 's'} came`} from the map. Is it the same as on your card? Tap any that differ.`;
 };
 
 const Row = ({ name, sum }: { name: string; sum: Sum }) => (

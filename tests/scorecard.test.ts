@@ -255,6 +255,13 @@ describe('things worth checking', () => {
     expect(texts(setHole(card(), 1, 'lengthM', 253), c)).toEqual(['Hole 1: the map measures about 352 m, not 253 m. It may be a different tee.']);
     expect(texts(setUnit(setHole(card(), 4, 'lengthM', 138), 'yards'))).toEqual(['Hole 4: 138 yd is short for a par 4.']);
   });
+  it('says it once when most lengths are wrong', () => {
+    const shifted = card({ holes: card().holes.map((h, i) => ({ ...h, par: null, lengthM: METRES[(i + 1) % 18]! })) });
+    const map = cardIssues(shifted, c).filter((i) => /map/.test(i.text));
+    expect(map).toHaveLength(1);
+    expect(map[0]!.holes!.length).toBeGreaterThan(3);
+    expect(map[0]!.text).toMatch(/^\d+ lengths are a long way from what the map measures\. /);
+  });
   it('doesn’t nag about forward tees, which are shorter on every hole', () => {
     const forward = card({ holes: card().holes.map((h) => ({ ...h, lengthM: h.lengthM! * 0.8 })) });
     expect(texts(forward, c).filter((t) => /map/.test(t))).toEqual([]);
