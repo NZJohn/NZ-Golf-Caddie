@@ -64,8 +64,8 @@ export function useSmart(p: SmartAsk | null): SmartNow {
   /** The last answer. It goes with the next question, so that a metre's walk doesn't change the club for one that is no better. */
   const last = useRef<{ to: CaddieQuestion; answer: CaddieAnswer } | null>(null);
   const steady = (q: CaddieQuestion): CaddieQuestion => {
-    const { clubId, size } = last.current?.answer.best.option ?? {};
-    return clubId && size && stillHolds(last.current!.to, q) ? { ...q, was: { clubId, size } } : q;
+    const best = last.current?.answer.best;
+    return best && stillHolds(last.current!.to, q) ? { ...q, was: { clubId: best.option.clubId, size: best.option.size, to: best.aim } } : q;
   };
   const now: CaddieQuestion | null = useMemo(
     () =>

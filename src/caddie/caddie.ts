@@ -126,7 +126,7 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   const likely = swings.filter(suits);
   let tried = look(likely.length ? likely : swings, r.lines, FIRST);
   const best1 = tried.reduce<Tried | null>((a, b) => (a && a.score <= b.score ? a : b), null);
-  if (!best1 || best1.counts[ON.trees]! > STUCK * best1.n) {
+  if (!best1 || (!q.picked && best1.counts[ON.trees]! > STUCK * best1.n)) {
     // Trees all but stop it, so look sideways too, with everything that doesn't go far.
     const out = look(swings.filter((x) => x.usual < 170), r.anyWay, FIRST / 2);
     tried = [...tried, ...out].sort((a, b) => a.score - b.score).filter((x, i, all) => all.findIndex((y) => y.swing === x.swing) === i);
@@ -383,6 +383,8 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     const middle = wayFor(x);
     const step = Math.atan((APART * x.pattern.sideM) / Math.max(20, x.usual)) / RAD;
     const out: Line[] = [];
+    // They have chosen where it is to go. The caddie says which club, and what is there.
+    if (q.picked) return [{ deg: middle, off: 0, flownDeg: middle }];
     for (let k = -LINES; k <= LINES; k += 2) out.push({ deg: middle + k * step, off: k, flownDeg: middle + Math.round((k * step) / 8) * 8 });
     return out;
   }
@@ -567,7 +569,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   /** The same swing with every shot, on its line and the ones either side of it. */
   function closer(x: Tried): Tried {
     const step = Math.atan((APART * x.swing.pattern.sideM) / Math.max(20, x.swing.usual)) / RAD;
-    const near = [0, -1, -0.5, 0.5, 1].flatMap((k) => hit(x.swing, { ...x.line, deg: x.line.deg + k * step, off: x.line.off + k }, SOME) ?? []);
+    const near = (q.picked ? [0] : [0, -1, -0.5, 0.5, 1]).flatMap((k) => hit(x.swing, { ...x.line, deg: x.line.deg + k * step, off: x.line.off + k }, SOME) ?? []);
     let best = near.reduce((a, b) => (b.score < a.score ? b : a));
     const { was } = q;
     if (was?.to && was.clubId === x.swing.club.id && was.size === x.swing.t.size) {
@@ -636,6 +638,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   }
   /** One reason, with no numbers in it: the screen has those. */
   function why(best: Tried, looked: Tried[]): string {
+    if (q.picked) return 'Finishes nearest the spot you picked';
     const inReach = reachM > flagM - NEAR;
     const usual = byDistance(looked);
     if (usual && usual.swing.club !== best.swing.club) {
