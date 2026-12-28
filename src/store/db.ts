@@ -121,7 +121,7 @@ export const makeBackup = (now: Date): Promise<Backup> =>
     exportedAt: now.toISOString(),
     bags: await db.bags.toArray(),
     clubs: await db.clubs.toArray(),
-    settings: { ...(await getSettings()), linzKey: null, linzKeyAt: null },
+    settings: { ...(await getSettings()), linzKey: null, linzKeyAt: null, linzKeyState: null },
     scorecards: await db.scorecards.toArray(),
     courseEdits: await db.courseEdits.toArray(),
     myCourses: await db.myCourses.toArray(),
@@ -149,8 +149,8 @@ async function loadClubs(b: Backup): Promise<number> {
     await db.bags.bulkPut(b.bags);
     await db.clubs.bulkPut(b.clubs);
     const active = b.bags.find((x) => x.id === b.settings.activeBagId) ?? b.bags[0]!;
-    const { linzKey, linzKeyAt } = await getSettings(); // a key already on this phone stays
-    await saveSettings({ ...b.settings, linzKey, linzKeyAt, activeBagId: active.id, lastBackupAt: null });
+    const { linzKey, linzKeyAt, linzKeyState } = await getSettings(); // a key already on this phone stays
+    await saveSettings({ ...b.settings, linzKey, linzKeyAt, linzKeyState, activeBagId: active.id, lastBackupAt: null });
     return b.bags.length + b.clubs.length;
   }
   const bags = newerOnly(await db.bags.toArray(), b.bags);

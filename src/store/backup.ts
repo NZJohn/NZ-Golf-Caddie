@@ -55,6 +55,7 @@ function readSettings(v: unknown): Settings {
     // Never in a backup, so anything here was put there by someone else.
     linzKey: null,
     linzKeyAt: null,
+    linzKeyState: null,
   };
 }
 

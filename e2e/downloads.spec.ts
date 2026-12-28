@@ -1,13 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { button, choose, expect, heading, loadBackup, openSettings, saveBackup, setUp, test } from './golfer.ts';
-import { shot } from './shots.ts';
+import { button, choose, expect, heading, loadBackup, openSettings, saveBackup, settled, setUp, test } from './golfer.ts';
+import { shot as take } from './shots.ts';
 
-const WANAKA = ['wanaka-golf-club', 'Wānaka Golf Club'] as const;
-const CROMWELL = ['cromwell-golf-club', 'Cromwell Golf Club'] as const;
+const WANAKA = ['wanaka-golf-club', 'Wanaka Golf Club'] as const;
+/** Like Wānaka, one of the few with a photo kept in `e2e/photos`. */
+const QUEENSTOWN = ['queenstown-golf-club', 'Queenstown Golf Club'] as const;
 const LINZ = 'https://basemaps.linz.govt.nz/**';
 /** Plainly made up, in the shape LINZ uses. */
 const FAKE_KEY = 'c00FAKEFAKEFAKEFAKEFAKEFAKE';
+
+/** Once anything sliding in has stopped. */
+const shot = async (page: Page, name: string): Promise<void> => {
+  await settled(page);
+  await take(page, name);
+};
 
 const go = async (page: Page, where: string, title: string): Promise<void> => {
   await page.evaluate((w) => void (location.hash = w), where);
@@ -86,7 +93,37 @@ test('a download carries on while the player looks at other screens, and shows u
   await expect(row(page, WANAKA[1])).toContainText(/\d(\.\d)? MB, \d+ \w+ 20\d\d/);
   const kept = await stored(page);
   expect(kept.downloads).toEqual([WANAKA[0]]);
-  expect(kept.packFiles).toContain(`${WANAKA[0]}/terrain`);
+  expect(kept.packFiles).toEqual([`${WANAKA[0]}/photo`, `${WANAKA[0]}/terrain`]);
+  await photosPage(page);
+  await expect(page.getByText(/^20\d\d( to 20\d\d)?$/).last()).toBeVisible();
+});
+
+test('the course can be used while its photo is still coming, and a photo that fails can be fetched on its own', async ({ page, watch }) => {
+  watch.expected.push(/^503: .*photo/, /status of 503/, /^request failed: .*photo/);
+  await setUp(page);
+  let letGo = () => {};
+  const gate = new Promise<void>((r) => (letGo = r));
+  await page.route('**/*.photo', async (route) => {
+    await gate;
+    await route.fulfill({ status: 503, body: '' });
+  });
+  await openCourse(page, WANAKA);
+  await downloadButton(page).tap();
+  await expect(page.getByRole('link', { name: /^Map/ }).first()).toBeVisible();
+  await coursesPage(page);
+  await expect(row(page, WANAKA[1])).toContainText(/Downloading, \d+%/);
+  letGo();
+  await expect(row(page, WANAKA[1])).toContainText('The course is on your phone, but its photo didn’t come.');
+  await shot(page, 'storage-courses-no-photo-390-light');
+  // Closed and opened again, it still knows what is missing.
+  await page.reload();
+  await expect(row(page, WANAKA[1])).toContainText('No photo yet');
+  await page.unroute('**/*.photo');
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(new URL(r.url()).pathname.split('/').pop()!));
+  await button(page, `Update ${WANAKA[1]}`).tap();
+  await expect(page.getByText('Everything is up to date.')).toBeVisible();
+  expect(asked.filter((f) => f.includes(WANAKA[0]))).toEqual([`${WANAKA[0]}.photo`]);
 });
 
 test('cancelling leaves nothing behind, and it can be downloaded after that', async ({ page, watch }) => {
@@ -116,11 +153,9 @@ test('no signal says so and keeps nothing, then works once there is some', async
   await openCourse(page, WANAKA);
   await context.setOffline(true);
   await downloadButton(page).tap();
-  await coursesPage(page);
-  await expect(row(page, WANAKA[1])).toHaveCount(0);
+  await expect(page.getByText(/No signal, so the download stopped/).first()).toBeVisible();
   expect((await stored(page)).downloads).toEqual([]);
   await context.setOffline(false);
-  await openCourse(page, WANAKA);
   await page.getByRole('button', { name: /^(Download|Try again)/ }).first().tap();
   await coursesPage(page);
   await expect(remove(page, WANAKA[1])).toBeVisible();
@@ -139,18 +174,18 @@ test('a dropped connection picks itself up without the player doing anything', a
 });
 
 test('an old copy says so, updates without fetching the heights again, and stays usable if the update fails', async ({ page, watch }) => {
-  watch.expected.push(/503/);
+  watch.expected.push(/503/, /^request failed: .*wanaka-golf-club\.json/);
   await setUp(page);
-  for (const c of [WANAKA, CROMWELL]) {
+  for (const c of [WANAKA, QUEENSTOWN]) {
     await openCourse(page, c);
     await downloadButton(page).tap();
     await coursesPage(page);
     await expect(remove(page, c[1])).toBeVisible();
   }
-  for (const [id] of [WANAKA, CROMWELL]) await makeOld(page, id);
+  for (const [id] of [WANAKA, QUEENSTOWN]) await makeOld(page, id);
   await page.reload();
   await expect(row(page, WANAKA[1])).toContainText('Update available');
-  await expect(row(page, CROMWELL[1])).toContainText('Update available');
+  await expect(row(page, QUEENSTOWN[1])).toContainText('Update available');
   await expect(button(page, 'Update 2 courses')).toBeVisible();
   await shot(page, 'storage-courses-old-390-light');
 
@@ -160,9 +195,9 @@ test('an old copy says so, updates without fetching the heights again, and stays
   await button(page, 'Update 2 courses').tap();
   await expect(row(page, WANAKA[1])).toContainText('isn’t answering');
   await expect(row(page, WANAKA[1])).toContainText('5 Jan 2026');
-  await expect(row(page, CROMWELL[1])).not.toContainText('Update available');
+  await expect(row(page, QUEENSTOWN[1])).not.toContainText('Update available');
   await shot(page, 'storage-courses-failed-390-light');
-  expect(asked.filter((f) => f.endsWith('.gz'))).toEqual([]);
+  expect(asked.filter((f) => /\.(gz|photo)$/.test(f))).toEqual([]);
   // The old one still opens.
   await openCourse(page, WANAKA);
   await expect(page.getByRole('link', { name: /^Map/ }).first()).toBeVisible();
@@ -181,7 +216,7 @@ test('removing a course asks first, frees the space, and says what stays', async
   await coursesPage(page);
   await remove(page, WANAKA[1]).tap();
   const question = page.getByRole('alertdialog', { name: `Remove ${WANAKA[1]}?` });
-  await expect(question).toContainText('Your scorecards, changes and star stay.');
+  await expect(question).toContainText('Your scorecards, changes and favourites stay.');
   await shot(page, 'storage-remove-390-light');
   await question.getByRole('button', { name: 'Cancel' }).tap();
   await expect(row(page, WANAKA[1])).toBeVisible();
@@ -285,33 +320,61 @@ test('a key that has run out or is wrong is not saved, and one LINZ can’t be a
   await expect(button(page, 'Remove key')).toBeVisible();
 });
 
-test('Settings warns when the key is close to running out, and after', async ({ page }) => {
-  await setUp(page);
-  for (const [days, note, words] of [[10, 'With your key', null], [82, 'Key runs out soon', 'Your key runs out soon.'], [95, 'Key has run out', 'yours has probably run out.']] as const) {
-    await page.evaluate(
-      ([key, at]) =>
-        new Promise<void>((done) => {
-          const open = indexedDB.open('golf-caddie');
-          open.onsuccess = () => {
-            const t = open.result.transaction('settings', 'readwrite');
-            const s = t.objectStore('settings');
-            const ask = s.get('app');
-            ask.onsuccess = () => s.put({ ...ask.result, linzKey: key, linzKeyAt: at });
-            t.oncomplete = () => {
-              open.result.close();
-              done();
-            };
+/** A key that was pasted in some days ago. */
+const putKey = (page: Page, days: number, state: 'ok' | null): Promise<void> =>
+  page.evaluate(
+    (key) =>
+      new Promise<void>((done) => {
+        const open = indexedDB.open('golf-caddie');
+        open.onsuccess = () => {
+          const t = open.result.transaction('settings', 'readwrite');
+          const s = t.objectStore('settings');
+          const ask = s.get('app');
+          ask.onsuccess = () => s.put({ ...ask.result, ...key });
+          t.oncomplete = () => {
+            open.result.close();
+            done();
           };
-        }),
-      [FAKE_KEY, Date.now() - days * 86_400_000] as const,
-    );
+        };
+      }),
+    { linzKey: FAKE_KEY, linzKeyAt: Date.now() - days * 86_400_000, linzKeyState: state },
+  );
+
+test('Settings warns when the key is close to running out, and after', async ({ page, watch }) => {
+  watch.expected.push(/^request to another host: basemaps/, /^400: .*basemaps/, /status of 400/);
+  await setUp(page);
+  await page.route(LINZ, (route) =>
+    late ? route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, body: 'API Key Invalid: expired' })
+    : route.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: PICTURE }));
+  let late = false;
+  for (const [days, note, words] of [[10, 'With your key', null], [82, 'Key runs out soon', 'Your key runs out soon.'], [95, 'Key has run out', 'Your key has run out.']] as const) {
+    late = days > 90;
+    await putKey(page, days, 'ok');
     await page.reload();
     await openSettings(page);
     await expect(page.getByRole('link', { name: /^Aerial photos/ })).toContainText(note);
     await page.getByRole('link', { name: /^Aerial photos/ }).tap();
     if (words) await expect(page.getByText(words)).toBeVisible();
-    else await expect(page.getByText('run out', { exact: false }).filter({ hasText: 'probably' })).toHaveCount(0);
+    else await expect(page.getByText(/key (runs|has|have).* out/i)).toHaveCount(0);
   }
+});
+
+test('a key LINZ has stopped accepting is noticed without pressing Check', async ({ page, watch }) => {
+  watch.expected.push(/^request to another host: basemaps/, /^400: .*basemaps/, /status of 400/);
+  await setUp(page);
+  let asked = 0;
+  await page.route(LINZ, (route) => {
+    asked++;
+    return route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, body: 'API Key Invalid: expired' });
+  });
+  await putKey(page, 85, 'ok');
+  await page.reload();
+  await photosPage(page);
+  await expect(page.getByText('Your key has run out.')).toBeVisible();
+  await openSettings(page);
+  await expect(page.getByRole('link', { name: /^Aerial photos/ })).toContainText('Key has run out');
+  await photosPage(page);
+  expect(asked).toBe(1);
 });
 
 // ---- Every size and every screen colour ----
