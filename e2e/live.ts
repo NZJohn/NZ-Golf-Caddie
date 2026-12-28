@@ -6,7 +6,7 @@
  * let through an update that loses someone's clubs.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +53,7 @@ export async function liveVersion(): Promise<Built & { commit: string }> {
   const mine = `${commit}.${process.pid}`;
   const temp = join(KEPT, mine);
   mkdirSync(temp, { recursive: true });
+  for (const old of readdirSync(KEPT)) if (!old.startsWith(commit)) rmSync(join(KEPT, old), { recursive: true, force: true });
   try {
     // Its own index, so nothing you have staged is touched.
     const index = { GIT_INDEX_FILE: join(temp, '.index') };

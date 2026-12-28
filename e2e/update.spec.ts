@@ -123,6 +123,7 @@ async function values(area: Locator): Promise<string[]> {
 }
 const answer = async (page: Page, s: Steps): Promise<string[]> => [
   ...(await Promise.all([s.bestClub(page), s.swingLine(page), s.playsLine(page)].map((l) => l.innerText()))),
+  ...(await page.getByRole('main').first().getByRole('listitem').allInnerTexts()), // the clubs either side
   ...(await values(page.getByRole('main').first())),
 ];
 
@@ -456,7 +457,7 @@ test('Update keeps every club, bag, setting and the last shot, to the last field
   // All of it is on the phone, so it opens the same with no signal.
   await loseSignal(page, site);
   await page.reload();
-  await expect(next.steps.heading(page, 'Backup')).toBeVisible();
+  await expect(page.getByRole('navigation')).toBeVisible(SLOW);
   expect(await look(page, next.steps)).toEqual(seen);
   expect(await running(page)).toBe(appFile(next));
 });

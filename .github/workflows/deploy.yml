@@ -41,8 +41,8 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - run: mkdir -p data/photos && mv course-photos/*.photo data/photos/ && rm -rf course-photos
-      # Stops here if the app would ask for a photo that isn't there, or is an older one.
-      - run: npm run check-packs -- --photo-files
+      # Opens every course and photo the way the app will. Stops here if one is damaged or missing, or a photo is an older one.
+      - run: npm run check-packs
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:

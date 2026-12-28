@@ -2,7 +2,7 @@
  * Open every built pack the way the app will and report anything broken.
  *
  *   npm run check-packs
- *   npm run check-packs -- --photo-files    only that the photos the app will ask for are here. Used when publishing
+ *   npm run check-packs -- --photo-files    only that the photos the app will ask for are here, which is quicker
  */
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
