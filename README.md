@@ -42,11 +42,13 @@ To give a course to a mate, open **Fix the map** and tap **Share this course, or
 
 Everything you put in is stored only on your phone. Go to Settings, Backup, and tap **Save a backup**. Keep the file somewhere other than the phone.
 
-A backup holds your bags, clubs and settings, your scorecards, your changes to courses and your favourite courses. It leaves out two things: downloaded courses, because you can download them again, and your LINZ key.
+A backup holds your rounds, your bags, clubs and settings, your scorecards, your changes to courses and your favourite courses. It leaves out two things: downloaded courses, because you can download them again, and your LINZ key.
 
 To put a backup on a new phone, install the app, tap **Load a backup** at the bottom of the first screen and pick the file. Then download your courses again.
 
-On a phone that already has clubs, go to Settings, Backup, **Load a backup**. That adds what's missing and keeps the newer copy of anything you already have. It never replaces a distance you've confirmed with a guess, and it doesn't change your units or screen colours. A club, scorecard or change that you deleted after making the backup comes back. Backups made before the courses were added still load.
+On a phone that already has clubs, go to Settings, Backup, **Load a backup**. That adds what's missing and keeps the newer copy of anything you already have. It never replaces a distance you've confirmed with a guess, and it doesn't change your units or screen colours. A club, scorecard, round or change that you deleted after making the backup comes back. Older backups still load, but an older app can’t read a newer one.
+
+After each round the app asks you to save a backup. You can also save one round, or all of them, in a file of its own that loads the same way.
 
 ## Closer photos with a LINZ key
 
