@@ -36,15 +36,18 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
 
   const finish = async () => {
     const target = { ...(bag ?? newBag('My bag')), handicap };
-    await db.bags.put({ ...target, updatedAt: Date.now() });
-    await saveClubs(
-      target.id,
-      clubs.map((c, i) => {
-        const club = startingPartSwings(newClub(target.id, c, i, newId(), Date.now()));
-        return typed[c.key] ? { ...club, carry: { metres: typed[c.key]!, estimate: false } } : club;
-      }),
-    );
-    await saveSettings({ activeBagId: target.id });
+    // All or nothing: a bag saved without its clubs would lose what was typed.
+    await db.transaction('rw', db.bags, db.clubs, db.settings, async () => {
+      await db.bags.put({ ...target, updatedAt: Date.now() });
+      await saveClubs(
+        target.id,
+        clubs.map((c, i) => {
+          const club = startingPartSwings(newClub(target.id, c, i, newId(), Date.now()));
+          return typed[c.key] ? { ...club, carry: { metres: typed[c.key]!, estimate: false } } : club;
+        }),
+      );
+      await saveSettings({ activeBagId: target.id });
+    });
     void navigator.storage?.persist?.(); // ask the phone not to clear the clubs when it runs short of space
     go('bag');
   };

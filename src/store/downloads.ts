@@ -36,8 +36,8 @@ async function checkRoom(needed: number): Promise<void> {
     throw new CourseError('space', `Not enough room on this phone. This needs ${sayBytes(needed * 1.1)} and there is ${sayBytes(free)} free.`);
   }
 }
-/** The database wraps the browser's error in its own, sometimes twice. */
-const full = (e: unknown): boolean => {
+/** Whether a save failed because the phone is full. The database wraps the browser's error in its own, sometimes twice. */
+export const outOfRoom = (e: unknown): boolean => {
   for (let x = e as { name?: string; inner?: unknown } | null | undefined, i = 0; x && i < 5; x = x.inner as typeof x, i++) if (x.name === 'QuotaExceededError') return true;
   return false;
 };
@@ -45,7 +45,7 @@ async function keep(save: () => Promise<unknown>): Promise<void> {
   try {
     await save();
   } catch (e) {
-    throw full(e) ? new CourseError('space', 'This phone has run out of room. Remove a course you don’t need, then try again.') : e;
+    throw outOfRoom(e) ? new CourseError('space', 'This phone has run out of room. Remove a course you don’t need, then try again.') : e;
   }
 }
 
@@ -259,11 +259,18 @@ export function useDownload(id: string): Download {
     cancel: () => cancelDownload(id),
   };
 }
-let running: string[] = [];
+/** The same list again until it changes, or React would never stop drawing. */
+const listOf = (which: (j: Job) => boolean): (() => string[]) => {
+  let last: string[] = [];
+  return () => {
+    const now = [...jobs].filter(([, j]) => which(j)).map(([id]) => id);
+    if (now.join() !== last.join()) last = now;
+    return last;
+  };
+};
+const running = listOf(isRunning);
+const failed = listOf((j) => j.state === 'failed');
 /** The courses downloading or waiting to, in order. */
-export const useRunning = (): string[] =>
-  useSyncExternalStore(subscribe, () => {
-    const now = [...jobs].filter(([, j]) => isRunning(j)).map(([id]) => id);
-    if (now.join() !== running.join()) running = now;
-    return running;
-  });
+export const useRunning = (): string[] => useSyncExternalStore(subscribe, running);
+/** The courses whose last try failed, until they are tried again. */
+export const useFailed = (): string[] => useSyncExternalStore(subscribe, failed);

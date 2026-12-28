@@ -1,4 +1,3 @@
 e2e/full-phone.spec.ts
-e2e/two-tabs.spec.ts
 e2e/downloads.spec.ts
 --project=pixel

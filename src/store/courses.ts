@@ -12,7 +12,7 @@ import { unpackTerrain } from '../worker/terrain.ts';
 import { db, getSettings, saveSettings } from './db.ts';
 
 export {
-  cancelDownload, downloadCourse, downloadMany, needsUpdate, photoMissing, provider, removeDownload, sayBytes, startDownload, useDownload, useRunning, useSavedCourses,
+  cancelDownload, downloadCourse, downloadMany, needsUpdate, outOfRoom, photoMissing, provider, removeDownload, sayBytes, startDownload, useDownload, useFailed, useRunning, useSavedCourses,
   type Download,
 } from './downloads.ts';
 

@@ -12,6 +12,7 @@ import { Icon } from '../controls.tsx';
 import { useGps, useLocationAllowed, type Fix } from '../gps.ts';
 import { Group, Screen } from '../layout.tsx';
 import { cameFrom, coursePath } from '../route.ts';
+import { toast } from '../toast.tsx';
 import './list.css';
 import { usePlace } from './place.ts';
 import type { AreaProps } from './props.ts';
@@ -175,7 +176,7 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
             <Group title="Favourites">
               {rows('star', favourites)}
               {toGet.length > 1 && (
-                <button className="row action" onClick={() => void downloadMany(toGet)}>
+                <button className="row action" onClick={() => void get(toGet)}>
                   Download {toGet.length} favourites
                 </button>
               )}
@@ -196,6 +197,12 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
       )}
     </Screen>
   );
+}
+
+/** The reason is on each course's own screen, with a way to try again. */
+async function get(ids: string[]): Promise<void> {
+  const { failed } = await downloadMany(ids);
+  if (failed.length) toast(failed.length === 1 ? '1 course didn’t come. Open it to see why.' : `${failed.length} courses didn’t come. Open one to see why.`);
 }
 
 const letterOf = (c: CourseSummary): string => {

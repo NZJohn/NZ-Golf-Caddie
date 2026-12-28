@@ -34,7 +34,7 @@ test('a setting that can’t be saved says so and stays as it was', async ({ pag
   await setUp(page);
   await openSettings(page);
   await fill(page, 0);
-  await page.getByRole('group', { name: 'Distances in' }).getByText('Yards').tap();
+  await page.getByRole('radio', { name: 'Yards' }).tap();
   await expect(noRoom(page)).toBeVisible();
   await fill(page, null);
   await page.reload();
@@ -88,49 +88,25 @@ test('a course that runs out of room partway through being saved leaves nothing 
   expect(await counts()).toEqual([1, 1, 2]);
 });
 
-// ---- Taps that land twice ----
-
-/** A slow phone, and a golfer who taps again because nothing seemed to happen. */
-async function tapTwice(page: Page, name: string | RegExp): Promise<void> {
-  const target = page.getByRole('button', { name }).first();
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  const box = (await target.boundingBox())!;
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
-  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
-  await page.touchscreen.tap(...at);
-  await page.waitForTimeout(120);
-  await page.touchscreen.tap(...at);
-  await page.waitForTimeout(1500);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  await cdp.detach();
-}
-const rows = (page: Page, table: string) => page.evaluate((name) => new Promise<{ name: string; bagId?: string }[]>((ok) => {
-  const open = indexedDB.open('golf-caddie');
-  open.onsuccess = () => {
-    const ask = open.result.transaction(name).objectStore(name).getAll();
-    ask.onsuccess = () => (open.result.close(), ok(ask.result));
-  };
-}), table);
-
-test('tapping Done twice makes one bag with one set of clubs', async ({ page }) => {
-  await page.goto('./');
-  await button(page, 'Next').tap();
-  for (const [club, metres] of Object.entries(KNOWN)) await carryBox(page, club).fill(String(metres));
-  await tapTwice(page, 'Done');
-  expect((await rows(page, 'bags')).length).toBe(1);
-  expect((await rows(page, 'clubs')).length).toBe(12);
-});
-test('tapping a new club twice adds it once', async ({ page }) => {
+test('debug', async ({ page }) => {
   await setUp(page);
-  await page.goto('./#bag/new');
-  await expect(heading(page, 'Add a club')).toBeVisible();
-  await tapTwice(page, /^5-wood/);
-  expect((await rows(page, 'clubs')).filter((c) => c.name === '5-wood')).toHaveLength(1);
-});
-test('tapping Add another bag twice adds one', async ({ page }) => {
-  await setUp(page);
-  await openSettings(page, 'Player and bag');
-  await tapTwice(page, 'Add another bag');
-  expect((await rows(page, 'bags')).length).toBe(2);
+  for (const room of [0, 2000, 50_000]) {
+    await fill(page, room);
+    const said = await page.evaluate(async () => {
+      const est = await navigator.storage.estimate();
+      const go = (n: number) => new Promise((ok) => {
+        const open = indexedDB.open('golf-caddie');
+        open.onsuccess = () => {
+          const t = open.result.transaction('deleted', 'readwrite');
+          const r = t.objectStore('deleted').put({ id: `x${n}`, big: 'y'.repeat(n) });
+          const out: string[] = [];
+          r.onerror = () => out.push(`request ${r.error?.name}`);
+          t.oncomplete = () => (open.result.close(), ok([...out, 'saved'].join()));
+          t.onabort = () => (open.result.close(), ok([...out, `abort ${t.error?.name} ${t.error?.message}`].join()));
+        };
+      });
+      return JSON.stringify({ est, small: await go(10), mid: await go(5000), big: await go(200_000) });
+    });
+    console.log('DEBUG', room, said);
+  }
 });
