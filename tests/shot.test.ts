@@ -3,13 +3,19 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE, newClub, type Bag, type Club } from '../src/bag/model.ts';
 import { recommend, tuneBag, type Answer, type Conditions, type TunedBag } from '../src/caddie/calculator.ts';
+import { guessLie } from '../src/caddie/lies.ts';
 import { adviseShot, groundOf, lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../src/caddie/shot.ts';
+import { aimWords } from '../src/caddie/words.ts';
 import { buildCourse } from '../src/course/edits.ts';
 import type { Course } from '../src/course/mine.ts';
 import { decodeTerrain, type Terrain } from '../src/course/terrain.ts';
 import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
 import { toNZTM } from '../src/geo/nztm.ts';
+import { aimAt, reach, stretchTo, type Stretch } from '../src/round/aim.ts';
+import { walk } from '../src/round/simulate.ts';
 import { LIES, type Lie } from '../src/round/types.ts';
+import { parseWeather, weatherAt } from '../src/round/weather.ts';
+import { UNITS } from '../src/ui/units.ts';
 import { readPack } from './packs.ts';
 
 const bag: Bag = { id: 'b', name: 'Test', handicap: 18, measuredTempC: 15, measuredAltitudeM: 0, updatedAt: 0 };
@@ -80,7 +86,7 @@ describe('the brief’s plays-like table over real ground, for a 130 m 7-iron', 
   // A green that far up or down, with the ground sloping evenly to it from halfway, clear of the ball's flight.
   const hill = (up: number) => land((n) => (n > 118 ? up : n > 90 ? (up * (n - 90)) / 28 : 0));
   it.each([
-    ['10 m up', 10, 0, 0, 141], ['10 m down', -10, 0, 0, 120], ['20 m down', -20, 0, 0, 111],
+    ['10 m up', 10, 0, 0, 141], ['10 m down', -10, 0, 0, 120], ['20 m up', 20, 0, 0, 155], ['20 m down', -20, 0, 0, 111],
     ['20 km/h headwind', 0, 20, 0, 148], ['20 km/h tailwind', 0, 20, 180, 123], ['10 m up into 20 km/h', 10, 20, 0, 156],
   ])('%s', (_, up, windKmh, windFrom, want) => {
     const q = shotQuestion(nowhere, hill(up), { ...CALM, from: BALL, target: ahead(130) });
@@ -237,6 +243,17 @@ describe('lies', () => {
   it('uses the player’s own figures', () => {
     expect(answerOf(ask(135, { lie: 'heavyRough', effect: { carry: 1, spin: 1, spread: 1 } })).best.clubId).toBe('7i');
   });
+  it('sand is never called a chip', () => expect(ask(45, { lie: 'fairwayBunker' })).toMatchObject({ kind: 'short', where: 'bunker' }));
+  it('goes by a club as it is now, when something about it other than its carry has changed', () => {
+    const only = (change: Partial<Club>) => tuneBag(bag, clubs.filter((c) => c.id === '7i').map((c) => ({ ...c, ...change })));
+    const run = (swings: TunedBag) => {
+      const { best } = answerOf(ask(125, { lie: 'lightRough', with: swings }));
+      return best.finish - best.carry;
+    };
+    const before = run(only({ total: 134 }));
+    expect(run(only({ total: 138 }))).toBeGreaterThan(before * 2);
+    expect(answerOf(ask(125, { lie: 'lightRough', with: only({ total: 138, name: 'My seven' }) })).best.name).toBe('My seven');
+  });
 });
 
 describe('the whole bag, one metre at a time over real ground', () => {
@@ -322,6 +339,58 @@ describe('real courses', () => {
       if (p) expect(got.distanceM + p.lie + p.elevation + p.wind + p.air).toBeCloseTo(p.total, 5);
     }
     for (const kind of ['ok', 'too-far', 'short']) expect(seen).toContain(kind);
+  });
+  it.each(['queenstown-golf-club', 'otago-golf-club'])('%s: from a forecast’s compass degrees to which way to aim, whichever way the hole faces', (id) => {
+    const { course, terrain } = load(id);
+    const facing = new Set<number>();
+    for (const h of course.pack.holes) {
+      const [from, target] = [h.line.at(-2)!, h.green.centre];
+      // North, east and right of the line worked out here from latitude and longitude, not with the app's own helpers.
+      const [north, east] = [target[1] - from[1], (target[0] - from[0]) * Math.cos((from[1] * Math.PI) / 180)];
+      const long = Math.hypot(north, east);
+      facing.add((north > 0 ? 2 : 0) + (east > 0 ? 1 : 0));
+      for (let deg = 0; deg < 360; deg += 45) {
+        const hourly = { time: [0, 3600], wind_speed_10m: [25, 25], wind_direction_10m: [deg, deg], temperature_2m: [15, 15], surface_pressure: [980, 980] };
+        const { windKmh, windFromDeg, tempC, pressureHpa } = weatherAt(parseWeather(id, { hourly }, 0), 1_000_000)!;
+        const a = adviseShot(shotQuestion(course, terrain, { ...CALM, from, target, lie: 'tee', wind: { kmh: windKmh, fromDeg: windFromDeg, source: 'forecast' }, tempC, pressureHpa }), bag, tuned);
+        if (a.kind !== 'advice') continue;
+        // The air goes the other way from where a forecast says it comes from.
+        const [blowsN, blowsE] = [-Math.cos((deg * Math.PI) / 180), -Math.sin((deg * Math.PI) / 180)];
+        const helps = (blowsN * north + blowsE * east) / long;
+        const right = (blowsE * north - blowsN * east) / long;
+        const words = aimWords(a.answer.best.drift, UNITS.metres);
+        if (Math.abs(right) > 0.3) expect(words, `hole ${h.number}, wind from ${deg}`).toMatch(right > 0 ? /left$/ : /right$/);
+        // Up a steep bank a wind from behind flattens the ball into it, and can cost more than it gives.
+        if (Math.abs(helps) > 0.5 && Math.abs(a.climbM!) < 8 && a.answer.verdict === 'ok') expect(Math.sign(a.answer.playsLike!.wind), `hole ${h.number}, wind from ${deg}`).toBe(-Math.sign(helps));
+      }
+    }
+    expect(facing.size).toBe(4);
+  });
+  it.each([['jacks-point-golf-course', 8], ['otago-golf-club', 1]])('%s, hole %i: walking up a hole out of reach, the target stays where the longest club can get', (id, number) => {
+    const { course, terrain } = load(id);
+    const h = course.pack.holes.find((x) => x.number === number)!;
+    let stretch: Stretch | null = null;
+    let seen = 0;
+    for (const at of walk(h.line, 3)) {
+      const lie = guessLie(course, h.id, at, terrain, false).lie;
+      const usual = reach(clubs, lie)!;
+      // As the round screen does it: ask, move the target, and ask again until it settles.
+      for (;;) {
+        const far = stretch?.on === lie ? stretch.m : usual;
+        const aim = aimAt(h, at, h.green.centre, far);
+        const a = adviseShot(shotQuestion(course, terrain, { ...CALM, from: at, target: aim.at, lie, wind: { kmh: 25, fromDeg: 250, source: 'forecast' }, tempC: 12, pressureHpa: 980 }), bag, tuned);
+        if (!aim.far || a.kind !== 'advice') break;
+        const further = stretchTo(stretch, lie, at, a.distanceM + (a.answer.longer ?? a.answer.best).past, far);
+        if (further) {
+          stretch = further;
+          continue;
+        }
+        seen++;
+        expect(a.answer.verdict, `${Math.round(distanceM(at, h.green.centre))} m out, ${a.answer.best.name} to a target ${Math.round(a.distanceM)} m away`).toBe('ok');
+        break;
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
   });
   /**
    * Worked out apart from the app: its own map projection and reading of the height files, and its own flight in 2 ms

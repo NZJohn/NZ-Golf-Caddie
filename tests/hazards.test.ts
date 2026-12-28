@@ -40,6 +40,12 @@ describe('bunkers and water on the line of a shot', () => {
     expect(rounded([creek([[50, -40], [50, 10], [110, 10], [110, -40]])])).toEqual([['water', 'across', 50, 50, 0, 1], ['water', 'across', 110, 110, 0, 1]]);
     expect(rounded([creek([[40, 15], [80, 15]]), creek([[80, 15], [130, 18]])])).toEqual([['water', 'right', 43, 131, 15, 2]]);
   });
+  it('a lake that runs beside the line and then crosses it is both', () => {
+    const where = (features: CourseFeature[]) => rounded(features).map((r) => r.slice(1, 4));
+    expect(where([area('water', [[40, -60], [40, -5], [140, -5], [140, 40], [180, 40], [180, -60], [40, -60]])])).toEqual([['left', 40, 140], ['across', 140, 180]]);
+    // And one that carries on down the far side of it.
+    expect(where([creek([[60, -40], [60, 12], [190, 12]])])).toEqual([['across', 60, 60], ['right', 60, 190]]);
+  });
   it('counts bunkers that run together', () => {
     expect(rounded([area('bunker', box(100, 108, 8, 14)), area('bunker', box(111, 120, 9, 15)), area('bunker', box(100, 108, -14, -8))]).map((r) => `${r[1]} ${r[5]}`).sort()).toEqual(['left 1', 'right 2']);
   });

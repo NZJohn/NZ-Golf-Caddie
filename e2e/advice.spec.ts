@@ -27,7 +27,7 @@ function roundAt(course: string, number: number, more: Partial<Round> = {}): Rou
   const holes = packOf(course).holes.filter((h) => h.number !== null).sort((a, b) => a.number! - b.number!);
   const first = holes.findIndex((h) => h.number === number);
   const order = [...holes.slice(first), ...holes.slice(0, first)];
-  return { ...roundOf('now', more), courseId: course, courseName: packOf(course).name, holes: order.map((h) => ({ key: h.id, holeId: h.id, lap: 1, number: h.number! })), cards: [], players: [{ ...roundOf('now').players[0]!, cardId: null }] };
+  return { ...roundOf('now', more), courseId: course, courseName: packOf(course).name, holes: more.holes ?? order.map((h) => ({ key: h.id, holeId: h.id, lap: 1, number: h.number! })), cards: [], players: [{ ...roundOf('now').players[0]!, cardId: null }] };
 }
 /** The shot is the second on the hole, so that it isn't from a tee. */
 const teeShot = (course: string, number: number) => ({

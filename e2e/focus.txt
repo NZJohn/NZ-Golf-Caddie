@@ -1,1 +1,2 @@
 e2e/advice.spec.ts
+e2e/calculator.spec.ts
