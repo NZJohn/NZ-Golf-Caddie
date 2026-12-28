@@ -12,6 +12,8 @@ export interface ScorecardHole {
   par: number | null;
   strokeIndex: number | null;
   lengthM: number | null;
+  /** Filled in from the map and not yet checked against the card by the player. */
+  fromMap?: ('par' | 'strokeIndex')[];
 }
 
 /** One line of a club's card: one set of tees for men or for women, over one loop of holes. */
@@ -25,6 +27,8 @@ export interface Scorecard {
   colour: TeeColour | null;
   gender: Gender;
   holes: ScorecardHole[];
+  /** What the card is printed in. Lengths are kept in metres, unrounded, so the printed number comes back exactly. */
+  unit?: 'metres' | 'yards';
   rating: number | null;
   slope: number | null;
   updatedAt: number;

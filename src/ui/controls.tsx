@@ -280,6 +280,8 @@ const PATHS = {
   slope: 'M3.500 18.500h17L20.500 7zM8 12l5-5M13 7H9.500M13 7v3.500',
   move: 'M12 3.500v17M3.500 12h17M9.500 6L12 3.500 14.500 6M9.500 18l2.500 2.500 2.500-2.500M6 9.500L3.500 12 6 14.500M18 9.500l2.500 2.500-2.500 2.500',
   share: 'M12 15V4M8 7.700L12 3.700l4 4M6 11H5.500v9.500h13V11H18',
+  close: 'M7 7l10 10M17 7L7 17',
+  out: 'M8 5.500h10.500V16M18.500 5.500L6 18',
 } as const;
 export type IconName = keyof typeof PATHS;
 export const Icon = ({ name }: { name: IconName }) => (

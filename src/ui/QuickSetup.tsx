@@ -106,6 +106,13 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
               <LoadBackup />
             </Group>
           )}
+          {first && (
+            <Group>
+              <a className="row action" href="#courses">
+                Look at the courses first
+              </a>
+            </Group>
+          )}
         </>
       ) : (
         <>
