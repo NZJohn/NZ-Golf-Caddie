@@ -26,14 +26,14 @@ Newest last. Each one can be changed. Say so if you disagree.
 ## Phase 1
 
 19. **Launch and spin follow the line between the two tour averages.** For each club, they move along the line between the LPGA and PGA columns as ball speed changes, and carry on past both ends. This reproduces the brief's plays-like table, with a largest miss of 0.4 m. Holding launch and spin fixed misses it by up to 3 m.
-20. **Plays-like is read off between your two clubs that land either side of the target** in the conditions on the day. So it always agrees with the club that gets there, and never jumps from one metre to the next. With one club in the bag it is exactly the brief's method, and matches the brief's 7-iron table. An earlier version used the club you'd hit that far on a calm day. In strong wind it went badly wrong: 90 m into 40 km/h said "plays 156" while rightly picking a 121 m club. In a gale of 50 km/h or more, the number can still move by up to about 24 m over 2 m of distance.
+20. **Plays-like is read off between your two clubs that land either side of the target** in the conditions on the day. So it always agrees with the club that gets there, and never jumps from one metre to the next. With one club in the bag it is exactly the brief's method, and matches the brief's 7-iron table. An earlier version used the club you'd hit that far on a calm day. In strong wind it went badly wrong: 90 m into 40 km/h said "plays 156" while rightly picking a 121 m club. In a gale of 50 km/h or more, the number can still move by up to about 24 m over 2 m of distance. **Changed by 101:** it now goes by where the ball stops, and the figures here are from before that.
 21. **Clubs missing from the brief's table get estimated launch and spin**, worked out from loft and the clubs beside them. That covers gap, sand and lob wedges, any unusual loft, and one of the two columns for hybrids, the 7-wood and the 3-iron. They are marked as estimates in the code, and on screen under Launch monitor numbers.
 22. **These are estimates too:** bounce and roll, how much soft or firm ground changes it, part swings (¾ is 0.86 of a full carry, half is 0.68), what a low or high flight does, and scatter from handicap. With no handicap entered, scatter assumes 20.
 23. **Filling in a bag from two or three distances.** Each distance you enter becomes a level: how it compares with the LPGA and PGA averages for that club. Other clubs take their level from the nearest known clubs by loft. Changing a distance you've confirmed updates the estimates only, never another confirmed number.
 24. **A part swing has to be more than 3 m closer than a full one to be picked.** Part swings are harder to judge.
 25. **Your distances are taken as measured at 15 °C at sea level** unless you say otherwise in Settings.
 26. **Wind is the same at every height** unless you turn on "Stronger wind up high". The brief's test figures use the same wind all the way up. With it on, height is measured above a straight slope from the ball to the target.
-27. **Usual shape and usual miss are saved but not used until Phase 4.** "From the rough" is saved and not used yet either, because the calculator only knows a tee or the ground.
+27. **Usual shape and usual miss are saved but not used until Phase 4.** "From the rough" is saved and not used yet either, because the calculator only knows a tee or the ground. **Changed by 106 and 115:** in a round, "From the rough" decides which clubs are offered, and your usual miss counts in practice.
 28. **Storage is ready for sync, but there is no sync.** Every bag and club has its own random id and the time it last changed, and the ids of deleted ones are kept. Settings and the last shot typed in have no time stamp.
 29. **Loading a backup merges.** It adds what is missing and keeps the newer copy of anything on both sides, but a guess never replaces a distance you've confirmed, even if the guess is newer. A club deleted since the backup comes back. Units and screen colours are left as they are. On a phone with no clubs yet, the backup is taken whole, units and all.
 30. **A new version waits for you to tap Update**, so nothing changes in the middle of a round. If you close the app completely instead, the phone may switch to the new version the next time you open it.
@@ -56,12 +56,12 @@ Newest last. Each one can be changed. Say so if you disagree.
 42. **Averaging your position doesn't make it much more exact, and the app says so.** GPS errors last: whatever puts one reading 4 m east puts the next one there too. So the accuracy shown improves by about a tenth over ten seconds and a fifth over a minute, and never goes below 3 m, whatever the phone claims. In simulated tests you were inside the circle about two times in three, which is what the circle is meant to mean. No real phone has been tested yet.
 43. **A jump is ignored unless it lasts eight seconds.** If a reading puts you somewhere you couldn't have walked or driven to in the time, the dot stays where it was. A phone waking up with an old position is ignored too. After ten seconds with no readings, a new place counts straight away.
 44. **Standing on a spot to mark it takes nine seconds.** The app warns you if the result could be more than 8 m out, and asks you to try again if you were walking.
-45. **The app never brings up the phone's location question by itself.** It waits until you tap something that needs it. If you say no, it doesn't ask again until you tap again.
+45. **The app never brings up the phone's location question by itself.** It waits until you tap something that needs it. If you say no, it doesn't ask again until you tap again. **One exception since: 91.**
 
 ### Downloads, backups and the LINZ key
 
 46. **Courses download one at a time.** Each part is saved only once it is whole and checked, and cancelling a first download leaves nothing behind. Heights are fetched again only if their description or size has changed.
-47. **Backups hold what you put in, never what you can download.** That is your clubs and settings, scorecards, changes to courses and favourites, but not the courses or your LINZ key. A scorecard or change deleted since comes back from an older backup, as a club does. A favourite's date changes only when you change the star, so opening a course can't undo a star in a backup.
+47. **Backups hold what you put in, never what you can download.** That is your clubs and settings, scorecards, changes to courses and favourites, but not the courses or your LINZ key. A scorecard or change deleted since comes back from an older backup, as a club does. A favourite's date changes only when you change the star, so opening a course can't undo a star in a backup. **Since Phase 3 they hold your rounds too: 83.**
 48. **A LINZ key is checked when you save it, and again from day 80,** once each time you open the app and look at a map. When LINZ turns it down, the map stops using it. If LINZ can't be reached, the key is saved unchecked. What LINZ says to a wrong or expired key hasn't been seen, so how the app reads those answers is our best guess.
 
 ### Changes you make to a course
@@ -107,3 +107,72 @@ Newest last. Each one can be changed. Say so if you disagree.
 ### Testing
 
 74. **Browser tests for work branches run on GitHub** (`.github/workflows/check.yml`). That never publishes. Only a push to `main` does.
+
+## Phase 3
+
+### Competition rule
+
+75. **What the Rules allow was read on the R&A's own Rule 4 page on 28 December 2026.** Distance and direction are allowed. Measuring height changes isn't, and nor is being told a club or a line from where your ball lies. Wind from a forecast is allowed, but measuring it at the course isn't. A Local Rule (G-5) can ban distance devices altogether. This settles item 7 under "Proposed changes to the brief" in `docs/PLAN.md`.
+76. **Any unfinished competition round locks the whole app.** Heights, plays-like distances and club advice go from every screen and every other round until it is finished. You have to finish it before you can delete it.
+77. **In a competition the only wind is the forecast's.** You can't type in your own, so nothing measured at the course gets in.
+78. **Some things stay on show in a competition:** your bag's own distances, because they were made before the round, and how far each shot went. Total putts, best and worst holes and the shot map wait until the round is finished.
+79. **You can carry on with a competition round after finishing it.** The card and summary then say from when to when everything was back on.
+
+### Saving a round
+
+80. **Every tap goes into the phone's quick storage first, and then into the database.** Closing the app right after a tap doesn't lose it. A full phone still takes it too, as long as the quick storage has room. In browser tests a shot was kept when the app was killed at once and up to 120 milliseconds after the tap. A battery going flat hasn't been tried.
+81. **Two shots marked from one spot within 2.5 seconds count as one.** Otherwise a tap that bounces would add a shot.
+82. **If one round is carried on with on two phones, the taps from both are kept,** in the order of their times. Load each phone's backup on the other and both end up the same.
+83. **Backups hold rounds, so they are now version 3.** An older app turns one down and says to update. Older backups still load.
+84. **A round keeps its own copy of the scorecards.** Changing a card later doesn't change a round you've played. The round offers you the changed card instead.
+
+### Starting a round
+
+85. **One round at a time.** Starting one finishes any other that isn't finished, after asking. Practice leaves real rounds alone, and nothing starts during a competition.
+86. **The app opens on a real round used in the last 12 hours.** An older one waits at the top of the Play list.
+87. **With no slope or rating on the card, your handicap index stands in for your strokes,** marked "about".
+88. **With no scorecard typed in, par and stroke index come from the map,** labelled "From the map". The first time you play, the tees start on White, men, if the map has them.
+89. **Picking a course for a round downloads it** without another tap, if there's a signal.
+90. **Weather comes from Open-Meteo.** The app sends only the course's place, to two decimals, which is about a kilometre. While you set up or play a round, it gets a new forecast once the last one is over 30 minutes old, if there's a signal.
+
+### Playing a hole
+
+91. **Once GPS has worked in a round, it starts again after a reload without a tap.** That is an exception to 45: a phone that allowed it only once may put its question again.
+92. **The app changes hole by itself only once the hole has your score.** Otherwise it asks. The one exception is a shot marked on the next tee: it belongs to that hole, even if the last one has no score yet.
+93. **The score opens by itself when you leave the green, and once more at the next tee.** After that there is only a note.
+94. **On a hole out of reach, the target is where your longest club stops, or the corner if that comes first.** In a competition it is the flag, unless you pick another spot.
+95. **A shot marked before the GPS has caught up is saved as soon as it does,** if that is within 12 seconds. After that you put the ball on the map yourself.
+96. **Undo skips the app's own moves, and breaks.** Undoing a score also goes back to that hole, if nothing has happened since.
+97. **Playing the provisional adds its one penalty stroke.** Marking the first ball lost puts the provisional in play.
+98. **Usual times are an estimate:** 2 h 45, 3 h, 3 h 30 or 4 h for 18 holes, for one to four players. Pace is counted from the first marked shot.
+99. **A note you write about a hole comes back in later rounds there.**
+100. **The club shows before the map,** which takes longer to draw.
+
+### Club advice
+
+101. **Plays-like goes by where the ball stops, so it agrees with the club.** On the Shot tab it goes by where the ball lands if you choose "Land at target". This changes 20, and the brief's own tests still pass as they were. It was compared with the version published before on 2,289 shots with a made-up bag. The Shot tab picks the same club in 97 of 100. The number moved by about 1 m on a usual shot. For a target 20 m up it moved by about 8 m, and by 26 m at most.
+102. **In a side wind, the aim brings the ball back to the line.** The club allows for the distance that costs.
+103. **A poor lie is a part of plays-like,** beside height, wind and air.
+104. **Banks within 15 m of the ball are ignored,** because GPS can be that far out.
+105. **Long grass and sand take three quarters of a ball's run.** That is an estimate. The app only knows where the long grass is on a hole with its fairway drawn on the map.
+106. **Woods are out of sand, and long irons are out of heavy rough.** A greenside bunker leaves only wedges, a fairway bunker only irons and wedges, and heavy rough only hybrids and clubs with 27° of loft or more. The 27° is an estimate. "From the rough" in My bag counts as well, which changes 27.
+107. **On the green, or closer than any swing in your bag, it names the shot and no club:** putt, chip or pitch, or bunker shot.
+
+### Scoring
+
+108. **Nine holes use half your index,** and the strokes follow stroke index order within that nine.
+109. **In match play one player gets the difference in handicaps.** In skins everyone keeps their full handicap.
+110. **A nine played twice with the same stroke indexes gives strokes the first time round first.**
+111. **An Ambrose handicap is the team's alone.** It comes off the total as you typed it, and it can be a fraction.
+112. **With no putts marked, the app guesses two.** They are saved only when you confirm the score. One mark on the very edge of the green counts as a chip, because GPS can't tell which it was.
+113. **Picking up loses the hole in a match, scores no points, and leaves no full stroke total.**
+
+### Practice rounds
+
+114. **Where a practice ball finishes comes from the shot's own id.** A reload gives the same ball, and nothing extra is saved.
+115. **Putts, and how much short shots spread, are estimates in practice.** Your usual miss pulls the ball that way, which changes 27.
+116. **Practice leaves out holes that aren't on the map.** Trees don't stop a ball, and your usual shape isn't used yet.
+
+### Left for later
+
+117. **The GPS doesn't slow down between shots yet.** The brief asks for that in section 11, to save battery. It is left for Phase 6.
