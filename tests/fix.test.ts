@@ -3,22 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { averageSpot, freshness, isRough, positionFilter, whereOnCourse, type Position, type Reading } from '../src/course/fix.ts';
 import { distanceM, localFrame, type LngLat, type XY } from '../src/geo/geo.ts';
 import type { CoursePack } from '../src/course/types.ts';
+import { gpsError, noise } from './sky.ts';
 
 const TEE: LngLat = [169.14, -44.69];
 const ground = localFrame(TEE);
 const START = 1_800_000_000_000;
-
-/** Repeatable normally distributed numbers. */
-function noise(seed: number): () => number {
-  let a = seed;
-  const u = () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-  return () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
-}
 
 interface Sky {
   accuracyM?: number;
@@ -29,25 +18,17 @@ interface Step {
   reading: Reading;
   truth: LngLat;
 }
-/**
- * One reading a second along a path in metres. The error is mostly the lasting kind real GPS has
- * (it wanders over about 40 seconds), with a little that is fresh each time.
- */
+/** One reading a second along a path in metres. */
 function simulate(seed: number, length: number, path: (t: number) => XY, { accuracyM = 5, speed = false }: Sky = {}): Step[] {
   const n = noise(seed);
-  const sigma = accuracyM / 1.515; // the size that puts two readings in three inside accuracyM
-  const lasting = sigma * Math.sqrt(0.85);
-  const fresh = sigma * Math.sqrt(0.15);
-  const keep = Math.exp(-1 / 40);
-  let e: XY = [n() * lasting, n() * lasting];
+  const error = gpsError(n, accuracyM);
   return Array.from({ length: length + 1 }, (_, t) => {
     const p = path(t);
     const [a, b] = [path(t - 0.5), path(t + 0.5)];
-    const at = ground.toLngLat([p[0] + e[0] + n() * fresh, p[1] + e[1] + n() * fresh]);
-    e = [e[0] * keep + n() * lasting * Math.sqrt(1 - keep ** 2), e[1] * keep + n() * lasting * Math.sqrt(1 - keep ** 2)];
+    const e = error();
     return {
       truth: ground.toLngLat(p),
-      reading: { at, accuracyM, time: START + t * 1000, speed: speed ? Math.max(0, Math.hypot(b[0] - a[0], b[1] - a[1]) + n() * 0.15) : null },
+      reading: { at: ground.toLngLat([p[0] + e[0], p[1] + e[1]]), accuracyM, time: START + t * 1000, speed: speed ? Math.max(0, Math.hypot(b[0] - a[0], b[1] - a[1]) + n() * 0.15) : null },
     };
   });
 }

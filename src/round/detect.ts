@@ -1,0 +1,239 @@
+/**
+ * Works out from where the player walks which hole they are on, and offers to move on. Pure.
+ *
+ * It keeps a running opinion: how likely each place in the round is (this tee, that fairway, a green, the walk to the
+ * next tee). Each position makes nearby places likelier, and time moves the opinion along the order of play. Getting to
+ * a hole any other way than from the one before is held to be very unlikely, so a ball in the next fairway changes
+ * nothing, while standing on another tee for a while does. It only ever offers. The screen decides what to do.
+ */
+import type { Position } from '../course/fix.ts';
+import { mapLine, type Course } from '../course/mine.ts';
+import { dist, distToPolygon, localFrame, nearestOnLine, type Polygon, type XY } from '../geo/geo.ts';
+import { isDone, mapHoleOf } from './holes.ts';
+import type { RoundHole, RoundState } from './types.ts';
+
+export type Place = 'tee' | 'hole' | 'green' | 'leaving';
+export type Offer =
+  /** They have left the green, so it's time for the score. */
+  | { kind: 'score'; hole: string }
+  /** They are at the next hole. Go there by itself only if this one has its score. */
+  | { kind: 'next'; hole: string }
+  /** They are on a hole that isn't next. Always ask. */
+  | { kind: 'other'; hole: string };
+export interface Whereabouts {
+  /** Null when it can't tell, or they are away from the course. */
+  hole: string | null;
+  place: Place | null;
+  offer: Offer | null;
+}
+export interface Told {
+  /** The hole the round is on. */
+  hole: string;
+  /** Holes with a score, or skipped. */
+  done: string[];
+  /** Changes when the player does something that says they are still on it: marks a shot, or says "Not yet" to an offer. */
+  touched: number;
+}
+/** `notYet` is when they last said so, or changed the hole by hand. */
+export function told(s: RoundState, notYet = 0): Told {
+  const shots = s.shots.filter((x) => x.hole === s.hole);
+  return { hole: s.hole, done: s.round.holes.filter((h) => isDone(s, h.key)).map((h) => h.key), touched: Math.max(notYet, ...shots.map((x) => x.at)) };
+}
+export interface HoleWatcher {
+  see(p: Pick<Position, 'at' | 'accuracyM' | 'time' | 'still'>, told: Told): Whereabouts;
+}
+
+const PLACES: Place[] = ['tee', 'hole', 'green', 'leaving'];
+const [TEE, HOLE, GREEN, LEAVING] = [0, 1, 2, 3];
+/** Positions a few seconds apart share the same error, so this many seconds of them count as one. */
+const ONE_LOOK_S = 12;
+const STEP_S = 5;
+/** Further than this from every hole they aren't playing: gone for lunch, or not there yet. */
+const AWAY_M = 250;
+const TOO_ROUGH_M = 50;
+/** How far off line people look for a ball. */
+const SEARCH_M = 110;
+/** However far off a place is, one look only says so much against it. */
+const FLOOR = -4;
+
+/** Chances a second of going from one place to another. */
+const RATE = {
+  teeOff: 1 / 60, backToTee: 1 / 2000, ontoGreen: 1 / 120, offGreen: 1 / 300, leave: 1 / 60, comeBack: 1 / 300, pickUp: 1e-5,
+  arrive: 1 / 40, turnBack: 1 / 400, missedTee: 1e-4,
+  /** To any other tee: hardly ever in the middle of a hole, now and then between two. */
+  jump: 1e-8, jumpBetween: 1e-6, jumpIn: 1e-10,
+};
+
+interface Ground {
+  line: XY[];
+  tees: Polygon<XY>[];
+  spots: XY[];
+  green: Polygon<XY> | null;
+  centre: XY;
+}
+
+export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
+  const { toXY } = localFrame(course.pack.centre);
+  const shape = (id: string | null): Polygon<XY>[] => {
+    const g = id === null ? null : course.pack.features.find((f) => f.id === id)?.geometry;
+    return g?.type === 'Polygon' ? [g.coordinates.map((r) => r.map(toXY))] : [];
+  };
+  const known = new Map<string, Ground>();
+  const ground = holes.map((r): Ground | null => {
+    const h = mapHoleOf(course, r);
+    if (!h || !h.line.length) return null;
+    const g = known.get(h.id) ?? {
+      line: h.line.map(toXY),
+      tees: h.teeIds.flatMap(shape),
+      spots: [h.line[0]!, ...(course.teeSpots[h.id] ?? []).map((t) => t.point)].map(toXY),
+      green: shape(h.green.featureId)[0] ?? null,
+      centre: toXY(h.green.centre),
+    };
+    known.set(h.id, g);
+    return g;
+  });
+  const n = holes.length;
+  const at = (hole: number, place: number): number => hole * 4 + place;
+  let p = new Float64Array(n * 4);
+  let time: number | null = null;
+  let last: Omit<Told, 'done'> | null = null;
+  let offer: Offer | null = null;
+
+  /** All on one hole. Where on it, the next few positions will show. */
+  const settle = (i: number): void => {
+    p.fill(0);
+    if (!ground[i]) p[at(i, HOLE)] = 1;
+    else [0.35, 0.5, 0.15].forEach((v, place) => (p[at(i, place)] = v));
+    offer = null;
+  };
+
+  /**
+   * Where someone could turn up out of order, and how likely each is: sooner in the order of play before later, and
+   * hardly ever a hole that is finished. On a nine played twice only one lap counts, because they look the same.
+   */
+  const jumps = (here: number, done: Set<number>): [hole: number, weight: number][] => {
+    const wait = (j: number): number => ((j - here + n) % n) + (done.has(j) ? n : 0);
+    const line = (j: number): string => mapLine(holes[j]!.holeId);
+    return holes.flatMap((_, j) => (ground[j] && !holes.some((_, k) => line(k) === line(j) && wait(k) < wait(j)) ? [[j, wait(j) >= n ? 0.02 : 2 / (1 + Math.max(1, wait(j)))]] : []));
+  };
+
+  const pass = (seconds: number, to: [hole: number, weight: number][]): void => {
+    for (let s = seconds; s > 0; s -= STEP_S) {
+      const dt = Math.min(STEP_S, s);
+      const q = Float64Array.from(p);
+      const move = (from: number, to: number, rate: number): void => {
+        const m = p[from]! * rate * dt;
+        q[from]! -= m;
+        q[to]! += m;
+      };
+      for (let i = 0; i < n; i++) {
+        const next = i + 1 < n ? (ground[i + 1] ? at(i + 1, TEE) : at(i + 1, HOLE)) : null;
+        if (!ground[i]) {
+          if (next !== null) move(at(i, HOLE), next, 1 / 900);
+        } else {
+          move(at(i, TEE), at(i, HOLE), RATE.teeOff);
+          move(at(i, HOLE), at(i, TEE), RATE.backToTee);
+          move(at(i, HOLE), at(i, GREEN), RATE.ontoGreen);
+          move(at(i, HOLE), at(i, LEAVING), RATE.pickUp);
+          move(at(i, GREEN), at(i, HOLE), RATE.offGreen);
+          move(at(i, GREEN), at(i, LEAVING), RATE.leave);
+          move(at(i, LEAVING), at(i, GREEN), RATE.comeBack);
+          if (next !== null) {
+            move(at(i, LEAVING), next, RATE.arrive);
+            if (ground[i + 1]) {
+              move(at(i, LEAVING), at(i + 1, HOLE), RATE.missedTee);
+              move(next, at(i, LEAVING), RATE.turnBack);
+            }
+          }
+        }
+        for (const [j, weight] of to) {
+          if (j === i) continue;
+          for (let k = 0; k < 4; k++) {
+            move(at(i, k), at(j, TEE), weight * (k === LEAVING ? RATE.jumpBetween : RATE.jump));
+            move(at(i, k), at(j, HOLE), weight * RATE.jumpIn);
+          }
+        }
+      }
+      p = q;
+    }
+  };
+
+  /** How well a position fits each place, as a logarithm. A tee and a green are small, so being on one says more. */
+  const fits = (me: XY, accuracyM: number, still: boolean, playing: number | null): { fit: Float64Array; nearest: number } => {
+    const fit = new Float64Array(n * 4).fill(FLOOR);
+    const blur = Math.max(7, accuracyM * 1.3);
+    const off = (d: number, spare: number, wide: number): number => -0.5 * (Math.max(0, d - spare) / wide) ** 2;
+    let nearest = Infinity;
+    let stray = false;
+    for (let i = 0; i < n; i++) {
+      const g = ground[i];
+      if (!g) {
+        fit[at(i, HOLE)] = -1.5;
+        continue;
+      }
+      const line = nearestOnLine(me, g.line).distance;
+      const tee = Math.min(...g.tees.map((t) => distToPolygon(me, t)), ...g.spots.map((s) => Math.max(0, dist(me, s) - 5)));
+      const green = g.green ? distToPolygon(me, g.green) : Math.max(0, dist(me, g.centre) - 12);
+      nearest = Math.min(nearest, line, tee, green);
+      const to = ground[i + 1]?.spots[0];
+      const walk = to ? nearestOnLine(me, [g.centre, to]).distance : green / 2;
+      const put = (place: number, v: number): void => void (fit[at(i, place)] = Math.max(FLOOR, v));
+      put(TEE, 1.6 - (still ? 0 : 0.7) + off(tee, 0, blur));
+      put(HOLE, off(line, 25, 25));
+      if (i === playing) stray = line < SEARCH_M;
+      put(GREEN, 1 + off(green, 0, blur));
+      // Straight to the next tee, or by way of the clubhouse.
+      fit[at(i, LEAVING)] = Math.max(-1.5, 0.2 - (still ? 0.7 : 0) + off(walk, 15, 25));
+    }
+    if (playing !== null && stray) {
+      // Nobody has to be on the fairway of the hole they are playing. Their ball can be on another one, or on its tee.
+      const other = fit.reduce((a, v, k) => (Math.floor(k / 4) === playing || k % 4 === LEAVING ? a : Math.max(a, v)), FLOOR);
+      fit[at(playing, HOLE)] = Math.max(fit[at(playing, HOLE)]!, -0.25, other - 0.7);
+    }
+    return { fit, nearest };
+  };
+
+  const chance = (i: number): number => p[at(i, 0)]! + p[at(i, 1)]! + p[at(i, 2)]! + p[at(i, 3)]!;
+
+  return {
+    see({ at: where, accuracyM, time: now, still }, { hole, done, touched }) {
+      const here = holes.findIndex((h) => h.key === hole);
+      if (here < 0) return { hole: null, place: null, offer: null };
+      const finished = done.includes(hole);
+      if (last?.hole !== hole) {
+        // Moved on as offered, or changed by hand.
+        if (chance(here) < 0.5) settle(here);
+        offer = null;
+      } else if (touched !== last.touched) settle(here);
+      last = { hole, touched };
+
+      const me = toXY(where);
+      if (accuracyM <= TOO_ROUGH_M && (time === null || now - time >= 2000)) {
+        const seconds = time === null ? 2 : Math.min(1800, (now - time) / 1000);
+        const { fit, nearest } = fits(me, accuracyM, still, finished ? null : here);
+        time = now;
+        if (nearest > AWAY_M) return { hole: null, place: null, offer: null };
+        pass(seconds, jumps(here, new Set(done.map((key) => holes.findIndex((h) => h.key === key)))));
+        const looks = Math.min(seconds, ONE_LOOK_S) / ONE_LOOK_S;
+        let sum = 0;
+        for (let k = 0; k < p.length; k++) sum += p[k] = p[k]! * Math.exp(fit[k]! * looks);
+        for (let k = 0; k < p.length; k++) p[k]! /= sum;
+      }
+
+      let best = here;
+      for (let i = 0; i < n; i++) if (chance(i) > chance(best)) best = i;
+      // An offer already made stays until it looks doubtful, so it doesn't come and go.
+      const sure = (kind: Offer['kind'], key: string, needed: number): number => (offer?.kind === kind && offer.hole === key ? 0.6 : needed);
+      const beyond = p[at(here, LEAVING)]! + (here + 1 < n ? chance(here + 1) : 0);
+      const bestKey = holes[best]!.key;
+      const kind = best === here + 1 ? 'next' : 'other';
+      if (best !== here && chance(best) > sure(kind, bestKey, kind === 'next' ? 0.9 : 0.95)) offer = { kind, hole: bestKey };
+      else if (!finished && beyond > sure('score', hole, 0.9)) offer = { kind: 'score', hole };
+      else offer = null;
+
+      const place = [TEE, HOLE, GREEN, LEAVING].reduce((a, b) => (p[at(best, b)]! > p[at(best, a)]! ? b : a));
+      const clear = chance(best) > 0.7;
+      return { hole: clear ? bestKey : null, place: clear && ground[best] ? PLACES[place]! : null, offer };
+    },
+  };
+}
