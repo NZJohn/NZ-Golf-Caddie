@@ -324,3 +324,34 @@ test('a hole that isn’t on the map, and a course that has gone from the phone,
   await expect(page.locator('.map-screen')).toHaveAttribute('data-hole', holeOf(COURSE, 2).id);
   await stop();
 });
+
+test('straight out of the pocket: a tap before the GPS has caught up is marked where the player is now', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  let stop = await standAt(context, along(1, 0));
+  await putRounds(page, [roundOf('now')]);
+  await page.addInitScript(() => {
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    Object.defineProperty(document, 'visibilityState', { get: () => (hidden ? 'hidden' : 'visible') });
+    (window as unknown as { pocket: (h: boolean) => void }).pocket = (h) => {
+      hidden = h;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+  await openRound(page);
+  await expect(markButton(page)).toContainText('Mark shot');
+  await markButton(page).tap();
+  await expect(markButton(page)).toContainText('2');
+  const pocket = (h: boolean) => page.evaluate((x) => (window as unknown as { pocket: (h: boolean) => void }).pocket(x), h);
+  await pocket(true);
+  await stop();
+  await page.waitForTimeout(11_000);
+  await pocket(false);
+  await markButton(page).tap();
+  await expect(markButton(page)).toContainText('Finding you…');
+  stop = await standAt(context, along(1, 0.5));
+  await expect(markButton(page)).toContainText('3', { timeout: 15_000 });
+  const second = (await eventsOf(page))[1]!;
+  expect(second.kind === 'shot' && Math.hypot((second.shot.from[0] - along(1, 0.5)[0]) * 79_000, (second.shot.from[1] - along(1, 0.5)[1]) * 111_200)).toBeLessThan(12);
+  await stop();
+});

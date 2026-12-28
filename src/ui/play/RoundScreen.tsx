@@ -83,6 +83,11 @@ const OFF_COURSE_M = 100;
 /** The Rules give three minutes to look for a ball. */
 export const SEARCH_MS = 3 * 60_000;
 const SAID_MS = 40_000;
+/** The first position after the phone comes out of a pocket can be a rough one. Good enough, or how long to wait for better. */
+const GOOD_M = 15;
+const SETTLE_MS = 6000;
+/** After this long with no position, the player puts the ball on the map instead. */
+const WAIT_MS = 12_000;
 /** A second tap this soon is the same tap. */
 const AGAIN_MS = 1200;
 
@@ -146,6 +151,14 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     keep(() => ({ gps: false }));
   }, [gps.blocked]);
   const screenOff = useWakeLock(!state.paused);
+  /** When the app last came into view. A position from before that is where the phone went into the pocket. */
+  const back = useRef(Date.now());
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    const look = () => void (document.hidden || (back.current = Date.now()));
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, []);
 
   const place = useMemo(() => (gps.fix && course ? whereOnCourse(gps.fix.at, course.pack, hole?.id) : null), [gps.fix, course, hole?.id]);
   const here = gps.fix && place && (place.distanceM <= OFF_COURSE_M || round.practice) ? gps.fix : null;
@@ -269,12 +282,21 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
     setSaid({ shot: shot.id });
     announce(`Shot ${shots.length + 1} marked. ${sayShot(shot)}.`);
   };
-  /** Where a tap on Mark shot would put it. Null when only the player can say. */
-  const ball = next.ball ? { at: next.ball, accuracyM: null } : here && !gps.old ? { at: here.at, accuracyM: here.accuracyM } : !here && !shots.length && tee ? { at: tee, accuracyM: null } : null;
+  /** Where a tap on Mark shot would put it. Null when the GPS has to catch up first, or only the player can say. */
+  const lost = !on || !!gps.problem || (!!place && !here);
+  const caughtUp = here && !gps.old && (round.practice || (here.time > back.current - 5000 && (here.accuracyM <= GOOD_M || Date.now() - back.current > SETTLE_MS)));
+  const ball = next.ball ? { at: next.ball, accuracyM: null } : caughtUp ? { at: here.at, accuracyM: here.accuracyM } : lost && !here && !shots.length && tee ? { at: tee, accuracyM: null } : null;
+  const byHand = () => {
+    setWaiting(false);
+    const start = from?.at ?? course?.pack.centre;
+    if (start) setPlacing({ what: 'ball', at: start, mark: true });
+  };
   const mark = async () => {
     if (Date.now() - tapped.current < (round.practice ? 300 : AGAIN_MS)) return;
+    if (!ball) return lost || waiting ? byHand() : setWaiting(true);
+    setWaiting(false);
     // Teeing off on the next hole with the last one's score still to come. The shot belongs to the hole they are on.
-    if (offer?.kind === 'next' && ball) {
+    if (offer?.kind === 'next') {
       tapped.current = Date.now();
       await goTo(offer.hole, 'auto');
       const shot: Shot = { ...plain(offer.hole, ball.at, ball.accuracyM), lie: 'tee' };
@@ -283,10 +305,19 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
       setSaid({ shot: shot.id });
       return;
     }
-    if (ball) return void markAt(ball.at, ball.accuracyM);
-    const start = from?.at ?? course?.pack.centre;
-    if (start) setPlacing({ what: 'ball', at: start, mark: true });
+    void markAt(ball.at, ball.accuracyM);
   };
+  // Tapped before the GPS had caught up, so it is marked as soon as it has.
+  useEffect(() => {
+    if (!waiting) return;
+    if (ball) return void mark();
+    if (lost) return byHand();
+  }, [waiting, gps]);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setTimeout(byHand, WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [waiting]);
 
   const startPlacing = (what: Place) => {
     setOpen(null);
@@ -309,6 +340,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   };
 
   const goTo = async (key: string, why: 'auto' | 'player' | 'skip' = 'player') => {
+    setWaiting(false);
     setOpen(null);
     setPlacing(null);
     setSpot(null);
@@ -428,10 +460,10 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
   if (spare) notes.push({ text: 'Is the first ball found?', actions: [['Found', () => void save({ kind: 'provisional', hole: rh.key, use: 'leave' })], ['Lost', () => void save({ kind: 'provisional', hole: rh.key, use: 'keep' })]] });
   if (!course) notes.push({ text: 'This course isn’t on this phone any more, so there are no distances. You can still keep score.', actions: [['Get it', () => go(coursePath(round.courseId))]] });
   else if (!hole) notes.push({ text: `Hole ${rh.number} isn’t on the map. You can still mark shots and keep score.` });
+  if (on && gps.finding) notes.push({ text: 'Finding you…' });
   if (from?.how === 'shot' && !round.practice) notes.push({ text: 'Where is your ball now?', actions: [...(on || allowed === 'no' ? [] : [['Use GPS', () => setAsked(true)] as [string, () => void]]), ['Put it on the map', () => setPlacing({ what: 'ball', at: from.at, mark: false })]] });
   if (!on && !state.paused) notes.push({ text: allowed === 'no' ? 'Location is off for this app, so put your ball on the map by hand.' : 'Turn on location for distances from where you stand.', actions: allowed === 'checking' ? [] : [[allowed === 'no' ? 'Try again' : 'Turn on', () => setAsked(true)]] });
   else if (gps.problem && !here) notes.push({ text: gps.problem, warn: true });
-  else if (gps.finding) notes.push({ text: 'Finding you…' });
   else if (place && !here) notes.push({ text: `You’re ${place.distanceM < 2000 ? units.say(place.distanceM) : `${Math.round(place.distanceM / 1000)} km`} from the course, so distances are from ${from?.how === 'tee' ? 'the tee' : 'your ball on the map'}.` });
   else if (here && gps.old) notes.push({ text: 'No GPS for a while. Distances are from where you were.', warn: true });
   else if (here && isRough(here) && !next.ball) notes.push({ text: `GPS is rough here: up to ${units.say(here.accuracyM)} out.`, warn: true });
@@ -615,11 +647,8 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
               </button>
             ) : (
               <button className="mark" disabled={!course || (round.practice && (!practice || !!practice.walking))} onClick={() => void mark()}>
-                {round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
-                <small>
-                  {shots.length + 1}
-                  {clubName ? `, ${clubName}` : ''}
-                </small>
+                {waiting ? 'Finding you…' : round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
+                <small>{waiting ? 'Tap again to use the map' : `${shots.length + 1}${clubName ? `, ${clubName}` : ''}`}</small>
               </button>
             )}
             <button className="side-btn" onClick={() => setOpen('score')}>
