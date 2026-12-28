@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { averageSpot, freshness, isRough, positionFilter, type Fix, type Reading } from '../course/fix.ts';
+import { averageSpot, freshness, isRough, positionFilter, type Fix, type Position, type Reading } from '../course/fix.ts';
 import { distanceM } from '../geo/geo.ts';
 import { isInstalled, isIPhone } from './phone.ts';
 
@@ -45,6 +45,7 @@ const cannot = (): string | null =>
 let gps: Gps = OFF;
 const screens = new Set<() => void>();
 const readings = new Set<(r: Reading) => void>();
+const positions = new Set<(p: Position) => void>();
 const failures = new Set<(problem: string) => void>();
 const filter = positionFilter();
 const isFresh = freshness();
@@ -68,6 +69,7 @@ function take({ coords, timestamp }: GeolocationPosition): void {
   for (const f of readings) f(r);
   const p = filter.add(r);
   if (p?.time !== r.time) return; // it didn't fit, so there's nothing new to show
+  for (const f of positions) f({ ...p, time: heard });
   // Drawing takes battery, so the place only changes by an amount someone could see.
   const was = gps.fix;
   const same = was && distanceM(p.at, was.at) < 0.5 && Math.abs(p.accuracyM - was.accuracyM) < 1;
@@ -160,6 +162,15 @@ const never = () => () => {};
  */
 export function useGps(on: boolean, practice = false): Gps {
   return useSyncExternalStore(on ? (practice ? listenPretend : listen) : never, () => (on ? (practice ? pretended : gps) : OFF));
+}
+
+/**
+ * Every position while a screen has the GPS on, about one a second. `useGps` leaves out the ones too close together to be worth
+ * drawing, and a screen busy drawing misses some, so what adds up evidence over time listens here. Doesn't turn the GPS on.
+ */
+export function onPosition(f: (p: Position) => void): () => void {
+  positions.add(f);
+  return () => void positions.delete(f);
 }
 
 // ---- Practising from a chair ----

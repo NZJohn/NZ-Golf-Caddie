@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { guessLie } from '../../caddie/lies.ts';
 import type { ShotAdvice } from '../../caddie/shot.ts';
-import { whereOnCourse } from '../../course/fix.ts';
+import { whereOnCourse, type Position } from '../../course/fix.ts';
 import { climb, goodHeights, holeBearing } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
 import { holeInfo, sayFact } from '../../course/scorecard.ts';
@@ -20,7 +20,7 @@ import { useWeather } from '../../store/weather.ts';
 import { announce } from '../announce.tsx';
 import { Estimate, Icon } from '../controls.tsx';
 import { Greens, Reading, sayShort, SIDE, Tool, useEdges, useMedia, useOnline } from '../courses/board.tsx';
-import { useGps, useLocationAllowed } from '../gps.ts';
+import { onPosition, useGps, useLocationAllowed } from '../gps.ts';
 import { BackButton } from '../layout.tsx';
 import { sayClimb } from '../map/HoleDetails.tsx';
 import { coursePath, go, swap } from '../route.ts';
@@ -214,12 +214,21 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** With the hole it was made on. For a moment after moving on, the last one is still here. */
   const [offered, setOffered] = useState<{ on: string; offer: Offer } | null>(null);
   const offer = offered?.on === rh.key ? offered.offer : null;
+  const saw = useRef<Position | null>(null);
+  const follow = useRef((_: Position) => {});
   useEffect(() => {
-    if (!course || !here || gps.old || round.practice) return;
-    if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
-    const { offer: now } = watcher.current.see({ ...here, still: gps.still }, told(state, kept.stay ?? 0));
-    setOffered((was) => (was?.on === rh.key && was.offer.kind === now?.kind && was.offer.hole === now.hole ? was : now && { on: rh.key, offer: now }));
-  }, [here, state, kept.stay]);
+    const known = told(state, kept.stay ?? 0);
+    follow.current = (p) => {
+      if (!course || !on || round.practice) return;
+      saw.current = p;
+      if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
+      const { offer: now } = watcher.current.see(p, known);
+      setOffered((was) => (was?.on === known.hole && was.offer.kind === now?.kind && was.offer.hole === now.hole ? was : now && { on: known.hole, offer: now }));
+    };
+    if (saw.current) follow.current(saw.current); // what they just did can change what the same place means
+  }, [course, on, state, kept.stay]);
+  // Every position, and not only the ones drawn: it adds up where they have been.
+  useEffect(() => onPosition((p) => follow.current(p)), []);
   // Nothing slides up or changes hole while someone is in the middle of something.
   const touchedAt = useRef(0);
   useEffect(() => {
