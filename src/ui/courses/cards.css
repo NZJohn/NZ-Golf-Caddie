@@ -329,6 +329,12 @@
   min-height: 52px;
 }
 
+.card-page .use {
+  color: var(--tint);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* The keys. Always the same height, so the holes above don't move when the kind of number changes. */
 .pad,
 .ask {
@@ -546,5 +552,16 @@ body:has(.card-editor) .toaster {
   }
   .card-editor:not(:has(.pad, .ask)) .card-page > .btn {
     grid-column: 2;
+  }
+  .card-editor:not(:has(.pad, .ask)) .card-page:not(:has(table + table)) .nines {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card-editor:not(:has(.pad, .ask)) .card-page:not(:has(table + table)) > :is(.extras, .section, .note, .btn) {
+    grid-column: 2;
+  }
+  .card-editor:not(:has(.pad, .ask)) .card-page:not(:has(table + table)) .extras {
+    padding-top: 30px;
   }
 }

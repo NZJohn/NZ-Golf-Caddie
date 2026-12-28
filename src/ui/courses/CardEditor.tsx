@@ -480,7 +480,7 @@ function Checks({ card, issues, asking, go, askAgain }: { card: Scorecard; issue
         ) : (
           <button key={i.text} className="row" onClick={() => go(i)}>
             <span className="row-text">{i.text}</span>
-            {i.field === 'unit' ? <span className="row-value">Use yards</span> : <Icon name="next" />}
+            {i.field === 'unit' ? <span className="use">Use yards</span> : <Icon name="next" />}
           </button>
         ),
       )}

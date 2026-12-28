@@ -270,6 +270,9 @@ describe('things worth checking', () => {
     const k = card({ holes: card().holes.map((h) => ({ ...h, lengthM: Math.round(h.lengthM! / 0.9144) })) });
     expect(texts(k, c)).toEqual(['These lengths come out about 9% longer than the map. Is the card in yards?']);
     expect(texts(setUnit(k, 'yards'), c)).toEqual([]);
+    // A back tee is longer too, but not by the same share each time.
+    const backTee = card({ holes: card().holes.map((h, i) => ({ ...h, lengthM: h.lengthM! + 8 + (i % 4) * 8 })) });
+    expect(cardIssues(backTee, c).filter((i) => i.field === 'unit')).toEqual([]);
   });
   it('checks the rating and slope', () => {
     expect(texts(card({ rating: 41.5, slope: 160 }))).toEqual(['A rating of 41.5 is unusual for 18 holes.', 'Slope is always from 55 to 155, not 160.']);

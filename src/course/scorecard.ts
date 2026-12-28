@@ -344,7 +344,8 @@ export function cardIssues(card: Scorecard, course?: Course | null): CardIssue[]
   const ratios = holes.flatMap((h) => ratio(h) ?? []);
   // Forward tees are shorter all the way round, so a hole only stands out against the rest of the card.
   const usual = ratios.length >= 6 ? median(ratios) : 1;
-  const yards = unitOf(card) === 'metres' && ratios.length >= 9 && usual > 1.06 && usual < 1.13;
+  // A yard card read as metres is 9% long on every hole. A back tee is long by a different amount on each.
+  const yards = unitOf(card) === 'metres' && ratios.length >= 9 && ratios.filter((r) => r > 1.05 && r < 1.14).length >= ratios.length * 0.75;
   if (yards) out.push({ field: 'unit', number: null, text: `These lengths come out about ${Math.round((usual - 1) * 100)}% longer than the map. Is the card in yards?` });
   const far: CardIssue[] = [];
   for (const h of holes) {
