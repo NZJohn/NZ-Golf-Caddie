@@ -12,6 +12,7 @@ import {
   showPhoto,
   type GeoJSONSource,
   type LayerSpecification,
+  type RasterSourceSpecification,
   type StyleSpecification,
 } from './maplibre.ts';
 
@@ -80,8 +81,6 @@ export default function CourseMap(props: CourseMapProps) {
   // The map is only ever rebuilt for another course, or when the phone has dropped it.
   useEffect(() => {
     const el = box.current!;
-    showPhoto(course.id, photo);
-    setSharper(sharper);
     const first = layers({ look, theme, hole });
     const start = keep.current ?? target();
     keep.current = null;
@@ -184,33 +183,19 @@ export default function CourseMap(props: CourseMapProps) {
     void map.getSource<GeoJSONSource>('course')?.setData(shapes(course.pack));
   }, [map, course.pack]);
 
-  // Photos sit under everything drawn. They are only in the map while they show, or are about to.
-  useEffect(() => {
-    if (!map) return;
-    showPhoto(course.id, photo);
-    setSharper(sharper);
-    if (look !== 'photo') return;
-    const close = photo ? photo.meta.maxZoom + 0.4 : 12;
-    if (photo) {
-      map.addSource('photo', { type: 'raster', tiles: [`photo://${course.id}/{z}/{x}/{y}`], tileSize: 512, minzoom: photo.meta.minZoom, maxzoom: photo.meta.maxZoom });
-      map.addLayer({ id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-fade-duration': 0 } }, 'ground');
-    }
-    if (sharper) {
-      map.addSource('sharper', { type: 'raster', tiles: ['sharper://{z}/{x}/{y}'], tileSize: 256, maxzoom: 22 });
-      map.addLayer({ id: 'sharper', type: 'raster', source: 'sharper', minzoom: close, paint: { 'raster-fade-duration': 0 } }, 'ground');
-    }
-    return () => {
-      // Taken away after the drawn style has faded in over it.
-      const remove = () => {
-        if (!map.style) return;
-        for (const id of ['photo', 'sharper']) {
-          if (map.getLayer(id)) map.removeLayer(id);
-          if (map.getSource(id)) map.removeSource(id);
-        }
-      };
-      remove();
-    };
-  }, [map, course.id, photo, sharper, look]);
+  showPhoto(course.id, photo);
+  setSharper(sharper);
+  useEffect(() => () => showPhoto(course.id, null), [course.id]);
+  const seen = look === 'photo';
+  const closest = photo ? photo.meta.maxZoom + 0.4 : 0;
+  usePhotoLayer(map, 'photo', seen && photo ? photo : null, () => ({
+    source: { type: 'raster', tiles: [`photo://${course.id}/{z}/{x}/{y}`], tileSize: 512, minzoom: photo!.meta.minZoom, maxzoom: photo!.meta.maxZoom },
+    minzoom: 0,
+  }));
+  usePhotoLayer(map, 'sharper', seen && sharper ? `${sharper} ${closest}` : null, () => ({
+    source: { type: 'raster', tiles: ['sharper://{z}/{x}/{y}'], tileSize: 256, maxzoom: 22 },
+    minzoom: closest,
+  }));
 
   useEffect(() => {
     if (!map) return;
@@ -252,6 +237,35 @@ export default function CourseMap(props: CourseMapProps) {
       )}
     </div>
   );
+}
+
+/**
+ * A photo under everything drawn. It is in the map only while it shows, and goes only after the
+ * drawn course has faded in over it. `key` changes when it is a different photo.
+ */
+function usePhotoLayer(map: MapLibre | null, id: 'photo' | 'sharper', key: unknown, make: () => { source: RasterSourceSpecification; minzoom: number }): void {
+  const there = useRef<{ map: MapLibre; key: unknown } | null>(null);
+  useEffect(() => {
+    if (!map?.style) return;
+    const had = there.current?.map === map ? there.current : null;
+    const take = () => {
+      there.current = null;
+      if (!map.style) return;
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    };
+    if (!key) {
+      if (!had) return;
+      const t = window.setTimeout(take, FADE + 80);
+      return () => window.clearTimeout(t);
+    }
+    if (had?.key === key) return;
+    if (had) take();
+    const { source, minzoom } = make();
+    map.addSource(id, source);
+    map.addLayer({ id, type: 'raster', source: id, minzoom, paint: { 'raster-fade-duration': 0 } }, id === 'photo' && map.getLayer('sharper') ? 'sharper' : 'ground');
+    there.current = { map, key };
+  }, [map, key]);
 }
 
 const credit = (photo: PhotoPack | null, sharper: boolean): string =>
