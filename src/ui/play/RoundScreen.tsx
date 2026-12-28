@@ -253,7 +253,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** With the hole it was made on. For a moment after moving on, the last one is still here. */
   const [offered, setOffered] = useState<{ on: string; offer: Offer } | null>(null);
   const offer = offered?.on === rh.key ? offered.offer : null;
-  /** Where they look to be, which can be another hole long before it is worth saying so. */
+  /** Another hole they look to be on, long before it is worth saying so. */
   const looksOn = useRef<{ on: string; hole: string | null } | null>(null);
   const saw = useRef<Position | null>(null);
   const follow = useRef((_: Position) => {});
@@ -263,8 +263,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
       if (!course || !on || round.practice) return;
       saw.current = p;
       if (watcher.current?.course !== course) watcher.current = { course, see: holeWatcher(course, round.holes).see };
-      const { hole: looks, offer: now } = watcher.current.see(p, known);
-      looksOn.current = { on: known.hole, hole: looks };
+      const { hole: looks, tee, offer: now } = watcher.current.see(p, known);
+      looksOn.current = { on: known.hole, hole: looks && looks !== known.hole ? looks : tee };
       setOffered((was) => (was?.on === known.hole && JSON.stringify(was.offer) === JSON.stringify(now) ? was : now && { on: known.hole, offer: now }));
     };
     if (saw.current) follow.current(saw.current); // what they just did can change what the same place means
@@ -397,7 +397,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     if (done && offer?.kind === 'next' && offer.sure) return markOn(offer.hole, 'auto', at, accuracyM);
     const looks = looksOn.current?.on === rh.key ? looksOn.current.hole : null;
     // A hole with a score is over, whatever the GPS makes of it.
-    const seen = offer && offer.kind !== 'score' ? offer.hole : looks !== rh.key ? looks : null;
+    const seen = offer && offer.kind !== 'score' ? offer.hole : looks;
     const elsewhere = seen ?? (done && after ? after.key : null);
     if (!elsewhere) return markAt(at, accuracyM);
     tapped.current = Date.now();

@@ -138,9 +138,9 @@ describe('one hole at a time', () => {
 
   it('says where they are, and asks for the score only once they have left the green', () => {
     const go = player();
-    expect(go(spot(4, 'tee'), 60, { hole: key(4) })).toEqual({ hole: key(4), place: 'tee', offer: null });
-    expect(go(spot(4, 0.5), 60, { hole: key(4) })).toEqual({ hole: key(4), place: 'hole', offer: null });
-    expect(go(spot(4, 'green'), 90, { hole: key(4) })).toEqual({ hole: key(4), place: 'green', offer: null });
+    expect(go(spot(4, 'tee'), 60, { hole: key(4) })).toEqual({ hole: key(4), place: 'tee', offer: null, tee: null });
+    expect(go(spot(4, 0.5), 60, { hole: key(4) })).toEqual({ hole: key(4), place: 'hole', offer: null, tee: null });
+    expect(go(spot(4, 'green'), 90, { hole: key(4) })).toEqual({ hole: key(4), place: 'green', offer: null, tee: null });
     const [g, t] = [spot(4, 'green'), spot(5, 'tee')];
     const off: Offer[] = [];
     for (let s = 0; s <= 1; s += 0.05) {
@@ -150,7 +150,7 @@ describe('one hole at a time', () => {
     const there = go(t, 20, { hole: key(4) });
     expect([...off, there.offer].every((o) => o === null || o.hole === key(o.kind === 'score' ? 4 : 5))).toBe(true);
     expect(there.offer).toEqual({ kind: 'next', hole: key(5), sure: true });
-    expect(go(t, 5, { hole: key(5), done: [key(4)] })).toEqual({ hole: key(5), place: 'tee', offer: null });
+    expect(go(t, 5, { hole: key(5), done: [key(4)] })).toEqual({ hole: key(5), place: 'tee', offer: null, tee: null });
   });
   it('drops an offer when told "Not yet", or when another shot is marked', () => {
     const go = player();
@@ -183,11 +183,20 @@ describe('one hole at a time', () => {
     for (let x = 0; x <= 0.7; x += 0.01) last = past(spot(7, x), 3, { hole: key(6), done }, false).offer;
     expect(last).toEqual({ kind: 'next', hole: key(7), sure: false });
   });
+  it('says when they are on the tee of a hole that isn’t next, long before it offers to go there', () => {
+    const go = player();
+    go(spot(4, 0.6), 30, { hole: key(4) });
+    go(spot(4, 'green'), 90, { hole: key(4) });
+    // On the 11th tee, right after the 5th.
+    expect(go(spot(10, 'tee'), 3, { hole: key(4) })).toMatchObject({ offer: null, tee: key(10) });
+    expect(go(spot(10, 'tee'), 3, { hole: key(4), done: [key(10)] })).toMatchObject({ tee: null });
+    expect(go(spot(4, 0.5), 3, { hole: key(4) })).toMatchObject({ tee: null });
+  });
   it('goes along with a hole changed by hand', () => {
     const go = player();
     go(spot(2, 0.5), 60, { hole: key(2) });
     expect(go(spot(2, 0.5), 5, { hole: key(9) }).offer, 'just looking at the 10th').toBeNull();
-    expect(go(spot(9, 'tee'), 30, { hole: key(9) })).toMatchObject({ hole: key(9), offer: null });
+    expect(go(spot(9, 'tee'), 30, { hole: key(9) })).toMatchObject({ hole: key(9), offer: null, tee: null });
   });
   it('picks up where it was after the app is opened again, on the green or the way to the next tee', () => {
     for (const from of ['green', 'tee'] as const) {
@@ -199,13 +208,13 @@ describe('one hole at a time', () => {
   it('says nothing from the clubhouse, home, or with a hopeless signal', () => {
     const go = player();
     go(spot(4, 0.5), 30, { hole: key(4) });
-    expect(go([5000, 5000], 3600, { hole: key(4) })).toEqual({ hole: null, place: null, offer: null });
-    expect(go(spot(4, 0.6), 20, { hole: key(4) }), 'lunch changes nothing').toMatchObject({ hole: key(4), offer: null });
+    expect(go([5000, 5000], 3600, { hole: key(4) })).toEqual({ hole: null, place: null, offer: null, tee: null });
+    expect(go(spot(4, 0.6), 20, { hole: key(4) }), 'lunch changes nothing').toMatchObject({ hole: key(4), offer: null, tee: null });
     const w = holeWatcher(course, holes);
     let said = null;
     for (let t = 0; t < 600; t++) said = w.see({ at: toLngLat(spot(9, 'tee')), accuracyM: 80, time: START + t * 1000, still: true }, { hole: key(4), done: [], touched: 0 }).offer;
     expect(said).toBeNull();
-    expect(w.see({ at: toLngLat(spot(4, 'tee')), accuracyM: 5, time: START, still: true }, { hole: 'gone', done: [], touched: 0 })).toEqual({ hole: null, place: null, offer: null });
+    expect(w.see({ at: toLngLat(spot(4, 'tee')), accuracyM: 5, time: START, still: true }, { hole: 'gone', done: [], touched: 0 })).toEqual({ hole: null, place: null, offer: null, tee: null });
   });
   it('follows the order of a shotgun start, and asks for the score at the very end', () => {
     const list = startingAt(holes, key(16));

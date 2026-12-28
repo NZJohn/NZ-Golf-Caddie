@@ -328,7 +328,7 @@ export function markAll(course: Course, holes: RoundHole[], moments: Moment[], s
     if (!m.shot) return;
     sum.shots++;
     const o = said?.offer;
-    const looks = said?.hole ? index(said.hole) : now;
+    const looks = said?.hole && said.hole !== holes[now]!.key ? index(said.hole) : said?.tee ? index(said.tee) : now;
     const elsewhere = o && o.kind !== 'score' ? index(o.hole) : looks !== now ? looks : done.has(now) ? after() : -1;
     if (o?.kind === 'next' && o.sure && done.has(now)) go(index(o.hole), t, false);
     else if (elsewhere >= 0) {
