@@ -73,7 +73,7 @@ describe('a plan on a made-up hole', () => {
     expect(plan!.shots[0]!.clubName).not.toBe('Driver');
     expect(upTo(plan, 0)).toBeLessThan(180);
     expect(plan!.shots[0]!.note).toMatch(/^Short of the water, leaves \d+ m$/);
-    expect(plan!.warnings).toEqual(['Driver risks the water']);
+    expect(plan!.warnings).toEqual(['Driver brings the water into play']);
   });
   it('water in front of the green on a long hole: the second stops short of it, and not in it', () => {
     const { plan } = onMade(490, [area('w', 'water', box(400, 450, -70, 70))]);
@@ -94,7 +94,7 @@ describe('a plan on a made-up hole', () => {
   });
   it('goes on from the shot on the board, whatever that is', () => {
     const to = at([140, 6]);
-    const { plan } = onMade(340, [], USUAL, { first: { clubId: '7i', size: 'full', to, strokes: 4.9 } });
+    const { plan } = onMade(340, [], USUAL, { first: { clubId: '7i', clubName: '7-iron', size: 'full', to, strokes: 4.9, why: null } });
     expect(plan!.shots[0]).toMatchObject({ clubId: '7i', to: [expect.closeTo(to[0], 7), expect.closeTo(to[1], 7)] });
     expect(plan!.strokes).toBe(4.9);
     expect(plan!.shots[1]!.from).toEqual(plan!.shots[0]!.to);
@@ -127,7 +127,7 @@ describe('a plan on a made-up hole', () => {
 
 describe('when a plan still does', () => {
   const { q } = onMade(340, []);
-  const first = { clubId: 'driver', size: 'full' as const, to: at([215, 0]), strokes: 4.5 };
+  const first = { clubId: 'driver', clubName: 'Driver', size: 'full' as const, to: at([215, 0]), strokes: 4.5, why: null };
   const was = { ...q, first };
   it('a few steps on the tee', () => {
     expect(planHolds(was, { ...was, setup: { ...q.setup, from: at([4, 2]) }, first: { ...first, to: at([218, 1]), strokes: 4.6 } })).toBe(true);
@@ -180,7 +180,7 @@ describe('on real holes', () => {
       const answer = chooseShot(q, scene, who.bag, who.tuned)!;
       expect(shots[0]!.clubId, say).toBe(answer.best.option.clubId);
       // The same plan every time, and the same one when it is told the first shot.
-      expect(planHole({ ...q, first: firstOf(answer) }, scene, who.bag, who.tuned)).toEqual(plan);
+      expect(planHole({ ...q, first: firstOf(answer, q.setup.from) }, scene, who.bag, who.tuned)).toEqual(plan);
     });
   }, 60_000);
   it('trees the survey saw right in front of a tee don’t have anyone hitting a wedge off a long hole', () => {

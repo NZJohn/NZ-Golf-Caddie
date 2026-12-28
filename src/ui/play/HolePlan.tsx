@@ -38,7 +38,7 @@ export function usePlan(p: PlanAsk | null): HolePlan | null {
     if (!p) return null;
     // The ground along one line is no use to a plan, and it is a lot to send.
     const { was: _, ...asked } = p.asked;
-    const q: PlanQuestion = { ...asked, ground: null, rough: [], first: firstOf(p.answer), units: p.units.long };
+    const q: PlanQuestion = { ...asked, ground: null, rough: [], first: firstOf(p.answer, asked.setup.from), units: p.units.long };
     if (!held.current || !planHolds(held.current, q)) held.current = q;
     return held.current;
   }, [p?.answer, p?.asked, p?.units]);
