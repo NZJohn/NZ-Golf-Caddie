@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { button, choose, expect, heading, loadBackup, openSettings, saveBackup, setUp, test } from './golfer.ts';
 import { shot } from './shots.ts';
 
-const WANAKA = ['wanaka-golf-club', 'Wānaka Golf Club'] as const;
+const WANAKA = ['wanaka-golf-club', 'Wanaka Golf Club'] as const;
 const CROMWELL = ['cromwell-golf-club', 'Cromwell Golf Club'] as const;
 const LINZ = 'https://basemaps.linz.govt.nz/**';
 /** Plainly made up, in the shape LINZ uses. */
