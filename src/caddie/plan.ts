@@ -5,12 +5,12 @@
  * leaves the fewest strokes, played on from where the one before it finishes. So a lay-up is short of the water, and at a
  * distance the player has a club for, because everywhere else costs more and not by a rule of its own.
  */
-import type { Bag } from '../bag/model.ts';
+import { shortName, type Bag } from '../bag/model.ts';
 import { dist, distanceM, localFrame, type LngLat, type XY } from '../geo/geo.ts';
 import type { Lie } from '../round/types.ts';
 import { UNITS, type Units } from '../ui/units.ts';
-import { least, lookAhead, MANY, NEAR, type Tally, type Tried } from './ahead.ts';
-import { chooseShot, type CaddieAnswer, type CaddieQuestion } from './caddie.ts';
+import { least, lookAhead, MANY, type Tally, type Tried } from './ahead.ts';
+import { chooseShot, LIKED, type CaddieAnswer, type CaddieQuestion } from './caddie.ts';
 import type { TunedBag } from './calculator.ts';
 import type { SwingSize } from './calibrate.ts';
 import { stillHolds } from './joined.ts';
@@ -49,7 +49,7 @@ export interface HolePlan {
   shots: PlannedShot[];
   /** Average strokes to finish, putts included. */
   strokes: number;
-  /** Such as "Driver brings the left bunker into play". */
+  /** Such as "Driver risks the bunkers on the left". */
   warnings: string[];
   /** What isn't on the map here and might matter. */
   missing: string[];
@@ -61,7 +61,11 @@ const THERE = 18;
 const LONGER = 0.08;
 /** And with another long one to come after it, this little. What that one leaves is soon enough to be fussy about. */
 const FAR_OFF = 0.16;
+/** Nearer than this and closer than any swing in the bag, it is a chip or a pitch. */
+const CHIP = 65;
 const MOST_SHOTS = 6;
+/** How many metres from their favourite distance still count for something. */
+const LIKED_WITHIN = 12;
 /** A shot that goes this share of its usual distance has come off. */
 const SOUND = 0.75;
 /** Metres each side of the usual way that a shot is tried. */
@@ -97,11 +101,11 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
     const settled = n ? null : asSettled(swings);
     const all = settled || !n && q.picked ? [] : allFrom(at, swings, lie, ASIDES, MANY);
     const best = settled ?? (n || !q.picked ? choose(all, toFlag) : towards(f.toXY(setup.target), swings));
-    if (!best) return null;
-    if (!n) strokes = first?.strokes ?? best.strokes;
+    if (!best && (!n || toFlag > CHIP)) return null;
+    if (!n) strokes = first?.strokes ?? best!.strokes;
     const from = f.toLngLat(at);
-    const gets = dist(at, best.end);
-    if (toFlag < NEAR + 25 && gets > toFlag + 12) {
+    const gets = best ? dist(at, best.end) : Infinity;
+    if (!best || (toFlag <= CHIP && gets > toFlag + 12)) {
       shots.push({ from, to: q.flag, clubId: null, clubName: 'Chip or pitch', size: 'half', distanceM: toFlag, note: null });
       break;
     }
@@ -149,9 +153,11 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
     );
   }
   function choose(all: Tried[], toFlag: number): Tried | null {
-    const best = least(all);
-    if (!best || dist(best.end, flag) <= THERE) return best;
-    const reach = Math.max(...all.map((t) => t.arc.level));
+    const reach = Math.max(0, ...all.map((t) => t.arc.level));
+    // What they like to leave is only a lay-up's business.
+    const liked = (t: Tried): number => (q.favouriteM === null || reach > toFlag - 15 ? 0 : LIKED * Math.exp(-(((dist(t.end, flag) - q.favouriteM) / LIKED_WITHIN) ** 2)));
+    const best = least(all.map((t) => ({ ...t, cost: t.cost - liked(t) })));
+    if (!best || dist(best.end, flag) <= THERE || liked(best) > LIKED / 2) return best;
     const close = all.filter((t) => {
       const d = dist(t.end, flag);
       return !t.blocked && t.arc.t.size === 'full' && d < toFlag && t.cost <= best.cost + (d > reach ? FAR_OFF : LONGER);
@@ -169,7 +175,7 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
   }
   /** What the shot is for: what it stops short of, and what it leaves. */
   function noteOn({ end, ux, uy, arc }: Tried, d: number, toFlag: number): string {
-    const leaves = `leaves ${u.say(d)}${q.favouriteM !== null && Math.abs(d - q.favouriteM) <= 8 ? ', your favourite' : ''}`;
+    const leaves = `leaves ${u.say(d)}${q.favouriteM !== null && Math.abs(d - q.favouriteM) <= LIKED_WITHIN * 0.7 ? ', your favourite' : ''}`;
     const longest = Math.max(...swingsFor(lie).map((x) => arcFor(x, lie, ux, uy)?.level ?? 0));
     const short = arc.level < longest - 8 && arc.level < toFlag - 30 ? justPast(end, ux, uy) : null;
     const text = short ? `short of the ${short}, ${leaves}` : leaves;
@@ -209,15 +215,16 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
       }
       if (cost > 0.02 && (!worst || cost > worst.cost)) worst = { kind, cost, sides };
     }
-    const left = dist(long.end, flag);
-    if (!worst) return left < 60 ? `The ${low(name)} leaves only ${u.say(left)}, less than a full swing` : `The ${low(name)} gains too little to be worth the risk`;
+    if (!worst) {
+      const left = dist(long.end, flag);
+      return left < CHIP ? `${name} leaves an awkward ${u.say(left)}` : `${name} gains too little to risk`;
+    }
     if (worst.kind === 'rough') {
       const end = runsOut(long);
-      return end ? `The ${low(name)} runs out of fairway at ${u.say(end)}` : `The fairway is narrow where the ${low(name)} finishes`;
+      return end ? `${name} runs out of fairway at ${u.say(end)}` : `The fairway is narrow for the ${low(name)}`;
     }
-    const side = worst.sides.size === 1 && !worst.sides.has('middle') ? `${[...worst.sides][0]!} ` : '';
-    const what = { water: `the water ${side ? `on the ${side}` : ''}`.trim(), bunker: `the ${side}bunkers`, trees: `the trees ${side ? `on the ${side}` : ''}`.trim(), out: 'out of bounds' }[worst.kind as 'water' | 'bunker' | 'trees' | 'out'];
-    return `The ${low(name)} brings ${what} into play`;
+    const side = worst.sides.size === 1 && !worst.sides.has('middle') ? ` on the ${[...worst.sides][0]!}` : '';
+    return `${name} risks ${{ water: 'the water', bunker: 'the bunkers', trees: 'the trees', out: 'out of bounds' }[worst.kind as 'water' | 'bunker' | 'trees' | 'out']}${side}`;
   }
   /** Where the fairway ends on the way there, if that is before the ball stops. */
   function runsOut({ ux, uy, end }: Tried): number | null {
@@ -235,6 +242,8 @@ const TROUBLE: [Surface, number][] = [['water', 1.2], ['out', 2], ['trees', 0.7]
 const notKnown = ({ setup }: PlanQuestion, { known, ground }: Scene): string[] =>
   [unmappedWords(known), !ground && 'No laser heights here, so hills aren’t counted', !setup.wind && 'No forecast, so wind isn’t counted'].filter((x) => !!x) as string[];
 
+/** "D, 3w, SW", for where there is no room for more. */
+export const planShort = ({ shots }: HolePlan): string => shots.map((s) => (s.clubId === null ? 'chip' : `${s.size === 'full' ? '' : s.size === 'half' ? '½ ' : '¾ '}${shortName({ name: s.clubName })}`)).join(', ');
 /** "Driver, 3-wood, then half sand wedge". */
 export function planLine({ shots }: HolePlan): string {
   const names = shots.map((s, i) => {

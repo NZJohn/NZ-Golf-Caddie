@@ -703,8 +703,11 @@ const CLEAR_START = 15;
 const [OWN, ELSEWHERE, ASTRAY] = [30, 50, 0.35];
 /** Six metres each way: with trees on every side a ball is often lost. */
 const ROUND: XY[] = [[6, 0], [-6, 0], [0, 6], [0, -6]];
-/** What leaving the distance the player asked for is worth, in strokes. Enough for a lay-up to go there, and not into trouble. */
-const LIKED = 0.8;
+/**
+ * What leaving the distance the player asked for is worth, in strokes. The brief has lay-ups go there, so it beats a longer club that
+ * gets up to about 60 m nearer, and no more: it is never worth going into trouble for.
+ */
+export const LIKED = 0.6;
 /** And for each metre away from a target they put down themselves. */
 const OFF_TARGET = 0.02;
 
