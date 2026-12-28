@@ -151,12 +151,6 @@
   text-align: center;
   font-weight: 500;
 }
-.map-hint:has(> .btn:first-child) {
-  padding: 0;
-}
-.map-hint .btn {
-  pointer-events: auto;
-}
 .map-label {
   display: block;
   padding: 3px 9px;
@@ -364,6 +358,17 @@
   [data-measuring] .slope-box {
     display: none;
   }
+  [data-sloping] .hole-facts {
+    min-height: 0;
+    max-height: 1.3em;
+    overflow: hidden;
+  }
+  [data-sloping] header {
+    padding: 8px 4px 6px;
+  }
+  .slope-box {
+    padding: 8px 10px 6px;
+  }
 }
 .hole-nav {
   flex: none;
@@ -500,6 +505,9 @@
     border-radius: 28px;
     background: var(--board);
     color: var(--board-text);
+  }
+  .slope-box {
+    margin-top: 10px;
   }
   .hole-more {
     display: grid;

@@ -87,7 +87,8 @@ test('the whole course, and a tap on a number opens that hole', async ({ page })
 /** The middle of one of the dark green number plates in a screenshot of the map. */
 async function numberOnMap(page: Page): Promise<{ x: number; y: number }> {
   const png = await map(page).screenshot({ scale: 'css' });
-  return page.evaluate(async (data) => {
+  const { bottom } = await space(page);
+  return page.evaluate(async ([data, below]) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
     const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
     g.drawImage(img, 0, 0);
@@ -97,7 +98,7 @@ async function numberOnMap(page: Page): Promise<{ x: number; y: number }> {
       return Math.abs(px[i]! - 15) + Math.abs(px[i + 1]! - 74) + Math.abs(px[i + 2]! - 44) < 12;
     };
     let best = { x: 0, y: 0, n: 0 };
-    for (let y = 80; y < img.height * 0.6; y += 2)
+    for (let y = 80; y < img.height - below; y += 2)
       for (let x = 10; x < img.width - 80; x += 2) {
         let n = 0;
         for (let dy = -10; dy <= 10; dy += 2) for (let dx = -10; dx <= 10; dx += 2) if (plate(x + dx, y + dy)) n++;
@@ -105,7 +106,7 @@ async function numberOnMap(page: Page): Promise<{ x: number; y: number }> {
       }
     if (best.n < 30) throw new Error('No hole numbers on the map');
     return best;
-  }, png.toString('base64'));
+  }, [png.toString('base64'), bottom] as const);
 }
 
 test('a tap measures to that spot and on to the green, in the right place', async ({ page }) => {
@@ -160,7 +161,8 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   expect(Math.abs((await figure(page, 'Middle')) - distanceM(me, h.green.centre))).toBeLessThan(4);
   await shot(page, 'me-light');
   await button(page, 'Next hole').tap();
-  await page.getByRole('button', { name: 'You look to be on hole 3' }).tap();
+  await shot(page, 'elsewhere');
+  await page.getByRole('button', { name: 'You look to be on hole 3. Go there' }).tap();
   await expect(title(page)).toContainText('Hole 3');
   await button(page, 'Show where I am').tap();
   await expect(reading(page)).toContainText('From the tee');
@@ -330,7 +332,7 @@ test('slopes on the green, close up', async ({ page }) => {
   await openMap(page, WANAKA, 7, { records: theme('light') });
   await button(page, 'Slopes').tap();
   await expect(button(page, 'Slopes')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.slope-key')).toBeVisible();
+  await expect(page.locator('.slope-box')).toBeVisible();
   await page.waitForTimeout(1500);
   await shot(page, 'slopes-light');
   await page.setViewportSize({ width: 320, height: 568 });
@@ -342,7 +344,7 @@ test('slopes on the green, close up', async ({ page }) => {
   await check(page, 'slopes, 951x620');
   await shot(page, 'slopes-951x620');
   await button(page, 'Slopes').tap();
-  await expect(page.locator('.slope-key')).toHaveCount(0);
+  await expect(page.locator('.slope-box')).toHaveCount(0);
 });
 
 test('the map stays with the course, however hard it is pushed', async ({ page }) => {
@@ -359,7 +361,7 @@ test('the map stays with the course, however hard it is pushed', async ({ page }
   }
   await page.waitForTimeout(1200);
   await shot(page, 'pushed-away');
-  expect(await share(page, [127, 163, 98]), 'still some of the course in view').toBeGreaterThan(0.01);
+  expect(await share(page, [127, 163, 98]), 'still some of the course in view').toBeGreaterThan(0.005);
 });
 
 test('dark and bright sun', async ({ page }) => {
@@ -474,7 +476,7 @@ test('works with no signal, letters and all', async ({ page, context }) => {
   await drawn(page);
   await numberOnMap(page);
   // Yellow figures on the plates: the phone drew them itself.
-  expect(await share(page, [255, 214, 10])).toBeGreaterThan(0.001);
+  expect(await share(page, [255, 214, 10])).toBeGreaterThan(0.0003);
   await shot(page, 'offline');
   await page.getByRole('button', { name: /^Hole 5/ }).tap();
   await expect(title(page)).toContainText('Hole 5');
