@@ -175,6 +175,24 @@ describe('around the green', () => {
     expect(ask({}, { ...LEVEL, meta: { ...LEVEL.meta, ground: { ...LEVEL.meta.ground, source: 'contour-8m' } } })!.missing).toHaveLength(1);
   });
 
+  it('has a word about a strong wind for a pitch, and about a position too rough to go by', () => {
+    const far = { from: at(0, -42) };
+    const wind = (kmh: number, fromDeg: number) => ask({ ...far, wind: { kmh, fromDeg, source: 'forecast' } })!.best;
+    expect(wind(30, 0)).toMatchObject({ kind: 'pitch', why: expect.stringContaining('Into the wind, so hit it harder.') });
+    expect(wind(30, 180).why).toContain('Downwind, so hit it softer.');
+    for (const none of [wind(30, 90), wind(12, 0)]) expect(none.why).not.toMatch(/wind/);
+    expect(ask({ accuracyM: 12 })!.missing).toEqual(['Your position is only rough, so judge how far by eye']);
+    expect(ask({ accuracyM: 12, laserM: 22 })!.missing).toEqual([]);
+    expect(ask({ accuracyM: 5 })!.missing).toEqual([]);
+  });
+
+  it('stays a short shot for a few metres past where it starts to be one', () => {
+    const { best } = ask({ from: at(0, -49) })!;
+    expect(ask({ from: at(0, -52) })).toBeNull();
+    expect(ask({ from: at(0, -52), last: best })).not.toBeNull();
+    expect(ask({ from: at(0, -54), last: best })).toBeNull();
+  });
+
   it('goes by a laser distance when there is one', () => {
     const far = ask({ laserM: 27 })!.best;
     expect(far.carryM + far.runM).toBeCloseTo(27 + far.pastM, 0);
