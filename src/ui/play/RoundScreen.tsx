@@ -567,15 +567,6 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
               <Icon name="undo" />
               Undo
             </button>
-<<<<<<< HEAD
-            <button className="mark" disabled={!course} onClick={() => void mark()}>
-              {next.provisional ? 'Mark provisional' : 'Mark shot'}
-              <small>
-                {shots.length + 1}
-                {clubName ? `, ${clubName}` : ''}
-              </small>
-            </button>
-=======
             {practice?.instead ? (
               <button className="mark" onClick={practice.instead.run}>
                 {practice.instead.label}
@@ -585,7 +576,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
                 {after ? `Hole ${after.number}` : 'Finish'}
               </button>
             ) : (
-              <button className="mark" disabled={!course || (round.practice && (!practice || !!practice.walking))} onClick={mark}>
+              <button className="mark" disabled={!course || (round.practice && (!practice || !!practice.walking))} onClick={() => void mark()}>
                 {round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
                 <small>
                   {shots.length + 1}
@@ -593,7 +584,6 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
                 </small>
               </button>
             )}
->>>>>>> p3-sim
             <button className="side-btn" onClick={() => setOpen('score')}>
               <Icon name="card" />
               Score
