@@ -163,7 +163,7 @@ function Waiting() {
   if (!waiting) return null;
   return (
     <div className="update" role="status">
-      <span>This phone is full. Your round is safe so far, but it needs some space soon.</span>
+      <span>This phone looks full. Your round is safe so far, but it needs some space soon.</span>
       <a className="btn small" href="#settings/courses">
         Free some
       </a>

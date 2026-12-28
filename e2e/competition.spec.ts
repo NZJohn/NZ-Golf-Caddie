@@ -281,8 +281,9 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   // Carried on with, it is all off again, and the round says it was on for a while.
   await page.goto('./#play/now/summary');
   await expect(page.getByText(/^Played in competition mode, with these off: plays-like distances; heights, climbs and slopes/)).toBeVisible();
-  await page.getByText(/^Played in competition mode/).scrollIntoViewIfNeeded();
   await settled(page);
+  await page.getByText(/^Played in competition mode/).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
   await shot(page, `comp-summary-${test.info().project.name}`);
   await page.getByRole('button', { name: /Carry on playing/ }).tap();
   await expect(page.locator('[data-hole]')).toBeVisible();

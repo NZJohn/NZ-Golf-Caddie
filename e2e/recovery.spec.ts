@@ -134,17 +134,17 @@ test('with a full phone, shots still count and show, the app says so, and they a
   await expect(mark(page)).toContainText('2');
   expect(await shots(page)).toHaveLength(0);
   // Once that has been read, the strip above the buttons says so, and so does every other screen.
-  await expect(page.locator('.round-strip')).toContainText('This phone is full.', { timeout: 50_000 });
+  await expect(page.locator('.round-strip')).toContainText('This phone looks full.', { timeout: 50_000 });
   await shot(page, `full-${test.info().project.name}`);
   await page.goto('./#play');
-  await expect(page.locator('.update')).toContainText('This phone is full.');
+  await expect(page.locator('.update')).toContainText('This phone looks full.');
   await shot(page, `full-home-${test.info().project.name}`);
   await page.goto('./#play/now');
   // Closed and opened again while still full. The new page starts with room, so it goes straight in.
   await page.reload();
   await playing(page, 1);
   await expect.poll(async () => (await shots(page)).length).toBe(1);
-  await expect(page.getByText('This phone is full.')).toHaveCount(0);
+  await expect(page.getByText('This phone looks full.')).toHaveCount(0);
   await expectWhole(page);
 });
 
