@@ -13,6 +13,6 @@ window.addEventListener(
   },
   true,
 );
-/** Whether this tap is the second of two on the same spot, no further apart than this. */
-export const bounced = (click: Pick<Click, 'timeStamp'>, withinMs = 600): boolean =>
-  !!before && last?.timeStamp === click.timeStamp && last.timeStamp - before.timeStamp < withinMs && Math.hypot(last.clientX - before.clientX, last.clientY - before.clientY) < 40;
+/** Whether this tap is the second of two on the same spot, no further apart than this. With `until`, only if the first came before then. */
+export const bounced = (click: Pick<Click, 'timeStamp'>, withinMs = 600, until = Infinity): boolean =>
+  !!before && last?.timeStamp === click.timeStamp && before.timeStamp < until && last.timeStamp - before.timeStamp < withinMs && Math.hypot(last.clientX - before.clientX, last.clientY - before.clientY) < 40;

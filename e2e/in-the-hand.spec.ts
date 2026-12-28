@@ -293,7 +293,7 @@ test('with location refused, it says how to allow it', async ({ page, context, w
   await strip(page).getByRole('button').tap();
   await settled(page);
   await shot(page, `hand-refused-why-${test.info().project.name}`);
-  await expect(page.getByText(/Location is turned off for this (app|page)\. (On your iPhone, open|Hold your finger|Tap the icon)/)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Location is off' }).getByText(/Location is turned off for this (app|page)\. (On your iPhone, open|Hold your finger|Tap the icon)/)).toBeVisible();
   // And the round goes on without it.
   await page.keyboard.press('Escape');
   await markButton(page).tap();
