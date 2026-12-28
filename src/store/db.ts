@@ -49,6 +49,7 @@ export const db = new Dexie('golf-caddie') as Dexie & {
 };
 db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', deleted: 'id' });
 db.version(2).stores({ myCourses: 'id', scorecards: 'id, courseId', courseEdits: 'id, courseId', downloads: 'id', packs: 'id', packFiles: 'id, courseId' });
+db.version(3).stores({}).upgrade((tx) => tx.table('clubs').toCollection().modify((c: Club) => void (c.miss = 'none')));
 
 export const newId = (): string => crypto.randomUUID();
 
