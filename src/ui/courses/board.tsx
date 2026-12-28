@@ -106,6 +106,7 @@ export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<H
     const o = new ResizeObserver(look);
     o.observe(area.current!);
     o.observe(panel.current!);
+    o.observe(area.current!.querySelector('.map-top')!);
     return () => o.disconnect();
   }, [side, letters]);
   return edges;

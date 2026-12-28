@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { CATALOGUE, newClub, type Bag, type Club } from '../src/bag/model.ts';
 import { estimateSpread, refreshEstimates } from '../src/bag/estimate.ts';
 import { tuneClub } from '../src/caddie/calibrate.ts';
+import { tuneBag } from '../src/caddie/calculator.ts';
+import { adviseShot, shotQuestion } from '../src/caddie/shot.ts';
 import { climb } from '../src/course/measure.ts';
 import type { Course } from '../src/course/mine.ts';
 import { decodeTerrain, type Terrain } from '../src/course/terrain.ts';
@@ -188,4 +190,28 @@ it('walks along a line in small steps and arrives', () => {
   expect(steps.at(-1)).toEqual(HOLE.line.at(-1));
   for (let i = 1; i < steps.length; i++) expect(distanceM(steps[i - 1]!, steps[i]!)).toBeLessThan(5.1);
   expect(walk([FROM], 5)).toEqual([FROM]);
+});
+
+it('agrees with the advice about where the club goes, on average, up and down hills and in wind', () => {
+  const hilly = courseOf('queenstown-golf-club');
+  const terrain = terrainOf(hilly);
+  const tuned = tuneBag(BAG, CLUBS);
+  const s = setup({ course: hilly, terrain });
+  const off: number[] = [];
+  for (const [i, h] of hilly.pack.holes.entries()) {
+    const from = h.line[0]!;
+    const target = ahead(Math.min(170, distanceM(from, h.line[1] ?? h.green.centre)), from, h.line[1] ?? h.green.centre);
+    const wind = { kmh: (i * 7) % 30, fromDeg: i * 40, source: 'forecast' as const };
+    const q = shotQuestion(hilly, terrain, { from, target, lie: 'tee', wind, tempC: 12, pressureHpa: null, firmness: 'normal', windGrowsWithHeight: false, laserM: null, competition: false });
+    const a = adviseShot(q, BAG, tuned);
+    if (a.kind !== 'advice') continue;
+    const { best } = a.answer;
+    const list = many(120, s, { from, target, clubId: best.clubId, size: best.size, lie: 'tee', wind, tempC: 12 }).filter((x) => !x.trouble);
+    if (list.length < 100) continue; // the ones that miss the water would be a biased lot
+    // Where it lands: rough takes the run off a ball, and each ball finds its own.
+    off.push(mean(list.map((x) => distanceM(from, x.pitched))) - best.carry);
+  }
+  expect(off.length).toBeGreaterThan(9);
+  expect(Math.max(...off.map(Math.abs))).toBeLessThan(3);
+  expect(Math.abs(mean(off))).toBeLessThan(1);
 });

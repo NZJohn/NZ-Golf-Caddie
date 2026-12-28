@@ -156,9 +156,9 @@ export function PracticeBar({ practice: p, units }: { practice: Practice | null;
       : p.walking
         ? null
         : distanceM(p.me, p.at) > 2
-          ? ['Back to the ball', () => p.goTo(p.at)]
+          ? ['To my ball', () => p.goTo(p.at)]
           : !p.last && !p.holed
-            ? ['Show me the hole', p.preview]
+            ? ['Show hole', p.preview]
             : null;
   return (
     <section className="practice-bar" aria-label="Practice">
