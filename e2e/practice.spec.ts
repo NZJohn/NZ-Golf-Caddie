@@ -21,6 +21,8 @@ async function startPractice(page: Page, id: string, extras: Parameters<typeof p
   await button(page, 'Start practising').tap();
   await expect(bar(page)).toContainText('On the tee');
 }
+/** What Undo would take back: it names the shot, so it changes with every one. */
+const undoes = (page: Page) => page.locator('.round-do .side-btn').first().getAttribute('aria-label');
 /** Taps the big button until the ball is in the hole. Gives how many times it was hit. */
 async function playHole(page: Page): Promise<number> {
   let hits = 0;
@@ -28,11 +30,12 @@ async function playHole(page: Page): Promise<number> {
     await expect(big(page)).toBeEnabled({ timeout: 6000 });
     const says = await big(page).innerText();
     if (/^(Hole \d+|Finish)$/.test(says.trim())) return hits;
-    const before = await said(page).innerText();
+    // Two shots hit fat in a row go the same distance and read the same, so the words can't show that one was hit.
+    const before = await undoes(page);
     await page.waitForTimeout(400); // nobody taps faster, and a bounce is ignored
     await big(page).tap();
     if (/^Hit it/.test(says)) hits++;
-    await expect(said(page)).not.toHaveText(before);
+    await expect.poll(() => undoes(page)).not.toBe(before);
     await expect(big(page)).toBeEnabled({ timeout: 6000 });
   }
   throw new Error('The hole never ended');
