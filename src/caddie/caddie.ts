@@ -8,14 +8,15 @@ import type { Bag } from '../bag/model.ts';
 import { roll, runOut } from '../flight/roll.ts';
 import { simulate, type Air, type Ground, type Launch } from '../flight/physics.ts';
 import { bearing, dist, localFrame, nearestOnLine, type LngLat, type XY } from '../geo/geo.ts';
-import type { Option, TunedBag } from './calculator.ts';
-import { airFor, flyAimed } from './calculator.ts';
+import { airFor, type Option, type TunedBag } from './calculator.ts';
 import type { TunedSwing } from './calibrate.ts';
 import { canHit, effectOf } from './lies.ts';
-import { cellAt, groundAlong, heightAt, ON, SURFACES, TREE_M, type Scene, type Surface } from './scene.ts';
+import { cellAt, groundAlong, heightAt, ON, SURFACES, type Scene, type Surface } from './scene.ts';
 import { fromHere, type ShotQuestion } from './shot.ts';
-import { curveAt, ovalOf, patternOf, scatter, spaced, type Pattern } from './spread.ts';
+import { fromSlope, LEVEL, slopeSpread, stanceAt } from './stance.ts';
+import { bell, curveAt, ovalOf, patternOf, RING, scatter, spaced, type Pattern } from './spread.ts';
 import { PLACE_OF, strokesAt, strokesFor, usualStrokes, type Strokes } from './strokes.ts';
+import { BRANCHES_M, checkTrees, skyline, trackOf, treesOf } from './trees.ts';
 import { relativeWind } from './wind.ts';
 
 export const STRATEGIES = ['safe', 'normal', 'aggressive'] as const;
@@ -35,8 +36,11 @@ export interface CaddieQuestion extends ShotQuestion {
   favouriteM: number | null;
   /** The player put the target there themselves, so only clubs that finish near it are looked at. */
   picked?: boolean;
-  /** What was advised a moment ago from nearly the same spot. It stays unless something else is clearly better, so walking a metre doesn't flip it. */
-  was?: { clubId: string; size: string } | null;
+  /**
+   * What was advised a moment ago from nearly the same spot, and `to` is its `aim`. The club and the line stay unless
+   * something else is clearly better, so walking a metre doesn't flip them.
+   */
+  was?: { clubId: string; size: string; to?: LngLat } | null;
 }
 
 /** Shares add up to 1. 'rough' is any grass that isn't mapped as something better: see `Scene.known.fairways`. */
@@ -87,13 +91,16 @@ const FIRST = 64;
 const SOME = 100;
 const SHOTS = 400;
 const LUCK = Float32Array.from({ length: SHOTS }, (_, i) => spaced(i, 11));
+/** How far to the side of where the phone says each shot is really played from, in shares of its accuracy. */
+const BESIDE = Float32Array.from({ length: SHOTS }, (_, i) => bell(spaced(i, 13)) / RING);
 /** Lines tried each side, and how far apart, as a share of the usual miss to the side. */
 const LINES = 6;
 const APART = 0.45;
 /** Strokes it costs to aim away from the middle, so that it isn't done for next to nothing. */
 const FUSSY = 0.008;
 /** Something has to be this many strokes better to change what was advised a moment ago. */
-const STEADY = 0.03;
+const STEADY = 0.06;
+const SAME_LINE = 0.02;
 /** And the same for passing over the club that distance alone would pick. */
 const EXPECTED = 0.02;
 const RAD = Math.PI / 180;
@@ -238,7 +245,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   const { setup: s } = q;
   if (s.competition || s.lie === 'green') return null;
   const effect = effectOf(s.lie, s.effect && { [s.lie]: s.effect });
-  const usable = fromHere(tuned.filter(({ club }) => canHit(club, s.lie)), effect, bag);
+  let usable = fromHere(tuned.filter(({ club }) => canHit(club, s.lie)), effect, bag);
   const f = localFrame(scene.origin);
   const target = f.toXY(s.target);
   const flag = f.toXY(q.flag);
@@ -260,9 +267,14 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   const base = heightAt(scene, ...ball);
   const { along } = nearestOnLine(ball, scene.line);
 
+  // A ball on a slope comes out higher or lower, and off to one side.
+  const slope = stanceAt(scene, f.toLngLat(ball), targetDeg, { lie: s.lie, accuracyM }) ?? LEVEL;
+  usable = usable.map(({ club, t }) => ({ club, t: fromSlope(t, slope) }));
+  const wild = effect.spread * slopeSpread(slope);
+
   const swings: SwingHere[] = usable.map(({ club, t }) => {
     const carryM = t.carry * (t.lie ?? 1);
-    const pattern = patternOf({ club, size: t.size, carryM, handicap: bag.handicap, lieSpread: effect.spread, accuracyM });
+    const pattern = patternOf({ club, size: t.size, carryM, handicap: bag.handicap, lieSpread: wild, accuracyM });
     return { club, t, pattern, shots: scatter(pattern, SHOTS), usual: carryM + t.roll };
   });
 
@@ -283,10 +295,10 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     if (got !== undefined) return got;
     const w = air(deg);
     const ground = groundAlong(scene, ball, deg);
-    let startDeg = 0;
+    let startDeg = x.t.launch.startDeg ?? 0;
     let down = follow(x.t.launch, w, ground);
-    // Aimed off for the wind, as in the calculator.
-    for (let i = 0; i < 2 && down && w.windAcross; i++) {
+    // Aimed off for the wind, as in the calculator, and for a side slope.
+    for (let i = 0; i < 2 && down && (w.windAcross || startDeg); i++) {
       const off = Math.atan2(down.side, down.carry) / RAD;
       if (Math.abs(off) < 0.3) break;
       startDeg -= off;
@@ -386,7 +398,8 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
     const i = cellAt(scene, x, y);
     return i < 0 ? ON.rough : surface[i]!;
   };
-  const treeAt = (i: number): number => (canopy ? canopy[i]! : surface[i] === ON.trees ? MAPPED_TREE : 0);
+  const trees = treesOf(scene);
+  const treeAt = (i: number): number => (trees[i] && !canopy ? MAPPED_TREE : trees[i]!);
 
   /** Trees between a place and the flag, as strokes. Worked out once for each patch of ground. */
   const views = new Map<number, number>();
@@ -402,7 +415,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
         const i = cellAt(scene, x + ux * m, y + uy * m);
         if (i < 0) continue;
         const tree = treeAt(i);
-        if (tree >= TREE_M && tree + (land ? land[i]! - low : 0) > Math.min(m * 0.33, 22, (d - m) * 0.9)) hidden++;
+        if (tree && tree + (land ? land[i]! - low : 0) > Math.min(m * 0.33, 22, (d - m) * 0.9)) hidden++;
       }
       v = Math.min(0.5, hidden * 0.12);
       views.set(key, v);
@@ -484,12 +497,13 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       const reach = (far * share * Math.cos(off)) / Math.cos(start);
       const wide = (far * share * (Math.sin(off) - Math.sin(start))) / Math.cos(start);
       const blown = 4 * bend * (1 - share);
+      const beside = BESIDE[i]! * (s.accuracyM ?? 0);
       const luck = LUCK[i]!;
-      let [px, py, caught, rising, clear, gap, up] = [0, 0, false, false, 1, 0, 0];
+      let [px, py, caught, rising, clear, gap, up, own] = [0, 0, false, false, 1, 0, 0, s.lie !== 'trees'];
       // Along its flight until it meets a tree or the ground.
       for (let k = 3; k < path.length; k += 3) {
         const m = path[k]! * reach;
-        const side = path[k]! * (wide + blown * share) + path[k + 1]! * share;
+        const side = path[k]! * (wide + blown * share) + path[k + 1]! * share + beside * Math.max(0, 1 - path[k]!);
         const z = level * path[k]! + path[k + 2]! * share;
         const [col, row] = [Math.floor((ball[0] + ux * m + uy * side - west) * perM), Math.floor((ball[1] + uy * m - ux * side - south) * perM)];
         const c = col < 0 || row < 0 || col >= columns || row >= rows ? -1 : row * columns + col;
@@ -502,9 +516,11 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
           rising = z > up;
           break;
         }
-        if (wooded && c >= 0 && m > CLEAR_OF_BALL) {
+        if (wooded && c >= 0) {
           const tree = treeAt(c);
-          if (tree >= TREE_M && z < floor + tree) {
+          if (!tree) own = false;
+          // The tree the position puts the ball in is most likely beside it, and a low one can go under the branches.
+          else if (z < floor + tree && !(own && m <= OWN_TREE) && !(tree > UNDER.tall && z < floor + UNDER.gap)) {
             clear *= Math.exp((px - m) / LEAFY);
             if (clear < luck) {
               // It drops out of the tree.
@@ -545,18 +561,31 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   }
   const reachM = Math.max(...swings.map((x) => x.usual));
 
+  /** How far off the line to aim for the wind, and for a side slope, where the ball doesn't start quite where the swing is aimed. */
+  const aimedOff = (x: Tried) => x.flown.startDeg - (x.swing.t.launch.startDeg ?? 0);
+
   /** The same swing with every shot, on its line and the ones either side of it. */
   function closer(x: Tried): Tried {
     const step = Math.atan((APART * x.swing.pattern.sideM) / Math.max(20, x.swing.usual)) / RAD;
     const near = [0, -1, -0.5, 0.5, 1].flatMap((k) => hit(x.swing, { ...x.line, deg: x.line.deg + k * step, off: x.line.off + k }, SOME) ?? []);
-    const best = near.reduce((a, b) => (b.score < a.score ? b : a));
+    let best = near.reduce((a, b) => (b.score < a.score ? b : a));
+    const { was } = q;
+    if (was?.to && was.clubId === x.swing.club.id && was.size === x.swing.t.size) {
+      const deg = bearing(ball, f.toXY(was.to)) - aimedOff(x);
+      const turn = ((deg - x.line.flownDeg + 540) % 360) - 180;
+      const same = Math.abs(turn) < 12 && hit(x.swing, { ...x.line, deg, off: x.line.off + (((deg - x.line.deg + 540) % 360) - 180) / step }, SOME);
+      if (same && same.score < best.score + SAME_LINE) best = same;
+    }
     return hit(x.swing, best.line, SHOTS)!;
   }
 
   function choice(x: Tried): Choice {
-    const { startDeg, carry } = x.flown;
-    const { flight } = flyAimed(x.swing.t.launch, air(x.line.deg), { ground: groundAlong(scene, ball, x.line.deg), pathStep: 0.12 });
-    const deg = x.line.deg + startDeg;
+    const { carry } = x.flown;
+    const { t, pattern } = x.swing;
+    const flight = simulate({ ...t.launch, startDeg: x.flown.startDeg }, air(x.line.deg), { ground: groundAlong(scene, ball, x.line.deg), pathStep: 0.12 });
+    const off = aimedOff(x);
+    const deg = x.line.deg + off;
+    const seen = checkTrees(skyline(scene, f.toLngLat(ball), x.line.deg, { underTrees: s.lie === 'trees' }), trackOf(flight.path), 0, { reach: pattern.depthM / pattern.carryM, sideDeg: Math.atan(pattern.sideM / pattern.carryM) / RAD });
     const [ux, uy] = [Math.sin(x.line.deg * RAD), Math.cos(x.line.deg * RAD)];
     const oval = x.ends ? ovalOf(x.ends) : { along: x.finish, right: 0, alongM: x.swing.pattern.depthM * 1.5, acrossM: x.swing.pattern.sideM * 1.5 };
     // A bank or a ridge can catch the very middle of a shot that nearly always clears it.
@@ -569,10 +598,10 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
         clubId: x.swing.club.id,
         name: x.swing.club.name,
         size: x.swing.t.size,
-        carry: Math.min(finish, Math.max(carry, finish - x.swing.t.roll)),
+        carry: Math.min(finish, Math.max(carry, finish - t.roll)),
         finish,
         past: finish - targetM,
-        drift: -targetM * Math.tan(startDeg * RAD) || 0,
+        drift: -targetM * Math.tan(off * RAD) || 0,
         apex: flight.apex,
         landingDeg: x.flown.landingDeg,
         estimate: x.swing.t.carryIsEstimate,
@@ -583,7 +612,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       lands: { at: f.toLngLat([ball[0] + ux * oval.along + uy * oval.right, ball[1] + uy * oval.along - ux * oval.right]), alongM: oval.alongM, acrossM: oval.acrossM, bearing: (x.line.deg + 360) % 360 },
       chances: Object.fromEntries(SURFACES.map((k, i) => [k, x.counts[i]! / x.n])) as Chances,
       strokes: x.strokes,
-      trees: { verdict: 'clear', at: null },
+      trees: { verdict: seen.verdict, at: seen.at },
       layUp: reachM > flagM - NEAR && finish < flagM - 30,
       risk: riskOf(x),
     };
@@ -626,10 +655,11 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   return { swings, lines, anyWay, hit, closer, choice, why, byDistance, after, air, ball, flagM, reachM };
 }
 
-/** Estimates. A tree with no height, how much leaf stops a ball two times in three, and how near the ball trees are left to the player's eye. */
+/** Estimates. A tree with no height, how much leaf stops a ball two times in three, and the rest as in `trees.ts`. */
 const MAPPED_TREE = 10;
 const LEAFY = 5;
-const CLEAR_OF_BALL = 6;
+const OWN_TREE = 10;
+const UNDER = { tall: 6, gap: BRANCHES_M };
 /** Higher than any tree. */
 const HIGH = 32;
 /** A bank this close doesn't stop the ball either, as in `scene.ts`. */
