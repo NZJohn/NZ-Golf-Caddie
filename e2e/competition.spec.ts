@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import type { RoundEvent } from '../src/round/types.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { button, expect, settled, test, turn } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf, rows, theRound } from './play-steps.ts';
@@ -118,24 +118,32 @@ async function goTo(page: Page, hash: string): Promise<void> {
   await page.waitForTimeout(250);
   await settled(page).catch(() => undefined);
 }
-/** What can be tapped now, each named once. A list of holes or courses is one thing to tap, not eighteen. */
-const taps = (page: Page): Promise<{ name: string; at: number }[]> =>
-  page.evaluate(() => {
+const TAPPABLE = 'button, summary, [role="switch"], input[type="radio"], label:has(input[type="radio"])';
+/** One name for each sort of thing: a list of holes or courses is one thing to tap, not eighteen. */
+const sort = (name: string): string => name.replace(/\d+/g, '#').replace(/^Favourite, .*/, 'Favourite');
+/** What can be tapped now, on whatever is on top. */
+async function taps(page: Page): Promise<{ name: string; at: number }[]> {
+  const all = await page.evaluate((what) => {
     const top = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
-    const all = [...document.querySelectorAll<HTMLElement>('button, summary, [role="switch"], input[type="radio"], label:has(input[type="radio"])')];
-    const seen = new Set<string>();
-    return all.flatMap((el, at) => {
-      if (!top.contains(el) || !el.checkVisibility() || (el as HTMLButtonElement).disabled) return [];
-      const name = (el.getAttribute('aria-label') || el.innerText || '').replace(/\s+/g, ' ').trim();
-      const kind = name.replace(/\d+/g, '#');
-      return !name || seen.has(kind) ? [] : (seen.add(kind), [{ name, at }]);
-    });
-  });
-const tap = (page: Page, at: number): Promise<void> =>
-  page.evaluate((i) => document.querySelectorAll<HTMLElement>('button, summary, [role="switch"], input[type="radio"], label:has(input[type="radio"])')[i]?.click(), at);
+    return [...document.querySelectorAll<HTMLElement>(what)].flatMap((el, at) =>
+      top.contains(el) && el.checkVisibility() && !(el as HTMLButtonElement).disabled
+        ? [{ name: (el.getAttribute('aria-label') || el.innerText || '').replace(/\s+/g, ' ').trim(), at }]
+        : [],
+    );
+  }, TAPPABLE);
+  const seen = new Set<string>();
+  return all.filter(({ name }) => name && !LEAVE.test(name) && !seen.has(sort(name)) && seen.add(sort(name)));
+}
+/** False when it isn't there to tap any more. */
+async function tap(page: Page, name: string): Promise<boolean> {
+  const now = (await taps(page)).find((t) => sort(t.name) === sort(name));
+  if (now) await page.evaluate(([what, i]) => document.querySelectorAll<HTMLElement>(what)[i]?.click(), [TAPPABLE, now.at] as const);
+  await page.waitForTimeout(250);
+  return !!now;
+}
 
-/** Looks at each address, then again after each thing there is tapped, and one level deeper in whatever that opened. */
-async function walk(page: Page, places: string[]): Promise<{ found: string[]; steps: string[] }> {
+/** Looks at each address, then again after each thing there is tapped, and after each thing in whatever that opened. */
+async function walk(page: Page, places: string[], tapping: boolean): Promise<{ found: string[]; steps: string[] }> {
   const found: string[] = [];
   const steps: string[] = [];
   const done = new Set<string>();
@@ -143,34 +151,43 @@ async function walk(page: Page, places: string[]): Promise<{ found: string[]; st
     steps.push(where);
     found.push(...(await look(page, where)));
   };
+  /** Back to an address, afresh, and into a sheet there. */
+  const open = async (place: string, ...names: string[]): Promise<boolean> => {
+    await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close()));
+    await goTo(page, 'settings/about');
+    await goTo(page, place);
+    for (const name of names) if (!(await tap(page, name))) return false;
+    return true;
+  };
+  const sheet = (): Promise<string | null> => page.evaluate(() => [...document.querySelectorAll('dialog[open]')].pop()?.getAttribute('aria-label') ?? null);
   for (const place of places) {
     await goTo(page, place);
     await page.waitForTimeout(500);
     await see(place || '(start)');
-    const here = place.split('/').slice(0, 1).concat(place.split('/').slice(2, 3)).join('/');
+    const map = page.locator('.map canvas').first();
+    if (await map.isVisible()) {
+      // Measures to the middle of the map, as a tap there does.
+      await map.press('Enter');
+      await page.waitForTimeout(400);
+      await see(`${place} > a tap on the map`);
+      if (await tap(page, 'Aim here')) await see(`${place} > a tap on the map > Aim here`);
+    }
+    if (!tapping) continue;
+    const screen = place.split('/').filter((_, i) => i !== 1).join('/');
     for (const first of await taps(page)) {
-      const key = `${here} ${first.name.replace(/\d+/g, '#')}`;
-      if (LEAVE.test(first.name) || done.has(key)) continue;
-      done.add(key);
-      await goTo(page, 'settings/about');
-      await goTo(page, place);
-      const now = (await taps(page)).find((t) => t.name.replace(/\d+/g, '#') === first.name.replace(/\d+/g, '#'));
-      if (!now) continue;
-      await tap(page, now.at);
-      await page.waitForTimeout(300);
+      if (done.has(`${screen} ${sort(first.name)}`)) continue;
+      done.add(`${screen} ${sort(first.name)}`);
+      if (!(await open(place, first.name))) continue;
       await see(`${place} > ${first.name}`);
-      if (!(await page.locator('dialog[open]').count())) continue;
-      for (const second of (await taps(page)).slice(0, 25)) {
-        const deep = `${key} > ${second.name.replace(/\d+/g, '#')}`;
-        if (LEAVE.test(second.name) || /^done$|^cancel$/i.test(second.name) || done.has(deep)) continue;
-        done.add(deep);
-        const open = (await taps(page)).find((t) => t.name === second.name);
-        if (!open) break; // that one closed the sheet
-        await tap(page, open.at);
-        await page.waitForTimeout(200);
-        await see(`${place} > ${first.name} > ${second.name}`);
+      const title = await sheet();
+      if (title === null) continue;
+      for (const second of await taps(page)) {
+        const key = `${sort(title)} ${sort(second.name)}`;
+        if (/^(done|cancel|close)$/i.test(second.name) || done.has(key)) continue;
+        done.add(key);
+        if ((await sheet()) !== title && !(await open(place, first.name))) break;
+        if (await tap(page, second.name)) await see(`${place} > ${first.name} > ${second.name}`);
       }
-      await page.keyboard.press('Escape');
     }
   }
   return { found, steps };
@@ -207,12 +224,15 @@ test.beforeEach(async ({ watch, context }) => {
 
 for (const [area, places] of Object.entries(PLACES)) {
   test(`in a competition nothing the Rules forbid is anywhere in the app: ${area}`, async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(240_000);
     await onCourse(page, true);
-    const { found, steps } = await walk(page, places);
-    console.log(`${area}: looked ${steps.length} times\n${steps.join('\n')}`);
+    // Every address at both sizes, and everything that can be tapped at one of them: it takes minutes.
+    const tapping = test.info().project.name === 'pixel';
+    const began = Date.now();
+    const { found, steps } = await walk(page, places, tapping);
+    console.log(`${area}: looked ${steps.length} times in ${Math.round((Date.now() - began) / 1000)} s\n${tapping ? steps.join('\n') : ''}`);
     expect(found).toEqual([]);
-    expect(steps.length).toBeGreaterThan(places.length);
+    if (tapping) expect(steps.length).toBeGreaterThan(places.length * 1.5);
   });
 }
 
@@ -256,6 +276,16 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   await page.goto('./#shot');
   await expect(page.getByRole('main')).toContainText(/plays \d/);
   expect((await theRound(page)).competition).toBe(true);
+
+  // Carried on with, it is all off again, and the round says it was on for a while.
+  await page.goto('./#play/now/summary');
+  await expect(page.getByText(/^Played in competition mode, with these off: plays-like distances; heights, climbs and slopes/)).toBeVisible();
+  await shot(page, `comp-summary-${test.info().project.name}`);
+  await page.getByRole('button', { name: /Carry on playing/ }).tap();
+  await expect(page.locator('[data-hole]')).toBeVisible();
+  await expect(button(other, 'Slopes')).toHaveCount(0);
+  await page.goto('./#play/now/summary');
+  await expect(page.getByText(/^The round was finished at .* and carried on with at .*\. In between, everything was on\.$/)).toBeVisible();
 });
 
 test('turned on when the round is set up, it is written down with what was hidden, and so is every shot without advice', async ({ page, context }) => {
@@ -263,7 +293,7 @@ test('turned on when the round is set up, it is written down with what was hidde
   await putRounds(page, []);
   await page.goto(`./#play/new/${COURSE}`);
   await page.reload();
-  await page.getByText('Competition round').tap();
+  await turn(page, 'Competition round', true);
   await expect(page.getByText('A committee can ban distance devices completely.')).toBeVisible();
   await shot(page, `comp-start-${test.info().project.name}`);
   await button(page, 'Start round').tap();

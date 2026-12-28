@@ -17,7 +17,7 @@ import { ScoreEntry } from './ScoreEntry.tsx';
 
 const ShotMap = lazy(() => import('./ShotMap.tsx'));
 
-export default function SummaryScreen({ roundId, units }: RoundProps) {
+export default function SummaryScreen({ roundId, units, settings }: RoundProps) {
   const open = useRound(roundId);
   const course = useCourse(open?.state.round.courseId ?? '');
   const [editing, setEditing] = useState<string | null>(null);
@@ -30,6 +30,8 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
   const hole = round.holes.find((h) => h.key === editing) ?? null;
   const me = score.players.find((p) => p.player.me) ?? score.players[0]!;
   const mark = stamp(round, events);
+  // In a competition, what this round's own shots add up to has to wait until it is over.
+  const review = finished || !round.competition;
   const path = `play/${encodeURIComponent(roundId)}`;
 
   const finish = () => {
@@ -46,7 +48,7 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
     <Screen title={finished ? 'Round finished' : 'Finish the round?'} pushed split left={<BackButton to={finished ? 'play' : path} />}>
       <p className="lead">
         {round.courseName}, {when(round.startedAt)}
-        {finished && round.finishedAt !== null && `. ${took(round.finishedAt - round.startedAt - state.pausedMs)}`}
+        {finished && took(round.finishedAt! - round.startedAt - state.pausedMs)}
         {round.practice && '. Practice round, from a chair'}
       </p>
       <Standings state={state} score={score} />
@@ -65,13 +67,14 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
           </a>
         </div>
       )}
-      <Highlights state={state} me={me} />
+      {/* The Rules don't let a player use figures worked out from a round while they are still in it. */}
+      {(finished || !round.competition) && <Highlights state={state} me={me} />}
       <div className="far">
         <RoundCard state={state} score={score} onHole={(h: RoundHole) => setEditing(h.key)} />
         <Notes notes={cardNotes(state, score)} net={round.net || round.format === 'stableford'} />
-        {course && state.shots.length > 0 && (
+        {review && course && state.shots.length > 0 && (
           <Suspense fallback={null}>
-            <ShotMap course={course} state={state} units={units} />
+            <ShotMap course={course} state={state} units={units} look={settings.courseLook} />
           </Suspense>
         )}
       </div>
@@ -104,10 +107,10 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
 }
 
 const when = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-/** "3 h 52 min", without the time it was paused. */
+/** ". 3 h 52 min", without the time it was paused. Nothing for a round that was forgotten and finished the next day. */
 const took = (ms: number): string => {
-  const min = Math.max(0, Math.round(ms / 60_000));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+  const min = Math.round(ms / 60_000);
+  return min < 1 || min > 600 ? '' : min < 60 ? `. ${min} min` : `. ${Math.floor(min / 60)} h ${min % 60} min`;
 };
 
 /** How the person with the phone got on, hole by hole. */

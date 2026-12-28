@@ -14,8 +14,12 @@ export interface Run extends HoleSet {
 /** What can be played here, likeliest first. */
 export function runs(course: Course): Run[] {
   const shapes = cardShapes(course);
+  // With no holes on the map it may well be a course of nine, which has no front or back.
+  const outline = !course.pack.holes.length;
   return holeSets(course).flatMap((set): Run[] => {
     const part = set.id.endsWith('/front') ? 'Front 9' : set.id.endsWith('/back') ? 'Back 9' : null;
+    if (outline && part === 'Back 9') return [];
+    if (outline && part) return [{ ...set, name: '9 holes', card: shapes.find((s) => s.numbers.length === 9)!, short: '9' }];
     const card = shapes.find((s) => s.id === set.id.replace(/\/(front|back)$/, ''));
     return card ? [{ ...set, card, short: part ?? card.short }] : [];
   });
@@ -94,8 +98,9 @@ export function known(rounds: Round[], courseId: string): Known[] {
   for (const r of [...rounds].sort((a, b) => b.startedAt - a.startedAt)) {
     for (const p of r.players) {
       const tee = r.cards.find((c) => c.id === p.cardId)?.tee ?? null;
+      const courseHandicap = r.format === 'ambrose' ? null : p.courseHandicap; // the team's, not their own
       const old = out.find((k) => (p.me && k.me) || (!p.me && !k.me && sameName(k.name, p.name)));
-      if (!old) out.push({ name: p.name, me: p.me, gender: p.gender, handicapIndex: p.handicapIndex, courseHandicap: p.courseHandicap, cardId: r.courseId === courseId ? p.cardId : null, tee, at: r.startedAt });
+      if (!old) out.push({ name: p.name, me: p.me, gender: p.gender, handicapIndex: p.handicapIndex, courseHandicap, cardId: r.courseId === courseId ? p.cardId : null, tee, at: r.startedAt });
       else if (old.cardId === null && r.courseId === courseId && p.cardId) Object.assign(old, { cardId: p.cardId, tee });
     }
   }
@@ -123,17 +128,21 @@ export interface Plan {
   competition: boolean;
   practice: boolean;
 }
+/** The players as a round keeps them, with the cards they play from. */
+export function dealt(list: Tee[], players: Player[]): Pick<Round, 'players' | 'cards'> {
+  const picked = new Map(players.map((x) => [x.id, list.find((t) => t.id === x.cardId)?.card ?? null]));
+  return {
+    players: players.map((x) => ({ ...x, name: x.name.trim(), cardId: picked.get(x.id)?.id ?? null })),
+    cards: [...new Set(picked.values())].filter((c) => c !== null),
+  };
+}
 export function makeRound(p: Plan, id: string, now: number): Round {
-  const list = tees(p.course, p.run);
-  const picked = new Map(p.players.map((x) => [x.id, list.find((t) => t.id === x.cardId)?.card ?? null]));
-  const cards = [...new Set(picked.values())].filter((c) => c !== null);
   return {
     id,
     courseId: p.course.id,
     courseName: p.course.pack.name,
     holes: startingAt(p.run.holes, p.start),
-    players: p.players.map((x) => ({ ...x, name: x.name.trim(), cardId: picked.get(x.id)?.id ?? null })),
-    cards,
+    ...dealt(tees(p.course, p.run), p.players),
     format: p.format,
     net: p.net,
     bagId: p.bagId,

@@ -197,10 +197,11 @@ test('a competition round says what goes, and nothing else can start until it is
   await page.goto('./#play');
   await expect(page.getByText('Competition round')).toBeVisible();
   await expect(link(page, /Start another|Practise/)).toHaveCount(0);
-  await page.goto(`./#play/new/${WANAKA}`);
-  await expect(start(page)).toBeDisabled();
-  await page.goto(`./#play/practice/${WANAKA}`);
-  await expect(button(page, 'Start practising')).toBeDisabled();
+  for (const way of ['new', 'practice']) {
+    await page.goto(`./#play/${way}/${WANAKA}`);
+    await expect(page.getByText('You have a competition round going at Wanaka Golf Club.')).toBeVisible();
+    await expect(button(page, 'Start practising').or(start(page))).toHaveCount(0);
+  }
 });
 
 test('practice is set up apart from real rounds, and the app doesn’t open on it', async ({ page, context, watch }) => {
@@ -231,4 +232,61 @@ test('a round left overnight waits on the list, and isn’t opened in the player
   await openAgain(page);
   await expect(page).toHaveURL(/#play$/);
   await expect(link(page, 'Resume')).toBeVisible();
+});
+
+test('a course with nothing but an outline can still be scored', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  watch.expected.push(...NO_PHOTO);
+  const id = 'castle-hill-golf-course-9-hole-rustic';
+  await putCourse(page, id);
+  await page.goto(`./#play/new/${id}`);
+  await expect(page.getByText('No holes are mapped here, so you can keep score but not see distances.')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Tees' })).toContainText('No scorecard');
+  await choose(page, 'Holes', '9');
+  await start(page).tap();
+  await playing(page);
+  await expect(page.locator('main').last()).toContainText('1');
+  const [round] = await saved(page);
+  expect(round!.holes.map((h) => h.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  expect(round!.cards).toEqual([]);
+});
+
+test('the last forecast stays with no signal, says how old it is, and is replaced when a signal comes back', async ({ page, context, watch }) => {
+  const sky = await forecast(context, watch, 'down');
+  const now = Date.now();
+  const hours = Array.from({ length: 48 }, (_, i) => ({
+    time: Math.floor(now / 3_600_000) * 3_600_000 + (i - 24) * 3_600_000, windKmh: 9, gustKmh: 12, windFromDeg: 90, tempC: 11, pressureHpa: 970, humidity: 50, rainMm: 0,
+  }));
+  await putCourse(page, WANAKA, { records: { weather: [{ courseId: WANAKA, fetchedAt: now - 45 * 60_000, hours }] } });
+  await page.goto(`./#play/new/${WANAKA}`);
+  await expect(page.getByText(/^9 km\/h from the east\. 11 °C\. The forecast is 4[56] min old\.$/)).toBeVisible();
+  await expect.poll(() => sky.asked.length, 'more than half an hour old, so it tried').toBe(1);
+
+  sky.say({ kmh: 25, gust: 30, from: 180, tempC: 8 });
+  await context.setOffline(true);
+  await context.setOffline(false);
+  // It doesn't try again straight after a failure, so as not to wear the battery down.
+  await page.waitForTimeout(500);
+  expect(sky.asked).toHaveLength(1);
+  await page.clock.install({ time: Date.now() + 3 * 60_000 });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByText('25 km/h from the south. 8 °C. Fetched just now.')).toBeVisible();
+  expect(sky.asked).toHaveLength(2);
+});
+
+test('a scorecard typed on the way is there on coming back', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  await putCourse(page, WANAKA);
+  await page.goto(`./#play/new/${WANAKA}`);
+  await pick(page, 'Tees', 'Yellow, women');
+  await pick(page, 'Start on', 'Hole 5');
+  const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1, lengthM: 280 }));
+  await putCourse(page, WANAKA, {
+    records: { scorecards: [{ id: 'typed', courseId: WANAKA, loopId: 'loop-1', tee: 'Yellow', colour: 'yellow', gender: 'women', holes, unit: 'metres', rating: 72.4, slope: 125, updatedAt: Date.now() }] },
+  });
+  await page.goto(`./#play/new/${WANAKA}`);
+  await expect(page.getByRole('combobox', { name: 'Start on' })).toHaveValue(/w796885855/);
+  await start(page).tap();
+  await playing(page);
+  expect((await saved(page))[0]!.cards).toMatchObject([{ id: 'typed', rating: 72.4 }]);
 });

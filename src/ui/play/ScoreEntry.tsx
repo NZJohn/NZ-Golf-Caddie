@@ -118,7 +118,7 @@ function OnePlayer({ state, hole, player, offered, onChange }: OneProps) {
   const top = Math.max(18, (shown ?? 0) + 6);
   const id = `score-${player.id}`;
   return (
-    <section className="score" aria-labelledby={id}>
+    <section className={offered ? 'score offered' : 'score'} aria-labelledby={id}>
       <header>
         <h3 id={id}>{name}</h3>
         <p>{offered ? `${offered.shots} marked, ${offered.score.putts} putts${offered.puttsGuessed ? ' guessed' : ''}` : sayResult(state, player.id, hole)}</p>
@@ -128,7 +128,7 @@ function OnePlayer({ state, hole, player, offered, onChange }: OneProps) {
           </button>
         )}
       </header>
-      <div className={`keys${offered ? ' offered' : ''}`} role="group" aria-label={`Score for ${name}`}>
+      <div className="keys" role="group" aria-label={`Score for ${name}`}>
         {(more ? Array.from({ length: top }, (_, i) => i + 1) : near).map((n) => (
           <button key={n} aria-pressed={n === shown} onClick={() => pick(n)}>
             {n}
@@ -137,7 +137,7 @@ function OnePlayer({ state, hole, player, offered, onChange }: OneProps) {
         ))}
         {!more && (
           <button aria-pressed={beyond || !!score?.pickedUp} aria-expanded={more} aria-label={`More scores for ${name}`} onClick={() => setMore(true)}>
-            {beyond ? shown : score?.pickedUp ? 'Up' : <Icon name="next" />}
+            {beyond ? shown : <span className="word">{score?.pickedUp ? 'Up' : 'More'}</span>}
           </button>
         )}
       </div>

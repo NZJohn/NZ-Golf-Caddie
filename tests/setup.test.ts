@@ -25,6 +25,10 @@ describe('which holes to play', () => {
     expect(runs(wanaka).map((r) => [r.short, r.holes.length, r.card.numbers.length])).toEqual([['18', 18, 18], ['Front 9', 9, 18], ['Back 9', 9, 18]]);
     expect(runs(nine).map((r) => [r.short, r.holes.length])).toEqual([['9', 9], ['18, twice round', 18]]);
   });
+  it('offers 18 or 9 where only the outline is mapped, since nobody can say which it has', () => {
+    const list = runs(load('castle-hill-golf-course-9-hole-rustic'));
+    expect(list.map((r) => [r.short, r.name, r.holes.length, r.card.numbers.length])).toEqual([['18', '18 holes', 18, 18], ['9', '9 holes', 9, 9]]);
+  });
   it('starts anywhere and comes back round to it', () => {
     const from7 = makeRound(plan(wanaka, { start: at(wanaka, 0, 7) }), 'r', 0);
     expect(from7.holes.map((h) => h.number)).toEqual([...upTo(18).slice(6), ...upTo(6)]);
@@ -151,6 +155,7 @@ describe('a round in a few words', () => {
     expect(match([4, 4], [5, 5])).toEqual({ big: '2 up', small: '16 to play' });
     expect(match([5, 5], [4, 4])).toEqual({ big: '2 down', small: '16 to play' });
     expect(match([4], [4])).toEqual({ big: 'All square', small: '17 to play' });
+    expect(match([5, 5], [])).toEqual({ big: '10', small: 'after 2 holes' });
     expect(match(all(4).slice(0, 10), all(5).slice(0, 10))).toEqual({ big: '10 and 8', small: 'Won' });
   });
 });

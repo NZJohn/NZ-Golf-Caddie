@@ -20,6 +20,7 @@ const player = (name: string, courseHandicap: number | null, over: Partial<Playe
 const FOUR = [player('Me', 16), player('Hinemoa', 28, { gender: 'women', cardId: 'red' }), player('Bartholomew', 9), player('Jo', null)];
 const RED = card({ id: 'red', tee: 'Red', colour: 'red', gender: 'women', holes: PARS.map((par, i) => ({ number: i + 1, par: i === 1 ? 5 : par, strokeIndex: 19 - INDEX[i]!, lengthM: 260 })) });
 
+const GPU = /GPU stall due to ReadPixels/;
 const DAY = 1_798_400_000_000;
 const aRound = (over: Partial<Round> = {}): Round => ({
   id: 'r1', courseId: WANAKA, courseName: pack.name, holes: HOLES.map((h) => ({ key: h.id, holeId: h.id, lap: 1, number: h.number! })), players: FOUR, cards: [card(), RED],
@@ -60,7 +61,7 @@ const events = (page: Page): Promise<RoundEvent[]> =>
   );
 const row = (page: Page, n: number): Locator => page.getByRole('button', { name: new RegExp(`^Hole ${n}\\. `) });
 const keys = (page: Page, who: string): Locator => page.getByRole('group', { name: `Score for ${who}`, exact: true });
-const pick = (page: Page, who: string, n: number) => keys(page, who).getByRole('button', { name: new RegExp(`^${n}(par)?$`) }).tap();
+const pick = (page: Page, who: string, n: number) => keys(page, who).getByRole('button', { name: new RegExp(`^${n}( par)?$`) }).tap();
 const board = (page: Page): Locator => page.getByRole('region', { name: 'Scores' });
 
 const EIGHTY_EIGHT = [5, 6, 3, 6, 5, 4, 4, 5, 6, 5, 4, 5, 6, 5, 6, 3, 4, 6];
@@ -81,7 +82,7 @@ test('four taps score a hole for four players, and each one is saved as it is ta
   await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
   expect((await scored()).at(-1)).toEqual(['me', 5, 2]);
-  await expect(row(page, 1)).toHaveAccessibleName('Hole 1. par 4. stroke index 7 or 12. You 5, bogey, 2 points. Hinemoa 6, double bogey, 2 points. Bartholomew 4, par, 3 points. Jo 5, bogey, 1 point');
+  await expect(row(page, 1)).toHaveAccessibleName('Hole 1. par 4. stroke index 7 or 12. You 5, bogey, 2 points. Hinemoa 6, double bogey, 1 point. Bartholomew 4, par, 3 points. Jo 5, bogey, 1 point');
 
   // All there after closing the app and opening it again.
   await page.reload();
@@ -150,7 +151,8 @@ test('a score that can’t be saved goes back, and says so', async ({ page }) =>
   await expect(keys(page, 'Jo').getByRole('button', { pressed: true })).toHaveCount(0);
 });
 
-test('a finished round: totals, best and worst, shots on the map, carry on, delete and undo', async ({ page }) => {
+test('a finished round: totals, best and worst, shots on the map, carry on, delete and undo', async ({ page, watch }) => {
+  watch.expected.push(GPU);
   const r = aRound({ players: FOUR.slice(0, 1) });
   await open(page, r, [...shotsOn(1), ...shotsOn(2), ...scoresOf(r, { me: EIGHTY_EIGHT.slice(0, 17) })], 'summary');
   await expect(heading(page, 'Finish the round?')).toBeVisible();
@@ -165,7 +167,7 @@ test('a finished round: totals, best and worst, shots on the map, carry on, dele
   await expect(board(page)).toContainText('88 strokes, +17');
   await expect(page.getByText('Holes 3, 6, 16 and 17, par')).toBeVisible();
   await expect(page.getByText('Holes 2, 15 and 18, double bogey')).toBeVisible();
-  await expect(page.getByText('36, 2.0 a hole')).toBeVisible();
+  await expect(page.getByText('34 on 17 holes')).toBeVisible();
   await shot(page, `summary-${test.info().project.name}`);
 
   const shots = page.getByRole('region', { name: 'Your shots' });
@@ -199,12 +201,42 @@ test('a match: who won each hole, and when it was over', async ({ page }) => {
   await open(page, r, scoresOf(r, { me: mine.slice(0, 15), ben }), 'card');
   await expect(board(page)).toContainText('You 3 up with 3 to play, dormie');
   await expect(row(page, 5)).toHaveAccessibleName(/Ben 5, bogey, won$/);
+  await expect(row(page, 1)).toHaveAccessibleName(/halved$/);
   await shot(page, `card-match-${test.info().project.name}`);
   await row(page, 16).tap();
   await pick(page, 'You', 3);
   await pick(page, 'Ben', 3);
   await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).tap();
   await expect(board(page)).toContainText('You won 3 and 2');
+});
+
+test('a handicap and a name put right part way, and a player who joins', async ({ page }) => {
+  const r = aRound({ format: 'stroke', players: [player('Me', 16), player('Bne', 10)] });
+  await open(page, r, scoresOf(r, { me: [5, 6], bne: [4, 5] }), 'card');
+  await expect(board(page)).toContainText('Bne leads by 2 strokes');
+  await page.getByRole('link', { name: 'Change players, handicaps or format' }).tap();
+  await expect(heading(page, 'Players and format')).toBeVisible();
+  await expect(button(page, 'Save changes')).toBeDisabled();
+  await page.getByRole('button', { name: /^Bne/ }).tap();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Ben');
+  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: 'Less strokes over 18 holes' }).tap();
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
+  await button(page, 'Add a player').tap();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Aroha');
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await settled(page);
+  await shot(page, `players-${test.info().project.name}`);
+  // Nothing has changed until it is saved, and then it is one change to undo.
+  expect((await events(page)).filter((e) => e.kind === 'setup')).toEqual([]);
+  await button(page, 'Save changes').tap();
+  await expect(heading(page, 'Scorecard')).toBeVisible();
+  expect((await events(page)).filter((e) => e.kind === 'setup')).toHaveLength(1);
+  // Off scratch, Ben's 4 and 5 stay as they are. Your 5 and 6 are a net 4 and 5.
+  await expect(board(page)).toContainText('Ben');
+  await expect(board(page)).toContainText('Aroha');
+  await expect(row(page, 1)).toHaveAccessibleName(/You 5, bogey\. Ben 4, par\. Aroha no score$/);
+  await expect(board(page)).toContainText('Net 9');
 });
 
 test('a round that isn’t there', async ({ page }) => {
@@ -251,7 +283,8 @@ const faults = (page: Page) =>
 test.describe('every size', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
   for (const [width, height] of SIZES) {
-    test(`${width}x${height}: nothing is cut off, too small, covered or on the fold`, async ({ page }, info) => {
+    test(`${width}x${height}: nothing is cut off, too small, covered or on the fold`, async ({ page, watch }, info) => {
+      watch.expected.push(GPU);
       test.skip(info.project.name !== 'pixel', 'The size is set here, so once is enough.');
       test.setTimeout(60_000);
       await page.setViewportSize({ width, height });
@@ -269,7 +302,9 @@ test.describe('every size', () => {
       await expect(row(page, 1)).toBeVisible();
       await check('card', some);
       await row(page, 17).tap();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      // With a score in, everything on the sheet can be tapped.
+      await pick(page, 'You', 5);
+      await expect(page.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: '2', exact: true })).toBeEnabled();
       await check('entry', some || height === 678 || height === 360);
       await page.getByRole('button', { name: 'Putts and penalties for Jo' }).tap();
       await page.getByRole('button', { name: 'More scores for Bartholomew' }).tap();

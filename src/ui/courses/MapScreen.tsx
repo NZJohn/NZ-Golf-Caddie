@@ -1,16 +1,16 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureCollection } from 'geojson';
 import { whereOnCourse } from '../../course/fix.ts';
-import { climb, goodHeights, holeClimb, holeName, holeOrder, toGreen } from '../../course/measure.ts';
+import { climb, goodHeights, holeClimb, holeName, holeOrder } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
-import { holeInfo, sayFact, type Fact } from '../../course/scorecard.ts';
+import { holeInfo, sayFact } from '../../course/scorecard.ts';
 import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
 import { distanceM, type LngLat } from '../../geo/geo.ts';
 import { loadTerrain, useCourse, useLinz, usePhoto } from '../../store/courses.ts';
 import { saveSettings } from '../../store/db.ts';
 import { announce } from '../announce.tsx';
-import { Estimate, Icon, type IconName } from '../controls.tsx';
+import { Estimate, Icon } from '../controls.tsx';
 import { useGps } from '../gps.ts';
 import { BackButton, Group, Sheet } from '../layout.tsx';
 import CourseMap, { credit, useMap, type Edges } from '../map/CourseMap.tsx';
@@ -20,32 +20,8 @@ import { HoleDetails, sayClimb, Sources } from '../map/HoleDetails.tsx';
 import { Pin, Shapes } from '../map/overlays.tsx';
 import { WhereAmI } from '../map/WhereAmI.tsx';
 import { coursePath, swap } from '../route.ts';
-import type { Units } from '../units.ts';
+import { Greens, Reading, sayShort, SIDE, Tool, useEdges, useMedia, useOnline } from './board.tsx';
 import type { CourseProps } from './props.ts';
-
-/** Map on one half and details on the other: an unfolded phone, a tablet, or any phone on its side. */
-export const SIDE = '(min-width: 700px), (min-width: 520px) and (orientation: landscape)';
-export const useMedia = (query: string): boolean =>
-  useSyncExternalStore(
-    (f) => {
-      const m = matchMedia(query);
-      m.addEventListener('change', f);
-      return () => m.removeEventListener('change', f);
-    },
-    () => matchMedia(query).matches,
-  );
-export const useOnline = (): boolean =>
-  useSyncExternalStore(
-    (f) => {
-      window.addEventListener('online', f);
-      window.addEventListener('offline', f);
-      return () => {
-        window.removeEventListener('online', f);
-        window.removeEventListener('offline', f);
-      };
-    },
-    () => navigator.onLine,
-  );
 
 export default function MapScreen(props: CourseProps) {
   const course = useCourse(props.courseId);
@@ -324,56 +300,6 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
   );
 }
 
-export const Tool = ({ icon, text, label, on, off, onClick }: { icon: IconName; text: string; label?: string; on?: boolean; off?: boolean; onClick: () => void }) => (
-  <button className="tool" aria-label={label} aria-pressed={on} aria-disabled={off || undefined} onClick={onClick}>
-    <Icon name={icon} />
-    <span>{text}</span>
-  </button>
-);
-
-/** "4 or 5", but not a string of numbers when every set of tees has its own. */
-const sayShort = (f: Fact): string => (new Set(f.varies?.map((v) => v.value)).size > 2 ? 'by tee' : sayFact(f));
-
-/** Large figures in a row, with a line above saying what they are measured from. */
-export function Reading({ title, figures, unit, action }: { title?: string; figures: [label: string, value: number | null, more: string][]; unit: string; action?: ReactNode }) {
-  return (
-    <div className="reading">
-      {title && <h2>{title}</h2>}
-      <dl>
-        {figures.map(([label, value, more]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              {value === null ? (
-                '–'
-              ) : (
-                <>
-                  {value}
-                  <small> {unit}</small>
-                </>
-              )}
-              {!title && <span>{more}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {action}
-    </div>
-  );
-}
-
-export function Greens({ course, hole, from, units, title }: { course: Course; hole: Hole; from: LngLat; units: Units; title: string }) {
-  const g = useMemo(() => toGreen(course, hole, from), [course, hole, from[0], from[1]]);
-  const middle: [string, number, string] = [g.front === null ? 'Middle of the green' : 'Middle', units.show(g.centre), ''];
-  return (
-    <Reading
-      title={g.onGreen ? 'You’re on the green' : title}
-      unit={units.short}
-      figures={g.front === null || g.back === null ? [middle] : [['Front', units.show(g.front), ''], middle, ['Back', units.show(g.back), '']]}
-    />
-  );
-}
-
 /** A line to the tapped spot and on to the green. */
 export function Measured({ from, to, green, there, on }: { from: LngLat; to: LngLat; green: LngLat; there: string; on: string }) {
   const data = useMemo<FeatureCollection>(
@@ -478,26 +404,3 @@ export function useHeights(course: Course, needed: boolean): Terrain | null {
   return have && !course.heightsHidden ? got.terrain : null;
 }
 
-/** How much of the map is under the buttons and the panel, so the hole can be fitted into what's left. */
-export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean, letters: number): Edges & { panel: number } {
-  const [edges, setEdges] = useState({ top: 72, right: 80, bottom: 280, left: 16, panel: 240 });
-  useLayoutEffect(() => {
-    const look = () => {
-      const a = area.current!.getBoundingClientRect();
-      const top = Math.ceil(area.current!.querySelector('.map-top')!.getBoundingClientRect().bottom - a.top) + 12;
-      const under = side ? 0 : Math.round(a.bottom - panel.current!.getBoundingClientRect().top);
-      // Room for the longest credit there will be, so changing look doesn't move the map.
-      const bottom = under + 14 + 14 * Math.ceil(letters / ((a.width - 110) / 5.6));
-      // Tools are down the right-hand side of a phone, and down the left of a wide screen, away from the fold.
-      const tools = area.current!.querySelector('.map-tools')!.getBoundingClientRect();
-      const next = { top, bottom, panel: under, ...(side ? { right: 28, left: Math.round(tools.right - a.left) + 16 } : { right: Math.round(a.right - tools.left) + 14, left: 20 }) };
-      setEdges((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
-    };
-    look();
-    const o = new ResizeObserver(look);
-    o.observe(area.current!);
-    o.observe(panel.current!);
-    return () => o.disconnect();
-  }, [side, letters]);
-  return edges;
-}

@@ -6,7 +6,7 @@ import { FORMATS, type Round } from '../../round/types.ts';
 import { provider, sayBytes, useCourse, useDownload } from '../../store/courses.ts';
 import { newId } from '../../store/db.ts';
 import { record, startRound, useRounds } from '../../store/rounds.ts';
-import { Choice, Icon, Select, Stepper, Switch } from '../controls.tsx';
+import { Choice, Icon, NumberInput, Select, Switch } from '../controls.tsx';
 import { Alert, BackButton, Group, Screen, Sheet } from '../layout.tsx';
 import { coursePath, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
@@ -23,9 +23,21 @@ export function NewRound({ courseId, practice = false, ...area }: Props) {
   const rounds = useRounds();
   if (!rounds) return null;
   const root = practice ? 'play/practice' : 'play/new';
+  // The lock holds until that round is over, so there is nothing to choose here.
+  const strict = rounds.find((r) => r.competition && r.finishedAt === null);
+  if (strict) {
+    return (
+      <Screen title={practice ? 'Practice' : 'New round'} pushed split left={<BackButton to="play">Play</BackButton>}>
+        <p className="lead">You have a competition round going at {strict.courseName}. Finish it before starting anything else.</p>
+        <a className="btn" href={`#play/${strict.id}`}>
+          Back to your round
+        </a>
+      </Screen>
+    );
+  }
   if (!courseId) {
     return (
-      <Screen title={practice ? 'Practise where?' : 'Which course?'} pushed left={<BackButton to="play">Play</BackButton>}>
+      <Screen title={practice ? 'Practise where?' : 'Which course?'} pushed split left={<BackButton to="play">Play</BackButton>}>
         <PickCourse rounds={rounds} href={(id) => `#${root}/${encodeURIComponent(id)}`} />
       </Screen>
     );
@@ -54,14 +66,14 @@ function ForCourse(props: ForCourseProps) {
   const left = <BackButton to={root}>Course</BackButton>;
   if (!about) {
     return (
-      <Screen title="Course" pushed left={left}>
+      <Screen title="Course" pushed split left={left}>
         <p className="lead">That course isn’t in this version of the app.</p>
       </Screen>
     );
   }
   const percent = Math.round(d.part * 100);
   return (
-    <Screen title={about.name} pushed left={left}>
+    <Screen title={about.name} pushed split left={left}>
       {d.state === 'downloading' ? (
         <div className="group getting">
           <p>
@@ -116,7 +128,6 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
   const me = s.seats[0]!;
   const team = d.format === 'ambrose';
   const unfinished = rounds.filter((r) => r.finishedAt === null);
-  const strict = unfinished.find((r) => r.competition);
   // One round at a time, or the app wouldn't know which to open on. Practising leaves a real round alone.
   const going = unfinished.filter((r) => r.practice || !practice);
   const spare = people.filter((k) => !k.me && !d.players.some((p) => p.name.trim().toLowerCase() === k.name.trim().toLowerCase()));
@@ -190,7 +201,12 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
             </div>
             <Switch label="Count handicaps" hint={handicaps(s.seats, d, team)} value={d.net} onChange={(net) => set({ net })} />
             {team && d.net && (
-              <Stepper label="Team handicap" value={me.player.strokes ?? 0} min={-10} max={72} show={(v) => (me.player.strokes === null ? 'None' : sayHandicap(v))} onChange={(strokes) => setPlayer(me.player.id, { strokes })} />
+              <label className="row" htmlFor="team-handicap">
+              <span className="row-text">
+                Team handicap<small>For this round, as the club works it out</small>
+              </span>
+              <NumberInput id="team-handicap" label="Team handicap" decimals min={0} max={72} value={me.player.strokes} onChange={(strokes) => setPlayer(me.player.id, { strokes })} />
+            </label>
             )}
           </Group>
         )}
@@ -225,12 +241,7 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
               )}
             </Group>
           )}
-          <Checks course={course} run={s.run} bag={bag} clubs={clubs} settings={settings} units={units} practice={practice} rounds={rounds} onProblems={setToCheck} />
-          {strict ? (
-            <p className="warn">
-              You have a competition round going. <a href={`#play/${strict.id}`}>Finish it first</a>
-            </p>
-          ) : null}
+          <Checks course={course} run={s.run} bag={bag} clubs={clubs} settings={settings} units={units} practice={practice} competition={d.competition} rounds={rounds} onProblems={setToCheck} />
         </div>
         <Sheet open={!!open || adding} onClose={() => setEditing(null)} title={adding ? 'Add a player' : open?.player.me ? 'You' : 'Player'}>
           {open && (
@@ -272,10 +283,10 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
         />
       </Screen>
       <div className="start-bar">
-        <button className="btn" disabled={!!strict} onClick={() => (going.length ? setAsking(true) : void start())}>
+        <button className="btn" onClick={() => (going.length ? setAsking(true) : void start())}>
           <span>
             {practice ? 'Start practising' : 'Start round'}
-            {toCheck > 0 && !practice && <small>{toCheck === 1 ? '1 thing to check above' : `${toCheck} things to check above`}</small>}
+            {toCheck > 0 && !practice && <small>{toCheck === 1 ? '1 thing to check first' : `${toCheck} things to check first`}</small>}
           </span>
         </button>
       </div>

@@ -61,7 +61,7 @@ db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', deleted: 
 db.version(2).stores({ myCourses: 'id', scorecards: 'id, courseId', courseEdits: 'id, courseId', downloads: 'id', packs: 'id', packFiles: 'id, courseId' });
 
 // The pair of round and number can be used once only, so two taps at the same moment can't both be event 7.
-db.version(3).stores({ rounds: 'id, startedAt', roundEvents: 'id, &[roundId+n]', weather: 'courseId' });
+db.version(3).stores({ rounds: 'id, startedAt, finishedAt', roundEvents: 'id, &[roundId+n]', weather: 'courseId' });
 
 export const newId = (): string => crypto.randomUUID();
 
@@ -167,6 +167,12 @@ async function savedRounds(id?: string): Promise<Pick<Required<Backup>, 'rounds'
   const roundEvents: RoundEvent[] = [];
   for (const r of rounds) roundEvents.push(...withStuck(r, await eventsOf(r.id)));
   return { rounds, roundEvents };
+}
+/** Rounds still being played. One that isn't over has no place in the index of when they finished, so past rounds needn't be read. */
+export async function unfinished(): Promise<Round[]> {
+  const over = new Set(await db.rounds.orderBy('finishedAt').primaryKeys());
+  const going = (await db.rounds.toCollection().primaryKeys()).filter((id) => !over.has(id));
+  return (await db.rounds.bulkGet(going)).filter((r) => r !== undefined);
 }
 /** In the order they happened. */
 export const eventsOf = (roundId: string): Promise<RoundEvent[]> => db.roundEvents.where('[roundId+n]').between([roundId, 0], [roundId, Infinity]).sortBy('n');

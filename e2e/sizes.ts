@@ -32,7 +32,8 @@ export const faults = (page: Page) =>
         const scrolls = /auto|scroll/.test(getComputedStyle(el).overflowX);
         if (scrolls && el.scrollWidth > el.clientWidth + 1 && !el.querySelector(':scope > table')) out.push(`${name(el)} scrolls sideways`);
         const r = el.getBoundingClientRect();
-        if ((r.right > innerWidth + 1 || r.left < -1) && !el.closest('table') && r.height > 1) out.push(`${name(el)} runs off the side`);
+        // Things stuck to places on the map go off the edge of it with those places.
+        if ((r.right > innerWidth + 1 || r.left < -1) && !el.closest('table, .maplibregl-marker') && r.height > 1) out.push(`${name(el)} runs off the side`);
       }
 
       for (const el of root.querySelectorAll<HTMLElement>('button, a[href], select, summary, input, [role="slider"]')) {
