@@ -43,6 +43,8 @@ const TYPES: Record<string, string> = {
 interface Site {
   url: string;
   publish: (v: Built) => void;
+  /** With no signal, nothing gets an answer. The browser's own offline switch misses its checks for a new version. */
+  signal: (on: boolean) => void;
   /** Never finish sending these files. Returns how many times they were asked for. */
   stick: (files: RegExp | null) => () => number;
 }
@@ -50,7 +52,13 @@ async function open(): Promise<Site & { close: () => void }> {
   let now: Built | null = null;
   let stuck: RegExp | null = null;
   let asked = 0;
+  let signal = true;
   const server = createServer((req, res) => {
+    if (process.env.LOG_SITE) console.log(`SITE ${signal ? '' : 'offline '}${req.url}`);
+    if (!signal) {
+      req.socket.destroy();
+      return;
+    }
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
     const name = path.startsWith(BASE) ? path.slice(BASE.length) || 'index.html' : '';
     if (stuck?.test(name)) {
@@ -69,6 +77,7 @@ async function open(): Promise<Site & { close: () => void }> {
   return {
     url: `http://localhost:${(server.address() as AddressInfo).port}${BASE}`,
     publish: (v) => (now = v),
+    signal: (on) => (signal = on),
     stick: (files) => {
       stuck = files;
       asked = 0;
@@ -269,6 +278,7 @@ const test = base.extend<{ site: Site }, { versions: Versions; server: Site; pho
     // Not the port the other tests use. Nothing else is allowed.
     watch.expected.push(new RegExp(`^request to another host: ${new URL(server.url).host}$`));
     server.publish(versions.live);
+    server.signal(true);
     server.stick(null);
     await use(server);
     server.stick(null);
@@ -327,7 +337,8 @@ async function expectRunning(page: Page, v: Versions, which: 'live' | 'next'): P
 }
 
 /** The browser's ordinary cache is emptied too, because it would hide a file the app forgot to store. */
-async function loseSignal(page: Page): Promise<void> {
+async function loseSignal(page: Page, site: Site): Promise<void> {
+  site.signal(false);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.clearBrowserCache');
   await cdp.detach();
@@ -398,11 +409,11 @@ test('Update keeps every club, bag, setting and the last shot, to the last field
   expect(await look(page, next.steps)).toEqual(seen);
 
   // All of it is on the phone, so it opens the same with no signal.
-  await loseSignal(page);
+  await loseSignal(page, site);
   await page.reload();
   await expect(next.steps.heading(page, 'Backup')).toBeVisible();
   expect(await look(page, next.steps)).toEqual(seen);
-  await expectRunning(page, versions, 'next');
+  expect(await running(page)).toBe(appFile(next));
 });
 
 test('Update works with no signal, once the new version is on the phone', async ({ page, site, versions, phone }) => {
@@ -411,7 +422,7 @@ test('Update works with no signal, once the new version is on the phone', async 
   site.publish(versions.next);
   await comeBack(page);
   await expect(ready(page)).toBeVisible(SLOW);
-  await loseSignal(page);
+  await loseSignal(page, site);
   await versions.live.steps.button(page, 'Update').tap();
   await expect.poll(() => running(page).catch(() => ''), SLOW).toBe(appFile(versions.next));
   await expectRunning(page, versions, 'next');
@@ -443,7 +454,7 @@ test('a phone that loses signal and shuts the app halfway through the download s
   await expect.poll(asked, SLOW).toBeGreaterThan(0);
   const newPage = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await caches.open(k)).keys()))).flat().filter((r) => r.url.includes('index.html')).length);
   expect(await newPage(), 'both versions’ pages are stored').toBe(2);
-  await loseSignal(page);
+  await loseSignal(page, site);
   await kill(page);
 
   let again = await openAgain(page);
@@ -454,10 +465,18 @@ test('a phone that loses signal and shuts the app halfway through the download s
 
   // With a signal it picks up the new version after all.
   await again.context().setOffline(false);
+  site.signal(true);
   site.stick(null);
   await again.close();
   again = await openAgain(again);
+  process.env.LOG_SITE = '1';
   await comeBack(again);
+  const state = () => again.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return [r?.installing?.state, r?.waiting?.state, r?.active?.state, !!navigator.serviceWorker.controller, await Promise.race([r?.update().then(() => 'updated', String), new Promise((d) => setTimeout(() => d('slow'), 3000))])].join(); });
+  for (let i = 0; i < 6 && !(await ready(again).isVisible()); i++) {
+    console.log(`STATE ${await state()}`);
+    await again.waitForTimeout(4000);
+  }
+  delete process.env.LOG_SITE;
   await expect(ready(again)).toBeVisible(SLOW);
   await versions.live.steps.button(again, 'Update').tap();
   await expect.poll(() => running(again).catch(() => ''), SLOW).toBe(appFile(versions.next));
@@ -473,7 +492,7 @@ for (const ms of [0, 40, 150, 500]) {
     site.publish(versions.next);
     await comeBack(page);
     await expect(ready(page)).toBeVisible(SLOW);
-    await loseSignal(page);
+    await loseSignal(page, site);
     await versions.live.steps.button(page, 'Update').tap();
     await page.waitForTimeout(ms);
     await kill(page);
@@ -562,6 +581,8 @@ test('a backup saved by this version is taken by the live one, or turned away wi
   const newer = readFileSync(path);
 
   site.publish(live);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.clearBrowserCache');
   await live.steps.wipePhone(page);
   expect(await running(page)).toBe(appFile(live));
   const empty = await kept(page);
@@ -575,15 +596,4 @@ test('a backup saved by this version is taken by the live one, or turned away wi
     await expect(live.steps.clubRow(page, 'Wānaka special')).toBeVisible();
     expect((await kept(page)).tables['golf-caddie/clubs']).toEqual(phone.kept.tables['golf-caddie/clubs']);
   }
-});
-
-test('TEMPORARY how long until an opened app finds a new version by itself', async ({ page, site, versions, phone }) => {
-  test.setTimeout(200_000);
-  await hasLiveVersion(page, versions, phone);
-  await page.close();
-  site.publish(versions.next);
-  const again = await openAgain(page);
-  const from = Date.now();
-  await expect(ready(again)).toBeVisible({ timeout: 150_000 }).catch(() => undefined);
-  console.log(`MEASURED banner after ${Date.now() - from} ms, shown: ${await ready(again).isVisible()}`);
 });
