@@ -225,7 +225,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   }, []);
   useEffect(() => {
     if (!offer || offer.kind === 'other' || open || placing || spot || Date.now() - touchedAt.current < 3000) return;
-    if (unscored.length && !kept.later.includes(rh.key)) return setOpen('score');
+    if (unscored.length && !kept.later.includes(`${rh.key}/${offer.kind}`)) return setOpen('score');
     if (done && offer.kind === 'next') void goTo(offer.hole, 'auto');
   }, [offer, here, open, placing, spot, done, unscored.length]);
 
@@ -359,7 +359,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   };
   const scoreDone = async (finished: boolean) => {
     if (!finished) {
-      keep((k) => ({ later: [...new Set([...k.later, rh.key])], stay: Date.now() }));
+      keep((k) => ({ later: [...new Set([...k.later, `${rh.key}/score`, ...(offer ? [`${rh.key}/${offer.kind}`] : [])])], stay: Date.now() }));
       return setOpen(null);
     }
     const key = rh.key;
