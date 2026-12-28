@@ -21,8 +21,8 @@ export interface Stance {
 }
 export const LEVEL: Stance = { upPct: 0, rightPct: 0 };
 
-/** Twice what counts on a green (see TOO_SMALL_PCT): the grass is longer, and the ball isn't quite where the GPS says. */
-export const STANCE_PCT = 2 * TOO_SMALL_PCT;
+/** Well over what counts on a green: the grass is longer, the ball isn't quite where the GPS says, and nobody feels less than this. */
+export const STANCE_PCT = 2.5 * TOO_SMALL_PCT;
 /** The bell curve the ground is averaged with, about as wide as a stance. */
 const SMOOTH_M = 1.5;
 /** Steeper than this and it is a wall, a ditch or the lip of something, and nobody is standing on it. */

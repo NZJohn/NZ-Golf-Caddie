@@ -155,6 +155,8 @@ export interface TreeLook extends TreeCheck {
   share: number;
   /** The middle shot goes under the branches, if the gap there is as big as is usual. */
   under: boolean;
+  /** What the middle shot goes over with least to spare, or into, whatever the others do. Null when there is nothing under it. */
+  over: TreeCheck['at'];
   /** Where the trouble is when the middle shot misses it: off to one side. */
   side: 'left' | 'right' | null;
   /** What `at` is. The laser sees roofs as well. */
@@ -205,10 +207,13 @@ export function checkTrees(sky: Skyline, track: Track, aimDeg: number, vary: Var
       }
   const verdict = (middle === 'top' && share >= BLOCKED.middle) || share >= BLOCKED.any ? 'blocked' : middle || share >= RISKY ? 'risky' : 'clear';
   const { left, right } = sides;
-  const it = middle || verdict === 'clear' ? closest(sky, track, aimDeg) : beside;
+  const over = closest(sky, track, aimDeg);
+  const it = middle || verdict === 'clear' ? over : beside;
+  const only = (x: Thing | null) => x && { alongM: x.alongM, heightM: x.heightM, ballM: x.ballM };
   return {
     verdict,
-    at: it && { alongM: it.alongM, heightM: it.heightM, ballM: it.ballM },
+    at: only(it),
+    over: only(over),
     share,
     under: middle === 'under',
     side: middle || verdict === 'clear' ? null : left > 1.5 * right ? 'left' : right > 1.5 * left ? 'right' : null,
@@ -233,6 +238,8 @@ function closest(sky: Skyline, track: Track, aimDeg: number): Thing | null {
   return best;
 }
 
+/** Trees this far apart along the line are one lot of trees. */
+const NEAR_M = 25;
 /** "About 1 in 5." Never surer than the survey is. */
 const oneIn = (share: number): string => {
   if (share >= 0.45) return share > 0.7 ? 'Most' : 'About half';
@@ -252,7 +259,9 @@ export function treeWords(l: TreeLook, u: Units): string | null {
   if (verdict === 'risky') {
     if (l.under) return `Goes under the branches ${away}, if there’s a gap. The survey can’t see one.`;
     if (l.side) return `${thing} on the ${l.side}, ${away}. ${catches}`;
-    return at.ballM > at.heightM ? `Only just clears ${them} ${away}. ${catches}` : `${thing} close to the line, ${away}. ${catches}`;
+    const spare = l.over && l.over.ballM - l.over.heightM;
+    if (l.over && spare! >= 0 && Math.abs(l.over.alongM - at.alongM) < NEAR_M) return `Clears ${them} ${u.say(l.over.alongM)} away by only about ${u.say(Math.max(1, spare!))}. ${catches}`;
+    return `${thing} close to the line, ${away}. ${catches}`;
   }
   const high = at.ballM < 1 ? 'hardly off the ground' : `only about ${u.say(at.ballM)} up`;
   return at.ballM < at.heightM ? `${thing} in the way ${away}, about ${u.say(at.heightM)} tall. The ball is ${high} there.` : `${thing} on both sides, ${away}. ${catches}`;
