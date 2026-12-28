@@ -16,8 +16,10 @@ export interface Next {
   laserM: number | null;
   /** Where it was typed, so that walking off lets go of it too. */
   laserAt: LngLat | null;
+  /** Where the ball was when any of it was last set. */
+  setAt: LngLat | null;
 }
-export const NOTHING: Next = { target: null, ball: null, ballGps: null, lie: null, club: null, provisional: false, laserM: null, laserAt: null };
+export const NOTHING: Next = { target: null, ball: null, ballGps: null, lie: null, club: null, provisional: false, laserM: null, laserAt: null, setAt: null };
 
 export interface Kept {
   /** Which shot `next` is for: the hole and how many have been hit there. */

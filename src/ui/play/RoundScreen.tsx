@@ -6,12 +6,12 @@ import { climb, goodHeights, holeBearing } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
 import { holeInfo, sayFact } from '../../course/scorecard.ts';
 import { distanceM, localFrame, nearestOnLine, type LngLat } from '../../geo/geo.ts';
-import { aimAt, type Aim, flagAt, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
+import { aimAt, type Aim, flagAt, hasEdges, headingTo, reach, walking, whichWay } from '../../round/aim.ts';
 import { holeWatcher, told, type HoleWatcher, type Offer } from '../../round/detect.ts';
 import { isDone, mapHoleOf, nextHole, roundHole, shotLength, shotsOn } from '../../round/holes.ts';
 import { teeAt } from '../../round/practice.ts';
 import { onEdge } from '../../round/marks.ts';
-import { cardOf, playerHole, scorers, strokesOn } from '../../round/scoring.ts';
+import { cardOf, join, playerHole, scorers, strokesOn } from '../../round/scoring.ts';
 import type { EventBody, Lie, RoundEvent, RoundState, Shot, Wind } from '../../round/types.ts';
 import { useCourse, useLinz, usePhoto, useTerrain } from '../../store/courses.ts';
 import { useCompetition } from '../../store/competition.ts';
@@ -27,13 +27,14 @@ import { sayClimb } from '../map/HoleDetails.tsx';
 import { coursePath, go, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
 import { Advice } from './Advice.tsx';
+import { bounced } from './bounce.ts';
 import { PracticeBar, usePractice } from './Practice.tsx';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
 import type { RoundProps } from './props.ts';
 import type { Placing } from './RoundMap.tsx';
 import { RoundSheets, type Open, type Place } from './RoundSheets.tsx';
-import { clock, sayEvent, sayShot, sayStrokes } from './say.ts';
+import { clock, sayEvent, sayShot, sayStrokes, whose } from './say.ts';
 import './round.css';
 import { useWakeLock } from './wakelock.ts';
 
@@ -96,6 +97,12 @@ const GOOD_M = 15;
 const SETTLE_MS = 6000;
 /** After this long with no position, the player puts the ball on the map instead. */
 const WAIT_MS = 12_000;
+/** A mark waits this long for the club for where they are now. After that it goes in without one. */
+const CLUB_MS = 1500;
+/** Having walked this far with nothing marked, they are at another ball. */
+const MOVED_M = 40;
+/** Out of sight for longer than this, they have been doing something else. */
+const PUT_AWAY_MS = 30_000;
 /** A second tap this soon is the same tap. */
 const AGAIN_MS = 1200;
 
@@ -118,7 +125,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const [open, setOpen] = useState<Open | null>(null);
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [drag, setDrag] = useState<LngLat | null>(null);
-  const [spot, setSpot] = useState<{ hole: string; at: LngLat } | null>(null);
+  /** `by` is where they stood when they tapped it. */
+  const [spot, setSpot] = useState<{ hole: string; at: LngLat; by: LngLat | null } | null>(null);
   const [advice, setAdvice] = useState<ShotAdvice | null>(null);
   const [said, setSaid] = useState<{ shot: string } | null>(null);
   const [recentred, setRecentred] = useState(0);
@@ -145,7 +153,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // What is set for the next shot belongs to that shot only.
   const shotKey = `${rh.key}/${shots.length}`;
   const next = kept.shot === shotKey ? kept.next : NOTHING;
-  const setNext = (change: Partial<Next>) => keep((was) => ({ shot: shotKey, next: { ...(was.shot === shotKey ? was.next : NOTHING), ...change } }));
+  const setNext = (change: Partial<Next>) =>
+    keep((was) => ({ shot: shotKey, next: { ...(was.shot === shotKey ? was.next : NOTHING), setAt: change.ball ?? held.current?.at ?? null, ...change } }));
 
   // ---- Where the player is ----
 
@@ -165,10 +174,24 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** When the app last came into view. A position from before that is where the phone went into the pocket. */
   const back = useRef(Date.now());
   const [waiting, setWaiting] = useState(false);
+  /** Just back in view, so the first position has a moment to come before anything is said about an older one. */
+  const [looking, setLooking] = useState(true);
   useEffect(() => {
-    const look = () => void (document.hidden || (back.current = Date.now()));
+    let away = 0;
+    let timer = window.setTimeout(() => setLooking(false), SETTLE_MS);
+    const look = () => {
+      if (document.hidden) return void (away = Date.now());
+      back.current = Date.now();
+      if (away && back.current - away > PUT_AWAY_MS) setSpot(null);
+      setLooking(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setLooking(false), SETTLE_MS);
+    };
     document.addEventListener('visibilitychange', look);
-    return () => document.removeEventListener('visibilitychange', look);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
   }, []);
 
   const place = useMemo(() => (gps.fix && course ? whereOnCourse(gps.fix.at, course.pack, hole?.id) : null), [gps.fix, course, hole?.id]);
@@ -181,6 +204,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   useEffect(() => {
     if (next.ball && next.ballGps && here && !gps.old && distanceM(next.ballGps, here.at) > Math.max(25, here.accuracyM)) setNext({ ball: null, ballGps: null });
     if (next.laserAt && here && !gps.old && distanceM(next.laserAt, here.at) > Math.max(12, here.accuracyM)) setNext({ laserM: null, laserAt: null });
+    if (spot?.by && here && !gps.old && distanceM(spot.by, here.at) > Math.max(25, here.accuracyM)) setSpot(null);
   }, [here]);
 
   /** On the way to the tee, distances are still from the tee: that is the shot to think about. */
@@ -206,6 +230,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const was = held.current;
   if (!was || !now || was.how !== now.how || Math.abs((was.accuracyM ?? 0) - (now.accuracyM ?? 0)) >= 1 || distanceM(was.at, now.at) >= (gps.still ? 0.5 : 1.5)) held.current = now;
   const from = held.current;
+  /** Where they were before the phone went into the pocket says nothing about the shot in front of them, and its club would be read as this one's. */
+  const unsure = on && !round.practice && looking && !gps.problem && !next.ball && (!gps.fix || gps.old || gps.fix.time < back.current - 5000);
 
   const trail = useRef<LngLat[]>([]);
   if (gps.fix && trail.current.at(-1) !== gps.fix.at) trail.current = [...trail.current.slice(-11), gps.fix.at];
@@ -265,11 +291,19 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const heights = useTerrain(course?.id ?? '');
   const terrain = heights ?? null;
   const guess: Lie | null = useMemo(() => {
-    if (!course || !hole || !from) return shots.length ? null : 'tee';
-    if (strict || from.how === 'shot') return shots.length ? null : 'tee';
-    return guessLie(course, hole.id, from.at, terrain, !shots.length).lie;
-  }, [course, hole, from, terrain, shots.length]);
+    const last = shots.at(-1);
+    if (!course || !hole || !from || strict) return last ? null : 'tee';
+    // A provisional is hit from the same place, and so is another ball off the tee.
+    if (last && (next.provisional || (last.lie === 'tee' && from.how !== 'shot' && distanceM(from.at, last.from) < 15))) return last.lie;
+    if (from.how === 'shot') return last ? null : 'tee';
+    return guessLie(course, hole.id, from.at, terrain, !last).lie;
+  }, [course, hole, from, terrain, shots, next.provisional]);
   const lie = next.lie ?? guess;
+  // Hit, not marked, and walked away from. What was set for that shot would give the wrong club for this one. Tees are long, so not on one.
+  useEffect(() => {
+    if (round.practice || from?.how !== 'gps' || guess === 'tee' || !next.setAt || !(next.target || next.lie || next.club || next.provisional)) return;
+    if (distanceM(next.setAt, from.at) > Math.max(MOVED_M, from.accuracyM ?? 0)) setNext({ target: null, lie: null, club: null, provisional: false });
+  }, [from]);
   const flag = useMemo(() => (course && hole ? (placing?.what === 'flag' ? placing.at : flagAt(course, hole, state.pins[rh.key])) : null), [course, hole, state.pins, rh.key, placing]);
   // In a competition the app may not suggest a line, so it measures to the flag until the player picks something else.
   const usual = useMemo(() => (strict ? null : reach(clubs, lie, settings.lies)), [clubs, lie, settings.lies, strict]);
@@ -297,6 +331,11 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const suggested = advice?.kind === 'advice' ? { id: advice.answer.best.clubId, size: advice.answer.best.size } : lie === 'green' && !strict ? putter(clubs) : null;
   const club = next.club ?? suggested;
+  /** The answer is for where they stand now. It takes a moment to come after a jump. */
+  const answered = strict || !bag || !course || !hole || !from || !aim || (!!advice && (next.laserM !== null || Math.abs(advice.distanceM - distanceM(from.at, aim.at)) < 10));
+  useEffect(() => {
+    if (unsure) setAdvice(null);
+  }, [unsure]);
   const clubName = clubs.find((c) => c.id === club?.id)?.name ?? null;
 
   const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
@@ -350,12 +389,14 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     }
     void markAt(ball.at, ball.accuracyM);
   };
-  // Tapped before the GPS had caught up, so it is marked as soon as it has.
+  // Tapped before the GPS had caught up, so it is marked as soon as it has, with the club for there.
   useEffect(() => {
     if (!waiting) return;
-    if (ball) return void mark();
-    if (lost) return byHand();
-  }, [waiting, gps]);
+    if (!ball) return lost ? byHand() : undefined;
+    if (answered) return void mark();
+    const t = window.setTimeout(() => void mark(), CLUB_MS);
+    return () => window.clearTimeout(t);
+  }, [waiting, !!ball, lost, answered]);
   useEffect(() => {
     if (!waiting) return;
     const t = window.setTimeout(byHand, WAIT_MS);
@@ -375,7 +416,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const undo = async () => {
     const e = state.lastEvent;
-    if (!e) return;
+    if (!e || bounced(300)) return;
     const what = sayEvent(e, state);
     const took = await save({ kind: 'undo', event: e.id });
     setSaid(null);
@@ -397,7 +438,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
       return setOpen(null);
     }
     const key = rh.key;
-    if (done && unscored.length) toast(`No score yet for ${unscored.map((p) => p.name).join(' and ')} on hole ${rh.number}.`, { label: 'Add', run: () => go(`play/${encodeURIComponent(roundId)}/card/${encodeURIComponent(key)}`) });
+    if (unscored.length) toast(`No score yet for ${join(unscored.map((p) => whose(round, p)))} on hole ${rh.number}.`, { label: 'Add', run: () => go(`play/${encodeURIComponent(roundId)}/card/${encodeURIComponent(key)}`) });
     if (after) await goTo(after.key, 'auto');
     else setOpen('finish');
   };
@@ -412,10 +453,10 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const put = (at: LngLat) => {
     if (placing) return setPlacing({ ...placing, at });
-    setSpot({ hole: rh.key, at });
+    setSpot({ hole: rh.key, at, by: here?.at ?? null });
   };
   const placed = async () => {
-    if (!placing) return;
+    if (!placing || bounced()) return;
     if (placing.what === 'flag') await save({ kind: 'pin', hole: rh.key, pin: { where: 'placed', at: placing.at } });
     else if (placing.what === 'shot') await save({ kind: 'shotChange', shot: placing.id, change: { from: placing.at, accuracyM: null } });
     else if (placing.what === 'forgotten') await addForgotten(placing.at);
@@ -478,6 +519,9 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const length = card.lengthM ?? info?.lengthM.value ?? null;
   const gets = strokesOn(state, me.id, rh);
   const spoken = `Hole ${rh.number}${par ? `, par ${par}` : ''}${length ? `, ${units.show(length)} ${units.long}` : ''}`;
+  // The club is at the top of the board, whatever they scrolled down to for the last shot.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => void scroller.current?.scrollTo(0, 0), [shotKey]);
   const first = useRef(true);
   useEffect(() => {
     if (!first.current) announce(spoken);
@@ -531,7 +575,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
   if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `The screen may turn off. ${screenOff.replace('The phone refused. ', '')}`, warn: true });
   if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
-  if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.` });
+  if (here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15) notes.push({ text: `${units.say(distanceM(here.at, lastShot.from))} from your last shot.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   const note = notes[0];
   // The figures in it change at every step, and nobody wants that read out. What it is about is worth a word.
@@ -598,7 +642,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         <div className="map-top">
           <BackButton to="play" />
           {round.practice && <PracticeBar practice={practice} units={units} />}
-          {kept.searching !== null && <Search since={kept.searching} onDone={(lost) => (keep(() => ({ searching: null })), lost && (spare ? void save({ kind: 'provisional', hole: rh.key, use: 'keep' }) : setOpen('penalty')))} />}
+          {kept.searching !== null && <Search since={kept.searching} onDone={(lost) => (keep(() => ({ searching: null })), spare ? void save({ kind: 'provisional', hole: rh.key, use: lost ? 'keep' : 'leave' }) : lost && setOpen('penalty'))} />}
         </div>
         <div className="map-tools">
           {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
@@ -607,12 +651,26 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
       </div>
 
       <section className="hole-panel" ref={panel} aria-label="Hole" data-full={(!strict && !placing && !state.paused && !!hole) || undefined}>
-        <div className="hole-scroll">
+        <div className="hole-scroll" ref={scroller}>
           <div className="hole-board">
             {facts}
             {state.paused && <p className="paused-words">Paused. The GPS is off and the clock has stopped.</p>}
-            {!state.paused && hole && course && from && <Greens course={course} hole={hole} from={from.at} units={units} title={`${FROM[from.how]}${from.accuracyM === null ? '' : ` (±${units.say(from.accuracyM)})`}`} />}
-            {placing || state.paused ? null : measure ? (
+            {!state.paused &&
+              hole &&
+              course &&
+              from &&
+              (unsure ? (
+                <Reading title="From you" figures={(hasEdges(course, hole) ? ['Front', 'Middle', 'Back'] : ['Middle of the green']).map((label) => [label, null, ''])} unit={units.short} />
+              ) : (
+                <Greens course={course} hole={hole} from={from.at} units={units} title={`${FROM[from.how]}${from.accuracyM === null ? '' : ` (±${units.say(from.accuracyM)})`}`} />
+              ))}
+            {placing || state.paused ? null : unsure && hole ? (
+              <section className="sign advice" aria-busy>
+                <p className="sign-club" style={{ '--chars': 12 } as React.CSSProperties}>
+                  Finding you…
+                </p>
+              </section>
+            ) : measure ? (
               <Reading
                 figures={[
                   ['To there', units.show(measure.there), measure.up === null ? '' : sayClimb(measure.up, units)],
@@ -671,7 +729,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             </button>
           </div>
         ) : (
-            <div className="round-strip" data-warn={note?.warn || undefined}>
+            <div className="round-strip" data-warn={note?.warn || undefined} data-quiet={(note ? note.quiet : shots.length || rh !== round.holes[0]) || undefined}>
               <span>{note?.text ?? (shots.length || rh !== round.holes[0] ? sayRoundTime(time) : round.practice ? 'Tap Hit it, and see where the ball goes.' : 'Tap Mark shot at your ball, before you hit it.')}</span>
               {note?.actions?.map(([label, run]) => (
                 <button key={label} className="btn small on-board" onClick={run}>
@@ -711,7 +769,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                 {after ? `Hole ${after.number}` : 'Finish'}
               </button>
             ) : (
-              <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onClick={() => void mark()}>
+              <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onClick={() => (round.practice || !bounced()) && void mark()}>
                 {waiting ? 'Finding you…' : round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
                 <small>{waiting ? 'Tap again to use the map' : [shots.length + 1, clubName, lie && lie !== 'tee' && LIE_NAMES[lie].toLowerCase()].filter(Boolean).join(', ')}</small>
               </button>
@@ -739,6 +797,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 interface Note {
   text: string;
   warn?: boolean;
+  /** Nice to know, and left out where the club and the reason need the room. */
+  quiet?: boolean;
   actions?: [label: string, run: () => void][];
 }
 /** If the map fails, only the map is lost. Distances, marking and scoring carry on. */

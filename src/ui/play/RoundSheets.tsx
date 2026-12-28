@@ -23,7 +23,7 @@ import { go } from '../route.ts';
 import type { Units } from '../units.ts';
 import { WhatIsOff } from './Competition.tsx';
 import type { Next } from './kept.ts';
-import { PENALTIES, sayShot, sayStrokes } from './say.ts';
+import { PENALTIES, sayShot, sayStrokes, whose } from './say.ts';
 import { ScoreEntry } from './ScoreEntry.tsx';
 
 export type Open = 'holes' | 'more' | 'shots' | 'score' | 'penalty' | 'flag' | 'note' | 'hole' | 'finish' | { shot: string };
@@ -413,7 +413,7 @@ function Finish({ state, me, save, setOpen, goTo }: SheetsProps) {
   return (
     <>
       <p className="lead">
-        {left.length ? `${left.length === 1 ? 'One hole has' : `${left.length} holes have`} no score for ${me.name}. Tap one to fill it in, or finish anyway.` : 'Every hole has a score.'}{' '}
+        {left.length ? `${left.length === 1 ? 'One hole has' : `${left.length} holes have`} no score for ${whose(state.round, me)}. Tap one to fill it in, or finish anyway.` : 'Every hole has a score.'}{' '}
         {state.round.competition ? 'Club advice and heights come back on. If you carry on playing after that, the round will say so.' : 'You can come back to it afterwards.'}
       </p>
       {left.length > 0 && (

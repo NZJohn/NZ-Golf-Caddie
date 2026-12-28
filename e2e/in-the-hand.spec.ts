@@ -176,7 +176,11 @@ for (const apart of [120, 260, 420]) {
     await putRounds(page, [roundOf('now')], [teeShot()]);
     await openRound(page);
     const shots = async () => (await eventsOf(page)).filter((e) => e.kind === 'shot').length;
-    await button(page, 'Score').tap();
+    // Opening the score saves nothing, though the big button comes up right under the thumb.
+    await bounce(page, 'Score', apart);
+    await page.waitForTimeout(700);
+    expect.soft((await eventsOf(page)).length, 'after opening the score').toBe(1);
+    await expect(page.locator('.scores')).toBeVisible();
     await page.getByRole('group', { name: /^Score for/ }).getByRole('button', { name: /^5/ }).tap();
     await bounce(page, 'Save, next hole', apart);
     await page.waitForTimeout(700);
@@ -193,6 +197,7 @@ for (const apart of [120, 260, 420]) {
     await page.waitForTimeout(1000);
     await markButton(page).tap();
     await expect.poll(shots).toBe(2);
+    if (apart > 300) return stop(); // people do tap Undo this fast, when they want two things back
     // One tap on Undo, one thing taken back.
     const before = (await eventsOf(page)).length;
     const undo = (await page.getByRole('button', { name: /^Undo/ }).boundingBox())!;
@@ -248,5 +253,53 @@ test('found on the clock is found, and the words are to the player', async ({ pa
   await expect(page.locator('.toast')).toContainText('No score yet for Ben on hole 1.');
   await more(page, /^Finish the round/);
   await expect(page.getByRole('dialog')).toContainText('17 holes have no score for you.');
+  await stop();
+});
+
+test('with no GPS, a double tap on Mark shot doesn’t also say where the ball is', async ({ page, context, watch }) => {
+  await forecast(context, watch, 'down');
+  await putRounds(page, [roundOf('now')], [teeShot()]);
+  await openRound(page);
+  await expect(strip(page)).toContainText('Where is your ball now?');
+  const b = (await markButton(page).boundingBox())!;
+  for (let i = 0; i < 2; i++) {
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForTimeout(260);
+  }
+  await expect(strip(page)).toContainText('Tap where your ball is');
+  expect((await eventsOf(page)).length).toBe(1);
+});
+
+test('with location refused, it says how to allow it', async ({ page, context, watch }) => {
+  await forecast(context, watch, 'down');
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: (_: unknown, no: (e: object) => void) => (setTimeout(() => no({ code: 1, PERMISSION_DENIED: 1 }), 50), 1), clearWatch: () => undefined } });
+    navigator.permissions.query = () => Promise.resolve(Object.assign(new EventTarget(), { state: 'denied' }) as unknown as PermissionStatus);
+  });
+  await putRounds(page, [roundOf('now')]);
+  await openRound(page);
+  await expect(strip(page)).toContainText('Location is off for this app');
+  await shot(page, `hand-refused-${test.info().project.name}`);
+  await strip(page).getByRole('button').tap();
+  await settled(page);
+  await shot(page, `hand-refused-why-${test.info().project.name}`);
+  await expect(page.getByText(/Location is turned off for this (app|page)\. (On your iPhone, open|Hold your finger|Tap the icon)/)).toBeVisible();
+  // And the round goes on without it.
+  await page.keyboard.press('Escape');
+  await markButton(page).tap();
+  await expect(markButton(page)).toContainText('2');
+});
+
+test('the clock for a lost ball doesn’t follow them to the next hole', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  const stop = await standAt(context, along(1, 0.5));
+  await putRounds(page, [roundOf('now')], [teeShot()]);
+  await openRound(page);
+  await more(page, /Look for a ball/);
+  await expect(page.getByRole('timer')).toBeVisible();
+  await page.getByRole('button', { name: /^Hole 1\. Choose/ }).tap();
+  await page.getByRole('button', { name: 'Hole 2, no score' }).tap();
+  await expect(page.locator('.map-screen')).toHaveAttribute('data-hole', holeOf(COURSE, 2).id);
+  await expect(page.getByRole('timer')).toHaveCount(0);
   await stop();
 });

@@ -2,9 +2,11 @@
 .round .hole-panel {
   max-height: 66%;
 }
-/* With advice on it the board keeps one height, or the map would move every time the words changed. */
+/* With advice on it the board keeps one height, or the map would move every time the words changed. It has room for the
+   club, how far, why and the lies with nothing to scroll, above the bar at the bottom of an iPhone. */
 .round .hole-panel[data-full] {
-  height: 64%;
+  height: calc(66% + env(safe-area-inset-bottom));
+  max-height: none;
 }
 .round .hole-scroll {
   flex: 1;
@@ -33,10 +35,29 @@
 button.hole-sign {
   background: rgba(0, 0, 0, 0.22);
 }
-.round .hole-facts {
-  min-height: 1.3em;
-  max-height: 2.6em;
+/* The par and the strokes on one line, and the rest under them. */
+.round .hole-board header > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  max-height: 68px;
   overflow: hidden;
+}
+.round .hole-facts {
+  display: contents;
+}
+.round .hole-facts > span {
+  order: 3;
+}
+.round .hole-facts > .gets {
+  order: 1;
+}
+/* Ends the first line. */
+.round .hole-facts::before {
+  content: '';
+  flex: 0 0 100%;
+  order: 2;
 }
 .gets {
   color: var(--letter);
@@ -78,6 +99,9 @@ button.hole-sign {
   border-top: var(--hair) solid var(--board-line);
   font-size: 16px;
   line-height: 1.2;
+}
+.round-strip:not(:has(.btn)) {
+  min-height: 40px;
 }
 .round-strip > span {
   flex: 1;
@@ -313,19 +337,17 @@ button.hole-sign {
   border: 2px solid #000;
 }
 
-/* A short phone keeps some of the map by giving up the finer print, which is a tap away. */
-@media (max-width: 519px) and (max-height: 700px) {
-  .round .hole-panel,
-  .round .hole-panel[data-full] {
-    height: auto;
-    max-height: 66%;
-  }
-  .round .hole-panel[data-full] {
-    height: 66%;
+/* A short phone, or one on its side, makes room for the club, how far, why and the lies by giving up the finer print, which is a tap away. */
+@media (max-width: 519px) and (max-height: 700px), (max-height: 420px) {
+  .round .reading {
+    padding: 4px 4px 5px;
   }
   .round .reading h2 {
     line-height: 17px;
     font-size: 14px;
+  }
+  .round .reading dt {
+    line-height: 18px;
   }
   .round .hole-sign {
     min-width: 50px;
@@ -335,6 +357,9 @@ button.hole-sign {
   .round .hole-board header {
     padding: 6px 2px 4px;
   }
+  .round .sign {
+    padding: 4px 4px 2px;
+  }
   .round .sign-club {
     font-size: min(38px, calc(100cqw / (var(--chars, 6) * 0.58)));
     line-height: 40px;
@@ -342,18 +367,57 @@ button.hole-sign {
   .round .sign-swing {
     font-size: 17px;
   }
+  /* How far and why run on from each other. */
   .round .sign-plays {
     margin-top: 2px;
+    font-size: 16px;
+    line-height: 1.3;
   }
+  .round .sign-plays b,
   .round .sign-plays span {
-    min-height: 0;
+    display: inline;
+  }
+  .round .sign-plays b {
+    font-size: 20px;
+    line-height: 1;
   }
   .round-strip {
     min-height: 50px;
     font-size: 15px;
   }
+  .round-strip[data-quiet] {
+    display: none;
+  }
   .round-do button {
     min-height: 62px;
+  }
+}
+@media (max-width: 519px) and (max-height: 700px) {
+  .round .hole-panel {
+    max-height: 70%;
+  }
+  .round .hole-panel[data-full] {
+    height: calc(70% + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 519px) and (max-height: 620px) {
+  .round .hole-panel[data-full] {
+    height: calc(72% + env(safe-area-inset-bottom));
+  }
+}
+/* The club and the lie on two lines of the big button, where one is too short for them. */
+@media (max-width: 340px), (max-width: 699px) and (max-height: 420px) {
+  .round-do {
+    grid-template-columns: 62px minmax(0, 1fr) 62px;
+    gap: 6px;
+  }
+  .round-do .mark {
+    padding: 0 6px;
+  }
+  .round-do .mark small {
+    font-size: 14px;
+    line-height: 1.05;
+    white-space: normal;
   }
 }
 
@@ -402,6 +466,32 @@ button.hole-sign {
   }
 }
 @media (max-height: 420px) {
+  .round .hole-board header {
+    padding: 2px 0 3px;
+  }
+  .round .hole-sign,
+  .round .hole-board header .round-btn {
+    min-width: 46px;
+    height: 46px;
+  }
+  .round .hole-panel {
+    padding-top: calc(env(safe-area-inset-top) + 6px);
+  }
+  .round .hole-scroll {
+    padding-bottom: 6px;
+  }
+  .round .hole-board {
+    padding-bottom: 4px;
+  }
+  .round .reading dt {
+    line-height: 16px;
+  }
+  .round .sign-swing {
+    line-height: 1.1;
+  }
+  .round .sign-plays {
+    line-height: 1.22;
+  }
   .round-do button {
     min-height: 56px;
   }
