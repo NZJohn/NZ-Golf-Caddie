@@ -12,6 +12,7 @@ export default defineConfig({
     react(),
     VitePWA({
       // Never swap the app out from under someone mid-round. They are asked first.
+      // (Closing the app completely also lets a waiting version in, as browsers do.)
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: {
