@@ -10,7 +10,8 @@ import { canHit, effectOf } from './lies.ts';
 import { cellAt, groundAlong, ON, type Scene } from './scene.ts';
 import { fromHere, lineOf } from './shot.ts';
 import { estimateSpread } from '../bag/estimate.ts';
-import { checkTrees, skyline, trackOf, underTo, type Track, type TreeLook } from './trees.ts';
+import { fromSlope, LEVEL, slopeSpread, stanceAt } from './stance.ts';
+import { checkTrees, skyline, trackOf, treesOf, underTo, type Track, type TreeLook } from './trees.ts';
 import { relativeWind } from './wind.ts';
 import type { Units } from '../ui/units.ts';
 
@@ -53,7 +54,14 @@ const SLIGHT_DEG = 10;
 /** Trees that only might be hit aren't worth giving up more of the distance than this. */
 const NOT_WORTH_IT = 0.75;
 /** A way that gets less than this far isn't one. */
-const WORTH_M = 35;
+const WORTH_M = 30;
+/** Playing out is worth this much further to go. A fairway is worth this much more than rough, and so is an open next shot. Estimates. */
+const BACK_M = 40;
+const ROUGH_M = 30;
+const SHUT_M = 30;
+const MOWN = new Set([ON.green, ON.fairway]);
+/** How steeply an ordinary iron gets up, metres for each metre. */
+const CLIMB = 0.33;
 
 interface Sent {
   track: Track;
@@ -66,11 +74,12 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   const { setup: s } = q;
   if (s.competition || s.lie === 'green' || scene.known.trees === 'none') return null;
   const effect = effectOf(s.lie, s.effect && { [s.lie]: s.effect });
-  const swings = fromHere(tuned.filter(({ club }) => canHit(club, s.lie)), effect, bag);
-  if (!swings.length) return null;
   const from = localFrame(scene.origin).toXY(s.from);
   if (cellAt(scene, ...from) < 0) return null;
   const line = lineOf(s.from, s.target);
+  const slope = stanceAt(scene, s.from, line, { lie: s.lie, accuracyM: s.accuracyM ?? null }) ?? LEVEL;
+  const swings = fromHere(tuned.filter(({ club }) => canHit(club, s.lie)), effect, bag).map(({ club, t }) => ({ club, t: fromSlope(t, slope) }));
+  if (!swings.length) return null;
   const targetM = distanceM(s.from, s.target);
   const sky = skyline(scene, s.from, line, { underTrees: s.lie === 'trees' });
   const accuracyM = s.lie === 'tee' ? null : (s.accuracyM ?? null);
@@ -89,12 +98,13 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
     const l = flight.landing;
     if (!l) return null;
     const run = l.hitWhileRising ? 0 : roll({ base: low ? t.roll * PUNCH.speed : t.roll, baseLandingDeg: t.landingDeg, landingDeg: l.landingDeg, firmness: s.firmness, slope: 0 });
-    // It is aimed off for the wind, so what is left is only the bend in it.
+    // It is aimed off for the wind and the slope, so what is left is only the bend in it.
     const track = trackOf(flight.path);
     const lean = l.carry > 0 ? l.side / l.carry : 0;
     track.side.forEach((y, i) => (track.side[i] = y - lean * i * 2));
     const { depth, side } = estimateSpread(club.kind as Exclude<typeof club.kind, 'putter'>, 100, bag.handicap);
-    const vary = { reach: (depth * effect.spread) / 100, sideDeg: Math.atan((side * effect.spread * (low ? PUNCH_SIDE : 1)) / 100) / DEG, accuracyM, low };
+    const wild = effect.spread * slopeSpread(slope);
+    const vary = { reach: (depth * wild) / 100, sideDeg: Math.atan((side * wild * (low ? PUNCH_SIDE : 1)) / 100) / DEG, accuracyM, low };
     return { track, finish: l.carry + run, look: checkTrees(sky, track, turn, vary) };
   };
 
@@ -127,17 +137,33 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   };
   const fine = (turn: number, finish: number): boolean => ![ON.water, ON.out, ON.trees, ON.building].includes(ends(turn, finish));
 
+  const trees = treesOf(scene);
+  /** Whether trees stand in the way of the next shot from there, for an ordinary iron. */
+  const shut = (turn: number, finish: number): boolean => {
+    const [a, b] = [(line + turn) * DEG, line * DEG];
+    const p = [from[0] + finish * Math.sin(a), from[1] + finish * Math.cos(a)] as const;
+    const [dx, dy] = [from[0] + targetM * Math.sin(b) - p[0], from[1] + targetM * Math.cos(b) - p[1]];
+    const d = Math.hypot(dx, dy);
+    for (let m = 6; m < Math.min(d - 10, 100); m += 3) {
+      const c = cellAt(scene, p[0] + (dx * m) / d, p[1] + (dy * m) / d);
+      if (c >= 0 && trees[c]! > Math.min(m * CLIMB, 18)) return true;
+    }
+    return false;
+  };
+
   const over = full
     .filter(({ sent }) => sent.look.verdict === 'clear' && sent.finish < fits.sent.finish && sent.finish > (verdict === 'risky' ? fits.sent.finish * NOT_WORTH_IT : WORTH_M) && fine(0, sent.finish))
     .sort((a, b) => b.sent.finish - a.sent.finish)[0];
 
   let around: Way | null = null;
-  for (let a = 2; a <= (verdict === 'risky' ? SLIGHT_DEG : FURTHEST_DEG) && !around; a += a < 10 ? 1 : 2)
-    for (const turn of [a, -a]) {
+  for (let a = 2; a <= (verdict === 'risky' ? SLIGHT_DEG : FURTHEST_DEG) && !around; a += a < 10 ? 1 : 2) {
+    const both = [a, -a].flatMap((turn) => {
       const got = send(fits.x, turn);
-      if (!got || got.look.verdict !== 'clear' || got.finish * Math.sin(a * DEG) > FURTHEST_M || !fine(turn, got.finish)) continue;
-      if (!around) around = way('around', fits.x, turn, got.finish);
-    }
+      return got?.look.verdict === 'clear' && got.finish * Math.sin(a * DEG) <= FURTHEST_M && fine(turn, got.finish) ? [{ turn, finish: got.finish }] : [];
+    });
+    const better = both.find((x) => MOWN.has(ends(x.turn, x.finish))) ?? both[0];
+    if (better) around = way('around', fits.x, better.turn, better.finish);
+  }
 
   // A shot that usually gets past needs no rescue.
   const low = verdict === 'risky' ? null : lowOne(swings);
@@ -150,20 +176,23 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
 
   let out: Way | null = null;
   if (!over && !around && low) {
-    let nearest = Infinity;
+    let least = targetM + BACK_M;
     for (let turn = -165; turn <= 180; turn += 5) {
       const got = send(low, turn, true);
-      if (!got || got.look.verdict === 'blocked' || got.look.share > 0.3 || got.finish < WORTH_M) continue;
-      // A punch can be hit softer, so it stops at the first good grass and not in the trees on the other side.
-      const stop = [1, 0.8, 0.6, 0.45].map((k) => k * got.finish).find((m) => m > 20 && (scene.known.fairways ? ends(turn, m) === ON.fairway : fine(turn, m)));
-      if (stop === undefined) continue;
-      const left = Math.hypot(targetM - stop * Math.cos(turn * DEG), stop * Math.sin(turn * DEG));
-      if (left < nearest) [nearest, out] = [left, way('out', low, turn, stop)];
+      if (!got || got.look.verdict === 'blocked' || got.look.share > 0.3) continue;
+      // A punch can be hit softer, so it can stop on good grass and not in the trees on the other side.
+      for (const k of [1, 0.8, 0.6]) {
+        const stop = k * got.finish;
+        if (stop < WORTH_M || !fine(turn, stop)) continue;
+        const left = Math.hypot(targetM - stop * Math.cos(turn * DEG), stop * Math.sin(turn * DEG));
+        const cost = left + 60 * got.look.share + (ends(turn, stop) === ON.fairway ? 0 : ROUGH_M) + (shut(turn, stop) ? SHUT_M : 0);
+        if (cost < least) [least, out] = [cost, way('out', low, turn, stop)];
+      }
     }
   }
   // A small change of line costs less than a club, and a big one costs more.
   const higher = over ? way('over', over.x, 0, over.sent.finish) : null;
-  const ways = around && Math.abs((around as Way).aimDeg) <= SLIGHT_DEG ? [around, higher] : [higher, around];
+  const ways = around && Math.abs(around.aimDeg) <= SLIGHT_DEG ? [around, higher] : [higher, around];
   return { straight, ways: [...ways, under, out].filter((w): w is Way => w !== null) };
 }
 
@@ -182,7 +211,7 @@ const wayWord = (deg: number): string => {
   if (a <= 115) return `out to the ${side}`;
   return a > 165 ? 'straight back' : `back and to the ${side}`;
 };
-/** One way past, as a label and what it does: "Over the top", "7-iron clears them, and stops about 38 m short." */
+/** One way past, as a label and what it does: "Over", "7-iron clears them, and stops about 38 m short." */
 export function wayWords(w: Way, u: Units): [label: string, what: string] {
   if (w.kind === 'over') return ['Over', `${w.name} clears them, and stops about ${u.say(w.shortM)} short.`];
   if (w.kind === 'around') return ['Round', `${w.name}, aimed ${u.say(Math.abs((w.finishM * Math.cos(w.aimDeg * DEG) + w.shortM) * Math.tan(w.aimDeg * DEG)))} ${w.aimDeg < 0 ? 'left' : 'right'}.`];
