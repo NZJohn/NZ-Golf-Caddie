@@ -134,6 +134,24 @@ test('closing the sheet doesn’t save a score that was only offered', async ({ 
   await expect.poll(async () => (await events(page)).at(-1)).toMatchObject({ score: { strokes: 6, putts: 3 } });
 });
 
+test('the strokes keep up with putts and penalties for as long as they come from the marks', async ({ page }) => {
+  await open(page, aRound(), shotsOn(1), 'card');
+  await row(page, 1).tap();
+  const count = (what: string, n: string) => page.getByRole('group', { name: `${what} for You` }).getByRole('button', { name: n, exact: true });
+  const last = () => expect.poll(async () => (await events(page)).at(-1));
+  // Three shots marked and two putts guessed, so 5. A penalty too makes 7, and a putt that was one too many goes back off.
+  await count('Putts', '3').tap();
+  await last().toMatchObject({ score: { strokes: 6, putts: 3, penalties: 0 } });
+  await count('Penalties', '1').tap();
+  await last().toMatchObject({ score: { strokes: 7, putts: 3, penalties: 1 } });
+  await count('Putts', '2').tap();
+  await last().toMatchObject({ score: { strokes: 6, putts: 2, penalties: 1 } });
+  // Their own number stands, whatever the putts were.
+  await pick(page, 'You', 5);
+  await count('Putts', '1').tap();
+  await last().toMatchObject({ score: { strokes: 5, putts: 1, penalties: 1 } });
+});
+
 test('a score that can’t be saved goes back, and says so', async ({ page }) => {
   await open(page, aRound(), [], 'card');
   await row(page, 3).tap();
