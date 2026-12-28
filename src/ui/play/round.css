@@ -80,6 +80,7 @@ button.hole-sign {
   line-height: 50px;
 }
 .round .sign-swing {
+  min-height: 0;
   font-size: 19px;
 }
 .round .sign-plays {
@@ -407,6 +408,10 @@ button.hole-sign {
 }
 /* The club and the lie on two lines of the big button, where one is too short for them. */
 @media (max-width: 340px), (max-width: 699px) and (max-height: 420px) {
+  .gets .in-full {
+    position: absolute;
+    clip-path: inset(50%);
+  }
   .round-do {
     grid-template-columns: 62px minmax(0, 1fr) 62px;
     gap: 6px;

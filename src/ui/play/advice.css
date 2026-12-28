@@ -67,7 +67,7 @@
 }
 .advice-lies button {
   min-height: 46px;
-  padding: 2px 0;
+  padding: 2px 4px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.14);
   font-size: 15px;

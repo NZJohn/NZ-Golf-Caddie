@@ -13,7 +13,7 @@ window.addEventListener(
   'pointerdown',
   (e) => {
     before = last;
-    last = { at: performance.now(), x: e.clientX, y: e.clientY };
+    last = { at: e.timeStamp, x: e.clientX, y: e.clientY }; // when it was touched, however busy the phone was
   },
   true,
 );

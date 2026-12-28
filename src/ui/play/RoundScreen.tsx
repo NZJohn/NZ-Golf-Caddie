@@ -22,7 +22,7 @@ import { announce } from '../announce.tsx';
 import { Estimate, Icon } from '../controls.tsx';
 import { Greens, Reading, sayShort, SIDE, Tool, useEdges, useMedia, useOnline } from '../courses/board.tsx';
 import { onPosition, useGps, useLocationAllowed } from '../gps.ts';
-import { BackButton } from '../layout.tsx';
+import { BackButton, Sheet } from '../layout.tsx';
 import { sayClimb } from '../map/HoleDetails.tsx';
 import { coursePath, go, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
@@ -98,7 +98,7 @@ const SETTLE_MS = 6000;
 /** After this long with no position, the player puts the ball on the map instead. */
 const WAIT_MS = 12_000;
 /** A mark waits this long for the club for where they are now. After that it goes in without one. */
-const CLUB_MS = 1500;
+const CLUB_MS = 3000;
 /** Having walked this far with nothing marked, they are at another ball. */
 const MOVED_M = 40;
 /** Out of sight for longer than this, they have been doing something else. */
@@ -160,6 +160,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const allowed = useLocationAllowed();
   const [asked, setAsked] = useState(false);
+  /** They tapped to turn location on, and the phone won't have it. How to change that is a good few words. */
+  const [refused, setRefused] = useState<string | null>(null);
   const on = !state.paused && (round.practice || asked || allowed === 'yes' || (kept.gps && allowed !== 'no'));
   const gps = useGps(on, round.practice);
   useEffect(() => {
@@ -167,6 +169,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   }, [!!gps.fix]);
   useEffect(() => {
     if (!gps.blocked) return;
+    if (asked) setRefused(gps.problem);
     setAsked(false);
     keep(() => ({ gps: false }));
   }, [gps.blocked]);
@@ -392,16 +395,11 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // Tapped before the GPS had caught up, so it is marked as soon as it has, with the club for there.
   useEffect(() => {
     if (!waiting) return;
-    if (!ball) return lost ? byHand() : undefined;
-    if (answered) return void mark();
-    const t = window.setTimeout(() => void mark(), CLUB_MS);
+    if (!ball && lost) return byHand();
+    if (ball && answered) return void mark();
+    const t = window.setTimeout(ball ? () => void mark() : byHand, ball ? CLUB_MS : WAIT_MS);
     return () => window.clearTimeout(t);
   }, [waiting, !!ball, lost, answered]);
-  useEffect(() => {
-    if (!waiting) return;
-    const t = window.setTimeout(byHand, WAIT_MS);
-    return () => window.clearTimeout(t);
-  }, [waiting]);
 
   const startPlacing = (what: Place) => {
     setOpen(null);
@@ -416,7 +414,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const undo = async () => {
     const e = state.lastEvent;
-    if (!e || bounced(300)) return;
+    if (!e || bounced(350)) return;
     const what = sayEvent(e, state);
     const took = await save({ kind: 'undo', event: e.id });
     setSaid(null);
@@ -430,7 +428,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     setSpot(null);
     if (key === rh.key) return;
     await save({ kind: 'goto', hole: key, why });
-    if (why !== 'auto') keep(() => ({ stay: Date.now() }));
+    // Nobody is still looking for a ball on the hole they have left.
+    keep(() => ({ searching: null, ...(why !== 'auto' && { stay: Date.now() }) }));
   };
   const scoreDone = async (finished: boolean) => {
     if (!finished) {
@@ -601,7 +600,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
               {units.say(length)} {card.lengthM === null && info?.lengthM.source === 'derived' && <Estimate>From map</Estimate>}
             </span>
           )}
-          {gets !== 0 && <span className="gets">{`You ${gets > 0 ? 'get' : 'give'} ${sayStrokes(Math.abs(gets))}`}</span>}
+          {gets !== 0 && <span className="gets">{`You ${gets > 0 ? 'get' : 'give'} ${Math.abs(gets)}`}<span className="in-full"> {Math.abs(gets) === 1 ? 'stroke' : 'strokes'}</span></span>}
         </p>
       </div>
       <button className="round-btn" aria-label="More" onClick={() => setOpen('more')}>
@@ -790,6 +789,10 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         search={() => (keep(() => ({ searching: Date.now() })), setOpen(null))}
         time={<RoundClock time={time} />}
       />
+      <Sheet open={!!refused} onClose={() => setRefused(null)} title="Location is off">
+        <p className="lead">{refused}</p>
+        <p className="note">You can play without it. Tap Mark shot, then tap the map where your ball is.</p>
+      </Sheet>
     </main>
   );
 }

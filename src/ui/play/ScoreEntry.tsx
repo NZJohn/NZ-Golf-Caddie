@@ -8,6 +8,7 @@ import { Icon } from '../controls.tsx';
 import { Sheet } from '../layout.tsx';
 import { toast } from '../toast.tsx';
 import type { Units } from '../units.ts';
+import { bounced } from './bounce.ts';
 import './score.css';
 
 export interface ScoreEntryProps {
@@ -68,6 +69,7 @@ export function ScoreEntry({ state, hole, units, onSave, onClose, action = 'Save
           <button
             className="btn"
             onClick={async () => {
+              if (bounced()) return; // the tap that opened this, twice
               if (offered) await save(me!, offered.score);
               onClose(true);
             }}

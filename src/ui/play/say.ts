@@ -36,8 +36,11 @@ export function sayEvent(e: RoundEvent, s: RoundState): string {
       return `the penalty on hole ${number(e.hole)}`;
     case 'provisional':
       return e.use === 'keep' ? 'playing the provisional ball' : 'finding the first ball';
-    case 'score':
-      return `${s.round.players.find((p) => p.id === e.player)?.name ?? 'the'}${s.round.players.some((p) => p.id === e.player) ? '’s' : ''} score on hole ${number(e.hole)}`;
+    case 'score': {
+      const p = s.round.players.find((x) => x.id === e.player);
+      const who = p ? whose(s.round, p) : null;
+      return `${who === null ? 'the' : who === 'you' ? 'your' : `${who}’s`} score on hole ${number(e.hole)}`;
+    }
     case 'goto':
       return e.why === 'skip' ? 'skipping a hole' : `going to hole ${number(e.hole)}`;
     case 'pin':
