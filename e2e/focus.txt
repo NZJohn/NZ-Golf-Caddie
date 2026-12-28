@@ -1,4 +1,4 @@
-e2e/short-game.spec.ts
+e2e/competition.spec.ts
 e2e/practice.spec.ts
-e2e/full-round.spec.ts
-e2e/play.spec.ts
+e2e/smart.spec.ts
+e2e/advice.spec.ts
