@@ -12,6 +12,7 @@ import {
   type Part, type ShapePart, type State, type Tee,
 } from './about.ts';
 import type { Tool } from './tools.ts';
+import type { More } from './visit.ts';
 
 /** What a panel can ask the editor to do. */
 export interface Acts {
@@ -19,7 +20,9 @@ export interface Acts {
   units: Units;
   start: (tool: Tool) => void;
   /** False when it couldn't be saved. */
-  commit: (plan: Plan, label: string) => Promise<boolean>;
+  commit: (plan: Plan, label: string, more?: More) => Promise<boolean>;
+  /** Shows a line over the map and reads it out. */
+  say: (text: string) => void;
   open: (part: Part | null) => void;
   select: (id: string | null) => void;
   goHole: (id: string | null) => void;

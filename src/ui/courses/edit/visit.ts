@@ -1,8 +1,8 @@
 /** What the player is in the middle of: undo, redo and a half-drawn shape. It survives a reload. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sideOf, stepFor, type Plan, type Step } from '../../../course/draw.ts';
-import type { Course, CourseEdit } from '../../../course/mine.ts';
-import { dropEdits, saveEdits } from '../../../store/courses.ts';
+import type { Course, CourseEdit, Scorecard } from '../../../course/mine.ts';
+import { deleteCard, dropEdits, saveCard, saveEdits } from '../../../store/courses.ts';
 import { db } from '../../../store/db.ts';
 import { announce } from '../../announce.tsx';
 import type { Draft } from './tools.ts';
@@ -35,23 +35,35 @@ function keep(courseId: string, k: Kept): void {
   }
 }
 
-/** Both halves of a plan at once, or neither. */
-const store = (courseId: string, p: Plan): Promise<void> =>
-  db.transaction('rw', db.courseEdits, db.deleted, async () => {
-    if (p.drops.length) await dropEdits(p.drops);
-    if (p.changes.length) await saveEdits(courseId, p.changes);
+/** Everything one tap does is saved together or not at all. */
+const together = (work: () => Promise<unknown>): Promise<unknown> => db.transaction('rw', db.courseEdits, db.scorecards, db.deleted, work);
+/** Puts things exactly as they were, with what was known about the map at the time. */
+const restore = (s: Step, to: 'before' | 'after') =>
+  together(async () => {
+    const { changes, drops } = sideOf(s, to);
+    if (drops.length) await dropEdits(drops);
+    const at = Date.now();
+    await db.courseEdits.bulkPut(changes.map((e) => ({ ...e, updatedAt: at })));
+    await db.deleted.bulkDelete(changes.map((e) => e.id));
+    for (const [id, card] of Object.entries(s.cards?.[to] ?? {})) await (card ? saveCard(card) : deleteCard(id));
   });
 const current = (courseId: string): Promise<CourseEdit[]> => db.courseEdits.where('courseId').equals(courseId).toArray();
 /** Whether the course still stands as this step left it. It won't if another tab has changed the same thing. */
 const stands = (edits: CourseEdit[], side: Step['before']): boolean =>
   Object.entries(side).every(([id, want]) => JSON.stringify(edits.find((e) => e.id === id)?.value) === JSON.stringify(want?.value));
 
+export interface More {
+  /** Scorecards to save with it. */
+  cards?: Scorecard[];
+  /** Save it even if it is the same as before, because the player has just said that it still holds. */
+  again?: boolean;
+}
 export type Saved = 'saved' | 'same' | 'failed';
 export interface Visit {
   draft: Draft | null;
   setDraft: (d: Draft | null) => void;
   /** Saves at once. `label` is what was done, such as "Bunker added". */
-  commit: (plan: Plan, label: string, hole: string | null) => Promise<Saved>;
+  commit: (plan: Plan, label: string, hole: string | null, more?: More) => Promise<Saved>;
   undo: (() => void) | null;
   redo: (() => void) | null;
   /** What undo and redo would act on, in words. */
@@ -93,12 +105,23 @@ export function useVisit(course: Course, onShow: (hole: string | null) => void):
   show.current = onShow;
 
   const commit = useCallback(
-    (plan: Plan, label: string, hole: string | null) =>
+    (plan: Plan, label: string, hole: string | null, { cards = [], again = false }: More = {}) =>
       inTurn(async () => {
         try {
-          const step = stepFor(id, await current(id), plan, label, hole, Date.now());
-          if (!step) return 'same' as const;
-          await store(id, plan);
+          const step = stepFor(id, await current(id), plan, label, hole, Date.now(), again) ?? { label, hole, before: {}, after: {} };
+          if (!Object.keys(step.after).length && !cards.length) return 'same' as const;
+          await together(async () => {
+            if (cards.length) step.cards = { before: {}, after: {} };
+            for (const c of cards) {
+              step.cards!.before[c.id] = (await db.scorecards.get(c.id)) ?? null;
+              step.cards!.after[c.id] = c;
+              await saveCard(c);
+            }
+            if (plan.drops.length) await dropEdits(plan.drops);
+            if (plan.changes.length) await saveEdits(id, plan.changes);
+            // As it was stored, for Redo.
+            for (const e of Object.keys(step.after)) step.after[e] = (await db.courseEdits.get(e)) ?? null;
+          });
           set({ done: [...latest.current.done, step].slice(-MOST), undone: [] });
           say(`${label}.`);
           return 'saved' as const;
@@ -121,7 +144,7 @@ export function useVisit(course: Course, onShow: (hole: string | null) => void):
           say('That can’t be undone now, because it has been changed somewhere else since.');
           return;
         }
-        await store(id, sideOf(step, to));
+        await restore(step, to);
         set(way === 'undo' ? { done: done.slice(0, -1), undone: [...undone, step] } : { done: [...done, step], undone: undone.slice(0, -1) });
         show.current(step.hole);
         say(way === 'undo' ? `Undone: ${lower(step.label)}.` : `${step.label} again.`);

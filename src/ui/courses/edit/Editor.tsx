@@ -15,12 +15,16 @@ import { partOf, placeWords, type Part } from './about.ts';
 import { CoursePanel } from './CoursePanel.tsx';
 import { CLOSE, Cross, dotUnder, EditMap, startAt, type MapHands } from './EditMap.tsx';
 import { HolePanel, PartPanel, ShapePanel, type Acts } from './Panels.tsx';
+import { Questions } from './Questions.tsx';
+import { SharePanel } from './Sharing.tsx';
 import { ToolPanel } from './ToolPanel.tsx';
 import { draftOf, finish, holeOf, movesPoints, place, pointsOf, removePoint, straighten, type Draft, type Outcome, type Tool } from './tools.ts';
 import { useVisit } from './visit.ts';
 
 interface View {
   hole: string | null;
+  /** Something about the whole course, in place of the list of holes. */
+  about?: 'share' | 'questions' | null;
   part: Part | null;
   selected: string | null;
 }
@@ -32,7 +36,7 @@ export function Editor({ course, photo, holeId, units }: { course: Course; photo
   const at = hole?.id ?? null;
   const holes = useMemo(() => holeOrder(course.pack), [course.pack]);
   const [view, setView] = useState<View>({ hole: at, part: null, selected: null });
-  const { part, selected } = view.hole === at ? view : { part: null, selected: null };
+  const { part, selected, about }: Omit<View, 'hole'> = view.hole === at ? view : { part: null, selected: null };
   const [look, setLook] = useState<'photo' | 'drawn'>('photo');
   const [problem, setProblem] = useState('');
   const [standing, setStanding] = useState<Fix | null>(null);
@@ -167,7 +171,8 @@ export function Editor({ course, photo, holeId, units }: { course: Course; photo
     course,
     units,
     start,
-    commit: async (plan, label) => (await visit.commit(plan, label, at)) !== 'failed',
+    commit: async (plan, label, more) => (await visit.commit(plan, label, at, more)) !== 'failed',
+    say: visit.say,
     open: (p) => setView({ hole: at, part: p, selected: null }),
     select: (id) => {
       setView({ hole: at, part, selected: id });
@@ -179,6 +184,7 @@ export function Editor({ course, photo, holeId, units }: { course: Course; photo
       goHole(id);
     },
   };
+  const show = (what: View['about']) => setView({ hole: null, part: null, selected: null, about: what ?? null });
   const up = () => {
     setView({ hole: at, part, selected: null });
     if (hole) hands.current?.home(hole);
@@ -259,8 +265,12 @@ export function Editor({ course, photo, holeId, units }: { course: Course; photo
             onPick={(i) => pick(draft, i)}
             onClose={close}
           />
+        ) : !hole && about === 'share' ? (
+          <SharePanel acts={acts} onUp={() => show(null)} />
+        ) : !hole && about === 'questions' ? (
+          <Questions acts={acts} lookAt={(p) => hands.current?.go(p, 0.3)} onUp={() => show(null)} />
         ) : !hole ? (
-          <CoursePanel holes={holes} acts={acts} onShare={() => undefined} onQuestions={() => undefined} />
+          <CoursePanel holes={holes} acts={acts} onShare={() => show('share')} onQuestions={() => show('questions')} />
         ) : shape ? (
           <ShapePanel shape={shape} hole={hole} acts={acts} onUp={up} />
         ) : part && part !== 'line' ? (

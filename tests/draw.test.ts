@@ -219,6 +219,12 @@ describe('saving and undoing', () => {
       expect(edits).toEqual(seen[i + 1]);
     }
   });
+  it('can save the same thing again, to say that it still holds', () => {
+    const edits = store([], save(line));
+    const s = stepFor(C, edits, save(line), 'x', null, 5, true)!;
+    expect(s.after[editId(C, line)]).toMatchObject({ value: line.value, updatedAt: 5 });
+    expect(s.before[editId(C, line)]).toEqual(edits[0]);
+  });
   it('is not a step when nothing changes', () => {
     const edits = store([], save(line));
     expect(stepFor(C, edits, save(line), 'x', null, 1)).toBeNull();

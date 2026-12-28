@@ -1,6 +1,6 @@
 /** Pure helpers for drawing on the map: lines, outlines, where things are on a hole, and undo. */
 import { boxOf, bearing, dist, distToPolygon, lineLength, localFrame, nearestOnLine, type LngLat, type XY } from '../geo/geo.ts';
-import { editId, type Change, type CourseEdit } from './mine.ts';
+import { editId, type Change, type CourseEdit, type Scorecard } from './mine.ts';
 import type { CourseFeature, FeatureKind, Geometry } from './types.ts';
 
 /** Two points closer than this are the same spot. */
@@ -260,16 +260,18 @@ export interface Step {
   /** Every change it touched, before and after. Null where there was none. */
   before: Record<string, CourseEdit | null>;
   after: Record<string, CourseEdit | null>;
+  /** Scorecards that came with a shared file. */
+  cards?: { before: Record<string, Scorecard | null>; after: Record<string, Scorecard | null> };
 }
-/** Null when it would change nothing. */
-export function stepFor(courseId: string, edits: CourseEdit[], plan: Plan, label: string, hole: string | null, now: number): Step | null {
+/** Null when it would change nothing. `again` saves things that haven't changed too, to say that they still hold. */
+export function stepFor(courseId: string, edits: CourseEdit[], plan: Plan, label: string, hole: string | null, now: number, again = false): Step | null {
   const have = new Map(edits.map((e) => [e.id, e]));
   const step: Step = { label, hole, before: {}, after: {} };
   for (const id of plan.drops) if (have.has(id)) step.after[id] = null;
   for (const c of plan.changes) {
     const id = editId(courseId, c);
     const old = have.get(id);
-    if (old && sameValue(old, c)) delete step.after[id];
+    if (old && !again && sameValue(old, c)) delete step.after[id];
     else step.after[id] = { ...c, id, courseId, updatedAt: now };
   }
   const ids = Object.keys(step.after);
@@ -277,8 +279,8 @@ export function stepFor(courseId: string, edits: CourseEdit[], plan: Plan, label
   return ids.length ? step : null;
 }
 const sameValue = (a: Change, b: Change): boolean => JSON.stringify(a.value) === JSON.stringify(b.value);
-/** What to save and drop to move to one side of a step. */
-export const sideOf = (s: Step, to: 'before' | 'after'): Plan => {
+/** The records to put back, and the ones to drop, to move to one side of a step. */
+export const sideOf = (s: Step, to: 'before' | 'after'): { changes: CourseEdit[]; drops: string[] } => {
   const all = Object.entries(s[to]);
   return { changes: all.flatMap(([, e]) => (e ? [e] : [])), drops: all.flatMap(([id, e]) => (e ? [] : [id])) };
 };

@@ -4,8 +4,8 @@ import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import { button } from './golfer.ts';
 import { drawn, holeOf, putCourse } from './on-course.ts';
 
-export async function openEditor(page: Page, id: string, hole?: number, records: Record<string, object[]> = {}): Promise<void> {
-  await putCourse(page, id, records);
+export async function openEditor(page: Page, id: string, hole?: number, extras: Parameters<typeof putCourse>[2] = {}): Promise<void> {
+  await putCourse(page, id, extras);
   await page.goto(`./#courses/${id}/edit${hole ? `/${encodeURIComponent(holeOf(id, hole).id)}` : ''}`);
   await page.reload();
   await drawn(page);
