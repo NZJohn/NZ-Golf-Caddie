@@ -171,13 +171,6 @@ export function toGreen(course: Course, h: Hole, from: LngLat): ToGreen {
   return { centre: far, front: Math.hypot(...cut.enter), back: Math.hypot(...cut.exit), onGreen };
 }
 
-/** Whether someone here is playing this course, so distances should start from them and not from the tee. */
-export function onCourse(pack: CoursePack, at: LngLat): boolean {
-  const f = localFrame(at);
-  if (pack.boundary.some((p) => p[0] && pointInRing([0, 0], p[0].map(f.toXY)))) return true;
-  return pack.holes.some((h) => nearestOnLine([0, 0], h.line.map(f.toXY)).distance < 100);
-}
-
 // ---- Heights ----
 
 /** Only from the laser survey. The 8 m model is out by several metres, which is worse than not knowing. */

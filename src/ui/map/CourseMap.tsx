@@ -285,7 +285,7 @@ function style(course: Course, first: LayerSpecification[]): StyleSpecification 
     transition: { duration: calm() ? 0 : FADE, delay: 0 },
     sources: { course: { type: 'geojson', data: shapes(course.pack), tolerance: 0.2 } },
     // Shows for a moment before a photo has loaded, and past its edges.
-    layers: [{ id: 'under-photo', type: 'background', paint: { 'background-color': '#59694c' } }, ...first],
+    layers: [{ id: 'under-photo', type: 'background', paint: { 'background-color': '#3a3e3a' } }, ...first],
   };
 }
 

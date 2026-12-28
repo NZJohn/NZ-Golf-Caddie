@@ -6,7 +6,7 @@
   overflow: hidden;
   /* Its own stack, so pins never climb over the buttons and panels on top of the map. */
   isolation: isolate;
-  background: #59694c;
+  background: #3a3e3a;
 }
 .map-gl {
   position: absolute;
@@ -55,13 +55,445 @@
   text-align: center;
   color: #fff;
 }
+
+/* One hole on the screen: the map, what is over it, and the board with the figures. */
 .map-screen {
   position: fixed;
   inset: 0;
+  background: var(--page);
 }
-.map-screen > .back {
+.map-area {
   position: absolute;
-  z-index: 2;
-  top: calc(env(safe-area-inset-top) + 8px);
-  left: 8px;
+  inset: 0;
+}
+.map-none {
+  padding-top: calc(env(safe-area-inset-top) + 8px);
+}
+.map-none .back {
+  justify-self: start;
+}
+.map-none h1 + * {
+  margin-top: 0;
+}
+.map-top {
+  position: absolute;
+  inset: calc(env(safe-area-inset-top) + 8px) max(10px, env(safe-area-inset-right)) auto max(10px, env(safe-area-inset-left));
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.map-top > * {
+  pointer-events: auto;
+}
+.map-area .nav-btn,
+.tool {
+  background: var(--cell);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+[data-theme='outdoor'] .map-area .nav-btn,
+[data-theme='outdoor'] .tool {
+  border: 2px solid #000;
+}
+.map-tools {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(var(--panel) + 12px);
+  display: grid;
+  gap: 8px;
+}
+.tool {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: 60px;
+  height: 58px;
+  border-radius: 18px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.tool[aria-pressed='true'] {
+  background: var(--solid);
+  border-color: var(--on-solid);
+  color: var(--on-solid);
+}
+.tool[aria-disabled] {
+  color: var(--soft);
+}
+.tool[aria-disabled] .icon {
+  opacity: 0.45;
+}
+[data-theme='outdoor'] .tool[aria-disabled] {
+  border-style: dashed;
+}
+.map-hint {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 66px);
+  left: 12px;
+  right: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.map-hint:not(:empty) {
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: var(--cell);
+  color: var(--ink);
+  box-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+  text-align: center;
+  font-weight: 500;
+}
+.map-hint:has(> .btn:first-child) {
+  padding: 0;
+}
+.map-hint .btn {
+  pointer-events: auto;
+}
+.map-label {
+  display: block;
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: #ffe600;
+  color: #000;
+  border: 2px solid #000;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.hole-panel {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 72%;
+  padding: 0 max(10px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) max(10px, env(safe-area-inset-left));
+  border-radius: 28px 28px 0 0;
+  background: var(--board);
+  color: var(--board-text);
+  box-shadow: 0 -1px 14px rgba(0, 0, 0, 0.3);
+}
+[data-theme='outdoor'] .hole-panel {
+  border-top: 2px solid #fff;
+}
+.hole-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hole-panel > .hole-scroll > h1 {
+  padding: 16px 6px 10px;
+  font-size: 26px;
+}
+.hole-scroll > p {
+  padding: 0 6px 14px;
+}
+.hole-scroll > .btn {
+  background: var(--letter);
+  color: #000;
+}
+.hole-board header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px 8px;
+}
+.hole-board header > div {
+  flex: 1;
+  min-width: 0;
+}
+/* The numbered plate at every tee. */
+.hole-sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 58px;
+  height: 58px;
+  padding: 0 6px;
+  border-radius: 14px;
+  border: 2px solid var(--letter);
+  color: var(--letter);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.hole-board h1 {
+  padding: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hole-board h1 + .hole-facts {
+  margin: 0;
+}
+/* Always room for two lines, so going from hole to hole doesn't move the buttons. */
+.hole-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  column-gap: 12px;
+  min-height: 2.6em;
+  font-size: 16px;
+}
+.hole-facts span {
+  white-space: nowrap;
+}
+.hole-board .est {
+  margin-left: 2px;
+  padding: 3px 7px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.round-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+}
+.round-btn .icon {
+  width: 28px;
+  height: 28px;
+}
+[data-theme='outdoor'] .round-btn {
+  border: 2px solid #fff;
+}
+.reading {
+  position: relative;
+  padding: 7px 4px 8px;
+  border-top: var(--hair) solid var(--board-line);
+}
+.reading h2 {
+  font-size: 15px;
+  font-weight: 500;
+}
+.reading dl {
+  display: flex;
+  gap: 8px;
+}
+.reading dl > div {
+  flex: 1;
+  min-width: 0;
+}
+.reading dt {
+  font-size: 15px;
+  opacity: 0.86;
+}
+[data-theme='outdoor'] .reading dt {
+  opacity: 1;
+}
+.reading dd {
+  margin: 0;
+  color: var(--letter);
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.reading dd small {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.reading dd span {
+  display: inline-block;
+  margin-left: 8px;
+  color: var(--board-text);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.btn.on-board {
+  background: var(--letter);
+  color: #000;
+}
+.reading .btn {
+  position: absolute;
+  right: 4px;
+  bottom: 8px;
+}
+.reading:has(.btn) dl {
+  padding-right: 88px;
+}
+.hole-nav {
+  flex: none;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 78px;
+  gap: 8px;
+  padding-top: 8px;
+}
+.hole-nav button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 62px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.hole-nav button:active {
+  background: var(--letter);
+  color: #000;
+}
+[data-theme='outdoor'] .hole-nav button {
+  background: #000;
+  border: 2px solid #fff;
+}
+.hole-nav small {
+  font-size: 14px;
+  font-weight: 500;
+}
+.hole-nav .icon {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  stroke-width: 3;
+  color: inherit;
+}
+
+.hole-grid {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.hole-grid h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.hole-grid > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 8px;
+}
+.hole-grid button {
+  min-height: 56px;
+  border-radius: 16px;
+  background: var(--cell);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.hole-grid small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.hole-grid button[aria-current] {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.hole-panel .hole-grid button {
+  background: rgba(255, 255, 255, 0.16);
+}
+[data-theme='outdoor'] .hole-grid button {
+  border: 2px solid currentColor;
+}
+.missing {
+  color: var(--soft);
+  font-weight: 500;
+}
+.row.each {
+  align-items: start;
+  padding: 14px 16px;
+}
+.row.each small span {
+  display: block;
+}
+
+/* Side by side: the map on the left half, the hole on the right, and nothing to tap near the fold. */
+@media (min-width: 700px), (min-width: 520px) and (orientation: landscape) {
+  .map-area {
+    right: 50%;
+  }
+  .map-tools {
+    left: max(10px, env(safe-area-inset-left));
+    right: auto;
+    bottom: calc(env(safe-area-inset-bottom) + 12px);
+  }
+  .map-top {
+    right: 24px;
+  }
+  .map-area .map-credit {
+    left: 84px;
+    bottom: 8px;
+    max-width: calc(100% - 100px);
+  }
+  .hole-panel {
+    inset: 0 0 0 50%;
+    max-height: none;
+    padding: calc(env(safe-area-inset-top) + 10px) max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) 20px;
+    border-radius: 0;
+    background: var(--page);
+    color: var(--ink);
+    box-shadow: none;
+  }
+  [data-theme='outdoor'] .hole-panel {
+    border-top: 0;
+    border-left: 2px solid #000;
+  }
+  .hole-scroll {
+    flex: 1;
+    margin: 0 -16px 0 -20px;
+    padding: 0 16px 12px 20px;
+  }
+  .hole-board {
+    padding: 4px 14px 8px;
+    border-radius: 28px;
+    background: var(--board);
+    color: var(--board-text);
+  }
+  .hole-more {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding-top: 22px;
+  }
+  .hole-nav button {
+    background: var(--solid);
+    color: var(--on-solid);
+  }
+  .hole-panel .hole-grid button {
+    background: var(--cell);
+  }
+}
+/* The most room for the map on the smallest screens. */
+@media (max-height: 420px) {
+  .hole-board header {
+    padding: 6px 0;
+  }
+  .hole-nav button {
+    min-height: 54px;
+  }
+  .tool {
+    height: 52px;
+  }
+}
+@media (max-width: 340px) {
+  .hole-sign {
+    min-width: 50px;
+    height: 50px;
+    font-size: 30px;
+  }
+  .reading dd {
+    font-size: 34px;
+  }
 }
