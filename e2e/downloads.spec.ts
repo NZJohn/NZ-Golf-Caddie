@@ -1,13 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { button, choose, expect, heading, loadBackup, openSettings, saveBackup, setUp, test } from './golfer.ts';
-import { shot } from './shots.ts';
+import { button, choose, expect, heading, loadBackup, openSettings, saveBackup, settled, setUp, test } from './golfer.ts';
+import { shot as take } from './shots.ts';
 
 const WANAKA = ['wanaka-golf-club', 'Wanaka Golf Club'] as const;
 const CROMWELL = ['cromwell-golf-club', 'Cromwell Golf Club'] as const;
 const LINZ = 'https://basemaps.linz.govt.nz/**';
 /** Plainly made up, in the shape LINZ uses. */
 const FAKE_KEY = 'c00FAKEFAKEFAKEFAKEFAKEFAKE';
+
+/** Once anything sliding in has stopped. */
+const shot = async (page: Page, name: string): Promise<void> => {
+  await settled(page);
+  await take(page, name);
+};
 
 const go = async (page: Page, where: string, title: string): Promise<void> => {
   await page.evaluate((w) => void (location.hash = w), where);
