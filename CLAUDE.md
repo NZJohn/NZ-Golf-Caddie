@@ -37,6 +37,8 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
 - `src/store`: `db.ts` (Dexie), `backup.ts` (backup file checks and merging), `downloads.ts` (getting courses, the queue), `courses.ts` (`useCourse`, `loadTerrain`, `loadPhoto`, `useLinz`, saving changes and cards)
   - Rounds: `rounds.ts` (`record` is the only way to add to a round), `held.ts` (each tap is in localStorage until the database has it, so a killed app or a full phone loses nothing), `competition.ts` (`useCompetition`)
 - `src/round/check.ts` checks rounds from files, and `competition.ts` says what competition mode takes away
+- `src/round/setup.ts` turns a few choices into a `Round`, `weather.ts` reads a forecast, `headline.ts` puts a round in a few words. `src/store/weather.ts` keeps one forecast a course: `useWeather` fetches it again when it is over half an hour old and there is a signal
+- `src/ui/play`: `HomeScreen` (the list), `NewRound` with `PickCourse`, `PlayerSheet`, `Checks` (before the start) and `draft.ts` (choices kept until it starts). `App.tsx` opens on a real round touched in the last 12 hours
 - `src/ui`: screens. `App.tsx` picks one from the address after `#`, and `route.ts` moves between them. `layout.tsx`, `controls.tsx`, `styles.css`, `toast.tsx`, `announce.tsx` and `units.ts` are shared. `gps.ts` is the one GPS watch for the whole app. `phone.ts` holds the install, GPS and storage checks. From 700 px wide (`WIDE` in `layout.tsx`) two screens show side by side in `Panes`
 - `src/ui/settings`: Courses on this phone, Aerial photos, credits
 - `src/ui/courses`: one file per screen, picked by `CoursesArea.tsx` from `#courses/<course>/<map, cards or edit>/<hole or card>`. Build links with `coursePath`. `CoursesScreen` is the list. `place.ts` keeps the scroll place
@@ -84,6 +86,8 @@ The user wants every South Island course covered. Rebuild the region after chang
 - Browser tests fail on any console error or warning, missing file or request to another computer. Tests with a map have to allow the "GPU stall due to ReadPixels" warning through `watch.expected`.
 - Chromium keeps the time a fake position was set, and the app ignores one older than ten seconds. Use `standAt` in `e2e/gps/stand.ts`.
 - `layers()` in `drawn.ts` must return the same layers in the same order for every look and theme, because the map changes only what differs.
+- Open-Meteo's gusts and rain are for the hour just gone. `parseWeather` moves them to the hour they fall in.
+- A browser test that opens a round, or sets one up, asks for a forecast. Call `forecast(context, watch)` from `e2e/forecast.ts` first, or it fails for asking another computer. `e2e/sizes.ts` has every screen size and the layout checks.
 - A fresh copy of the project has no photos. Fetch them from `course-photos` (see the README). Making them again can change every version, and then every phone is offered an update.
 - PowerShell drops the bare `--`, so npm keeps the flags for itself. Read `process.env.npm_config_<flag>` as well as `process.argv`.
 - Every event keeps its time in `at`. A penalty's place goes in as `at` too, and `record` moves it to `place`.
