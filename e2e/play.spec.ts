@@ -96,7 +96,8 @@ test('by hand with no GPS: the ball goes on the map', async ({ page, context, wa
   await expect(strip(page)).toContainText('Turn on location');
   await markButton(page).tap();
   await expect(markButton(page)).toContainText('2');
-  // Nobody knows where it went, so it asks.
+  // Nobody knows where it went, so it asks. A second tap straight away would count as the same one.
+  await page.waitForTimeout(1300);
   await markButton(page).tap();
   await expect(strip(page)).toContainText('Tap where your ball is');
   const map = (await page.locator('.map-gl').boundingBox())!;
