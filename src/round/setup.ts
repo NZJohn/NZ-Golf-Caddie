@@ -124,17 +124,21 @@ export interface Plan {
   competition: boolean;
   practice: boolean;
 }
+/** The players as a round keeps them, with the cards they play from. */
+export function dealt(list: Tee[], players: Player[]): Pick<Round, 'players' | 'cards'> {
+  const picked = new Map(players.map((x) => [x.id, list.find((t) => t.id === x.cardId)?.card ?? null]));
+  return {
+    players: players.map((x) => ({ ...x, name: x.name.trim(), cardId: picked.get(x.id)?.id ?? null })),
+    cards: [...new Set(picked.values())].filter((c) => c !== null),
+  };
+}
 export function makeRound(p: Plan, id: string, now: number): Round {
-  const list = tees(p.course, p.run);
-  const picked = new Map(p.players.map((x) => [x.id, list.find((t) => t.id === x.cardId)?.card ?? null]));
-  const cards = [...new Set(picked.values())].filter((c) => c !== null);
   return {
     id,
     courseId: p.course.id,
     courseName: p.course.pack.name,
     holes: startingAt(p.run.holes, p.start),
-    players: p.players.map((x) => ({ ...x, name: x.name.trim(), cardId: picked.get(x.id)?.id ?? null })),
-    cards,
+    ...dealt(tees(p.course, p.run), p.players),
     format: p.format,
     net: p.net,
     bagId: p.bagId,

@@ -1,4 +1,6 @@
+import type { LieChanges } from '../caddie/lies.ts';
 import type { ClubKind, LaunchMonitor, Trajectory } from '../flight/clubs.ts';
+import type { Firmness } from '../flight/roll.ts';
 
 export type BagKind = ClubKind | 'putter';
 export type Shape = 'straight' | 'draw' | 'fade';
@@ -59,6 +61,10 @@ export interface Settings {
   linzKeyAt: number | null;
   /** What LINZ last said about it. Null if it hasn't been asked. */
   linzKeyState: 'ok' | 'expired' | 'wrong' | null;
+  /** What each lie does to a shot, where the player changed our estimates. */
+  lies?: LieChanges;
+  /** How the course is running. Normal if they haven't said. */
+  firmness?: Firmness;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

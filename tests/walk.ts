@@ -15,6 +15,8 @@ export interface Moment {
   doing: Doing;
   /** The tee shot has just been hit. */
   hit?: boolean;
+  /** The phone is out of the pocket: for 20 seconds before each shot, and on one green in three. Locked in a pocket, a phone gets no GPS. */
+  out: boolean;
 }
 export type Trouble =
   /** Looks for a ball on the next fairway for three minutes. */
@@ -59,7 +61,8 @@ export function walk(course: Course, holes: RoundHole[], seed: number, trouble: 
   let hole = 0;
   let doing: Doing = 'walk';
   const stand = (seconds: number): void => {
-    for (let i = 0; i < seconds; i++) out.push({ p: [me[0] + n() * 0.3, me[1] + n() * 0.3], hole, doing });
+    const looks = doing === 'tee' || doing === 'play' || (doing === 'green' && roll() < 0.1);
+    for (let i = 0; i < seconds; i++) out.push({ p: [me[0] + n() * 0.3, me[1] + n() * 0.3], hole, doing, out: looks && i >= seconds - 20 });
   };
   const go = (to: XY, speed = between(1.15, 1.5)): void => {
     const from = me;
@@ -71,7 +74,7 @@ export function walk(course: Course, holes: RoundHole[], seed: number, trouble: 
       const t = i / seconds;
       const side = Math.sin(t * Math.PI) * bow;
       me = [from[0] + (to[0] - from[0]) * t - ((to[1] - from[1]) / d) * side, from[1] + (to[1] - from[1]) * t + ((to[0] - from[0]) / d) * side];
-      out.push({ p: me, hole, doing });
+      out.push({ p: me, hole, doing, out: false });
     }
     me = to;
   };
@@ -162,13 +165,14 @@ export function walk(course: Course, holes: RoundHole[], seed: number, trouble: 
   return out;
 }
 
-/** What the phone makes of the walk, one position a second. */
-export function phone(course: Course, moments: Moment[], seed: number, accuracyM = 5): Position[] {
+/** What the phone makes of the walk, one position a second. Null while it is in a pocket, if it spends its time there. */
+export function phone(course: Course, moments: Moment[], seed: number, { accuracyM = 5, pocket = false } = {}): (Position | null)[] {
   const frame = localFrame(course.pack.centre);
   const error = gpsError(noise(seed + 1), accuracyM);
   const filter = positionFilter();
-  return moments.map(({ p }, t) => {
+  return moments.map(({ p, out }, t) => {
     const e = error();
-    return filter.add({ at: frame.toLngLat([p[0] + e[0], p[1] + e[1]]), accuracyM, time: START + t * 1000, speed: null })!;
+    if (pocket && !out) return null;
+    return filter.add({ at: frame.toLngLat([p[0] + e[0], p[1] + e[1]]), accuracyM, time: START + t * 1000, speed: null });
   });
 }

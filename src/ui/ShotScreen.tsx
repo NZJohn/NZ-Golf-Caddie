@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Bag, Club, Settings } from '../bag/model.ts';
-import type { Answer, Conditions, Option, PlaysLike, Result } from '../caddie/calculator.ts';
-import { aimWords, finishWords, reasonWords, SWING_WORDS } from '../caddie/words.ts';
+import type { Answer, Conditions, Option, Result } from '../caddie/calculator.ts';
+import { aimWords, finishWords, reasonWords, signed, SWING_WORDS, wholeParts } from '../caddie/words.ts';
 import { windWords } from '../caddie/wind.ts';
 import { useAsk } from '../worker/client.ts';
 import { announce } from './announce.tsx';
 import { Choice, Estimate, Icon, Stepper } from './controls.tsx';
 import { FlightChart } from './FlightChart.tsx';
-import { Group, Sheet } from './layout.tsx';
+import { Fact, Group, Sheet } from './layout.tsx';
 import type { Units } from './units.ts';
 import { WindDial } from './WindDial.tsx';
 
@@ -270,16 +270,9 @@ function AnswerSign({ a, c, u }: { a: Answer; c: Conditions; u: Units }) {
   );
 }
 
-/** Whole numbers that still add up to the whole-number total. */
-function wholeParts(c: Conditions, p: PlaysLike, u: Units) {
-  const marks = [c.distance, c.distance + p.elevation, c.distance + p.elevation + p.wind, p.total].map(u.show);
-  return { height: marks[1]! - marks[0]!, wind: marks[2]! - marks[1]!, air: marks[3]! - marks[2]!, total: marks[3]! };
-}
-const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
-
 function Working({ a, c, u }: { a: Answer; c: Conditions; u: Units }) {
   const { best, playsLike, spread } = a;
-  const p = playsLike && wholeParts(c, playsLike, u);
+  const p = playsLike && wholeParts(c.distance, playsLike, u);
   return (
     <>
       {best.estimate && (
@@ -320,12 +313,3 @@ function SideView({ a, c, u }: { a: Answer; c: Conditions; u: Units }) {
   const lines = [a.longer, a.shorter, a.best].filter((o): o is Option => !!o).map((o) => ({ id: optionId(o), label: optionName(o), path: o.path }));
   return <FlightChart lines={lines} selected={optionId(a.best)} target={c} units={u} title={`Side view of a ${a.best.name} to a target ${u.say(c.distance)} away`} />;
 }
-
-const Fact = ({ label, value, estimate, strong }: { label: string; value: string; estimate?: boolean; strong?: boolean }) => (
-  <div className={strong ? 'row fact strong' : 'row fact'}>
-    <span className="row-text">
-      {label} {estimate && <Estimate />}
-    </span>
-    <b>{value}</b>
-  </div>
-);

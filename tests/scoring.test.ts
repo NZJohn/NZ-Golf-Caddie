@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardOrder, handicapHere, halves, matchOf, playerHole, scoreHole, scorePlayer, scoreRound, scorers, sideName, skinsOf, strokesOn } from '../src/round/scoring.ts';
+import { dice } from './round.ts';
 import { card, holes, INDEX, PARS, played, player, round, twice } from './roundHelp.ts';
 
 // Worked by hand. Out 44, in 44, so 88 on a par of 71.
@@ -230,5 +231,40 @@ describe('Ambrose', () => {
     expect(scorePlayer(played(r, { Ana: [4] }), r.players[0]!).total).toMatchObject({ gross: 4, net: null });
     // The same over nine: it was typed for the round being played.
     expect(handicapHere({ ...r, holes: holes(9) }, 'Ana')).toBe(7.25);
+  });
+});
+
+describe('any round at all', () => {
+  it('adds up, whatever was entered', () => {
+    const roll = dice(7);
+    const pick = <T,>(list: readonly T[]): T => list[Math.floor(roll() * list.length)]!;
+    for (let i = 0; i < 400; i++) {
+      const gaps = roll() < 0.3;
+      const cards = [card({ pars: PARS.map((p) => (gaps && roll() < 0.1 ? null : p)), index: INDEX.map((v) => (gaps && roll() < 0.1 ? null : v)) })];
+      const layout = pick([holes(), holes(9), holes(9, 10), twice(1), twice(10), holes(17)]);
+      const start = Math.floor(roll() * layout.length);
+      const people = ['Ana', 'Ben', 'Cam', 'Dee'].slice(0, 1 + Math.floor(roll() * 4)).map((n) => player(n, roll() < 0.2 ? null : Math.floor(roll() * 60) - 5, { cardId: roll() < 0.1 ? null : 'white' }));
+      const r = round({ holes: [...layout.slice(start), ...layout.slice(0, start)], cards, players: people, format: pick(['stroke', 'stableford', 'match', 'skins', 'ambrose'] as const), net: roll() < 0.7 });
+      const s = played(r, Object.fromEntries(people.map((p) => [p.id, r.holes.map(() => (roll() < 0.15 ? null : roll() < 0.1 ? 'x' : 1 + Math.floor(roll() * 9)))])));
+      const { players, match, skins } = scoreRound(s);
+      for (const p of players) {
+        const { total, out } = p;
+        if (out && p.in) {
+          expect(out.played + p.in.played).toBe(total.played);
+          expect((out.gross ?? 0) + (p.in.gross ?? 0)).toBe(total.gross ?? 0);
+          if (out.points !== null && p.in.points !== null) expect(out.points + p.in.points).toBe(total.points);
+        }
+        if (total.whole && r.net && r.holes.length !== 17) expect(total.net).toBe(total.gross! - (p.handicap ?? 0));
+        for (const x of Object.values(p.holes)) if (x.points !== null) expect(x.points).toBeGreaterThanOrEqual(0);
+      }
+      if (match) {
+        const wins = (id: string) => Object.values(match.holes).filter((w) => w === id).length;
+        expect(Math.abs(wins('Ana') - wins('Ben'))).toBe(match.up);
+        expect(match.leader?.id ?? null).toBe(match.up ? (wins('Ana') > wins('Ben') ? 'Ana' : 'Ben') : null);
+        if (match.won) expect(match.won.by).toBeGreaterThan(match.won.left);
+        else expect(match.up).toBeLessThanOrEqual(match.left);
+      }
+      if (skins) expect(Object.values(skins.won).reduce((a, b) => a + b, skins.carried)).toBe(Object.keys(skins.holes).length);
+    }
   });
 });
