@@ -35,6 +35,7 @@ const PICK_UP = 2.5;
 const PROOF_MS = 8000;
 /** How long an average can run. Older readings don't help if the player has shuffled about. */
 const KEEP_MS = 90_000;
+const SILENCE_S = 10;
 /** Phones claim better than this, but there is no trusting it under open sky, let alone trees. */
 const BEST_M = 3;
 
@@ -202,6 +203,11 @@ export function positionFilter(): PositionFilter {
       still = true;
     } else run.push(point);
     odd = [];
+    // After a silence, readings from before it only count if this one bears them out.
+    if (last && seconds(last, point) > SILENCE_S && dist(last.p, point.p) > Math.max(BEST_M, point.acc)) {
+      run = [point];
+      still = true;
+    }
 
     const was = still;
     still = !moving();
@@ -250,14 +256,14 @@ export function averageSpot(readings: Reading[]): { fix: Fix; moved: boolean } |
 
 /** Within this of a course, the player is probably there to play it. */
 export const NEAR_M = 1000;
-export interface OnCourse {
+export interface WhereOnCourse {
   /** To the edge of the course. 0 inside it. */
   distanceM: number;
   near: boolean;
   /** The hole they are most likely on. A hint for which one to show first, not hole detection. */
   hole: string | null;
 }
-export function onCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'holes' | 'centre'>): OnCourse {
+export function whereOnCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'holes' | 'centre'>): WhereOnCourse {
   const f = localFrame(at);
   const me: XY = [0, 0];
   const edge = Math.min(...pack.boundary.map((p) => distToPolygon(me, p.map((r) => r.map(f.toXY)))));
@@ -265,12 +271,12 @@ export function onCourse(at: LngLat, pack: Pick<CoursePack, 'boundary' | 'holes'
     .filter((h) => h.line.length > 0)
     .map((h) => {
       const line = h.line.map(f.toXY);
-      return { id: h.id, off: nearestOnLine(me, line).distance, tee: dist(me, line[0]!) };
+      return { id: h.id, off: nearestOnLine(me, line).distance, tee: dist(me, line[0]!), green: dist(me, f.toXY(h.green.centre)) };
     })
     .sort((a, b) => a.off - b.off);
   const nearest = holes[0];
   const distanceM = Math.min(Number.isFinite(edge) ? edge : dist(me, f.toXY(pack.centre)), nearest?.off ?? Infinity);
-  // One hole's green is often beside the next one's tee. Someone looking at the map there wants the hole they are about to play.
-  const teeing = holes.filter((h) => h.tee < 30 && h.off < nearest!.off + 25).sort((a, b) => a.tee - b.tee)[0];
+  // One hole's green is often beside the next one's tee, so whichever is closer wins there.
+  const teeing = holes.filter((h) => h.tee < 30 && h.tee < nearest!.green).sort((a, b) => a.tee - b.tee)[0];
   return { distanceM, near: distanceM <= NEAR_M, hole: nearest && nearest.off <= 80 ? (teeing ?? nearest).id : null };
 }
