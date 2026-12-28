@@ -278,9 +278,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     window.addEventListener('pointerdown', touch, true);
     return () => window.removeEventListener('pointerdown', touch, true);
   }, []);
-  /** A shot waiting for them to say which hole it is on. */
-  const [asking, setAsking] = useState<{ on: string; hole: string; seen: boolean; at: LngLat; accuracyM: number | null } | null>(null);
-  const which = asking?.on === rh.key ? asking : null;
+  const which = kept.asking?.shot.hole === rh.key ? kept.asking : null;
   useEffect(() => {
     if (!offer || offer.kind === 'other' || open || placing || spot || which || Date.now() - touchedAt.current < 3000) return;
     if (unscored.length && !kept.later.includes(`${rh.key}/${offer.kind}`)) return setOpen('score');
@@ -361,13 +359,14 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     tapped.current = Date.now();
     run();
   };
-  const markAt = async (at: LngLat, accuracyM: number | null) => {
+  /** A shot from here, with everything the screen says about it now. */
+  const shotAt = (at: LngLat, accuracyM: number | null): Shot => ({
+    ...plain(rh.key, at, accuracyM), lie, ...(lie === 'green' && !next.lie && accuracyM !== null && onEdge(course!, rh, at, accuracyM) && { edge: true }), clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
+    advised: advice?.kind === 'advice' ? { clubId: advice.answer.best.clubId, size: advice.answer.best.size, playsLikeM: advice.answer.playsLike?.total ?? null } : null,
+    wind, tempC: forecast.now?.tempC ?? null, provisional: next.provisional,
+  });
+  const saveShot = async (shot: Shot) => {
     tapped.current = Date.now();
-    const shot: Shot = {
-      ...plain(rh.key, at, accuracyM), lie, ...(lie === 'green' && !next.lie && accuracyM !== null && onEdge(course!, rh, at, accuracyM) && { edge: true }), clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
-      advised: advice?.kind === 'advice' ? { clubId: advice.answer.best.clubId, size: advice.answer.best.size, playsLikeM: advice.answer.playsLike?.total ?? null } : null,
-      wind, tempC: forecast.now?.tempC ?? null, provisional: next.provisional,
-    };
     setPlacing(null);
     setSpot(null);
     // It is safe from the moment of the tap and shows at once. A slow phone can take a while longer to put it with the round.
@@ -393,34 +392,31 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   };
   /** Marks a shot, once it is clear which hole it belongs to. A wrong guess would put it, and then a score, on the wrong one. */
   const markOrAsk = async (at: LngLat, accuracyM: number | null) => {
-    if (round.practice) return markAt(at, accuracyM);
-    if (done && offer?.kind === 'next' && offer.sure) return markOn(offer.hole, 'auto', at, accuracyM);
+    const shot = shotAt(at, accuracyM);
+    if (round.practice) return saveShot(shot);
+    if (done && offer?.kind === 'next' && offer.sure) return markOn(offer.hole, 'auto', shot);
     const looks = looksOn.current?.on === rh.key ? looksOn.current.hole : null;
     // A hole with a score is over, whatever the GPS makes of it.
     const seen = offer && offer.kind !== 'score' ? offer.hole : looks;
     const elsewhere = seen ?? (done && after ? after.key : null);
-    if (!elsewhere) return markAt(at, accuracyM);
+    if (!elsewhere) return saveShot(shot);
     tapped.current = Date.now();
     setPlacing(null);
-    setAsking({ on: rh.key, hole: elsewhere, seen: !!seen, at, accuracyM });
+    // They may have put the phone away without looking, so it keeps until they answer.
+    keep(() => ({ asking: { hole: elsewhere, seen: !!seen, shot } }));
   };
-  const markOn = async (key: string, why: 'auto' | 'player', at: LngLat, accuracyM: number | null) => {
+  /** On another hole than the one showing, whose club and lie would be wrong for it. */
+  const markOn = async (key: string, why: 'auto' | 'player', { from: at, accuracyM, at: time }: Shot) => {
     tapped.current = Date.now();
     await goTo(key, why);
-    const shot: Shot = { ...plain(key, at, accuracyM), lie: shotsOn(state, key).length ? null : 'tee' };
+    const shot: Shot = { ...plain(key, at, accuracyM), lie: shotsOn(state, key).length ? null : 'tee', at: time };
     if (!(await save({ kind: 'shot', shot }))) return;
     navigator.vibrate?.(60);
     setSaid({ shot: shot.id });
   };
-  const answer = (key: string | null) => {
-    setAsking(null);
-    if (!which) return;
-    if (key === null) setOpen('holes');
-    else if (key !== rh.key) void markOn(key, 'player', which.at, which.accuracyM);
-    else {
-      keep(() => ({ stay: Date.now() }));
-      void markAt(which.at, which.accuracyM);
-    }
+  const answer = ({ shot }: NonNullable<typeof which>, key: string) => {
+    keep(() => ({ asking: null, stay: Date.now() }));
+    void (key === rh.key ? saveShot(shot) : markOn(key, 'player', shot));
   };
   // Tapped before the GPS had caught up, so it is marked as soon as it has, with the club for there.
   useEffect(() => {
@@ -821,18 +817,15 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         search={() => (keep(() => ({ searching: Date.now() })), setOpen(null))}
         time={<RoundClock time={time} />}
       />
-      <Sheet open={!!which} onClose={() => setAsking(null)} title="Which hole is this shot on?" close="Cancel">
+      <Sheet open={!!which} onClose={() => keep(() => ({ asking: null }))} title="Which hole is this shot on?" close="Cancel">
         {which && (
           <div className="finish">
             <p>{which.seen ? `You look to be on hole ${number(which.hole)}, and the app is on hole ${rh.number}.` : `Hole ${rh.number} has a score already.`}</p>
             {[which.hole, rh.key].map((key, i) => (
-              <button key={key} className={i ? 'btn grey' : 'btn'} onClick={() => answer(key)}>
+              <button key={key} className={i ? 'btn grey' : 'btn'} onClick={() => answer(which, key)}>
                 {holeLabel(round, roundHole(state, key)!)}
               </button>
             ))}
-            <button className="btn grey" onClick={() => answer(null)}>
-              Another hole
-            </button>
           </div>
         )}
       </Sheet>

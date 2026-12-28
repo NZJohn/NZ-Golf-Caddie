@@ -93,7 +93,7 @@ The user wants every South Island course covered. Rebuild the region after chang
 - One sheet can open another. The first one's `onClose` comes a moment later, so it may only close itself: see `shut` in `RoundSheets.tsx`.
 - A fresh copy of the project has no photos. Fetch them from `course-photos` (see the README). Making them again can change every version, and then every phone is offered an update.
 - PowerShell drops the bare `--`, so npm keeps the flags for itself. Read `process.env.npm_config_<flag>` as well as `process.argv`.
-- Closing the score sheet or marking a shot doesn't tell the hole follower which hole they are on. Only a hole picked by hand, or "No", does (`touched` in `detect.ts`). Taking either as proof put one shot in eight on the wrong hole.
+- Closing the score sheet or marking a shot doesn't tell the hole follower which hole they are on. Only a hole picked by hand, or "No", does (`touched` in `detect.ts`). Taking either as proof put shots on the wrong hole for anyone who closes that sheet with the cross.
 - Every event keeps its time in `at`. A penalty's place goes in as `at` too, and `record` moves it to `place`.
 - One OSM hole line can be two holes (`ref=3;12`). It becomes two `Hole` records, ids `osm:w1#3` and `osm:w1#12`. `mapLine` gives what they share.
 - Par and stroke index are often tagged per tee and gender (`par:women:red`). Use `holeInfo` in `scorecard.ts`, which sorts that out. Wānaka is like this.

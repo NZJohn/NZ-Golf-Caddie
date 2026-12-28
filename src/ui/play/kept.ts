@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { SwingSize } from '../../caddie/calibrate.ts';
 import type { LngLat } from '../../geo/geo.ts';
-import type { Lie } from '../../round/types.ts';
+import type { Lie, Shot } from '../../round/types.ts';
 
 /** What the player has set for the shot they are about to hit. It isn't part of the round until they mark it. */
 export interface Next {
@@ -33,8 +33,10 @@ export interface Kept {
   later: string[];
   /** When they last said that they are still on the hole that is showing. */
   stay: number | null;
+  /** A shot that isn't saved until they say which hole it is on: the one it says, or `hole`. `seen` is whether the GPS thinks so. */
+  asking: { hole: string; seen: boolean; shot: Shot } | null;
 }
-const EMPTY: Kept = { shot: '', next: NOTHING, gps: false, searching: null, later: [], stay: null };
+const EMPTY: Kept = { shot: '', next: NOTHING, gps: false, searching: null, later: [], stay: null, asking: null };
 const KEY = 'golf-caddie-round-';
 
 const read = (id: string): Kept => {

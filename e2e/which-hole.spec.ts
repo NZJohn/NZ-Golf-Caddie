@@ -88,9 +88,12 @@ test('with no GPS, a shot marked on a hole that has a score asks where it is', a
   await button(page, 'Cancel').tap();
   await expect(ask).toHaveCount(0);
   expect(await eventsOf(page)).toHaveLength(1);
+  // Put away without looking, and closed by the phone. The question is still there, and so is the shot.
   await page.waitForTimeout(1300);
   await mark.tap();
-  await page.waitForTimeout(700);
+  await expect(ask).toBeVisible();
+  await page.reload();
+  await expect(ask).toContainText('Hole 1 has a score already.');
   await ask.getByRole('button', { name: 'Hole 2', exact: true }).tap();
   await expect(page.locator('.map-screen.round')).toHaveAttribute('data-hole', second.key);
   await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'shot', shot: { hole: second.key, lie: 'tee' } });
