@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { isCourseEdit } from '../src/course/check.ts';
+import { isCourseEdit, isMyCourse, isScorecard } from '../src/course/check.ts';
 import { addHoleChange, buildCourse, heightNear, twinsOf, withHeights } from '../src/course/edits.ts';
 import { editId, type Change, type Course, type CourseEdit } from '../src/course/mine.ts';
 import { decodeTerrain } from '../src/course/terrain.ts';
@@ -131,8 +131,12 @@ describe('lines, numbers and holes', () => {
     const ids = wanaka.loops[0]!.holeIds;
     expect(c.pack.loops[0]!.holeIds).toEqual([ids[0], ids[1], b.id, a.id, ...ids.slice(4)]);
     expect(c.pack.loops[0]!.name).toBe('18 holes');
-    // What is beside a hole has nothing to do with its number, unless a tee is tagged with one.
-    expect(hole(c, 4).bunkerIds).toEqual(a.bunkerIds);
+    // What is beside a hole has nothing to do with its number, even though the map tags its tees with one.
+    expect(wanaka.features.find((x) => x.id === a.teeIds[0])!.tags!.ref).toBe('3');
+    for (const k of ['teeIds', 'bunkerIds', 'fairwayIds', 'waterIds'] as const) {
+      expect(hole(c, 4)[k]).toBe(a[k]);
+      expect(hole(c, 3)[k]).toBe(b[k]);
+    }
   });
   it('says so when two holes share a number', () => {
     const c = on(wanaka, { field: 'number', target: at(3).id, value: 4 });
@@ -235,6 +239,37 @@ describe('heights', () => {
     expect(hole(full, 7).greenElevationM).toBeGreaterThan(200);
     expect(hole(full, 6)).toBe(at(6));
     expect(withHeights(c, null)).toBe(c);
+  });
+});
+
+describe('strict checks on saved records', () => {
+  const [edit] = save(wanaka, { field: 'green', target: at(1).id, value: { centre: at(1).green.centre, front: null, back: null } }) as [CourseEdit];
+  it.each<[string, (e: Record<string, unknown>) => void]>([
+    ['another id', (e) => (e.id = 'x')],
+    ['no course', (e) => delete e.courseId],
+    ['an unknown field', (e) => (e.field = 'toString')],
+    ['a place off the globe', (e) => (e.value = { centre: [181, 0], front: null, back: null })],
+    ['a place with a height', (e) => (e.value = { centre: [170, -45, 3], front: null, back: null })],
+    ['a missing edge', (e) => (e.value = { centre: [170, -45], front: null })],
+    ['no time', (e) => (e.updatedAt = '2026')],
+    ['a broken note about the map', (e) => (e.was = { map: 3 })],
+  ])('turns away %s', (_, spoil) => {
+    expect(isCourseEdit(edit)).toBe(true);
+    const e = structuredClone(edit) as unknown as Record<string, unknown>;
+    spoil(e);
+    expect(isCourseEdit(e)).toBe(false);
+  });
+  it('turns away what is not a record at all', () => {
+    for (const v of [null, undefined, 1, 'x', [], {}, [edit]]) expect([isCourseEdit(v), isScorecard(v), isMyCourse(v)]).toEqual([false, false, false]);
+  });
+  it('checks scorecards and stars', () => {
+    const card = { id: 'a', courseId: 'b', loopId: 'all', tee: '', colour: null, gender: 'women', holes: [{ number: 1, par: 3, strokeIndex: null, lengthM: 101.5, fromMap: ['par'] }], unit: 'metres', rating: null, slope: 113, updatedAt: 1 };
+    expect(isScorecard(card)).toBe(true);
+    for (const bad of [{ gender: 'x' }, { colour: 'pink' }, { holes: [{ number: 1, par: 3.5, strokeIndex: null, lengthM: null }] }, { holes: {} }, { rating: '70' }, { unit: 'feet' }, { updatedAt: null }]) {
+      expect(isScorecard({ ...card, ...bad })).toBe(false);
+    }
+    expect(isMyCourse({ id: 'a', favourite: true, openedAt: null, updatedAt: 1 })).toBe(true);
+    expect(isMyCourse({ id: 'a', favourite: 1, openedAt: null, updatedAt: 1 })).toBe(false);
   });
 });
 

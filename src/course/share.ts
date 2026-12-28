@@ -376,13 +376,14 @@ function readPlain(list: unknown[], course: Course): Read {
       else leave('damaged');
       continue;
     }
-    if (!shapes.flatMap(corners).every(near)) {
+    const own = shapes.length === 1 ? known.get(id) : undefined;
+    const same = own?.kind === kind && sameGeometry(own.geometry, shapes[0]!);
+    if (!same && !shapes.flatMap(corners).every(near)) {
       far++;
       continue;
     }
     golf++;
-    const own = shapes.length === 1 ? known.get(id) : undefined;
-    if (own && own.kind === kind && sameGeometry(own.geometry, shapes[0]!)) continue;
+    if (same) continue;
 
     if (role || (kind === 'tee' && shapes[0]!.type === 'Point')) {
       const spot = shapes[0]!.type === 'Point' ? shapes[0]!.coordinates : null;
@@ -406,9 +407,9 @@ function readPlain(list: unknown[], course: Course): Read {
         continue;
       }
       const numbers = holeNumbers({ ref: tag('ref'), name: tag('name') });
-      const same = id ? pack.holes.filter((h) => h.id === id || mapLine(h.id) === id) : [];
+      const named = id ? pack.holes.filter((h) => h.id === id || mapLine(h.id) === id) : [];
       for (const number of numbers.length ? numbers : [null]) {
-        const h = same.find((y) => y.number === number) ?? (same.length === 1 && numbers.length < 2 ? same[0] : undefined) ?? twinHole(pack.holes, { number, line });
+        const h = named.find((y) => y.number === number) ?? (named.length === 1 && numbers.length < 2 ? named[0] : undefined) ?? twinHole(pack.holes, { number, line });
         if (!h) {
           changes.push({ field: 'hole', target: isMine(id) && numbers.length < 2 ? id : newTarget(), value: { number, line } });
           continue;
@@ -416,8 +417,8 @@ function readPlain(list: unknown[], course: Course): Read {
         const was: Geometry = { type: 'LineString', coordinates: h.line };
         const now: Geometry = { type: 'LineString', coordinates: line };
         // Someone else's line for the same hole is only worth having when it is really different.
-        const close = !same.length && sameLine(h.line, h.lineLengthM, line);
-        if (!close && !sameGeometry(was, now) && !(same.length && sameGeometry(was, { type: 'LineString', coordinates: [...line].reverse() }))) changes.push({ field: 'line', target: h.id, value: line });
+        const close = !named.length && sameLine(h.line, h.lineLengthM, line);
+        if (!close && !sameGeometry(was, now) && !(named.length && sameGeometry(was, { type: 'LineString', coordinates: [...line].reverse() }))) changes.push({ field: 'line', target: h.id, value: line });
         if (number !== null && h.number !== number) changes.push({ field: 'number', target: h.id, value: number });
       }
       continue;

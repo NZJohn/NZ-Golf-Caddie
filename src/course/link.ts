@@ -151,7 +151,7 @@ const nearest = (list: Area[], p: XY, reach = Infinity) =>
 /** One line on the map, before it is known what belongs to it. */
 export interface HoleLine {
   id: string;
-  /** Every number played along this line. */
+  /** Every number the map gives this line. */
   numbers: number[];
   /** Tee to green. */
   line: XY[];

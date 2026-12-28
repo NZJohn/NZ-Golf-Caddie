@@ -50,7 +50,8 @@ export function buildCourse(original: CoursePack, edits: CourseEdit[], cards: Sc
   const added = new Set(edits.flatMap((e) => (e.field === 'hole' && isMine(e.target) ? [e.target] : [])));
   /** Things on the map that the player had already drawn. Theirs shows until they have been asked. */
   const doubled = new Set<string>();
-  const placed = edits.map((edit): Placed => {
+  const byId = (a: CourseEdit, b: CourseEdit): number => (a.id < b.id ? -1 : 1);
+  const placed = [...edits].sort(byId).map((edit): Placed => {
     if (isMine(edit.target)) {
       if (edit.field !== 'shape' && !added.has(edit.target)) {
         course.orphans.push(edit);
@@ -147,10 +148,12 @@ function group(drafts: Draft[], f: LocalFrame, outlines: NewOutline[] = []): Gro
   for (const d of drafts) {
     const asMapped = !d.green && d.line === d.map?.line;
     const key = asMapped ? mapLine(d.id) : `${d.id} `;
+    // Tees on the map can be tagged with the map's hole number, so a new number mustn't pull them to another hole.
+    const tagged = d.map?.number ?? d.number;
     const g = out.get(key);
     if (g) {
       g.drafts.push(d);
-      if (d.number !== null) g.line.numbers.push(d.number);
+      if (tagged !== null) g.line.numbers.push(tagged);
       continue;
     }
     const line = d.line.map(f.toXY);
@@ -160,7 +163,7 @@ function group(drafts: Draft[], f: LocalFrame, outlines: NewOutline[] = []): Gro
       line: {
         id: d.id,
         twin: mapLine(d.id),
-        numbers: d.number === null ? [] : [d.number],
+        numbers: tagged === null ? [] : [tagged],
         line,
         ...(green ? { green } : {}),
         issues: d.line === d.map?.line && d.map.issues.includes('line-drawn-backwards') ? ['line-drawn-backwards'] : [],
