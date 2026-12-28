@@ -95,7 +95,7 @@ const RAD = Math.PI / 180;
  * A shot aimed off into the wind so that it comes down on the line to the target. It is flown at the target first, to see
  * how far the wind takes it, then again from the corrected aim: into the wind it also goes a little less far.
  */
-export function flyAimed(launch: Launch, air: Air, options: SimOptions): { flight: Flight; startDeg: number } {
+function flyAimed(launch: Launch, air: Air, options: SimOptions): { flight: Flight; startDeg: number } {
   let startDeg = 0;
   let flight = simulate(launch, air, options);
   for (let i = 0; i < 2 && air.windAcross && flight.landing; i++) {

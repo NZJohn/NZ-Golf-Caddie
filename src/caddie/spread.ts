@@ -35,7 +35,7 @@ export interface Pattern {
 /** Harder to judge than a full swing. */
 const PART_SWING = 1.2;
 /** A phone's accuracy is the ring it is in two times in three, and this turns that into one direction of it. */
-const RING = 1.5;
+export const RING = 1.5;
 const clampHandicap = (h: number | null): number => Math.max(-5, Math.min(54, h ?? 20));
 
 export function patternOf(q: PatternQuestion): Pattern {
@@ -94,7 +94,7 @@ export function spaced(i: number, base: number): number {
   return r;
 }
 /** Two in three within 1 of the middle, and nothing past 2.6. */
-function bell(u: number): number {
+export function bell(u: number): number {
   const q = Math.min(u, 1 - u);
   if (q < 0.0047) return u < 0.5 ? -2.6 : 2.6;
   const t = Math.sqrt(-2 * Math.log(q)); // Hastings' sum, good to 0.0005
