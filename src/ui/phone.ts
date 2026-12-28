@@ -1,3 +1,5 @@
+import { db } from '../store/db.ts';
+
 export const isInstalled = (): boolean =>
   matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
@@ -65,15 +67,17 @@ export async function checkWakeLock(): Promise<Check> {
   }
 }
 
-/** Ask the browser not to clear the player's clubs when it runs short of space. */
+/** Ask the browser not to clear the player's clubs and courses when it runs short of space. */
 export async function checkStorage(): Promise<Check> {
   const kept = (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.());
   return kept
-    ? { ok: true, text: 'The phone will keep your clubs.' }
-    : { ok: false, text: isInstalled() ? 'The phone won’t promise to keep your clubs. Save a backup now and then.' : 'Install the app so the phone keeps your clubs.' };
+    ? { ok: true, text: 'The phone will keep your clubs and courses.' }
+    : { ok: false, text: isInstalled() ? 'The phone won’t promise to keep your clubs and courses. Save a backup now and then.' : 'Install the app so the phone keeps your clubs and courses.' };
 }
 
 export async function checkOffline(): Promise<Check> {
   const ready = !!(await navigator.serviceWorker?.getRegistration())?.active;
-  return ready ? { ok: true, text: 'Ready to use with no signal.' } : { ok: false, text: 'Not saved for offline yet. Reload once with a signal.' };
+  const courses = await db.downloads.count();
+  const here = courses ? `${courses === 1 ? '1 course is' : `${courses} courses are`} on this phone.` : 'Maps need a course downloaded first.';
+  return ready ? { ok: true, text: `Ready to use with no signal. ${here}` } : { ok: false, text: 'Not saved for offline yet. Reload once with a signal.' };
 }
