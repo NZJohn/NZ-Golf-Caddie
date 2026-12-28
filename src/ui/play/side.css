@@ -1,0 +1,110 @@
+/* The shot from the side. Colours only help: sand, water and the green have their names, and the facts are in words below. */
+.side {
+  --earth: #e6ddcc;
+  --earth-line: #6b5f4a;
+  --leaf: #3f7d4a;
+  --sand: #f2c14e;
+  --wet: #1f6fc4;
+  --green: #35b254;
+  --mown: #a9cf86;
+}
+:root[data-theme='dark'] .side {
+  --earth: #3b3630;
+  --earth-line: #a99d88;
+  --leaf: #4f9a5d;
+  --mown: #55793f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'], [data-theme='outdoor'], [data-theme='dark']) .side {
+    --earth: #3b3630;
+    --earth-line: #a99d88;
+    --leaf: #4f9a5d;
+    --mown: #55793f;
+  }
+}
+:root[data-theme='outdoor'] .side {
+  --earth: #ffffff;
+  --earth-line: #000000;
+  --leaf: #1d5c2a;
+  --sand: #ffd60a;
+  --wet: #003a8c;
+  --green: #00a03c;
+  --mown: #b6d595;
+}
+.side {
+  padding: 4px 0 0;
+}
+.side-ground {
+  fill: var(--earth);
+}
+.side-line {
+  fill: none;
+  stroke: var(--earth-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.side-band.fairway,
+.side-band.tee {
+  fill: var(--mown);
+}
+.side-band.green {
+  fill: var(--green);
+}
+.side-band.bunker {
+  fill: var(--sand);
+}
+.side-band.water {
+  fill: var(--wet);
+}
+.side-tree {
+  fill: var(--leaf);
+}
+.side-hatch {
+  stroke: var(--leaf);
+  stroke-width: 3;
+}
+.side-name {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.side-flight {
+  stroke: var(--ink);
+}
+.side-run {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-dasharray: 1 6;
+  stroke-linecap: round;
+}
+.side .land,
+.side-ball {
+  fill: var(--ink);
+  stroke: var(--cell);
+  stroke-width: 2;
+}
+.side-stop {
+  fill: var(--cell);
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.side-gap {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+.side-gap-name {
+  font-size: 14px;
+}
+.side-apex {
+  font-size: 16px;
+}
+.side-hit {
+  stroke: var(--bad);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.side-trees.blocked,
+.side-trees.risky {
+  font-weight: 600;
+}
