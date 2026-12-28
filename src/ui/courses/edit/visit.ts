@@ -41,7 +41,7 @@ const together = (work: () => Promise<unknown>): Promise<unknown> => db.transact
  * Puts things exactly as they were, with what was known about the map at the time. When they were done goes back too, because
  * which came last can decide what counts: a green's middle or its outline, a hole or its new number.
  */
-const restore = (s: Step, to: 'before' | 'after') =>
+export const restore = (s: Step, to: 'before' | 'after') =>
   together(async () => {
     const { changes, drops } = sideOf(s, to);
     if (drops.length) await dropEdits(drops);

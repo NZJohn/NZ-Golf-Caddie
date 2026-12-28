@@ -14,6 +14,7 @@ import { dropEdits, getCourse, saveEdits } from '../src/store/courses.ts';
 import { db } from '../src/store/db.ts';
 import { onHole, ownEdits, sameAs, teesOf } from '../src/ui/courses/edit/about.ts';
 import { draftOf, movesPoints, place, pointsOf, type Draft, type Tool } from '../src/ui/courses/edit/tools.ts';
+import { restore } from '../src/ui/courses/edit/visit.ts';
 import { readPack } from './packs.ts';
 
 const wanaka = readPack('wanaka-golf-club');
@@ -218,6 +219,20 @@ it('keeps the number and the bends of a hole when the player keeps theirs', asyn
   expect(now.pack.holes.map((h) => [h.id, h.number, h.line.length])).toEqual([['user:1', 4, 3]]);
   // And it doesn't ask again the next time.
   expect(orphanChoices(buildCourse({ ...newer, osmTimestamp: '2032-01-01T00:00:00Z' }, now.edits, []))).toEqual([]);
+});
+
+it('goes back to exactly how it was, with the green’s middle still later than its outline', async () => {
+  const h = no({ pack: wanaka }, 5);
+  const target = h.green.featureId!;
+  const outline = (x: number): Change => ({ field: 'shape', target, value: { kind: 'green', geometry: square(step(h.green.centre, x, 0), 8) } });
+  const at = (updatedAt: number, c: Change): CourseEdit => ({ ...c, id: editId(wanaka.id, c), courseId: wanaka.id, updatedAt, was: stamp(wanaka, c) });
+  const middle = at(2000, greenAt(h, 14));
+  const [old, moved] = [at(1000, outline(0)), at(3000, outline(-20))];
+  await db.packs.put({ id: wanaka.id, pack: wanaka });
+  await db.courseEdits.bulkPut([middle, moved]);
+  await restore({ label: 'Point moved', hole: null, before: { [old.id]: old }, after: { [old.id]: moved } }, 'before');
+  const now = (await getCourse(wanaka.id))!;
+  expect(no(now, 5).green.centre).toEqual((middle.value as { centre: LngLat }).centre);
 });
 
 // ---- At random ----
