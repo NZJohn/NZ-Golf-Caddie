@@ -51,6 +51,8 @@ export interface Scene {
     greenOutline: boolean;
     /** Year of the survey the trees come from. They have grown or been felled since. */
     treesFrom: string | null;
+    /** The survey has real trees close in front of a tee, and they were taken out: see `clearWayOut`. */
+    treesLeftOut?: boolean;
   };
 }
 
@@ -85,7 +87,7 @@ export function buildScene(course: Course, terrain: Terrain | null, holeId: stri
   const laser = terrain?.meta.ground.source === 'lidar-1m' ? terrain : null;
   const ground = laser && heights(laser, grid, f, line[0]!, green);
   const canopy = terrain?.canopy ? trees(terrain, grid, f) : null;
-  if (canopy) clearWayOut(canopy, grid, line, (course.teeSpots[hole.id] ?? []).map((t) => f.toXY(t.point)));
+  const leftOut = canopy !== null && clearWayOut(canopy, grid, line, (course.teeSpots[hole.id] ?? []).map((t) => f.toXY(t.point)));
   const surface = paint(pack, grid, f, canopy);
   const has = (...kinds: string[]) => pack.features.some((x) => kinds.includes(x.kind));
   return {
@@ -99,6 +101,7 @@ export function buildScene(course: Course, terrain: Terrain | null, holeId: stri
       trees: canopy ? 'laser' : has('wood', 'tree', 'tree_row') ? 'map' : 'none',
       greenOutline: pack.features.some((x) => x.id === hole.green.featureId && x.geometry.type === 'Polygon'),
       treesFrom: canopy ? years(terrain!.meta.canopy?.surveys ?? []) : null,
+      ...(leftOut && { treesLeftOut: true }),
     },
   };
 }
@@ -193,6 +196,7 @@ function paint(pack: CoursePack, g: Grid, f: LocalFrame, canopy: Float32Array | 
       disc(out, g, f.toXY(h.green.centre), ON_COURSE, ON.rough);
     }
   }
+  const course = out.slice();
   draw('trees', HALF_WIDTHS.tree, 'wood');
   if (canopy) thin(out, g, canopy);
   else {
@@ -209,6 +213,8 @@ function paint(pack: CoursePack, g: Grid, f: LocalFrame, canopy: Float32Array | 
   draw('bunker', 0, 'bunker');
   draw('water', HALF_WIDTHS.stream, ...WET);
   draw('building', 3, 'building', 'clubhouse');
+  // A wood, a path or a building goes on past the edge of the course, and the course doesn't. With no laser, the wood is all that says there are trees there.
+  for (let i = 0; i < out.length; i++) if (course[i] === ON.out && (out[i] === ON.rough || out[i] === ON.path || out[i] === ON.building || (canopy && out[i] === ON.trees))) out[i] = ON.out;
   return out;
 }
 
@@ -314,12 +320,16 @@ function trees(t: Terrain, g: Grid, f: LocalFrame): Float32Array {
 }
 
 /** Metres in front of a tee, and to each side of the way out from it. */
-const WAY_OUT = { long: 80, wide: 12 };
+export const WAY_OUT = { long: 80, wide: 12 };
+/** Taking out this much of what is this tall is worth telling them: about one tree, and not a hedge. */
+const A_TREE = { tallM: 4, areaM2: 50 };
 /**
  * Nobody builds a tee behind a tree. What the survey saw this near in front of one, on the line of the hole, has gone since, or
- * the markers aren't quite where the map has them. Left in, it would have the caddie hit a wedge off a long hole.
+ * the markers aren't quite where the map has them. Left in, it would have the caddie hit a wedge off a long hole. True if there
+ * was enough of it to tell them.
  */
-function clearWayOut(canopy: Float32Array, g: Grid, line: XY[], tees: XY[]): void {
+function clearWayOut(canopy: Float32Array, g: Grid, line: XY[], tees: XY[]): boolean {
+  let area = 0;
   let [left, out] = [WAY_OUT.long, line.at(-1)!];
   for (let i = 1; i < line.length; i++) {
     const [a, b] = [line[i - 1]!, line[i]!];
@@ -335,8 +345,12 @@ function clearWayOut(canopy: Float32Array, g: Grid, line: XY[], tees: XY[]): voi
     const r = WAY_OUT.wide;
     for (let row = Math.max(0, Math.floor((box.minY - r - g.south) / g.stepM)); row < Math.min(g.rows, (box.maxY + r - g.south) / g.stepM); row++)
       for (let col = Math.max(0, Math.floor((box.minX - r - g.west) / g.stepM)); col < Math.min(g.columns, (box.maxX + r - g.west) / g.stepM); col++)
-        if (nearestOnLine([g.west + (col + 0.5) * g.stepM, g.south + (row + 0.5) * g.stepM], [from, out]).distance <= r) canopy[row * g.columns + col] = 0;
+        if (nearestOnLine([g.west + (col + 0.5) * g.stepM, g.south + (row + 0.5) * g.stepM], [from, out]).distance <= r) {
+          if (canopy[row * g.columns + col]! >= A_TREE.tallM) area += g.stepM * g.stepM;
+          canopy[row * g.columns + col] = 0;
+        }
   }
+  return area > A_TREE.areaM2;
 }
 
 // ---- Reading it ----
@@ -348,6 +362,12 @@ const cellIn = (g: Grid, x: number, y: number): number => {
 };
 /** Which square of the grid a place is in, metres east and north of `origin`. −1 is off the grid. */
 export const cellAt = (s: Scene, x: number, y: number): number => cellIn(s, x, y);
+/** What is off the grid, as a number: more of the same where the edge of the grid is off the course, and otherwise grass nobody has looked at. */
+export function beyond(s: Scene, x: number, y: number): number {
+  const i = Math.max(0, Math.min(s.columns - 1, Math.floor((x - s.west) / s.stepM)));
+  const j = Math.max(0, Math.min(s.rows - 1, Math.floor((y - s.south) / s.stepM)));
+  return s.surface[j * s.columns + i] === ON.out ? ON.out : ON.rough;
+}
 /** What the map has at a place. Null is off the grid. */
 export function surfaceAt(s: Scene, p: LngLat): Surface | null {
   const [x, y] = localFrame(s.origin).toXY(p);

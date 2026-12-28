@@ -59,7 +59,7 @@ test('the club it picks is the one on the board, on the button, on the map and i
   await expect(club(page)).toHaveText('6-iron');
   await expect(board(page)).toContainText('Full swing. Aim 6 m left.');
   await expect(board(page)).toContainText(/1[23]\d m, plays \d+/);
-  await expect(chance(page)).toHaveText('About 60% hit the green. Front bunker in play. Medium confidence.');
+  await expect(chance(page)).toHaveText('About 60% hit the green. Front bunker in play. Medium confidence in the club.');
   await expect(board(page).locator('.advice-near li')).toHaveText([/7-iron.*12 m short$/, /6-iron.*2 m short/, /5-iron.*9 m past/]);
   await expect(mark(page)).toContainText('6-iron');
   await page.waitForTimeout(500);
@@ -67,7 +67,7 @@ test('the club it picks is the one on the board, on the button, on the map and i
   await chance(page).tap();
   await settled(page);
   const why = page.getByRole('dialog', { name: 'Why this club' });
-  await expect(why).toContainText('Leaves the most room at the front bunker. Medium confidence.');
+  await expect(why).toContainText('Leaves the most room at the front bunker. Medium confidence in the club.');
   await expect(why.locator('.row.where')).toHaveText([/On the green\s*About 60%/, /Bunker\s*About 15%/, /Rough\s*About 15%/, /Fairway\s*About 10%/]);
   await expect(why.locator('.row.other')).toHaveCount(3);
   await shot(page, name('why'));
@@ -152,7 +152,7 @@ test('real answers: an approach, a tee shot out of reach, and a target of their 
   await forecast(context, watch, { kmh: 15, from: 250 });
   let stop = await standAt(context, short(COURSE, 16, 130), 4);
   await open(page, COURSE, 16);
-  await expect(chance(page)).toHaveText(/^About \d+% hit the green\. .*(High|Medium|Low) confidence\.$/);
+  await expect(chance(page)).toHaveText(/^About \d+% hit the green\. .*(High|Medium|Low) confidence in the club\.$/);
   await expect(club(page)).toHaveText(CLUB);
   await expect(board(page).locator('.advice-near li')).toHaveCount(3);
   await expect(board(page).locator('.advice-near li').first()).toContainText(/\d+ m short/);
@@ -170,7 +170,7 @@ test('real answers: an approach, a tee shot out of reach, and a target of their 
   stop = await standAt(context, holeOf(COURSE, 9).line[0]!, 4);
   await open(page, COURSE, 9, { first: true });
   await expect(chance(page)).toHaveText(/hit the fairway\. /);
-  await expect(board(page)).toContainText(/\d+ m, plays \d+ ?To the ring on the map\. (Leaves|Short of trouble, leaves) about \d+ m\./);
+  await expect(board(page)).toContainText(/\d+ m, plays \d+ ?To the ring\. (Leaves|Short of trouble, leaves) about \d+ m\./);
   await expect(board(page).locator('.advice-near .on')).toContainText('right on it');
   await page.waitForTimeout(1500);
   await shot(page, name('real-tee'));
@@ -208,8 +208,8 @@ test('the smart answer comes within a second on a slow phone', async ({ page, co
   await expect(chance(page)).toBeVisible();
   await page.waitForTimeout(1500);
   const ms = await page.evaluate(async () => {
-    const asked = (window as unknown as { asked: { url: string; scene: object; caddie: { ask: object } } }).asked;
-    const out = { scene: [] as number[], first: [] as number[], again: [] as number[] };
+    const asked = (window as unknown as { asked: { url: string; flights: object; scene: object; caddie: object } }).asked;
+    const out = { start: [] as number[], scene: [] as number[], first: [] as number[], again: [] as number[] };
     for (let i = 0; i < 3; i++) {
       const w = new Worker(asked.url, { type: 'module' });
       const time = async (m: object) => {
@@ -220,6 +220,8 @@ test('the smart answer comes within a second on a slow phone', async ({ page, co
         });
         return Math.round(performance.now() - began);
       };
+      // The app starts it and gives it the bag while the course opens.
+      out.start.push(await time(asked.flights));
       out.scene.push(await time(asked.scene));
       out.first.push(await time(asked.caddie));
       out.again.push(await time(asked.caddie));
@@ -227,7 +229,7 @@ test('the smart answer comes within a second on a slow phone', async ({ page, co
     }
     return out;
   });
-  console.log(`The hole made with starting the worker, ms: ${ms.scene.join(', ')}. First answer: ${ms.first.join(', ')}. The next: ${ms.again.join(', ')}`);
+  console.log(`Started, ms: ${ms.start.join(', ')}. The hole made: ${ms.scene.join(', ')}. First answer: ${ms.first.join(', ')}. The next: ${ms.again.join(', ')}`);
   // As for the plain club: a phone six times slower is allowed for here.
   expect(Math.min(...ms.again) * 6).toBeLessThan(1000);
 });

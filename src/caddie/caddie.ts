@@ -8,10 +8,11 @@ import type { Bag } from '../bag/model.ts';
 import { roll, runOut } from '../flight/roll.ts';
 import { simulate, type Air, type Ground, type Launch } from '../flight/physics.ts';
 import { bearing, dist, localFrame, nearestOnLine, type LngLat, type XY } from '../geo/geo.ts';
+import type { Lie } from '../round/types.ts';
 import { airFor, type Option, type TunedBag } from './calculator.ts';
 import type { TunedSwing } from './calibrate.ts';
 import { canHit, effectOf } from './lies.ts';
-import { cellAt, groundAlong, heightAt, ON, SURFACES, type Scene, type Surface } from './scene.ts';
+import { beyond, cellAt, groundAlong, heightAt, ON, SURFACES, type Scene, type Surface } from './scene.ts';
 import { fromHere, type ShotQuestion } from './shot.ts';
 import { fromSlope, LEVEL, slopeSpread, stanceAt } from './stance.ts';
 import { bell, curveAt, ovalOf, patternOf, RING, scatter, spaced, type Pattern } from './spread.ts';
@@ -103,8 +104,8 @@ const STEADY = 0.06;
 const SAME_LINE = 0.02;
 /** And the same for passing over the club that distance alone would pick. */
 const EXPECTED = 0.02;
-/** Between two clubs that are as good, the one that loses fewer balls. */
-const WARY = 0.1;
+/** Between two clubs that are as good, the one that finds fewer trees, and fewer lost balls and penalties before that. */
+const [WARY, DRY] = [0.1, 0.25];
 /** And when the flag is out of reach, for each metre a club gives up beyond a club or so. Nobody lays up off a tee for next to nothing. */
 const SHY = 0.0006;
 const SHY_FROM = 20;
@@ -114,12 +115,12 @@ const RAD = Math.PI / 180;
 export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag): CaddieAnswer | null {
   const r = range(q, scene, bag, tuned);
   if (!r) return null;
-  const { swings, flagM, reachM } = r;
+  const { swings, flagM, targetM, reachM } = r;
   if (Math.min(...swings.map((x) => x.usual)) > flagM + CLOSER) return null; // that is the short game
 
   // A first look at each club on every line, and then a proper one at the likeliest.
   const look = (xs: SwingHere[], lines: (x: SwingHere) => Line[], shots: number) => xs.flatMap((x) => bestOf(r.here, x, lines(x), shots) ?? []);
-  const suits = (x: SwingHere) => (reachM < flagM - NEAR ? x.usual > 0.55 * reachM || Math.abs(flagM - x.usual - (q.favouriteM ?? 0)) < 15 : x.usual > 0.5 * flagM && x.usual < 1.35 * flagM);
+  const suits = (x: SwingHere) => (q.picked ? Math.abs(x.goes - targetM) < Math.max(25, 0.25 * targetM) : reachM < flagM - NEAR ? x.goes > 0.55 * reachM || Math.abs(flagM - x.goes - (q.favouriteM ?? 0)) < 15 : x.goes > 0.5 * flagM && x.goes < 1.35 * flagM);
   const likely = swings.filter(suits);
   let tried = look(likely.length ? likely : swings, r.lines, FIRST);
   const best1 = tried.reduce<Tried | null>((a, b) => (a && a.score <= b.score ? a : b), null);
@@ -140,9 +141,9 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   // With next to nothing in it, the club anyone would expect.
   const usual = r.byDistance(first);
   closer(usual);
-  const lost = (x: Tried) => (x.counts[ON.trees]! + x.counts[ON.water]! + x.counts[ON.out]!) / x.n;
+  const wary = (x: Tried) => (WARY * x.counts[ON.trees]! + DRY * (x.counts[ON.water]! + x.counts[ON.out]!)) / x.n;
   const shy = (x: Tried) => (usual && !q.picked && q.favouriteM === null && reachM < flagM - NEAR ? SHY * Math.max(0, usual.finish - x.finish - SHY_FROM) : 0);
-  const value = (x: Tried) => x.score + WARY * lost(x) + shy(x) - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
+  const value = (x: Tried) => x.score + wary(x) + shy(x) - (isWas(x) ? STEADY : 0) - (x.swing === usual?.swing ? EXPECTED : 0);
   const best = [...looked.values()].reduce((a, b) => (value(b) < value(a) ? b : a));
   const full = tried.filter((x) => x.swing.t.size === 'full' && x.swing.club !== best.swing.club).sort((a, b) => a.finish - b.finish);
   const [longer, shorter] = [full.find((x) => x.finish > best.finish), full.findLast((x) => x.finish < best.finish)];
@@ -158,7 +159,7 @@ export function chooseShot(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   return {
     best: r.choice(best),
     others: others.map(r.choice),
-    confidence: sureness(q, scene, best, others[0] ?? null),
+    confidence: sureness(q, scene, bag, best, others[0] ?? null),
     why: r.why(best, [...looked.values()]),
     missing: missing(q, scene),
   };
@@ -180,8 +181,10 @@ const NEAR = 15;
 /** Share of shots into trees that has it looking for another way out. */
 const STUCK = 0.3;
 
+/** Lies that cost a club or more, by an estimate. */
+const GUESSED = new Set<Lie>(['heavyRough', 'fairwayBunker', 'greensideBunker', 'trees']);
 /** Low, medium or high. How far ahead of the next club it is counts, and so does everything that isn't known. */
-function sureness(q: CaddieQuestion, scene: Scene, best: Tried, next: Tried | null): CaddieAnswer['confidence'] {
+function sureness(q: CaddieQuestion, scene: Scene, bag: Bag, best: Tried, next: Tried | null): CaddieAnswer['confidence'] {
   const { setup: s } = q;
   const poor = s.laserM === null ? (s.accuracyM ?? 0) : 0;
   const doubts =
@@ -189,7 +192,10 @@ function sureness(q: CaddieQuestion, scene: Scene, best: Tried, next: Tried | nu
     +(poor > 12) + +(poor > 25) +
     +(!scene.ground) + +!s.wind + +best.swing.t.carryIsEstimate + +!scene.known.greenOutline +
     +(best.counts[ON.trees]! > 0.25 * best.n);
-  return doubts > 1 ? 'low' : doubts ? 'medium' : 'high';
+  // Any of these keeps it from being high: how it scatters is a guess, or what a bad lie does, or there may be hazards that aren't
+  // on the map. No bunker or water anywhere is more likely a gap in the map than in the course.
+  const guess = bag.handicap === null || (!s.effect && GUESSED.has(s.lie)) || (!scene.known.bunkers && !scene.known.water) || scene.known.trees === 'none';
+  return doubts > 1 ? 'low' : doubts || guess ? 'medium' : 'high';
 }
 
 interface SwingHere {
@@ -197,8 +203,9 @@ interface SwingHere {
   t: TunedSwing;
   pattern: Pattern;
   shots: Float32Array;
-  /** What it does on the level on a still day. */
+  /** What it does on the level on a still day, and about what it does in this wind and up or down this hole. */
   usual: number;
+  goes: number;
 }
 /** One swing sent one way. */
 interface Line {
@@ -259,7 +266,7 @@ interface Place {
   base: number;
   table: Strokes;
   flagM: number;
-  /** How far the longest swing goes. */
+  /** How far the longest swing goes here. */
   reachM: number;
   air: (deg: number) => Air;
   /** Strokes to finish the hole from here, for one that has to be hit again. */
@@ -320,7 +327,7 @@ function fly(c: Here, x: SwingHere, deg: number): Flown | null {
  * comes down itself, and where this one meets the ground.
  */
 function follow(c: Here, launch: Launch, w: Air, ground: Ground): Down | null {
-  const p = simulate(launch, w, { targetHeight: c.bottom, pathStep: 0.12 }).path;
+  const p = simulate(launch, w, { targetHeight: c.bottom, pathStep: 0.12, step: 0.02 }).path;
   for (let i = 3, over = 0; i < p.length; i += 3) {
     const gap = p[i + 2]! - ground(p[i]!, p[i + 1]!);
     const fell = p[i - 1]! - p[i + 2]!;
@@ -355,7 +362,7 @@ function scaled(x: SwingHere, w: Air, d: Down, startDeg: number): Flown {
   }
   // A softer swing, to see how much a poor strike costs in this wind and down this hill.
   const slow = softer(x.t);
-  const soft = slow && simulate({ ...slow.launch, startDeg }, w, { targetHeight: level, targetDistance: far }).landing;
+  const soft = slow && simulate({ ...slow.launch, startDeg }, w, { targetHeight: level, targetDistance: far, step: 0.02 }).landing;
   const share = soft ? soft.carry / far : 0;
   const good = share > 0.6 && share < 0.98;
   return {
@@ -368,7 +375,7 @@ function scaled(x: SwingHere, w: Air, d: Down, startDeg: number): Flown {
 /** What is on the ground there, and how high the trees are. */
 const kindAt = (c: Here, x: number, y: number): number => {
   const i = cellAt(c.scene, x, y);
-  return i < 0 ? ON.rough : c.scene.surface[i]!;
+  return i < 0 ? beyond(c.scene, x, y) : c.scene.surface[i]!;
 };
 const treeAt = (c: Here, i: number): number => (c.trees[i] && !c.scene.canopy ? MAPPED_TREE : c.trees[i]!);
 
@@ -535,7 +542,8 @@ export function hit(c: Here, x: SwingHere, line: Line, n: number): Tried | null 
     const end = caught || rising ? px : px + run(px, py);
     const wx = bx + ux * end + uy * py;
     const wy = by + uy * end - ux * py;
-    let kind = caught ? ON.trees : kindAt(c, wx, wy);
+    let kind = kindAt(c, wx, wy);
+    if (caught && kind !== ON.out) kind = ON.trees;
     // Another hole's green is only somewhere to drop beside.
     if (kind === ON.green && Math.hypot(wx - scene.green[0], wy - scene.green[1]) > OTHER_GREEN) kind = ON.fairway;
     const v = after(c, wx, wy, kind, ux, uy, end);
@@ -594,13 +602,16 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
 
   // A ball on a slope comes out higher or lower, and off to one side.
   const slope = stanceAt(scene, f.toLngLat(ball), targetDeg, { lie: s.lie, accuracyM }) ?? LEVEL;
-  usable = usable.map(({ club, t }) => ({ club, t: fromSlope(t, slope) }));
+  const tipped = usable.map(({ club, t }) => ({ club, t: fromSlope(t, slope), flat: t.launch.launchDeg }));
+  const up = tipped.filter(({ t, flat }) => t.launch.launchDeg >= GETS_UP * flat);
+  usable = up.length ? up : tipped;
+  const held = up.length > 0 && up.length < tipped.length;
   const wild = effect.spread * slopeSpread(slope);
 
   const swings: SwingHere[] = usable.map(({ club, t }) => {
     const carryM = t.carry * (t.lie ?? 1);
     const pattern = patternOf({ club, size: t.size, carryM, handicap: bag.handicap, lieSpread: wild, accuracyM });
-    return { club, t, pattern, shots: scatter(pattern, SHOTS), usual: carryM + t.roll };
+    return { club, t, pattern, shots: scatter(pattern, SHOTS), usual: carryM + t.roll, goes: carryM + t.roll };
   });
 
   const air = (deg: number): Air =>
@@ -613,23 +624,29 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       windGrowsWithHeight: s.windGrowsWithHeight,
     });
 
-  const reachM = Math.max(...swings.map((x) => x.usual));
-  const c = new Here({ q, scene, ball, flag, target, base, table, flagM, reachM, air, here: strokesAt(table, PLACE_OF[s.lie], flagM) });
+  const c = new Here({ q, scene, ball, flag, target, base, table, flagM, reachM: 0, air, here: strokesAt(table, PLACE_OF[s.lie], flagM) });
+  // A gale or a big drop puts the flag in reach or out of it. The longest few are flown, as a low one can meet a rise that the
+  // next goes over, and the others gain or lose about as much. One that a bank stops goes no further than the bank.
+  const byUsual = [...swings].sort((a, b) => b.usual - a.usual);
+  const flights = byUsual.slice(0, 3).map((x) => fly(c, x, flagDeg));
+  const gains = flights.map((f, i) => (f ? f.far / byUsual[i]!.pattern.carryM : 1));
+  byUsual.forEach((x, i) => (x.goes *= gains[i] ?? Math.max(...gains)));
+  const reachM = (c.reachM = Math.max(...byUsual.map((x, i) => (flights[i] && flights[i].landingDeg < 0 ? flights[i].carry : x.goes))));
 
   /** The middle of the hole at a distance from the ball, or the flag for a shot that gets that far. */
   function wayFor(x: SwingHere): number {
     if (q.picked) return targetDeg;
-    if (x.usual > flagM - NEAR) return flagDeg;
+    if (x.goes > flagM - NEAR) return flagDeg;
     let walked = 0;
     for (let i = 1; i < scene.line.length; i++) {
       const [a, b] = [scene.line[i - 1]!, scene.line[i]!];
       const long = dist(a, b);
       walked += long;
-      if (walked < along || dist(ball, b) < x.usual) continue;
+      if (walked < along || dist(ball, b) < x.goes) continue;
       const from = Math.max(0, 1 - (walked - along) / long);
       for (let k = from; k <= 1; k += 2 / long) {
         const p: XY = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-        if (dist(ball, p) >= x.usual) return bearing(ball, p);
+        if (dist(ball, p) >= x.goes) return bearing(ball, p);
       }
       return bearing(ball, b);
     }
@@ -710,7 +727,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
 
   /** The full swing that would be picked by distance alone. */
   const byDistance = (xs: Tried[]): Tried | undefined =>
-    xs.filter((x) => x.swing.t.size === 'full').sort((a, b) => (reachM > flagM - NEAR ? Math.abs(a.finish - flagM) - Math.abs(b.finish - flagM) : b.finish - a.finish))[0];
+    xs.filter((x) => x.swing.t.size === 'full').sort((a, b) => (q.picked ? Math.abs(a.finish - targetM) - Math.abs(b.finish - targetM) : reachM > flagM - NEAR ? Math.abs(a.finish - flagM) - Math.abs(b.finish - flagM) : b.finish - a.finish))[0];
   const forFlag = (x: Tried) => x.finish > flagM - NEAR;
   /** What costs the most when it goes wrong, and which way that is. Null when it hardly ever does. */
   function worst(x: Tried): { kind: Surface; way: 'left' | 'right' | 'short' | 'long' } | null {
@@ -728,11 +745,11 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   }
   /** One reason, with no numbers in it: the screen has those. */
   function why(best: Tried, looked: Tried[]): string {
-    if (q.picked) return 'Finishes nearest the spot you picked';
+    if (q.picked) return looked.every((x) => Math.abs(best.finish - targetM) < Math.abs(x.finish - targetM) + 2) ? 'Finishes nearest the spot you picked' : 'Finishes close to the spot you picked';
     const inReach = reachM > flagM - NEAR;
     const words = (x: Tried, w: NonNullable<ReturnType<typeof worst>>) => (w.kind === 'bunker' && forFlag(x) ? 'the ' : '') + troubleWords(w.kind, w.way, forFlag(x), scene.known.outOfBounds);
     const cost = (x: Tried, kind: Surface) => x.trouble.get(ON[kind])?.cost ?? 0;
-    if (best.counts[ON.trees]! > 0.25 * best.n) return 'Trees are close on every line from here';
+    if (looked.every((x) => x.counts[ON.trees]! > 0.15 * x.n) && best.counts[ON.trees]! > 0.25 * best.n) return 'Trees are close on every line from here';
     if (!inReach && q.favouriteM !== null && Math.abs(Math.hypot(flag[0] - bx - best.finish * Math.sin(best.line.deg * RAD), flag[1] - by - best.finish * Math.cos(best.line.deg * RAD)) - q.favouriteM) < 15) return 'Leaves the distance you like';
     const usual = byDistance(looked);
     const greens = (x: Tried) => x.counts[ON.green]! / x.n;
@@ -750,11 +767,13 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
       const w = straight && worst(straight);
       if (w && w.way !== 'long' && cost(best, w.kind) < 0.7 * cost(straight, w.kind)) return `Aimed to miss ${words(straight, w)}`;
     }
-    if (!inReach) return 'Gets you furthest up the hole';
+    if (!inReach) return held ? 'As much club as this downhill lie allows' : 'Gets you furthest up the hole';
     if (!scene.known.greenOutline) return 'Finishes nearest the flag';
-    return looked.every((x) => greens(x) <= greens(best)) ? 'Best chance of the green' : 'Fewest strokes on average';
+    if (greens(best) > 0.05 && looked.every((x) => greens(x) <= greens(best))) return 'Best chance of the green';
+    // A near tie goes to the club anyone would expect, or to the one that was on the board a moment ago.
+    return looked.every((x) => x.strokes > best.strokes - 0.005) ? 'Fewest strokes on average' : 'As good as any club from here';
   }
-  return { here: c, swings, lines, anyWay, closer, choice, why, byDistance, air, ball, flagM, reachM };
+  return { here: c, swings, lines, anyWay, closer, choice, why, byDistance, air, ball, flagM, targetM, reachM };
 }
 
 /** Estimates. A tree with no height, how much leaf stops a ball two times in three, and the rest as in `trees.ts`. */
@@ -764,6 +783,12 @@ export const OWN_TREE = 10;
 export const UNDER = { tall: 6, gap: BRANCHES_M };
 /** Higher than any tree. */
 const HIGH = 32;
+/**
+ * Estimate: a club that a downhill lie leaves with less than this share of its launch isn't one to hit from there. It rules out a
+ * 3-wood down about 10%, a 5-iron down 13% and a 7-iron down 17%. They would skim the ground, and the caddie took them to be stopped
+ * by the first rise.
+ */
+const GETS_UP = 0.6;
 /** A bank this close doesn't stop the ball either, as in `scene.ts`. */
 const CLEAR_START = 15;
 /** Metres from the middle of the hole where it starts to be another hole's ground, where it is all the way, and what being there costs. */

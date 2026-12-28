@@ -136,6 +136,17 @@ describe('one hole at a time', () => {
   };
   const key = (i: number): string => holes[i]!.key;
 
+  it('asks for the score after the last hole, even when they walk back beside it', () => {
+    const go = player();
+    const last = { hole: key(17), done: holes.slice(0, 17).map((h) => h.key) };
+    go(spot(17, 'tee'), 60, last);
+    go(spot(17, 0.5), 60, last);
+    const [x, y] = spot(17, 'green');
+    // A putt or two, and nowhere else to go: 23 m to the side of the line they came up.
+    expect(go([x, y], 60, last).offer).toBeNull();
+    for (let s = 0.1; s < 1; s += 0.1) go([x + 60 * s, y + 40 * s], 5, last, false);
+    expect(go([x + 60, y + 40], 15, last).offer).toEqual({ kind: 'score', hole: key(17) });
+  });
   it('says where they are, and asks for the score only once they have left the green', () => {
     const go = player();
     expect(go(spot(4, 'tee'), 60, { hole: key(4) })).toEqual({ hole: key(4), place: 'tee', offer: null, tee: null });

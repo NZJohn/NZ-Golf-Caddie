@@ -189,7 +189,8 @@ export const lineOf = (from: LngLat, target: LngLat): number => bearing([0, 0], 
 export function adviseShot(q: ShotQuestion, bag: Bag, tuned: TunedBag): ShotAdvice {
   const { setup: s, distanceM: distance, climbM } = q;
   if (s.competition) return { kind: 'distance', distanceM: distance };
-  if (s.lie === 'green') return { kind: 'short', distanceM: distance, climbM, where: 'green' };
+  // How far, and nothing about the ground: any help to read a putt is left out (DECISIONS 41 and 63).
+  if (s.lie === 'green') return { kind: 'short', distanceM: distance, climbM: null, where: 'green' };
   if (!tuned.length) return { kind: 'problem', distanceM: distance, problem: 'no-clubs', climbM };
   const effect = effectOf(s.lie, s.effect && { [s.lie]: s.effect });
   const usable = fromHere(tuned.filter(({ club }) => canHit(club, s.lie)), effect, bag);

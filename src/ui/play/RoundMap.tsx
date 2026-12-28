@@ -160,7 +160,7 @@ function AimLine({ from, target, towards, flag, onTheWay, planned, then, onMove,
       <Shapes id="aim" data={data} layers={AIM} />
       {onTheWay && !planned && then && (
         <Pin at={half(target, flag)} passive>
-          <span className="map-label" aria-hidden>
+          <span className="map-label plan-next" aria-hidden>
             {then}
           </span>
         </Pin>

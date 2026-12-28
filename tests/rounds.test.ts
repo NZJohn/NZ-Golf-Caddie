@@ -65,6 +65,16 @@ describe('saving what happens in a round', () => {
     vi.useRealTimers();
     expect(await kept()).toHaveLength(5);
   });
+  it('in practice a ball that went nowhere can be hit again at once', async () => {
+    await startRound(round('r', { practice: true }));
+    vi.useFakeTimers({ toFake: ['Date'], now: 10_000 });
+    await record('r', hit({ from: [169.1, -44.7] }));
+    vi.setSystemTime(10_450);
+    await record('r', hit({ from: [169.10001, -44.7] })); // thin, into the grass
+    await record('r', hit({ from: [169.10001, -44.7] })); // the same tap, bouncing
+    vi.useRealTimers();
+    expect(await kept()).toHaveLength(2);
+  });
   it('keeps going after the database stumbles', async () => {
     await startRound(round());
     const stop = refuse(() => new Error('Connection to Indexed Database server lost'));

@@ -155,13 +155,14 @@ export function PracticeBar({ practice: p, units }: { practice: Practice | null;
     if (!first.current) announce(words);
     first.current = false;
   }, [words]);
+  const away = p && !p.walking ? distanceM(p.me, p.at) : 0;
   const act: [string, () => void] | null = !p
     ? null
     : p.walking === 'preview'
       ? ['Stop', p.stop]
       : p.walking
         ? null
-        : distanceM(p.me, p.at) > 2
+        : away > 2
           ? ['To my ball', () => p.goTo(p.at)]
           : !p.last && !p.holed
             ? ['Show hole', p.preview]
@@ -169,7 +170,8 @@ export function PracticeBar({ practice: p, units }: { practice: Practice | null;
   return (
     <section className="practice-bar" aria-label="Practice">
       <p>
-        <strong>Practice</strong> <span>{words}</span>
+        {/* Few words beside the button. Nothing new has happened to the ball, so it isn't read out. */}
+        <strong>Practice</strong> <span>{away > 2 ? `Your ball is ${units.say(away)} away` : words}</span>
       </p>
       {act && (
         <button className="btn small" onClick={act[1]}>

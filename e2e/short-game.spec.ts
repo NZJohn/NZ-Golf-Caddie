@@ -94,6 +94,21 @@ test('on the green it says putt, and nothing about where to hit it', async ({ pa
   await stop();
 });
 
+test('a long putt up a steep green: how far, and not how much it climbs, on the board or measured on the map', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  // The flag is more than a metre above this corner of the green.
+  const stop = await standAt(context, near(COURSE, 16, 16, 30), 3);
+  await open(page, COURSE, 16);
+  await expect(board(page)).toContainText('Putt.');
+  await expect(board(page)).toContainText('To the flag.');
+  const map = (await page.locator('.map-gl').boundingBox())!;
+  await page.touchscreen.tap(map.x + map.width / 2 - 20, map.y + 170);
+  await expect(page.getByText('On to the flag')).toBeVisible();
+  await expect(page.locator('.hole-board')).not.toContainText(/\d (m|yd) (up|down)|level/);
+  await shot(page, `short-putt-${test.info().project.name}`);
+  await stop();
+});
+
 test('in a competition there is no club, no landing spot and no slope', async ({ page, context, watch }) => {
   await forecast(context, watch);
   const stop = await standAt(context, near(COURSE, 16, 27), 3);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { measuredAir } from '../src/bag/estimate.ts';
 import { after, chooseShot, hit, range, STRATEGIES, type CaddieAnswer, type CaddieQuestion } from '../src/caddie/caddie.ts';
-import { cellAt, groundAlong, ON, type Scene } from '../src/caddie/scene.ts';
+import { beyond, cellAt, groundAlong, ON, type Scene } from '../src/caddie/scene.ts';
 import { bell, curveAt, spaced } from '../src/caddie/spread.ts';
 import { treesOf } from '../src/caddie/trees.ts';
 import { speedForCarry } from '../src/flight/clubs.ts';
@@ -215,7 +215,7 @@ function flyThemAll(q: CaddieQuestion, scene: Scene, who: Golfer, r: NonNullable
   const trees = treesOf(scene);
   const base = ground(0, 0);
   const cell = (m: number, side: number) => cellAt(scene, r.ball[0] + ux * m + uy * side, r.ball[1] + uy * m - ux * side);
-  const kind = (m: number, side: number) => scene.surface[cell(m, side)] ?? ON.rough;
+  const kind = (m: number, side: number) => scene.surface[cell(m, side)] ?? beyond(scene, r.ball[0] + ux * m + uy * side, r.ball[1] + uy * m - ux * side);
   const counts = new Array<number>(10).fill(0);
   let strokes = 1;
   for (let i = 0; i < n; i++) {
@@ -242,7 +242,7 @@ function flyThemAll(q: CaddieQuestion, scene: Scene, who: Golfer, r: NonNullable
       const stops: number[] = [ON.water, ON.trees, ON.building];
       end += runOut(ground, end, side, usual, (m) => grips.includes(kind(m, side)), (m) => stops.includes(kind(m, side)));
     }
-    const k = caught ? ON.trees : kind(end, side);
+    const k = caught && kind(end, side) !== ON.out ? ON.trees : kind(end, side);
     counts[k]!++;
     strokes += after(r.here, r.ball[0] + ux * end + uy * side, r.ball[1] + uy * end - ux * side, k, ux, uy, end) / n;
   }

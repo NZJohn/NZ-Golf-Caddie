@@ -73,12 +73,12 @@ button.hole-sign {
   display: none;
 }
 @media (min-width: 380px) and (max-width: 519px) and (max-height: 880px) {
-  .round .hole-panel:has(.advice-chance) .reading h2 {
+  .round .hole-panel:has(.advice-chance, .short-run) .reading h2 {
     display: flex;
     justify-content: space-between;
     gap: 12px;
   }
-  .round .hole-panel:has(.advice-chance) .reading h2 .aside {
+  .round .hole-panel:has(.advice-chance, .short-run) .reading h2 .aside {
     display: inline;
     font-weight: 500;
   }
@@ -174,17 +174,24 @@ button.hole-sign {
 .round-do .mark {
   background: var(--letter);
   color: #000;
+  padding: 0 8px;
   font-size: 25px;
   letter-spacing: -0.02em;
+  line-height: 1.04;
 }
+/* Which shot, the club and the lie. On two lines where one is too short for them. */
 .round-do .mark small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   max-width: 100%;
   overflow: hidden;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .round-do .side-btn {
   background: rgba(255, 255, 255, 0.16);
@@ -439,8 +446,8 @@ button.hole-sign {
     height: calc(66% + env(safe-area-inset-bottom));
   }
 }
-/* The club and the lie on two lines of the big button, where one is too short for them. */
-@media (max-width: 340px), (max-width: 699px) and (max-height: 420px) {
+/* Or the length of the hole would be pushed out by "Par 4 or 5". */
+@media (max-width: 370px), (max-width: 699px) and (max-height: 420px) {
   .gets .in-full {
     position: absolute;
     clip-path: inset(50%);
@@ -456,6 +463,8 @@ button.hole-sign {
     padding: 3px 5px;
     font-size: 12px;
   }
+}
+@media (max-width: 340px), (max-width: 699px) and (max-height: 420px) {
   .round-strip.spread .btn {
     font-size: 15px;
   }
@@ -468,8 +477,6 @@ button.hole-sign {
   }
   .round-do .mark small {
     font-size: 14px;
-    line-height: 1.05;
-    white-space: normal;
   }
 }
 

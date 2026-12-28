@@ -14,12 +14,15 @@ export interface LieEffect {
   /** How many times wider and longer the shots scatter. */
   spread: number;
 }
-/** Estimates, every one of them, until the player's own shots say better. */
+/**
+ * Estimates, every one of them, until the player's own shots say better. Published tests with irons in US Open
+ * rough, which is as heavy as it gets, lost about 12 to 15% of the carry.
+ */
 export const LIE_EFFECTS: Record<Lie, LieEffect> = {
   tee: { carry: 1, spin: 1, spread: 1 },
   fairway: { carry: 1, spin: 1, spread: 1 },
   lightRough: { carry: 0.95, spin: 0.8, spread: 1.2 },
-  heavyRough: { carry: 0.8, spin: 0.6, spread: 1.6 },
+  heavyRough: { carry: 0.85, spin: 0.6, spread: 1.6 },
   fairwayBunker: { carry: 0.9, spin: 0.9, spread: 1.4 },
   greensideBunker: { carry: 0.7, spin: 0.9, spread: 1.5 },
   bare: { carry: 0.97, spin: 1, spread: 1.25 },

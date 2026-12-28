@@ -221,7 +221,9 @@ describe('lies', () => {
     const deep = from('heavyRough', 135);
     expect(good.best.clubId).toBe('7i');
     expect(['4h', '5i']).toContain(deep.best.clubId);
-    expect(deep.playsLike!.lie).toBeGreaterThan(20);
+    // More than one club and no more than two: 15% in the deepest rough anyone has measured.
+    expect(deep.playsLike!.lie).toBeGreaterThan(14);
+    expect(deep.playsLike!.lie).toBeLessThan(26);
     expect(good.playsLike!.lie).toBe(0);
     expect(Math.abs(deep.playsLike!.total - CARRY[deep.best.clubId]!)).toBeLessThan(12);
     expect(deep.spread.side).toBeGreaterThan(good.spread.side * 1.4);
@@ -236,7 +238,8 @@ describe('lies', () => {
   });
   it('on and around the green there is no full swing', () => {
     expect(ask(9, { lie: 'green' })).toMatchObject({ kind: 'short', where: 'green' });
-    expect(ask(30, { lie: 'green' })).toMatchObject({ kind: 'short', where: 'green' });
+    // How far, and never how much it climbs: that would be help with a putt.
+    expect(ask(30, { lie: 'green' })).toMatchObject({ kind: 'short', where: 'green', climbM: null });
     expect(ask(22, { lie: 'lightRough' })).toMatchObject({ kind: 'short', where: 'near' });
     expect(ask(18, { lie: 'greensideBunker' })).toMatchObject({ kind: 'short', where: 'bunker' });
     expect(ask(0.3)).toMatchObject({ kind: 'short', where: 'near' });

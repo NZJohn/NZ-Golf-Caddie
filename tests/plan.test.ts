@@ -68,6 +68,15 @@ describe('a plan on a made-up hole', () => {
     expect(plan!.strokes).toBeGreaterThan(3.5);
     expect(plan!.strokes).toBeLessThan(6);
   });
+  it('doesn’t say the last one gets there when it stops short', () => {
+    // The driver leaves 200, and the 3-wood stops before the green starts.
+    const { plan } = onMade(410, []);
+    const last = plan!.shots.at(-1)!;
+    expect(last.clubName).toBe('3-wood');
+    expect(last.distanceM).toBeGreaterThan(195);
+    expect(last.note).toMatch(/^To the flag, usually about 1\d m short$/);
+    expect(onMade(340, []).plan!.shots.at(-1)!.note).toBeNull();
+  });
   it('water where the driver finishes: less club, short of it, and it says why', () => {
     const { plan } = onMade(400, [area('w', 'water', box(192, 260, -70, 70))]);
     expect(plan!.shots[0]!.clubName).not.toBe('Driver');

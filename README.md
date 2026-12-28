@@ -1,14 +1,15 @@
 # NZ golf caddie
 
-A golf caddie that runs in your phone's browser. Tell it how far you hit two or three clubs, and it estimates the rest. On the course it finds you by GPS and tells you which club to hit, where to aim and why. It works this out by simulating the flight of the ball with each club, over the real ground and in the forecast wind. It keeps the score too.
+A golf caddie that runs in your phone's browser. Tell it how far you hit two or three clubs, and it estimates the rest. On the course it finds you by GPS and tells you which club to hit, where to aim and why. It works this out by simulating the flight of the ball with each club a few hundred times, over the real ground and in the forecast wind, and seeing what your misses would run into. It keeps the score too.
 
-**Where it's up to:** Phases 1 to 3 are built.
+**Where it's up to:** Phases 1 to 4 are built.
 
 - **Phase 1:** your bag, and a calculator for any shot you type in.
 - **Phase 2:** 164 South Island courses to download, with a map, aerial photos, green slopes, scorecards and a map editor.
 - **Phase 3:** playing a round, practising one from a chair, and competition mode.
+- **Phase 4:** a smarter caddie. It weighs up bunkers, water and trees, allows for the slope you stand on, helps with chips and pitches, and plans each hole.
 
-Phase 4 comes next. It will plan each hole, and weigh up trees, bunkers and water. For now the app picks the club that finishes nearest your target.
+Phase 5 comes next: statistics, and distances learned from your own shots. Until then, how far your shots scatter is a guess from your handicap.
 
 **What has been tested:** the calculations, and the app in Chromium at phone screen sizes, on GitHub's computers. That includes whole rounds with made-up GPS, one of them with no signal from the 6th hole on.
 
@@ -60,7 +61,7 @@ Download the course at home, and type in the scorecard if you have one. Without 
 1. Tap **Play**, then **Start a round**, and pick the course.
 2. Check the tees, holes and players. **Before you start** lists anything that needs a look. Then tap **Start round**.
 3. If the app asks, tap **Turn on** and let it use your location.
-4. Stand at your ball and look at the green board. It shows the club, where to aim, the distance, and how far that distance plays.
+4. Stand at your ball and look at the green board. It shows the club, where to aim, the distance, and how far that distance plays. A moment later it adds the chance of hitting the green, and may change the club for one that keeps you out of trouble.
 5. Tap **Mark shot** before you hit. That saves the place, the club and the lie. If you hit a different club, tap **Change** straight after.
 6. When you leave the green, the score slides up, filled in from the shots you marked. Put it right and tap **Save, next hole**.
 7. After the last hole, tap **Finish the round**, then **Save a backup**.
@@ -75,6 +76,16 @@ Other things you may need:
 - **It's on the wrong hole:** tap the hole number and pick the right one.
 - **Bunkers and water ahead:** tap the button with two sliders on the green board. It gives the distance to reach each one and to carry it, for those on the map.
 
+### What the caddie tells you
+
+- **On the tee,** a plan for the hole sits over the map: which clubs, and what to watch for. Tap it to see all of it, or tap the cross to put it away. It's always under **•••**.
+- **Why this club:** tap the line that says how many hit the green or the fairway, such as "About 60% hit the green". It shows where your shots are likely to finish, the other clubs, and the shot from the side with any trees.
+- **Safe, Normal or Aggressive** is at the bottom of that page, and in Settings, Caddie. You can also set the distance you like to leave when the green is out of reach.
+- **Around the green,** it says which club, where to land the ball and how far it runs. It never reads a putt.
+- **"Not mapped here"** means that the caddie can't see those things, so look before you hit.
+
+Your scatter, the strokes and what a slope does are all estimates. The trees come from a laser survey that can be a few years old.
+
 A round can be stroke play, Stableford, match play, skins or Ambrose, for up to four players. Handicaps are worked out by the app and aren't official.
 
 A downloaded course needs no signal. The app keeps the screen on during a round, if the phone lets it, because a locked phone gets no GPS. If you lock it, the app finds you again when you unlock it.
@@ -87,7 +98,7 @@ The app looks for a new forecast once the last one is half an hour old, if there
 
 ## Practise from a chair
 
-Tap **Play**, then **Practise from a chair**, and pick a course. **Hit it** plays the club shown, and the ball goes where that club might send it, with some luck. On the green, tap **Putt out**. **Show hole** walks you along the hole first.
+Tap **Play**, then **Practise from a chair**, and pick a course. **Hit it** plays the club shown, and the ball goes where that club might send it, with some luck. It can hit a tree on the way. On the green, tap **Putt out**. **Show hole** walks you along the hole first.
 
 It works anywhere, so you can try a course before you play it. Practice rounds are marked as practice, and nothing in them counts in your real rounds.
 
@@ -98,7 +109,7 @@ It works anywhere, so you can try a course before you play it. Practice rounds a
 Turn on **Competition round** when you set up the round. Until the round is finished, it hides these in the whole app:
 
 - plays-like distances, heights, climbs and slopes
-- which club to hit and where to aim
+- which club to hit, where to aim, the plan for the hole and help around the green
 - the shot calculator, practice rounds, and what was suggested in earlier rounds
 
 You still get distances, the forecast wind and the score, and you can note the club you hit.

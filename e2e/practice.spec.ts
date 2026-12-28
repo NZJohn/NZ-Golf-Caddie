@@ -111,6 +111,7 @@ test('a tap on the map moves the player, and the ball stays where it is', async 
   await expect(middle).not.toHaveText(before.replace(/\n/g, ' '));
   await expect(page.locator('.hole-board')).toContainText('From you');
   await expect(page.getByRole('img', { name: 'Your ball' })).toBeVisible();
+  await expect(said(page)).toHaveText(/^Practice Your ball is \d+ m away$/);
   await shot(page, `practice-moved-${test.info().project.name}`);
   await button(page, 'To my ball').tap();
   await expect(page.getByRole('img', { name: 'Your ball' })).toHaveCount(0);

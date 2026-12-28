@@ -2,7 +2,7 @@ import type { Bag, Club } from '../bag/model.ts';
 import { recommend, tuneBag, type Conditions, type Result, type TunedBag } from '../caddie/calculator.ts';
 import { flatFlight, type ClubFlight } from '../caddie/calibrate.ts';
 import { chooseShot, type CaddieAnswer, type CaddieQuestion } from '../caddie/caddie.ts';
-import { planHole, type HolePlan } from '../caddie/plan.ts';
+import { planSteps, type HolePlan, type PlanQuestion } from '../caddie/plan.ts';
 import { buildScene, type Scene } from '../caddie/scene.ts';
 import { adviseShot, type ShotAdvice, type ShotQuestion } from '../caddie/shot.ts';
 import { treeAdvice, type TreeAdvice } from '../caddie/ways.ts';
@@ -19,7 +19,7 @@ export type Ask =
   | { kind: 'caddie'; bag: Bag; clubs: Club[]; question: CaddieQuestion; tries?: number }
   /** What to do about trees in the way, for the same question. */
   | { kind: 'trees'; bag: Bag; clubs: Club[]; question: CaddieQuestion }
-  | { kind: 'plan'; bag: Bag; clubs: Club[]; question: CaddieQuestion; tries?: number };
+  | { kind: 'plan'; bag: Bag; clubs: Club[]; question: PlanQuestion; tries?: number };
 export interface Replies {
   answer: Result;
   flights: ClubFlight[];
@@ -45,7 +45,9 @@ function tuned(bag: Bag, clubs: Club[]): TunedBag {
 
 let scene: Scene | null = null;
 
-function answer(ask: Ask): Replies[Ask['kind']] {
+/** A plan takes several times as long as an answer. Whatever comes in while one is being made goes first. */
+type Later = Generator<undefined, HolePlan | null, undefined>;
+function answer(ask: Ask): Replies[Ask['kind']] | Later {
   if (ask.kind === 'scene') {
     scene = buildScene(ask.course, ask.terrain, ask.holeId);
     return scene;
@@ -53,20 +55,30 @@ function answer(ask: Ask): Replies[Ask['kind']] {
   const t = tuned(ask.bag, ask.clubs);
   if (ask.kind === 'caddie' || ask.kind === 'plan' || ask.kind === 'trees') {
     if (ask.question.setup.competition || scene?.key !== ask.question.scene) return null;
-    return { caddie: chooseShot, plan: planHole, trees: treeAdvice }[ask.kind](ask.question, scene, ask.bag, t);
+    return { caddie: chooseShot, plan: planSteps, trees: treeAdvice }[ask.kind](ask.question, scene, ask.bag, t);
   }
   if (ask.kind === 'answer') return recommend(ask.bag, t, ask.conditions);
   if (ask.kind === 'shot') return adviseShot(ask.question, ask.bag, t);
   return t.map((x) => flatFlight(x.t, ask.bag));
 }
 
-self.onmessage = (e: MessageEvent<{ id: number; ask: Ask }>) => {
-  const { id, ask } = e.data;
+function carryOn(id: number, plan: Later): void {
+  const { done, value } = plan.next();
+  if (done) self.postMessage({ id, reply: value });
+  else setTimeout(attempt, 0, id, () => carryOn(id, plan));
+}
+/** One question it can't do mustn't cost the hole it has made, or the questions behind it. */
+function attempt(id: number, work: () => void): void {
   try {
-    self.postMessage({ id, reply: answer(ask) });
+    work();
   } catch (why) {
-    // One question it can't do mustn't cost the hole it has made, or the questions behind it.
     console.error(why);
     self.postMessage({ id, failed: String(why) });
   }
-};
+}
+self.onmessage = ({ data: { id, ask } }: MessageEvent<{ id: number; ask: Ask }>) =>
+  attempt(id, () => {
+    const reply = answer(ask);
+    if (ask.kind === 'plan' && reply) carryOn(id, reply as Later);
+    else self.postMessage({ id, reply });
+  });

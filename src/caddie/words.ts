@@ -67,9 +67,12 @@ export function shotReason(a: Pick<Answer, 'playsLike'>, s: ShotWhy, u: Units): 
   const lie = LIE_REASONS[s.lie];
   if (lie) parts.push(lie);
   if (s.slope) parts.push(s.slope);
-  const air = a.playsLike?.air ?? 0;
-  // The slope is news, and the air has been the same all day. It is in the working as well.
-  if (Math.abs(air) >= 1.5 && !(s.slope && parts.length > 2)) parts.push(air > 0 ? 'in heavy, cold air' : 'in warm or thin air');
+  const { air, elevation, wind, lie: ball } = a.playsLike ?? { air: 0, elevation: 0, wind: 0, lie: 0 };
+  // It is much the same all day, and in the working as well. So it is only worth a word when nothing else counts for more, or
+  // when it turns the rest round: "Uphill 5 m" can't be all there is to say about a shot that plays shorter.
+  const rest = elevation + wind + ball;
+  const turns = rest !== 0 && rest * (rest + air) <= 0;
+  if (Math.abs(air) >= 1.5 && (turns || (Math.abs(air) >= Math.max(...[elevation, wind, ball].map(Math.abs)) && !(s.slope && parts.length > 2)))) parts.push(air > 0 ? 'in heavy, cold air' : 'in warm or thin air');
   // Nothing is said about what isn't known: that has a line of its own.
   if (!parts.length) return s.climbM === null ? '' : 'Level.';
   const last = parts.pop()!;
@@ -112,9 +115,9 @@ export function unmappedWords(known: Scene['known']): string | null {
 }
 /** Further out than this, the position is a good part of what isn't sure. The caddie counts it from about here as well. */
 const ROUGH_GPS_M = 12;
-/** "Low confidence, rough GPS." */
+/** "Low confidence in the club, rough GPS." It is about the choice, and not how likely the shot is to come off. */
 export const confidenceWords = (c: CaddieAnswer['confidence'], { laserM, accuracyM }: Pick<ShotSetup, 'laserM' | 'accuracyM'>): string =>
-  `${{ high: 'High', medium: 'Medium', low: 'Low' }[c]} confidence${laserM === null && (accuracyM ?? 0) > ROUGH_GPS_M ? ', rough GPS' : ''}`;
+  `${{ high: 'High', medium: 'Medium', low: 'Low' }[c]} confidence in the club${laserM === null && (accuracyM ?? 0) > ROUGH_GPS_M ? ', rough GPS' : ''}`;
 
 /** What the clubs either side would do: "9 m short, front bunker in play". */
 export const besideWords = (past: number, risk: string | null, u: Units): string => [finishWords(past, u), risk && small(risk.replace(/\.$/, ''))].filter(Boolean).join(', ');

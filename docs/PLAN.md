@@ -7,9 +7,9 @@
 | 0. Data audit and plan | Done |
 | 1. Flight engine, bag and calculator | Built, tested in a browser and published. Not yet tried on a real phone |
 | 2. Courses, map, editor, scorecards | Built, tested in a browser and published on 29 December 2026 (commit `54e7a48`). Not yet tried on a real phone |
-| 3. Playable round | Built and tested in a browser. Not yet tried on a real phone or a real course |
-| 4. Smart caddie | Not started. Next, on the branch `phase-4` |
-| 5. Stats and learning | Not started |
+| 3. Playable round | Built, tested in a browser and published on 29 December 2026. Not yet tried on a real phone or a real course |
+| 4. Smart caddie | Built and tested in a browser. Not yet tried on a real phone or a real course |
+| 5. Stats and learning | Not started. Next, on the branch `phase-5` |
 | 6. Polish | Not started |
 
 On 28 December 2026 you said that each stage can be published once all its tests pass, and that Phases 3 to 6 can be built straight on. The brief asked for a stop after every phase so you could test it on your phone. That no longer applies.
@@ -56,10 +56,17 @@ Everything the brief lists for Phase 3 is in: GPS, moving from hole to hole, gre
 
 These wait for later phases:
 
-- **Spread and hazards in the choice of club.** The club is the one that finishes nearest the target. The app lists the bunkers and water ahead, but doesn't weigh them up yet. Phase 4.
-- **Trees, lay-ups, sloping lies, the side view, chips and pitches, and a plan for the whole hole.** Phase 4.
 - **Statistics, learned distances, how you've played a hole before, CSV files and a picture of the card.** A round can be saved to a file now, but only this app reads it. Phase 5.
 - **Slower GPS between shots, a way to measure the battery, and the voice.** Phase 6.
+
+## What Phase 4 has and hasn't
+
+Everything the brief lists for Phase 4 is in: your scatter and the hazards in the choice of club, how much risk to take, lay-ups, trees, the view from the side, sloping lies, chips and pitches, and a plan for each hole.
+
+- **Your scatter is a guess from your handicap.** So are the strokes table, what a slope does and how a chip runs. Your own shots replace the first of these in Phase 5. The app marks them all as estimates.
+- **How you've played a hole before isn't in its plan yet.** Phase 5.
+- **Checked by eye:** 42 shots on 18 courses, against a drawing of each hole. The list is in `docs/caddie-check.md`. Nobody has tried the advice on a course.
+- **What the maps and the laser can't show:** gaps under branches, trees that have grown or gone since the survey, bunkers nobody has drawn, and how deep the rough is. The app says what isn't mapped.
 
 ## Proposed changes to the brief
 
@@ -92,7 +99,7 @@ LINZ photos ───┘     └─ audit reports            ├─ workers (cad
 | `src/flight` | Ball flight, launch and spin for each club, roll | nothing |
 | `src/bag` | Clubs, bags, settings, and estimates for what you haven't entered | flight |
 | `src/course` | Pack format, heights and photos, merging your changes, scorecards, search, the score out of 100, green slopes, distances, sharing, and steadying the GPS position | geo |
-| `src/caddie` | Tuning clubs to your distances, plays-like, the club to hit over real ground, lies, bunkers and water ahead. Later: spread and scoring options | flight, bag, course, the round's types, and the unit names in `ui/units.ts` |
+| `src/caddie` | Tuning clubs to your distances, plays-like, the club to hit over real ground, lies, bunkers and water ahead. The smart caddie: scatter, hazards, trees, slopes, strokes to finish, the short game and hole plans | flight, bag, course, the round's types, and the unit names in `ui/units.ts` |
 | `src/worker` | Runs the caddie, and unpacks a course's heights, in the background so the screen never stutters | caddie, bag, course |
 | `src/round` | What has happened in a round, which hole you're on, scoring, pace, sunset, the forecast, practice shots, competition mode | course, caddie, bag, flight |
 | `src/store` | Dexie, downloads, backups, rounds and the forecast | bag, course, round, worker |
@@ -114,7 +121,7 @@ LINZ photos ───┘     └─ audit reports            ├─ workers (cad
 |---|---|
 | `bags` | Name, handicap, and the temperature and altitude the distances were measured at. A mate gets their own bag |
 | `clubs` | Clubs with carry, total, part swings, trajectory, shape and miss. Each carry is marked confirmed or estimated |
-| `settings` | Units, theme, wind setting, how firm the ground is, your own figures for lies, bag in use, last backup, photo or drawn map, and your LINZ key if you have one |
+| `settings` | Units, theme, wind setting, how firm the ground is, your own figures for lies, how much risk to take, your strokes table, the distance you like to leave, bag in use, last backup, photo or drawn map, and your LINZ key if you have one |
 | `scorecards` | One for each set of tees, for men or for women: par, stroke index and length for each hole, rating and slope |
 | `courseEdits` | Your changes to a course, one for each thing changed, tied to that thing's id on the map |
 | `myCourses` | Starred courses, and when you last opened each one |
@@ -149,8 +156,9 @@ What you're in the middle of is kept apart, in the browser's small storage, so a
 | Open-Meteo | One real request, sent from GitHub's test machine on 28 December 2026, answered as documented. The machine this was built on can't reach it, so every other test uses made-up weather |
 | The app in Chromium | Unit tests, and browser tests at two phone sizes, run on GitHub. The layout is also checked at other sizes, folded, unfolded and sideways |
 | A whole round | **In a browser only**, with made-up GPS that walks the course. 18 holes at Wānaka with a reload, a phone call and no signal from the 6th. A nine played twice by four players. Nine holes with the phone locked between shots |
-| Knowing which hole you're on | Simulated walks round 16 real courses, with GPS error like a phone's. In normal rounds on 156 courses no shot was saved on the wrong hole. With two holes missed out, 12 shots in 7,135 were. When it isn't sure, it asks |
+| Knowing which hole you're on | Simulated walks with GPS error like a phone's. The tests walk 16 real courses each time. In a bigger check on 156 courses, no shot in a normal round was saved on the wrong hole. With two holes missed out, 12 shots in 7,135 were. When it isn't sure, it asks |
 | Club advice over real ground | On 12 holes of real courses, carries came within half a metre of a separate calculation. On level ground it agrees with the calculator to within a metre |
+| The smart caddie's club | Read by eye for 42 shots on 18 courses, in `docs/caddie-check.md`. Not tried on a course |
 | Sunset | Within a minute of 56 times published by LINZ |
 | Club within 3 seconds | In a browser slowed to a quarter of its speed, the club came up 2 to 4 seconds after a reload. Not timed on a phone |
 | Battery over a round | **Not checked** |
@@ -160,12 +168,13 @@ What you're in the middle of is kept apart, in the browser's small storage, so a
 
 ## Open questions
 
-None of these holds up Phase 4. Your first rounds will answer most of them.
+None of these holds up Phase 5. Your first rounds will answer most of them.
 
-1. **Are the estimates about right for you?** What each lie does to a shot, how far a ball runs, and the usual time for a round. You can change the lies in Settings.
+1. **Are the estimates about right for you?** How far your shots scatter, what each lie and slope does, how far a ball runs, and the usual time for a round. You can change the lies and the strokes table in Settings.
 2. **Does the app follow you from hole to hole on your own course?** It was tuned on simulated walks. The hole number is always on the screen, so watch whether it asks too often or gets one wrong, most of all if you miss out some holes.
 3. **Does a plays-like number that goes by where the ball stops feel right up a steep hill?** That is where it differs most from the version before.
-4. **Is the screen readable in full sun?** The "Bright sun" theme has only been seen on a computer.
+4. **Does the caddie pick clubs that make sense to you?** If it seems too careful or too bold, try Aggressive or Safe in Settings, Caddie. If one club is plainly wrong, a screenshot shows what it was thinking.
+5. **Is the screen readable in full sun?** The "Bright sun" theme has only been seen on a computer.
 
 ## Risks now
 
