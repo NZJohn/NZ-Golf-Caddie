@@ -39,8 +39,8 @@ export function SlopeKey({ course }: { course?: Course }) {
       <ul aria-label="What the slope colours mean">
         {SLOPE_COLOURS.map((colour, band) => (
           <li key={colour}>
-            <svg viewBox="-10 -5.5 20 11" preserveAspectRatio="xMidYMid slice" style={{ background: colour }} aria-hidden="true">
-              {band === 0 ? <circle r="1.7" className="slope-dot" /> : <path d={ARROW} className="slope-arrow" transform={`scale(${8.4 * ARROW_SIZE[band]!})`} />}
+            <svg viewBox="-6 -6 12 12" style={{ background: colour }} aria-hidden="true">
+              {band === 0 ? <circle r="1.7" className="slope-dot" /> : <path d={ARROW} className="slope-arrow" transform={`scale(${9 * ARROW_SIZE[band]!})`} />}
             </svg>
             <b>{WORDS[band]}</b>
             <span>{RANGES[band]}</span>

@@ -133,6 +133,7 @@ const NETS = [
   { from: 19, to: 24, metres: 3 },
 ] as const;
 
+/** Sizes grow a little through each stretch. */
 const ARROW_LAYERS = NETS.map((net, i) => ({
   type: 'symbol' as const,
   minzoom: net.from,
@@ -140,7 +141,7 @@ const ARROW_LAYERS = NETS.map((net, i) => ({
   filter: ['==', ['get', 'net'], i] as never,
   layout: {
     'icon-image': ['get', 'mark'] as never,
-    'icon-size': ['*', ['get', 'size'], ['interpolate', ['linear'], ['zoom'], net.from, 0.8, Math.min(net.to, 21), i === 3 ? 1.8 : 1.15]] as never,
+    'icon-size': ['interpolate', ['linear'], ['zoom'], net.from, ['*', ['get', 'size'], 0.8], Math.min(net.to, 21), ['*', ['get', 'size'], i === 3 ? 1.8 : 1.15]] as never,
     'icon-rotate': ['get', 'turn'] as never,
     'icon-rotation-alignment': 'map' as const,
     'icon-allow-overlap': true,
