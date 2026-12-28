@@ -31,6 +31,8 @@ export interface ShotSetup {
   competition: boolean;
   /** The player's own figures for this lie, if they changed them. */
   effect?: LieEffect | undefined;
+  /** How far out the position could be. It widens the scatter. */
+  accuracyM?: number | null;
 }
 
 /** Heights in rows across the line of play, metres above the ball. The first row is level with the ball and starts on the left. */
@@ -64,7 +66,7 @@ export type ShotAdvice =
       /** Null when heights aren't good enough, which the screen has to say. */
       climbM: number | null;
       answer: Answer;
-      /** What had to be guessed, in words fit to show: "No wind forecast", "Rough heights". */
+      /** What couldn't be counted, in words fit to show. */
       missing: string[];
     };
 
@@ -166,7 +168,8 @@ export function adviseShot(q: ShotQuestion, bag: Bag, tuned: TunedBag): ShotAdvi
   );
   if (answer.problem !== null) return { kind: 'problem', distanceM: distance, problem: answer.problem, climbM };
   if (answer.verdict === 'too-close') return { kind: 'short', distanceM: distance, climbM, where: s.lie === 'greensideBunker' ? 'bunker' : 'near' };
-  const spread = { depth: answer.spread.depth * effect.spread, side: answer.spread.side * effect.spread };
+  const wider = (m: number) => Math.hypot(m * effect.spread, s.laserM === null ? (s.accuracyM ?? 0) : 0);
+  const spread = { depth: wider(answer.spread.depth), side: wider(answer.spread.side) };
   return { kind: 'advice', distanceM: distance, climbM, answer: { ...answer, spread }, missing: missing(q) };
 }
 
@@ -187,8 +190,8 @@ function fromHere(tuned: TunedBag, effect: LieEffect, bag: Bag): TunedBag {
 
 function missing(q: ShotQuestion): string[] {
   const out: string[] = [];
-  if (!q.ground) out.push('No laser heights here, so this is for level ground');
-  if (!q.setup.wind) out.push('No wind forecast, so this is for no wind');
-  if (q.setup.tempC === null) out.push('No temperature');
+  if (!q.ground) out.push('No laser heights here, so hills aren’t counted');
+  if (!q.setup.wind) out.push('No forecast, so wind isn’t counted');
+  else if (q.setup.tempC === null) out.push('No forecast, so the temperature isn’t counted');
   return out;
 }
