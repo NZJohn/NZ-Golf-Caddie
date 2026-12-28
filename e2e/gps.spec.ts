@@ -373,6 +373,17 @@ test.describe('the dot on the map', () => {
     await expect(page.locator('.reading')).toContainText('To the spot');
   });
 
+  test('shows up on an aerial photo', async ({ page }) => {
+    const QUEENSTOWN = 'queenstown-golf-club';
+    await openMap(page, QUEENSTOWN, 1, { photo: true, records: { settings: [{ id: 'app', units: 'yards', theme: 'outdoor', activeBagId: 'bag', courseLook: 'photo' }] } });
+    await button(page, 'Show where I am').tap();
+    const [lng, lat] = holeOf(QUEENSTOWN, 1).green.centre;
+    await say(page, { lng, lat, accuracy: 18 });
+    await expect(dot(page)).toHaveText('±20 yd');
+    await drawn(page);
+    await shot(page, `me-photo-${test.info().project.name}`);
+  });
+
   test('explains itself when location is turned off', async ({ page }) => {
     await page.evaluate(() => window.phone.fail(1));
     await expect(page.getByText(/^Location is turned off/).first()).toBeVisible();
