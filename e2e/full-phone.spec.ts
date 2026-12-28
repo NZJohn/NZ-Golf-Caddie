@@ -1,15 +1,17 @@
 /** A phone with no room left, for real: the browser itself refuses to keep any more. */
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 import { startWithBag } from './course-steps.ts';
 import { button, carryBox, choose, clubRow, editClub, editorCarry, expect, heading, KNOWN, openSettings, openTab, readBag, save, setUp, test } from './golfer.ts';
 
-const ORIGIN = (page: Page): string => new URL(page.url()).origin;
+/** The limit lasts only as long as the session that set it. */
+const sessions = new WeakMap<Page, Promise<CDPSession>>();
 /** `room` in bytes. Null puts it back to normal. */
 async function fill(page: Page, room: number | null): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  const { usage } = (await cdp.send('Storage.getUsageAndQuota', { origin: ORIGIN(page) })) as { usage: number };
-  await cdp.send('Storage.overrideQuotaForOrigin', { origin: ORIGIN(page), ...(room === null ? {} : { quotaSize: usage + room }) });
-  await cdp.detach();
+  if (!sessions.has(page)) sessions.set(page, page.context().newCDPSession(page));
+  const cdp = (await sessions.get(page))!;
+  const { origin } = new URL(page.url());
+  const { usage } = await cdp.send('Storage.getUsageAndQuota', { origin });
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin, ...(room === null ? {} : { quotaSize: usage + room }) });
 }
 const noRoom = (page: Page) => page.getByText(/^That didn’t save\. .*out of room/);
 
