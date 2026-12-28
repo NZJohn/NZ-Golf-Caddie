@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { bagClubs, db, getSettings } from '../store/db.ts';
+import { saveHeld } from '../store/rounds.ts';
 import { activeBag, BagScreen, ChartsScreen } from './BagScreen.tsx';
 import { AddClub, ClubEditor } from './ClubEditor.tsx';
 import { Icon } from './controls.tsx';
@@ -10,7 +11,7 @@ import { Announcer } from './announce.tsx';
 import { PlayArea } from './play/PlayArea.tsx';
 import { Panes, useWide } from './layout.tsx';
 import { QuickSetup } from './QuickSetup.tsx';
-import { useRoute } from './route.ts';
+import { swap, useRoute } from './route.ts';
 import { SettingsPage, SettingsScreen } from './SettingsScreen.tsx';
 import { ShotScreen } from './ShotScreen.tsx';
 import { Toaster } from './toast.tsx';
@@ -24,7 +25,26 @@ const TABS = [
   ['settings', 'Settings', 'settings'],
 ] as const;
 
+/** A round nobody has touched for this long was most likely forgotten, so the app opens on the list with it at the top. */
+const FORGOTTEN_MS = 12 * 3_600_000;
+
+/** Opens on the round being played, with no taps, unless the address already leads somewhere. */
+async function openOnRound(): Promise<void> {
+  if (!/^#?\/?(play\/?)?$/.test(location.hash)) return;
+  const going = (await db.rounds.orderBy('startedAt').reverse().toArray()).find((r) => r.finishedAt === null && !r.practice);
+  if (going) swap(Date.now() - going.updatedAt < FORGOTTEN_MS ? `play/${going.id}` : 'play');
+}
+
 export function App() {
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    // Whatever happens here, the app has to open.
+    void saveHeld()
+      .catch(() => undefined)
+      .then(openOnRound)
+      .catch(() => undefined)
+      .finally(() => setOpened(true));
+  }, []);
   const data = useLiveQuery(async () => {
     const settings = await getSettings();
     const bag = await activeBag(settings.activeBagId);
@@ -61,7 +81,7 @@ export function App() {
     arrived.current = !!data;
   }, [tab, sub, id, !data]);
 
-  if (!data) return null;
+  if (!data || !opened) return null;
   const { settings, bag, bags, clubs } = data;
   const units = UNITS[settings.units];
 
