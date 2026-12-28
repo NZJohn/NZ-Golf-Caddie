@@ -117,7 +117,10 @@ export const saveEdits = (courseId: string, changes: Change[]): Promise<void> =>
   db.transaction('rw', db.courseEdits, db.deleted, async () => {
     const at = Date.now();
     const pack = shown?.id === courseId ? shown : null;
-    const rows = changes.map((c) => ({ ...c, id: editId(courseId, c), courseId, updatedAt: at, ...(pack ? { was: stamp(pack, c) } : {}) }));
+    const old = await db.courseEdits.bulkGet(changes.map((c) => editId(courseId, c)));
+    // Saying that a change still holds isn't a new change, and mustn't look newer than what was done after it.
+    const when = (c: Change, i: number): number => (old[i] && JSON.stringify(old[i].value) === JSON.stringify(c.value) ? old[i].updatedAt : at);
+    const rows = changes.map((c, i) => ({ ...c, id: editId(courseId, c), courseId, updatedAt: when(c, i), ...(pack ? { was: stamp(pack, c) } : {}) }));
     await db.courseEdits.bulkPut(rows);
     await db.deleted.bulkDelete(rows.map((r) => r.id));
   });

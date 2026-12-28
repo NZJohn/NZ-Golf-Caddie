@@ -1,9 +1,9 @@
 /** What the player is in the middle of: undo, redo and a half-drawn shape. It survives a reload. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { sideOf, stepFor, type Plan, type Step } from '../../../course/draw.ts';
+import { sameCard, sideOf, stepFor, type Plan, type Step } from '../../../course/draw.ts';
 import type { Course, CourseEdit, Scorecard } from '../../../course/mine.ts';
 import { deleteCard, dropEdits, saveCard, saveEdits } from '../../../store/courses.ts';
-import { db } from '../../../store/db.ts';
+import { db, newId } from '../../../store/db.ts';
 import { announce } from '../../announce.tsx';
 import type { Draft } from './tools.ts';
 
@@ -37,20 +37,27 @@ function keep(courseId: string, k: Kept): void {
 
 /** Everything one tap does is saved together or not at all. */
 const together = (work: () => Promise<unknown>): Promise<unknown> => db.transaction('rw', db.courseEdits, db.scorecards, db.deleted, work);
-/** Puts things exactly as they were, with what was known about the map at the time. */
-const restore = (s: Step, to: 'before' | 'after') =>
+/**
+ * Puts things exactly as they were, with what was known about the map at the time. When they were done goes back too, because
+ * which came last can decide what counts: a green's middle or its outline, a hole or its new number.
+ */
+export const restore = (s: Step, to: 'before' | 'after') =>
   together(async () => {
     const { changes, drops } = sideOf(s, to);
     if (drops.length) await dropEdits(drops);
-    const at = Date.now();
-    await db.courseEdits.bulkPut(changes.map((e) => ({ ...e, updatedAt: at })));
+    await db.courseEdits.bulkPut(changes);
     await db.deleted.bulkDelete(changes.map((e) => e.id));
     for (const [id, card] of Object.entries(s.cards?.[to] ?? {})) await (card ? saveCard(card) : deleteCard(id));
   });
 const current = (courseId: string): Promise<CourseEdit[]> => db.courseEdits.where('courseId').equals(courseId).toArray();
-/** Whether the course still stands as this step left it. It won't if another tab has changed the same thing. */
-const stands = (edits: CourseEdit[], side: Step['before']): boolean =>
-  Object.entries(side).every(([id, want]) => JSON.stringify(edits.find((e) => e.id === id)?.value) === JSON.stringify(want?.value));
+/** Whether the course still stands as this step left it. It won't if the scorecard screen or another tab has changed the same thing. */
+async function stands(courseId: string, s: Step, side: 'before' | 'after'): Promise<boolean> {
+  const edits = await current(courseId);
+  if (!Object.entries(s[side]).every(([id, want]) => JSON.stringify(edits.find((e) => e.id === id)?.value) === JSON.stringify(want?.value))) return false;
+  const cards = Object.entries(s.cards?.[side] ?? {});
+  const now = await db.scorecards.bulkGet(cards.map(([id]) => id));
+  return cards.every(([, want], i) => sameCard(want, now[i]));
+}
 
 export interface More {
   /** Scorecards to save with it. */
@@ -113,9 +120,12 @@ export function useVisit(course: Course, onShow: (hole: string | null) => void):
           await together(async () => {
             if (cards.length) step.cards = { before: {}, after: {} };
             for (const c of cards) {
-              step.cards!.before[c.id] = (await db.scorecards.get(c.id)) ?? null;
-              step.cards!.after[c.id] = c;
-              await saveCard(c);
+              const old = await db.scorecards.get(c.id);
+              // A file can't reach the cards of another course.
+              const card = old && old.courseId !== id ? { ...c, id: newId() } : c;
+              if (!(card.id in step.cards!.before)) step.cards!.before[card.id] = (card === c && old) || null;
+              step.cards!.after[card.id] = card;
+              await saveCard(card);
             }
             if (plan.drops.length) await dropEdits(plan.drops);
             if (plan.changes.length) await saveEdits(id, plan.changes);
@@ -139,12 +149,16 @@ export function useVisit(course: Course, onShow: (hole: string | null) => void):
         const step = way === 'undo' ? done[done.length - 1] : undone[undone.length - 1];
         if (!step) return;
         const [from, to] = way === 'undo' ? (['after', 'before'] as const) : (['before', 'after'] as const);
-        if (!stands(await current(id), step[from])) {
+        if (!(await stands(id, step, from))) {
           set({ done: [], undone: [] });
           say('That can’t be undone now, because it has been changed somewhere else since.');
           return;
         }
-        await restore(step, to);
+        try {
+          await restore(step, to);
+        } catch {
+          return say('The phone couldn’t save that. It may be out of space.');
+        }
         set(way === 'undo' ? { done: done.slice(0, -1), undone: [...undone, step] } : { done: [...done, step], undone: undone.slice(0, -1) });
         show.current(step.hole);
         say(way === 'undo' ? `Undone: ${lower(step.label)}.` : `${step.label} again.`);

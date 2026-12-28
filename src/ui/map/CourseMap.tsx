@@ -129,7 +129,7 @@ export default function CourseMap(props: CourseMapProps) {
     });
     m.on('resize', () => {
       // Taking the map off the screen is a resize too, the last one.
-        if (!moved.current && box.current) show(m, 0);
+      if (!moved.current && box.current) show(m, 0);
     });
     const tapped = (point: { x: number; y: number }, at: LngLat) => {
       const { hole: id, onHole, onTap, course: c } = now.current;

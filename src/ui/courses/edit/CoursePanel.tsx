@@ -50,7 +50,7 @@ export function CoursePanel({ holes, acts, onShare, onQuestions }: { holes: Hole
         </>
       ) : (
         <>
-          <p className="ed-hint">Nobody has mapped the holes here. Add them one at a time: the tee, then the green. That’s enough to play with.</p>
+          <p className="ed-hint">{course.original.holes.length ? 'You’ve deleted every hole.' : 'Nobody has mapped the holes here.'} Add them one at a time: the tee, then the green. That’s enough to play with.</p>
           {add}
         </>
       )}

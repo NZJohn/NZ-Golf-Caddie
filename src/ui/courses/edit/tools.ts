@@ -29,6 +29,7 @@ export interface Draft {
 }
 export const draftOf = (tool: Tool, hole: string | null): Draft => ({ tool, hole, points: [], undone: [], picked: null });
 
+type GreenSpots = Extract<Change, { field: 'green' }>['value'];
 export type Outcome =
   /** Not finished yet. */
   | { draft: Draft; said?: string }
@@ -110,6 +111,22 @@ export function pointName(d: Draft, count: number): string {
   return `Point ${i + 1} of ${count}`;
 }
 
+/** Whether a spot is on the side of the middle of the green that the hole is played from. */
+function isShort(hole: Hole, middle: LngLat, p: LngLat): boolean {
+  const f = localFrame(middle);
+  const [bx, by] = f.toXY(hole.line[hole.line.length - 2] ?? hole.line[0]!);
+  const [x, y] = f.toXY(p);
+  return x * bx + y * by > 0;
+}
+/** The edges the player set, as long as they still fit round a middle that has moved. Otherwise the front could be further than the middle. */
+function edgesFor(hole: Hole, own: GreenSpots | null, middle: LngLat): Pick<GreenSpots, 'front' | 'back'> {
+  const near = own !== null && distanceM(own.centre, middle) < 15;
+  return {
+    front: near && own.front && isShort(hole, middle, own.front) ? own.front : null,
+    back: near && own.back && !isShort(hole, middle, own.back) ? own.back : null,
+  };
+}
+
 /** The player pressed the big button with the cross on `spot`. `accuracyM` is given when they are standing on it. */
 export function place(course: Course, d: Draft, spot: LngLat, accuracyM: number | null, newId: () => string): Outcome {
   const at = round(spot);
@@ -155,16 +172,11 @@ export function place(course: Course, d: Draft, spot: LngLat, accuracyM: number 
       return done(save({ field: 'line', target: hole.id, value: [at, ...hole.line.slice(1)] }), 'Start of the hole moved');
     case 'middle': {
       if (distanceM(at, hole.line[0]!) < SHORTEST_HOLE_M) return { no: 'That’s too close to the tee to be the green.' };
-      // Edges the player set belong to the old spot if the green has moved a long way.
-      const near = own !== null && distanceM(own.centre, at) < 15;
-      return done(save({ field: 'green', target, value: { centre: at, front: near ? own.front : null, back: near ? own.back : null } }), 'Middle of the green moved');
+      return done(save({ field: 'green', target, value: { centre: at, ...edgesFor(hole, own, at) } }), 'Middle of the green moved');
     }
     case 'front':
     case 'back': {
-      const f = localFrame(hole.green.centre);
-      const [bx, by] = f.toXY(hole.line[hole.line.length - 2] ?? hole.line[0]!);
-      const [x, y] = f.toXY(at);
-      const nearer = x * bx + y * by > 0;
+      const nearer = isShort(hole, hole.green.centre, at);
       if (t.do === 'front' && !nearer) return { no: 'That’s past the middle of the green. The front is the side nearest the tee.' };
       if (t.do === 'back' && nearer) return { no: 'That’s short of the middle of the green. The back is the side furthest from the tee.' };
       const value = { centre: own?.centre ?? round(hole.green.centre), front: own?.front ?? null, back: own?.back ?? null, [t.do]: at };
@@ -193,7 +205,7 @@ function savePoints(course: Course, d: Draft, points: LngLat[], label: string): 
     // The line ends at the green, so moving its end moves the middle of the green.
     const moved = distanceM(end, hole.line[hole.line.length - 1]!) > 0.05;
     const old = greenEdit(course, hole.id);
-    const green = { centre: end, front: old?.value.front ?? null, back: old?.value.back ?? null };
+    const green = { centre: end, ...edgesFor({ ...hole, line: points }, old?.value ?? null, end) };
     const lines = [hole, ...alike(course, hole)].map((h): Change => ({ field: 'line', target: h.id, value: points }));
     return done(save(...lines, ...(moved ? [{ field: 'green', target: old?.target ?? hole.id, value: green } as const] : [])));
   }

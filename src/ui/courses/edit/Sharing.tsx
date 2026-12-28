@@ -1,7 +1,7 @@
 /** Giving a course to a mate, and taking one from them. Nothing is saved until they have seen what would change. */
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Course } from '../../../course/mine.ts';
-import { exportCourse, exportName, readShared, type Shared } from '../../../course/share.ts';
+import { exportCourse, exportName, MAX_FILE_BYTES, readShared, TOO_BIG, type Shared } from '../../../course/share.ts';
 import { Icon, Switch } from '../../controls.tsx';
 import { isIPhone } from '../../phone.ts';
 import { Panel, Up, type Acts } from './Panels.tsx';
@@ -25,13 +25,18 @@ async function give(f: File): Promise<boolean> {
   return true;
 }
 
+/** A long name would push what would change off the screen. */
+const short = (name: string): string => {
+  const s = [...name.replace(/[\p{Cc}\p{Cf}]/gu, '')];
+  return s.length > 36 ? `${s.slice(0, 22).join('')}…${s.slice(-12).join('')}` : s.join('');
+};
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function SharePanel({ acts, onUp }: { acts: Acts; onUp: () => void }) {
   const { course } = acts;
   const file = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState('');
-  const [found, setFound] = useState<{ name: string; shared: Shared } | null>(null);
+  const [found, setFound] = useState<{ name: string; text: string; first: Shared } | null>(null);
   const share = async (what: 'course' | 'mine') => {
     setProblem('');
     try {
@@ -43,7 +48,11 @@ export function SharePanel({ acts, onUp }: { acts: Acts; onUp: () => void }) {
   const load = async (f: File) => {
     setProblem('');
     try {
-      setFound({ name: f.name, shared: readShared(await f.text(), course) });
+      if (f.size > MAX_FILE_BYTES) throw new Error(TOO_BIG);
+      const text = await f.text().catch(() => {
+        throw new Error('That file didn’t open. If it’s kept online, save it on the phone first.');
+      });
+      setFound({ name: short(f.name), text, first: readShared(text, course) });
     } catch (e) {
       setProblem((e as Error).message);
     }
@@ -95,15 +104,29 @@ export function SharePanel({ acts, onUp }: { acts: Acts; onUp: () => void }) {
   );
 }
 
-function Preview({ name, shared, course, acts, onUp, onDone }: { name: string; shared: Shared; course: Course; acts: Acts; onUp: () => void; onDone: () => void }) {
+function Preview({ name, text, first, course, acts, onUp, onDone }: { name: string; text: string; first: Shared; course: Course; acts: Acts; onUp: () => void; onDone: () => void }) {
+  // The course can change while this is on the screen, when an update comes in, and then so does what the file would do to it.
+  const read = useRef({ course, shared: first });
+  const busy = useRef(false);
+  const shared = useMemo(() => {
+    try {
+      if (read.current.course !== course && !busy.current) read.current = { course, shared: readShared(text, course) };
+    } catch {
+      // It could be read a moment ago, so what it said then still holds.
+    }
+    return read.current.shared;
+  }, [text, course]);
   const { words, ignored, replacing } = shared;
   const clashes = replacing.changes.length + replacing.cards.length > 0;
   const [over, setOver] = useState(false);
   const nothing = !words.length && !clashes;
   const save = async () => {
+    if (busy.current) return;
+    busy.current = true;
     const changes = over ? [...shared.changes, ...replacing.changes] : shared.changes;
     const cards = over ? [...shared.cards, ...replacing.cards] : shared.cards;
     if (await acts.commit({ changes, drops: [] }, `Loaded ${name}`, { cards })) onDone();
+    busy.current = false;
   };
   return (
     <Panel

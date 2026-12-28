@@ -84,6 +84,7 @@
   font-weight: 500;
   font-size: 15px;
   text-align: center;
+  overflow-wrap: anywhere;
   pointer-events: none;
   animation: fade 0.2s;
 }
