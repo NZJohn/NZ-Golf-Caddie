@@ -11,6 +11,7 @@ import type { Round, RoundEvent, RoundHole } from '../src/round/types.ts';
 import { expect } from './golfer.ts';
 import type { Outing } from './gps/outing.ts';
 import { packOf } from './on-course.ts';
+import { shot } from './shots.ts';
 
 /** What the golfers in these tests carry. The bag's id is the one `putCourse` saves. */
 export const CLUBS: Club[] = refreshEstimates(
@@ -75,6 +76,11 @@ export class Golfer {
     this.holes = holes;
     this.#next = chance(seed);
   }
+  readonly #began = Date.now();
+  /** So a slow run says where the time went. */
+  #log(n: number): void {
+    if (process.env.CI) console.log(`Hole ${n} after ${Math.round((Date.now() - this.#began) / 1000)} s, ${Math.round(this.outing.seconds / 60)} min on the course`);
+  }
   mapHole(h: RoundHole) {
     return this.course.pack.holes.find((x) => x.id === h.holeId)!;
   }
@@ -123,6 +129,7 @@ export class Golfer {
     const hole = this.mapHole(h);
     const now: Played = { key: h.key, number: h.number, balls: [], putts: 1 + Math.floor(this.#next() * 3), penalties: 0 };
     this.played.push(now);
+    this.#log(h.number);
     await this.outing.stand(12);
     await this.showing(h);
     for (let n = 1; !onGreen(this.course, hole, this.outing.at); n++) {
@@ -156,6 +163,10 @@ export class Golfer {
     const began = this.outing.seconds;
     for (let i = 0; i < 4 && !(await this.scoreSheet.isVisible()); i++) await this.outing.stand(10);
     this.waited.push(this.outing.seconds - began);
+    if (!(await this.scoreSheet.isVisible())) {
+      await shot(this.page, `no-score-${this.played.at(-1)!.number}`);
+      console.log(`Hole ${this.played.at(-1)!.number}: the board says "${(await this.page.locator('.hole-panel').innerText()).replace(/\s+/g, ' ')}"`);
+    }
     await expect(this.scoreSheet, `the score for hole ${this.played.at(-1)!.number} is offered by itself`).toBeVisible();
   }
   strokes = (p: Played): number => p.balls.length + p.putts + p.penalties;

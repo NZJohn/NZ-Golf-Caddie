@@ -283,7 +283,7 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
         />
       </Screen>
       <div className="start-bar">
-        <button className="btn" onClick={() => (going.length ? setAsking(true) : void start())}>
+        <button className="btn" disabled={practice && s.run.unmapped.length === s.run.holes.length} onClick={() => (going.length ? setAsking(true) : void start())}>
           <span>
             {practice ? 'Start practising' : 'Start round'}
             {toCheck > 0 && !practice && <small>{toCheck === 1 ? '1 thing to check first' : `${toCheck} things to check first`}</small>}
