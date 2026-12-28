@@ -58,8 +58,8 @@ interface AimProps {
   flag: LngLat;
   /** The target is somewhere short of the flag. */
   onTheWay: boolean;
-  /** How far is left from the target to the flag, in words. */
-  then: string;
+  /** How far is left from the target to the flag, in words. Null when there's no room for it. */
+  then: string | null;
   /** Null while something else is being placed. */
   onMove: ((to: LngLat) => void) | undefined;
   onDrag: (to: LngLat) => void;
@@ -73,7 +73,7 @@ export function AimLine({ from, target, flag, onTheWay, then, onMove, onDrag }: 
   return (
     <>
       <Shapes id="aim" data={data} layers={AIM} />
-      {onTheWay && (
+      {onTheWay && then && (
         <Pin at={half(target, flag)} passive>
           <span className="map-label" aria-hidden>
             {then}
