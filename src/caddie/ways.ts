@@ -47,6 +47,7 @@ export const punch = (l: Launch): Launch => ({ ...l, launchDeg: Math.max(4, l.la
 
 /** Aimed further off than this, a full shot isn't going at the hole any more. */
 const FURTHEST_DEG = 25;
+const FURTHEST_M = 45;
 /** Aimed this little off, nothing is lost. */
 const SLIGHT_DEG = 10;
 /** Trees that only might be hit aren't worth giving up more of the distance than this. */
@@ -93,7 +94,7 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
     const lean = l.carry > 0 ? l.side / l.carry : 0;
     track.side.forEach((y, i) => (track.side[i] = y - lean * i * 2));
     const { depth, side } = estimateSpread(club.kind as Exclude<typeof club.kind, 'putter'>, 100, bag.handicap);
-    const vary = { reach: (depth * effect.spread) / 100, sideDeg: Math.atan((side * effect.spread * (low ? PUNCH_SIDE : 1)) / 100) / DEG, accuracyM };
+    const vary = { reach: (depth * effect.spread) / 100, sideDeg: Math.atan((side * effect.spread * (low ? PUNCH_SIDE : 1)) / 100) / DEG, accuracyM, low };
     return { track, finish: l.carry + run, look: checkTrees(sky, track, turn, vary) };
   };
 
@@ -134,7 +135,7 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
   for (let a = 2; a <= (verdict === 'risky' ? SLIGHT_DEG : FURTHEST_DEG) && !around; a += a < 10 ? 1 : 2)
     for (const turn of [a, -a]) {
       const got = send(fits.x, turn);
-      if (!got || got.look.verdict !== 'clear' || !fine(turn, got.finish)) continue;
+      if (!got || got.look.verdict !== 'clear' || got.finish * Math.sin(a * DEG) > FURTHEST_M || !fine(turn, got.finish)) continue;
       if (!around) around = way('around', fits.x, turn, got.finish);
     }
 

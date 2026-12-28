@@ -34,6 +34,10 @@
 .side {
   padding: 4px 0 0;
 }
+/* Until its width is known, about the height it will be. */
+.side-room {
+  min-height: 150px;
+}
 .side-ground {
   fill: var(--earth);
 }
@@ -65,10 +69,15 @@
 }
 .side-name {
   fill: var(--ink);
+  font-size: 13px;
   font-weight: 600;
 }
-.side-flight {
-  stroke: var(--ink);
+/* Keeps the flight apart from the trees behind it. */
+.side-case {
+  fill: none;
+  stroke: var(--cell);
+  stroke-width: 6.5;
+  stroke-linejoin: round;
 }
 .side-run {
   fill: none;
@@ -77,7 +86,6 @@
   stroke-dasharray: 1 6;
   stroke-linecap: round;
 }
-.side .land,
 .side-ball {
   fill: var(--ink);
   stroke: var(--cell);

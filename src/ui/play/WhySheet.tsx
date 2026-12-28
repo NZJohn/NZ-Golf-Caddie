@@ -4,7 +4,7 @@ import type { Bag, Club, Settings } from '../../bag/model.ts';
 import { STRATEGIES, type CaddieAnswer, type CaddieQuestion, type Choice as Shot } from '../../caddie/caddie.ts';
 import type { Scene } from '../../caddie/scene.ts';
 import { stanceAt } from '../../caddie/stance.ts';
-import { CONFIDENCE_WORDS, besideWords, STRATEGY_WORDS, SWING_WORDS, whereWords } from '../../caddie/words.ts';
+import { besideWords, confidenceWords, STRATEGY_WORDS, SWING_WORDS, whereWords } from '../../caddie/words.ts';
 import { saveSettings } from '../../store/db.ts';
 import { useAsk } from '../../worker/client.ts';
 import { Choice, Estimate } from '../controls.tsx';
@@ -31,7 +31,7 @@ export function WhySheet({ smart, asked, scene, settings, units: u, bag, clubs }
   return (
     <>
       <p className="lead">
-        {smart.why} {CONFIDENCE_WORDS[smart.confidence]}.
+        {smart.why} {confidenceWords(smart.confidence, asked.setup)}.
       </p>
       <SideView scene={scene} from={from} choice={best} flag={asked.flag} units={u} stance={stance} advice={trees} underTrees={lie === 'trees'} />
       <Group

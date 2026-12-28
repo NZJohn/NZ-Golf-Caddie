@@ -1,6 +1,7 @@
 /** The shot seen from the side: the ground, the trees and the ball's flight over them. Pure. */
 import { bearing, dist, localFrame, type LngLat, type XY } from '../geo/geo.ts';
 import type { Units } from '../ui/units.ts';
+import type { Option } from './calculator.ts';
 import type { Choice } from './caddie.ts';
 import { cellAt, heightAt, SURFACES, type Scene, type Surface } from './scene.ts';
 import { checkTrees, skyline, trackAlong, treesOf, type TreeLook } from './trees.ts';
@@ -46,8 +47,9 @@ export function sideView(scene: Scene, from: LngLat, choice: Pick<Choice, 'optio
   const flagM = dist(ball, pin);
   const off = Math.abs(((bearing(ball, pin) - line + 540) % 360) - 180);
   const shown = off < OFF_DEG && flagM < TOO_FAR * option.finish;
-  const top = option.path.reduce((a, b) => (b[1] > a[1] ? b : a));
-  const down = option.path.at(-1)!;
+  const flight = toGround(option.path, option.landingDeg, (m) => height(at(m)));
+  const top = flight.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const down = flight.at(-1)!;
   const trees = treesOf(scene);
   const ground: SideView['ground'] = [];
   for (let m = -BEHIND; m <= Math.max(option.finish, shown ? flagM : 0, down[0]) + PAST; m += STEP) {
@@ -59,15 +61,39 @@ export function sideView(scene: Scene, from: LngLat, choice: Pick<Choice, 'optio
   const far = Math.max(20, option.finish);
   return {
     ground,
-    flight: option.path,
+    flight,
     apex: { alongM: top[0], heightM: top[1] },
     landing: { alongM: down[0], heightM: down[1], deg: option.landingDeg },
     finish: { alongM: option.finish, heightM: height(at(option.finish)) },
     flag: shown ? { alongM: flagM, heightM: height(pin) } : null,
-    trees: checkTrees(skyline(scene, from, line, { underTrees }), trackAlong(option.path), 0, { reach: Math.min(0.4, lands.alongM / far), sideDeg: Math.atan(lands.acrossM / far) / DEG }),
+    trees: checkTrees(skyline(scene, from, line, { underTrees }), trackAlong(flight), 0, { reach: Math.min(0.4, lands.alongM / far), sideDeg: Math.atan(lands.acrossM / far) / DEG }),
     known: scene.known,
     hills: scene.ground !== null,
   };
+}
+
+/**
+ * The flight, ended on the ground that is drawn. It was worked out over ground a few degrees to one side, near enough for the
+ * club but enough to finish in the air or under the turf on a hillside.
+ */
+function toGround(path: Option['path'], deg: number, ground: (alongM: number) => number): Option['path'] {
+  const out: Option['path'] = [];
+  const top = path.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  for (const p of path) {
+    const was = out.at(-1);
+    if (was && p[0] > top && p[1] < ground(p[0])) {
+      const [a, b] = [was[1] - ground(was[0]), ground(p[0]) - p[1]];
+      const f = a / (a + b || 1);
+      out.push([was[0] + (p[0] - was[0]) * f, was[1] + (p[1] - was[1]) * f]);
+      return out;
+    }
+    out.push(p);
+  }
+  const fall = Math.tan(Math.max(10, deg) * DEG);
+  let [m, h] = out.at(-1)!;
+  for (let k = 0; k < 200 && h > ground(m) + 0.05; k++) [m, h] = [m + 0.5, Math.max(ground(m + 0.5), h - fall / 2)];
+  if (m > out.at(-1)![0]) out.push([m, h]);
+  return out;
 }
 
 /** Stretches of something along the line, for labels and for words: "water, 80 to 95 m". */

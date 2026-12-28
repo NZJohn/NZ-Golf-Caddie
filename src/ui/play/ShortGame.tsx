@@ -24,9 +24,9 @@ export function landWords(s: ShortShot, u: Units): string {
 /** Beyond this, saying where it finishes is fairer than letting them think it stops by the flag. */
 const WORTH_SAYING_M = 3;
 export function runWords(s: ShortShot, u: Units): string {
-  if (s.kind === 'putt') return s.why;
+  if (s.kind === 'putt') return ` ${s.why}`;
   const past = Math.abs(s.pastM) >= WORTH_SAYING_M ? ` Finishes about ${u.say(Math.abs(s.pastM))} ${s.pastM > 0 ? 'past' : 'short'}.` : '';
-  return `About ${u.say(s.carryM)} in the air and ${u.show(s.runM)} along the ground. ${s.why}${past}`;
+  return `, about ${u.show(s.carryM)} in the air and ${u.show(s.runM)} along the ground. ${s.why}${past}`;
 }
 
 export interface ShortArgs {
@@ -97,8 +97,10 @@ export function ShortGame({ now: { answer, shot, swap }, distanceM: far, units: 
         {KIND_WORDS[shot.kind]}. {shot.kind !== 'putt' && <b>{landWords(shot, u)}.</b>} <Estimate>est.</Estimate>
       </p>
       {shot.kind !== 'putt' && <Side shot={shot} green={answer.green} far={far} />}
-      <p className="sign-plays">
-        <b>{u.say(far)}</b> <span>{runWords(shot, u)}</span>
+      <p className="short-run">
+        <b>{u.say(far)}</b>
+        {shot.kind === 'putt' && '.'}
+        {runWords(shot, u)}
       </p>
       {answer.missing.length > 0 && (
         <p className="advice-missing">
@@ -118,7 +120,7 @@ export function ShortGame({ now: { answer, shot, swap }, distanceM: far, units: 
   );
 }
 
-const [W, H, FLOOR] = [320, 46, 38];
+const [W, H, FLOOR] = [320, 38, 32];
 /** How high it goes compared with how far, near enough. */
 const HEIGHT: Record<ShortKind, number> = { chip: 0.15, bump: 0.11, pitch: 0.24, sand: 0.24, putt: 0 };
 /** The shot from the side: through the air, then along the ground. The words say all of it as well. */
