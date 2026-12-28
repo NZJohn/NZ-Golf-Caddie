@@ -31,7 +31,7 @@ export function WhySheet({ smart, scene, settings, units: u }: Props) {
             Where it finishes <Estimate />
           </>
         }
-        note={`Out of a few hundred tries with your own scatter. The ring on the map is where about two in three finish. ${scene.known.fairways ? '' : 'The fairway isn’t mapped here. '}`.trim()}
+        note={`Out of a few hundred tries with your own scatter. The oval on the map holds about two in three of them. ${scene.known.fairways ? '' : 'The fairway isn’t mapped here. '}`.trim()}
       >
         {whereWords(best.chances, scene.known).map(([label, share, part]) => (
           <div key={label} className="row where">

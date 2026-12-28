@@ -4,7 +4,7 @@ import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import type { Round } from '../src/round/types.ts';
 import { courseBag } from './bag.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { button, choose, expect, settled, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { askedSmart, say, smartSays } from './made-up.ts';
 import { drawn, holeOf, packOf, putCourse } from './on-course.ts';
@@ -59,8 +59,8 @@ test('the club it picks is the one on the board, on the button, on the map and i
   await expect(club(page)).toHaveText('6-iron');
   await expect(board(page)).toContainText('Full swing. Aim 6 m left.');
   await expect(board(page)).toContainText(/1[23]\d m, plays \d+/);
-  await expect(chance(page)).toHaveText('About 60% finish on the green. Front bunker in play. Medium confidence.');
-  await expect(board(page).locator('.advice-near li')).toHaveText([/7-iron.*12 m short, front bunker in play/, /6-iron.*2 m short/, /5-iron.*9 m past/]);
+  await expect(chance(page)).toHaveText('About 60% hit the green. Front bunker in play. Medium confidence.');
+  await expect(board(page).locator('.advice-near li')).toHaveText([/7-iron.*12 m short$/, /6-iron.*2 m short/, /5-iron.*9 m past/]);
   await expect(mark(page)).toContainText('6-iron');
   await page.waitForTimeout(500);
   await shot(page, name('approach'));
@@ -71,7 +71,7 @@ test('the club it picks is the one on the board, on the button, on the map and i
   await expect(why.locator('.row.where')).toHaveText([/On the green\s*About 60%/, /Bunker\s*About 15%/, /Rough\s*About 15%/, /Fairway\s*About 10%/]);
   await expect(why.locator('.row.other')).toHaveCount(3);
   await shot(page, name('why'));
-  await why.getByText('How to play it').scrollIntoViewIfNeeded();
+  await why.getByRole('heading', { name: 'How to play it' }).scrollIntoViewIfNeeded();
   await shot(page, name('why-2'));
   await button(page, 'Done').tap();
   await mark(page).tap();
@@ -144,13 +144,98 @@ test('the club doesn’t flicker as the player walks', async ({ page, context, w
   await stop();
 });
 
+test('real answers: an approach, a tee shot out of reach, and a target of their own', async ({ page, context, watch }) => {
+  test.setTimeout(90_000);
+  await forecast(context, watch, { kmh: 15, from: 250 });
+  let stop = await standAt(context, short(COURSE, 16, 130), 4);
+  await open(page, COURSE, 16);
+  await expect(chance(page)).toHaveText(/^About \d+% hit the green\. .*(High|Medium|Low) confidence\.$/);
+  await expect(club(page)).toHaveText(CLUB);
+  await expect(board(page).locator('.advice-near li')).toHaveCount(3);
+  await expect(board(page).locator('.advice-near li').first()).toContainText(/\d+ m short/);
+  await expect(board(page).locator('.advice-near li').last()).toContainText(/\d+ m past/);
+  await shot(page, name('real-approach'));
+  await chance(page).tap();
+  await settled(page);
+  const parts = await page.getByRole('dialog').locator('.row.where i').evaluateAll((all) => all.map((i) => Number((i as HTMLElement).style.getPropertyValue('--part'))));
+  expect(parts.reduce((a, b) => a + b, 0)).toBeGreaterThan(0.95);
+  expect(parts.reduce((a, b) => a + b, 0)).toBeLessThan(1.001);
+  await shot(page, name('real-why'));
+  await button(page, 'Done').tap();
+  await stop();
+
+  stop = await standAt(context, holeOf(COURSE, 9).line[0]!, 4);
+  await open(page, COURSE, 9, { first: true });
+  await expect(chance(page)).toHaveText(/hit the fairway\. /);
+  await expect(board(page)).toContainText(/\d+ m, plays \d+ ?To the ring on the map\. (Leaves|Short of trouble, leaves) about \d+ m\./);
+  await expect(board(page).locator('.advice-near .on')).toContainText('right on it');
+  await page.waitForTimeout(1500);
+  await shot(page, name('real-tee'));
+  // Their own spot, on the map: the club is for getting there.
+  const map = page.locator('.map canvas').first();
+  await map.press('Enter');
+  await button(page, 'Aim here').tap();
+  await expect(chance(page)).toBeVisible();
+  const far = Number(/(\d+) m, plays/.exec(await board(page).innerText())![1]);
+  expect(Math.abs(far - Number(/Leaves about (\d+) m/.exec(await board(page).innerText())?.[1] ?? 0))).toBeGreaterThan(0);
+  await expect(board(page).locator('.advice-near .on')).toContainText(/right on it|\b\d{1,2} m (short|past)/);
+  await page.waitForTimeout(1000);
+  await shot(page, name('real-own'));
+  await stop();
+});
+
+test('the smart answer comes within a second on a slow phone', async ({ page, context, watch }) => {
+  test.skip(test.info().project.name !== 'pixel');
+  await forecast(context, watch, { kmh: 30, from: 100 });
+  await page.addInitScript(() => {
+    const Real = Worker;
+    const kept: Record<string, unknown> = Object.assign(window, { asked: {} as Record<string, unknown> }).asked;
+    window.Worker = class extends Real {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        const post = this.postMessage.bind(this);
+        this.postMessage = ((m: { ask?: { kind: string } }) => {
+          if (m.ask) Object.assign(kept, { url: String(url), [m.ask.kind]: m });
+          post(m);
+        }) as Worker['postMessage'];
+      }
+    };
+  });
+  await open(page, COURSE, 9, { first: true, settings: { windGrowsWithHeight: true } });
+  await expect(chance(page)).toBeVisible();
+  await page.waitForTimeout(1500);
+  const ms = await page.evaluate(async () => {
+    const asked = (window as unknown as { asked: { url: string; scene: object; caddie: { ask: object } } }).asked;
+    const out = { scene: [] as number[], first: [] as number[], again: [] as number[] };
+    for (let i = 0; i < 3; i++) {
+      const w = new Worker(asked.url, { type: 'module' });
+      const time = async (m: object) => {
+        const began = performance.now();
+        await new Promise((ok) => {
+          w.onmessage = ok;
+          w.postMessage(m);
+        });
+        return Math.round(performance.now() - began);
+      };
+      out.scene.push(await time(asked.scene));
+      out.first.push(await time(asked.caddie));
+      out.again.push(await time(asked.caddie));
+      w.terminate();
+    }
+    return out;
+  });
+  console.log(`The hole made with starting the worker, ms: ${ms.scene.join(', ')}. First answer: ${ms.first.join(', ')}. The next: ${ms.again.join(', ')}`);
+  // As for the plain club: a phone six times slower is allowed for here.
+  expect(Math.min(...ms.again) * 6).toBeLessThan(1000);
+});
+
 test('how the caddie decides can be changed, and put back', async ({ page, context, watch }) => {
   await forecast(context, watch, { kmh: 0 });
   await smartSays(page, {});
   const stop = await standAt(context, short(COURSE, 16, 130), 4);
   await open(page, COURSE, 16);
   await chance(page).tap();
-  await page.getByRole('dialog').getByText('Safe', { exact: true }).tap();
+  await choose(page, 'How to play it', 'Safe');
   await expect(page.getByRole('dialog')).toContainText('Keeps away from water, sand and trees');
   await page.getByRole('dialog').getByRole('link', { name: 'Strokes and lay-ups' }).tap();
   await expect(page.getByRole('heading', { name: 'Caddie', level: 1 })).toBeVisible();

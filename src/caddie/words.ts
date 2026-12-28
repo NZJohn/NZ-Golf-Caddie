@@ -94,10 +94,16 @@ export const shareWords = (part: number): string => (part < 0.03 ? 'under 5%' : 
 const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 const small = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 
-/** "About 60% finish on the green." Null when the map can't say. `toFlag` is whether the green is what they are playing at. */
+/** "About 60% hit the green." Null when the map can't say. `toFlag` is whether the green is what they are playing at. */
 export function chanceWords(c: Chances, known: Scene['known'], toFlag: boolean): string | null {
-  if (toFlag || c.green >= 0.2) return known.greenOutline ? `${capital(shareWords(c.green))} finish on the green` : null;
-  return known.fairways ? `${capital(shareWords(c.fairway + c.green))} finish on the fairway` : null;
+  if (toFlag || c.green >= 0.2) return known.greenOutline ? `${capital(shareWords(c.green))} hit the green` : null;
+  return known.fairways ? `${capital(shareWords(c.fairway + c.green))} hit the fairway` : null;
+}
+/** "Not mapped here: water and trees." One line for what the caddie can't see, because any of it could change the club. */
+export function unmappedWords(known: Scene['known']): string | null {
+  const out = [!known.greenOutline && 'edge of the green', !known.fairways && 'fairway', !known.bunkers && 'bunkers', !known.water && 'water', known.trees === 'none' && 'trees'].filter((x) => x !== false);
+  const last = out.pop();
+  return last ? `Not mapped here: ${out.length ? `${out.join(', ')} and ${last}` : last}` : null;
 }
 export const CONFIDENCE_WORDS = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' } as const;
 

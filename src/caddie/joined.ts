@@ -52,6 +52,5 @@ export function withSmart(plain: Extract<ShotAdvice, { kind: 'advice' }>, smart:
   return {
     ...plain,
     answer: { ...plain.answer, best: as(smart.best), shorter: shorter && as(shorter), longer: longer && as(longer), spread: { depth: lands.alongM, side: lands.acrossM } },
-    missing: [...new Set([...plain.missing, ...smart.missing])],
   };
 }

@@ -29,7 +29,7 @@ const BANNED: RegExp[] = [
   /\d ?% ?(?:slope|–|to)|\bslope drops|near flat|steep/i,
   /\bfront to back, .{0,40}(?:fall|lean|tilt|drop)/i,
   /\btight lie|\bsuggest|\brecommend/i,
-  /\b(?:about|under|over) \d+%/i, // "About 60% finish on the green"
+  /\b(?:about|under|over) \d+%/i, // "About 60% hit the green"
   /\bconfidence\b|\bin play\b|\bleaves about\b/i,
 ];
 /** The words that name what is off are allowed, and so is the example in an empty note. */
