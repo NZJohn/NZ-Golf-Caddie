@@ -422,14 +422,12 @@ test('putting the record right: a forgotten shot goes in its place, and one can 
   await expect(page.getByRole('dialog')).toContainText(/Driver, tee.*\d{3} m/s);
   await button(page, 'Add a shot I forgot').tap();
   await expect(strip(page)).toContainText('the shot you forgot');
-  // The map shows what is left from the second shot, so the forgotten one is lower down. Ask for all of it first.
+  // All of the hole is there to choose from, tee at the bottom.
+  await page.waitForTimeout(900);
   const map = (await page.locator('.map-gl').boundingBox())!;
-  await page.mouse.move(map.x + map.width / 2, map.y + 160);
-  await page.mouse.down();
-  await page.mouse.move(map.x + map.width / 2, map.y + 60, { steps: 5 });
-  await page.mouse.up();
-  await page.waitForTimeout(600);
-  await page.touchscreen.tap(map.x + map.width / 2, map.y + 170);
+  const board = (await page.locator('.hole-panel').boundingBox())!;
+  const middleY = 60 + (board.y - 60) * 0.55;
+  await page.touchscreen.tap(map.x + map.width / 2, middleY);
   await button(page, 'Put it here').tap();
   await page.getByRole('dialog').getByRole('button', { name: '5-iron' }).tap();
   await button(page, 'Done').tap();
@@ -441,7 +439,8 @@ test('putting the record right: a forgotten shot goes in its place, and one can 
   await expect(rows.nth(1)).toContainText(/\d+ m/);
   await rows.nth(1).tap();
   await page.getByRole('dialog').getByRole('button', { name: 'Move it on the map' }).tap();
-  await page.touchscreen.tap(map.x + map.width / 2 + 20, map.y + 150);
+  await page.waitForTimeout(900);
+  await page.touchscreen.tap(map.x + map.width / 2 + 20, middleY + 20);
   await button(page, 'Put it here').tap();
   await expect.poll(async () => (await eventsOf(page)).at(-1)!.kind).toBe('shotChange');
   await more(page, /Shots on this hole/);

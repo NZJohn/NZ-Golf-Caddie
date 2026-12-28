@@ -47,7 +47,7 @@ export function Checks({ course, run, bag, clubs, settings, units, practice, com
   const battery = useBatteryLine();
   const storage = useStorageLine();
   const outside = practice ? [] : [gps, forecastLine(forecast), battery];
-  const lines = [mapLine(course, run, competition), clubsLine(bag, clubs), photo, ...outside, storage, practice ? null : backupLine(settings, rounds)].filter((l) => l !== null);
+  const lines = [mapLine(course, run, competition, practice), clubsLine(bag, clubs), photo, ...outside, storage, practice ? null : backupLine(settings, rounds)].filter((l) => l !== null);
   const bad = lines.filter((l) => l.ok !== true);
   const good = lines.filter((l) => l.ok === true);
   const count = bad.filter((l) => l.ok === false).length;
@@ -85,18 +85,18 @@ const Row = ({ line: l }: { line: Line }) => (
 );
 
 /** What isn't mapped on the holes about to be played, and what that switches off. */
-function mapLine(course: Course, { holes, unmapped }: Run, competition: boolean): Line {
+function mapLine(course: Course, { holes, unmapped }: Run, competition: boolean, practice: boolean): Line {
   const { pack } = course;
   const name = 'Course map';
   const fix = { label: 'Fix', href: `#${coursePath(course.id, 'edit')}` };
   const found = holes.flatMap((h) => mapHoleOf(course, h) ?? []);
-  if (!found.length) return { id: 'map', name, ok: false, text: 'No holes are mapped here, so you can keep score but not see distances.', fix };
+  if (!found.length) return { id: 'map', name, ok: false, text: practice ? 'No holes are mapped here, so there’s nowhere to practise yet.' : 'No holes are mapped here, so you can keep score but not see distances.', fix };
   const which = (list: typeof found): string => {
     const numbers = [...new Set(list.map((h) => h.number ?? 0))];
     return numbers.length === new Set(found).size ? 'any hole' : `hole${numbers.length > 1 ? 's' : ''} ${sayHoles(numbers)}`;
   };
   const lacks: string[] = [];
-  if (unmapped.length) lacks.push(`Hole${unmapped.length > 1 ? 's' : ''} ${sayHoles(unmapped)} ${unmapped.length > 1 ? 'aren’t' : 'isn’t'} on the map, so there you can only keep score.`);
+  if (unmapped.length) lacks.push(`Hole${unmapped.length > 1 ? 's' : ''} ${sayHoles(unmapped)} ${unmapped.length > 1 ? 'aren’t' : 'isn’t'} on the map, so ${practice ? `practice leaves ${unmapped.length > 1 ? 'them' : 'it'} out` : 'there you can only keep score'}.`);
   const noGreen = found.filter((h) => !h.green.featureId);
   if (noGreen.length) lacks.push(`No green outline on ${which(noGreen)}, so there’s no true front and back there.`);
   if (!pack.features.some((f) => f.kind === 'bunker')) lacks.push('Bunkers aren’t mapped, so you won’t be told about them.');

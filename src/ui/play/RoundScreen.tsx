@@ -32,7 +32,7 @@ import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
 import type { RoundProps } from './props.ts';
 import type { Placing } from './RoundMap.tsx';
 import { RoundSheets, type Open, type Place } from './RoundSheets.tsx';
-import { clock, sayEvent, sayShot } from './say.ts';
+import { clock, sayEvent, sayShot, sayStrokes } from './say.ts';
 import './round.css';
 import { useWakeLock } from './wakelock.ts';
 
@@ -429,16 +429,27 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const stage = useRef({ key: '', d: 0, n: 0 });
   const d = from && hole ? distanceM(from.at, hole.green.centre) : 0;
   const inPlay = from && (from.how === 'gps' || from.how === 'placed' || from.how === 'old' || from.how === 'shot') && (shots.length > 0 || d < (hole?.lineLengthM ?? 0) * 0.8);
-  const base = `${rh.key}/${shots.length}/${!!inPlay}/${walkingToTee}/${recentred}`;
+  // A shot from earlier can be anywhere on the hole.
+  const whole = placing?.what === 'shot' || placing?.what === 'forgotten';
+  const base = `${rh.key}/${shots.length}/${!!inPlay}/${walkingToTee}/${recentred}/${whole}`;
   if (stage.current.key !== base || d < stage.current.d * 0.62 || d > stage.current.d * 1.3 + 20) stage.current = { key: base, d, n: stage.current.n + 1 };
   const fit = useMemo(() => {
     if (!hole || !from) return null;
     const f = localFrame(hole.green.centre);
     const green = [[15, 0], [-15, 0], [0, 15], [0, -15]].map((p) => f.toLngLat(p as [number, number]));
     if (walkingToTee && toTee < 400) return { key: `${stage.current.n}`, points: [...hole.line, here!.at, ...green], up: holeBearing(hole) };
-    if (!inPlay) return recentred ? { key: `${stage.current.n}`, points: [...hole.line, ...green], up: holeBearing(hole) } : null;
+    if (!inPlay || whole) return recentred || whole ? { key: `${stage.current.n}`, points: [...hole.line, ...green], up: holeBearing(hole) } : null;
     return { key: `${stage.current.n}`, points: [from.at, ...(aim ? [aim.at] : []), ...green], up: headingTo(from.at, hole.green.centre) };
   }, [stage.current.n, hole]);
+
+  // Opened again in the middle of a hole, the club comes first and then the map, which keeps the phone busy for a second or two.
+  const [showMap, setShowMap] = useState(false);
+  const clubUp = !!advice || strict || !bag || !hole;
+  useEffect(() => {
+    if (showMap) return;
+    const t = window.setTimeout(() => setShowMap(true), clubUp ? 0 : 2500);
+    return () => window.clearTimeout(t);
+  }, [clubUp]);
 
   // ---- Words ----
 
@@ -528,7 +539,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
               {units.say(length)} {card.lengthM === null && info?.lengthM.source === 'derived' && <Estimate>From map</Estimate>}
             </span>
           )}
-          {gets !== 0 && <span className="gets">{gets > 0 ? `+${gets}` : gets} {Math.abs(gets) === 1 ? 'stroke' : 'strokes'}</span>}
+          {gets !== 0 && <span className="gets">{`You ${gets > 0 ? 'get' : 'give'} ${sayStrokes(Math.abs(gets))}`}</span>}
         </p>
       </div>
       <button className="round-btn" aria-label="More" onClick={() => setOpen('more')}>
@@ -540,7 +551,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   return (
     <div className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
       <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
-        {course && opened !== undefined && (
+        {course && opened !== undefined && showMap && (
           <MapSafety>
             <Suspense fallback={null}>
               <RoundMap

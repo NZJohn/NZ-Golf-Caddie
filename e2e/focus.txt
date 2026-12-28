@@ -1,7 +1,1 @@
-e2e/start.spec.ts
-e2e/start-sizes.spec.ts
-e2e/courses.spec.ts
-e2e/competition.spec.ts
-e2e/score.spec.ts
-e2e/full-round.spec.ts
-e2e/practice.spec.ts
+e2e/play.spec.ts
