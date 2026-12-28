@@ -385,6 +385,7 @@ test('the way to the tee, and distances that outlive the map', async ({ page, co
   await page.unroute(/RoundMap-.*\.js/);
   await button(page, 'Try the map again').tap();
   await expect(page.locator('.map[data-ready]')).toBeVisible({ timeout: 15_000 });
+  await expect(markButton(page)).toContainText('2');
   await stop();
 });
 
