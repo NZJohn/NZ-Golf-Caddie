@@ -21,7 +21,7 @@ function along(number: number, part: number, right = 0): LngLat {
 }
 const big = (page: Page) => page.locator('.advice .sign-club');
 const CLUB = /^(Driver|\d-(wood|hybrid|iron)|(Pitching|Gap|Sand) wedge)$/;
-const middle = async (page: Page): Promise<number> => Number(/\d+/.exec(await page.locator('.reading dl > div', { hasText: /^Middle/ }).locator('dd').innerText())![0]);
+const middle = async (page: Page): Promise<number> => Number(/\d+/.exec(await page.locator('.reading dl > div', { hasText: /^Middle/ }).locator('dd').innerText())?.[0]);
 const strip = (page: Page) => page.locator('.round-strip');
 /** The big one. What it says changes, and where it is doesn't. */
 const markButton = (page: Page) => page.locator('.round-do .mark');
@@ -183,6 +183,8 @@ test('a lost ball: the clock survives a reload, then a provisional, penalties an
   await shot(page, `round-shots-${test.info().project.name}`);
   await button(page, 'Done').tap();
   await more(page, /Penalty or drop/);
+  // One row comes up under the thumb where the last one was, and sooner than this it's the same tap bouncing.
+  await page.waitForTimeout(600);
   await shot(page, `round-penalty-${test.info().project.name}`);
   await page.getByRole('dialog').getByRole('button', { name: /In the water/ }).tap();
   await expect.poll(async () => (await eventsOf(page)).map((e) => e.kind)).toEqual(['shot', 'shot', 'provisional', 'undo', 'provisional', 'penalty']);

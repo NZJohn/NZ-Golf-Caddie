@@ -79,7 +79,7 @@ export class Golfer {
   }
   async middle(): Promise<number> {
     const text = await this.page.locator('.hole-board dl').first().locator('div').filter({ hasText: /^Middle/ }).locator('dd').innerText();
-    return Number(/\d+/.exec(text)![0]);
+    return Number(/\d+/.exec(text)?.[0]); // not a number while it is a dash, as the app finds them again
   }
   /** Reads the club off the screen. It has to come by itself. */
   async club(): Promise<string> {

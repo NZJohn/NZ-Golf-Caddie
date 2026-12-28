@@ -141,7 +141,7 @@ export function Sheet({ open, onClose, title, close, children }: { open: boolean
       onClose={onClose}
       onClickCapture={(e) => {
         // The tap that opened it, bouncing. It would pick whatever has just come up there, or shut it again.
-        if (!bounced(e, 600, opened.current)) return;
+        if (!bounced(e, undefined, opened.current)) return;
         e.preventDefault();
         e.stopPropagation();
       }}
