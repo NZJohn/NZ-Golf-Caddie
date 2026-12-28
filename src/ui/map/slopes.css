@@ -85,6 +85,8 @@
   gap: 12px;
 }
 .green-close[aria-busy] {
+  align-content: center;
+  justify-items: center;
   min-height: 320px;
 }
 .green-picture {
@@ -92,6 +94,7 @@
   justify-items: center;
   gap: 4px;
   padding: 8px 0;
+  overflow: hidden;
   border-radius: 16px;
   background: var(--land);
   font-size: 15px;
@@ -107,6 +110,9 @@
   max-width: 100%;
   height: min(56vh, 440px);
   min-height: 200px;
+  /* Bunkers and water beside the green carry on to the edges of the card, but not over the words. */
+  overflow: visible;
+  clip-path: inset(0 -600px);
 }
 .green-edge-under,
 .green-edge {

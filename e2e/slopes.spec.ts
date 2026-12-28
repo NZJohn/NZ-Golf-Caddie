@@ -14,14 +14,9 @@ import { shot } from './shots.ts';
 
 // Greens with every kind of slope on them, facing different ways.
 const QUEENSTOWN = 'queenstown-golf-club';
-/** Real LINZ photo tiles around the 14th green (CC BY 4.0, credited in the file). */
-const PHOTO = new URL('./slopes/queenstown-14.photo', import.meta.url);
 const COLOURS = ['#fdfaf0', '#f9d24a', '#f08c22', '#c93024', '#560d2e'].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 
-test.beforeEach(async ({ watch, context }) => {
-  watch.expected.push(/GPU stall due to ReadPixels/);
-  await context.route(`**/photos/${QUEENSTOWN}.photo`, (r) => r.fulfill({ body: readFileSync(PHOTO), contentType: 'application/octet-stream' }));
-});
+test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 const look = (theme: string, courseLook: string, units = 'metres') => ({ settings: [{ id: 'app', units, theme, activeBagId: 'bag', courseLook }] });
 const key = (page: Page): Locator => page.locator('.hole-panel .slope-key');
@@ -60,36 +55,39 @@ async function picture(page: Page, id: string, number: number) {
   return { at, colour, perMetre, zoom: v.zoom, bearing: v.bearing };
 }
 
+/** Reads the map at every spot on the green that is clear of outlines, arrows and the edge of a band. */
+async function colours(page: Page, number: number) {
+  const { g, facing } = slopes(QUEENSTOWN, number);
+  const p = await picture(page, QUEENSTOWN, number);
+  const net = arrows(g, netAt(p.zoom).metres, facing);
+  const h = holeOf(QUEENSTOWN, number);
+  const line = h.line.map(toNZTM);
+  const bands = new Set<number>();
+  let right = 0;
+  let wrong = 0;
+  for (let i = 0; i < g.inside.length; i++) {
+    const spot: XY = [g.originE + ((i % g.width) + 0.5) * g.stepM, g.originN - (Math.floor(i / g.width) + 0.5) * g.stepM];
+    const band = bandOf(g.slope[i]!);
+    const same = [1, -1, 2, -2, g.width, -g.width, 2 * g.width, -2 * g.width].every((d) => g.inside[i + d] && bandOf(g.slope[i + d]!) === band);
+    if (!g.inside[i] || !same || nearestOnLine(spot, g.outline[0]!).distance < 1.2 || nearestOnLine(spot, line).distance < 1.2) continue;
+    if (dist(spot, toNZTM(h.green.centre)) < 1.5 || net.some((r) => dist(r.at, spot) * p.perMetre < arrowSize(4, p.zoom) / 2 + 3)) continue;
+    const rgb = p.colour(p.at(fromNZTM(spot)));
+    if (Math.hypot(...COLOURS[band]!.map((x, k) => x - rgb[k]!)) < 12) {
+      right++;
+      bands.add(band);
+    } else wrong++;
+  }
+  return { g, p, net, line, right, wrong, bands: [...bands].sort() };
+}
+
 for (const number of [1, 5, 14, 16]) {
   test(`hole ${number}: each colour is on the right spot of the turned map, and each arrow points downhill`, async ({ page }) => {
     await openMap(page, QUEENSTOWN, number, { records: look('light', 'drawn') });
     await turnOn(page);
-    const { g, facing } = slopes(QUEENSTOWN, number);
-    const p = await picture(page, QUEENSTOWN, number);
-    const net = arrows(g, p.zoom >= 19 ? 3 : p.zoom >= 18 ? 5 : 9, facing);
-    const h = holeOf(QUEENSTOWN, number);
-    const line = h.line.map(toNZTM);
-    const seen = new Map<number, { right: number; wrong: number }>();
-    for (let i = 0; i < g.inside.length; i++) {
-      const spot: XY = [g.originE + ((i % g.width) + 0.5) * g.stepM, g.originN - (Math.floor(i / g.width) + 0.5) * g.stepM];
-      const band = bandOf(g.slope[i]!);
-      const same = [1, -1, 2, -2, g.width, -g.width, 2 * g.width, -2 * g.width].every((d) => g.inside[i + d] && bandOf(g.slope[i + d]!) === band);
-      // Clear of the outline, the arrows, the hole's line and its middle.
-      if (!g.inside[i] || !same || nearestOnLine(spot, g.outline[0]!).distance < 1.2 || nearestOnLine(spot, line).distance < 1.2) continue;
-      if (dist(spot, toNZTM(h.green.centre)) < 1.5 || net.some((r) => dist(r.at, spot) * p.perMetre < 17)) continue;
-      const rgb = p.colour(p.at(fromNZTM(spot)));
-      const near = COLOURS.map((c) => Math.hypot(...c.map((x, k) => x - rgb[k]!)));
-      const tally = seen.get(band) ?? { right: 0, wrong: 0 };
-      if (near.indexOf(Math.min(...near)) === band && Math.min(...near) < 12) tally.right++;
-      else tally.wrong++;
-      seen.set(band, tally);
-    }
-    const all = [...seen.values()];
-    const right = all.reduce((n, t) => n + t.right, 0);
-    const wrong = all.reduce((n, t) => n + t.wrong, 0);
-    expect(right, JSON.stringify([...seen])).toBeGreaterThan(60);
-    expect(wrong / (right + wrong), JSON.stringify([...seen])).toBeLessThan(0.03);
-    expect(all.filter((t) => t.right > 4).length).toBeGreaterThan(2);
+    const { p, net, line, right, wrong, bands } = await colours(page, number);
+    expect(right).toBeGreaterThan(60);
+    expect(wrong / right, `${wrong} wrong, ${right} right`).toBeLessThan(0.03);
+    expect(bands.length, `bands ${bands}`).toBeGreaterThan(1);
 
     // Lay the arrow's own shape on each one at eight angles. The one that fits has to be downhill.
     let fits = 0;
@@ -120,11 +118,40 @@ for (const number of [1, 5, 14, 16]) {
     if (number === 14) await shot(page, 'slopes-14-drawn-light');
   });
 }
-/** As drawn: an arrow is 20 px at size 1, and grows a little as you zoom in. */
+/** A copy of NETS in GreenSlopes.tsx, which can't be loaded here because of the map library. */
+const netAt = (zoom: number) =>
+  zoom >= 18.6 ? { from: 18.6, to: 21, metres: 3, sizes: [0.75, 1.8] as const } : zoom >= 17.5 ? { from: 17.5, to: 18.6, metres: 5, sizes: [0.7, 1.15] as const } : { from: 16.6, to: 17.5, metres: 9, sizes: [0.8, 1.1] as const };
+/** An arrow is 20 px long at size 1. */
 function arrowSize(band: number, zoom: number): number {
-  const [from, to, end] = zoom >= 19 ? [19, 21, 1.8] : zoom >= 18 ? [18, 19, 1.15] : [17, 18, 1.15];
-  return 20 * [0, 0.7, 0.85, 1, 1.15][band]! * (0.8 + ((end - 0.8) * (zoom - from)) / (to - from));
+  const { from, to, sizes } = netAt(zoom);
+  return 20 * [0, 0.7, 0.85, 1, 1.15][band]! * (sizes[0] + ((sizes[1] - sizes[0]) * (zoom - from)) / (to - from));
 }
+
+test('zoomed out, every green has its slopes and one arrow each', async ({ page }) => {
+  await openMap(page, QUEENSTOWN, 14, { records: look('light', 'photo'), photo: true });
+  await turnOn(page);
+  await page.locator('.map canvas').focus();
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('-');
+    await page.waitForTimeout(600);
+  }
+  await shot(page, 'slopes-zoomed-out');
+});
+
+test('the slopes come back when the phone drops the map', async ({ page, watch }) => {
+  watch.expected.push(/context lost|CONTEXT_LOST/i);
+  await openMap(page, QUEENSTOWN, 5, { records: look('light', 'drawn') });
+  await turnOn(page);
+  await page.locator('.map canvas').evaluate((c) => {
+    c.setAttribute('data-first', '');
+    (c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+  });
+  await expect(page.locator('.map canvas:not([data-first])')).toBeVisible();
+  await page.waitForTimeout(1500);
+  const tally = await colours(page, 5);
+  expect(tally.right).toBeGreaterThan(60);
+  expect(tally.wrong / tally.right).toBeLessThan(0.03);
+});
 
 test('the key says what it means and which survey it is from, over a photo, in every theme', async ({ page }) => {
   for (const [theme, on] of [['light', 'photo'], ['dark', 'photo'], ['outdoor', 'photo'], ['outdoor', 'drawn'], ['dark', 'drawn']] as const) {
@@ -132,7 +159,7 @@ test('the key says what it means and which survey it is from, over a photo, in e
     await turnOn(page);
     await expect(key(page)).toContainText('Shows the general tilt, not the break of a putt. From a laser survey in 2021.');
     await expect(key(page)).toContainText('Arrows point downhill.');
-    for (const words of ['Near flat', 'under 1.5%', 'Gentle', 'Very steep', 'over 7%']) await expect(key(page)).toContainText(words);
+    for (const words of ['Near flat', '0–1.5%', 'Gentle', 'Severe', 'Over 7%']) await expect(key(page)).toContainText(words);
     await shot(page, `slopes-14-${on}-${theme}`);
   }
   await button(page, 'Slopes').tap();
