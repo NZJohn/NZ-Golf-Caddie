@@ -1,1 +1,103 @@
-/* The club advice on the hole being played. */
+/* The club advice on the hole being played. It shares the green board with the distances above it. */
+.advice-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.advice-top .sign-club {
+  flex: 1;
+  min-width: 0;
+}
+.round .sign.advice .sign-club {
+  font-size: min(48px, calc((100cqw - 62px) / (var(--chars, 6) * 0.58)));
+}
+.advice-top .round-btn {
+  margin: 2px 0 0;
+}
+.advice .sign-swing .est {
+  vertical-align: 2px;
+}
+.advice .sign-plays span:empty {
+  display: none;
+}
+.advice-why {
+  margin-top: 2px;
+}
+
+/* One club more and one less, side by side to save height. */
+.advice-near {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin-top: 6px;
+  padding: 5px 0;
+  border-top: var(--hair) solid var(--board-line);
+  line-height: 1.2;
+}
+.advice-near b {
+  display: block;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.advice-near li {
+  font-size: 16px;
+}
+.advice-missing {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 0 6px;
+  border-top: var(--hair) solid var(--board-line);
+  font-size: 16px;
+  line-height: 1.25;
+}
+.advice-missing .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--letter);
+}
+.advice-lies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 0;
+  border-top: var(--hair) solid var(--board-line);
+}
+.advice-lies button {
+  min-height: 46px;
+  padding: 2px 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.advice-lies button[aria-pressed='true'] {
+  background: #fff;
+  color: #000;
+  font-weight: 700;
+}
+[data-theme='outdoor'] .advice-lies button {
+  background: #000;
+  border: 2px solid #fff;
+}
+[data-theme='outdoor'] .advice-lies button[aria-pressed='true'] {
+  background: var(--letter);
+  border-color: var(--letter);
+}
+
+@media (max-width: 519px) and (max-height: 700px) {
+  .round .sign.advice .sign-club {
+    font-size: min(38px, calc((100cqw - 58px) / (var(--chars, 6) * 0.58)));
+  }
+  .advice-top .round-btn {
+    width: 46px;
+    height: 46px;
+  }
+  .advice-near b {
+    font-size: 17px;
+  }
+  .advice-near li {
+    font-size: 15px;
+  }
+}

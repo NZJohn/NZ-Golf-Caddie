@@ -6,7 +6,8 @@ import { adviseShot, type ShotAdvice, type ShotQuestion } from '../caddie/shot.t
 export type Ask =
   | { kind: 'answer'; bag: Bag; clubs: Club[]; conditions: Conditions }
   | { kind: 'flights'; bag: Bag; clubs: Club[] }
-  | { kind: 'shot'; bag: Bag; clubs: Club[]; question: ShotQuestion };
+  /** `tries` only makes a question that failed a new one. */
+  | { kind: 'shot'; bag: Bag; clubs: Club[]; question: ShotQuestion; tries?: number };
 export interface Replies {
   answer: Result;
   flights: ClubFlight[];
