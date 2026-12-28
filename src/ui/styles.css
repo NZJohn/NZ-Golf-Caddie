@@ -1418,7 +1418,7 @@ dialog::backdrop {
   transform: translateX(-50%);
   width: min(calc(100% - 40px), 400px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 4px;
   border-radius: 36px;
   background: var(--glass);
@@ -1439,7 +1439,7 @@ a.row {
   gap: 1px;
   min-height: 60px;
   border-radius: 31px;
-  font-size: 12px;
+  font-size: min(12px, 3.75vw); /* so the four still fit when the page is zoomed in */
   font-weight: 600;
   letter-spacing: 0;
   text-decoration: none;

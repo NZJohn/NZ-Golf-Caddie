@@ -344,6 +344,43 @@ test.describe('side by side', () => {
   });
 });
 
+test('the four tabs stay on one line with their words inside them, zoomed in too', async ({ page }) => {
+  await startWithBag(page, 'courses');
+  // 260 is a 390 screen at 150%.
+  for (const width of [390, 360, 320, 260]) {
+    await page.setViewportSize({ width, height: 568 });
+    const tabs = await page.getByRole('navigation').evaluate((nav) =>
+      [...nav.querySelectorAll('a')].map((a) => {
+        const range = document.createRange();
+        range.selectNodeContents(a);
+        const [box, text] = [a.getBoundingClientRect(), range.getBoundingClientRect()];
+        return { top: Math.round(box.top), spare: Math.min(text.left - box.left, box.right - text.right) };
+      }),
+    );
+    expect(tabs).toHaveLength(4);
+    expect(new Set(tabs.map((t) => t.top)).size, `${width}: one line`).toBe(1);
+    for (const t of tabs) expect(t.spare, `${width}: words fit`).toBeGreaterThanOrEqual(1);
+  }
+});
+
+for (const [width, height] of [[320, 568], [382, 600], [640, 360], [669, 902], [852, 393]] as const) {
+  test(`pictures: ${width}x${height}`, async ({ page, context }, info) => {
+    test.skip(info.project.name !== 'pixel', 'one set is enough');
+    await page.setViewportSize({ width, height });
+    await standAt(context, WANAKA);
+    await startWithBag(page, 'courses');
+    await expect(courseLinks(groupOf(page, 'Closest to you'))).toHaveCount(5);
+    await settled(page);
+    await shot(page, `list-${width}`);
+    await page.goto('./?go#courses/te-anau-golf-club');
+    await download(page);
+    await settled(page);
+    await shot(page, `course-${width}`);
+    await holeRow(page, 8).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await shot(page, `holes-${width}`);
+  });
+}
+
 for (const screen of ['dark', 'outdoor'] as const) {
   test(`pictures: ${screen}`, async ({ page, context }) => {
     await standAt(context, WANAKA);

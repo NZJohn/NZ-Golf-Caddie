@@ -22,9 +22,11 @@ export const cameFrom = (): string => from;
 
 /** Go somewhere without leaving this screen behind to come back to. */
 export const swap = (path: string): void => {
-  if (path === here()) return; // nothing would happen, and the next move would be taken for this one
+  if (path === here()) return;
+  // Not location.replace: that tells us later, and two quick taps on "next hole" would then get mixed up.
+  history.replaceState(null, '', `#${path}`);
   replaced = true;
-  location.replace(`#${path}`);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 };
 /** `to` is the screen this one belongs to. */
 export const back = (to: string): void => {
