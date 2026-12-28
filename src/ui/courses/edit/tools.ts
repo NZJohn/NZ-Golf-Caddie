@@ -1,11 +1,11 @@
 /** What each drawing tool asks for, and what it saves. Pure: the screen only shows it and passes on the spot under the cross. */
 import {
-  circle, closeRing, cornersOf, crosses, join, openRing, outline, placeFor, round, SAME_SPOT_M, save, sizeM, tangled, tidy, type Plan,
+  circle, closeRing, cornersOf, crosses, openRing, outline, placeFor, round, SAME_SPOT_M, save, sizeM, tangled, tidy, type Plan,
 } from '../../../course/draw.ts';
-import type { Course, TeeColour } from '../../../course/mine.ts';
+import type { Change, Course, TeeColour } from '../../../course/mine.ts';
 import type { CourseFeature, FeatureKind, Hole } from '../../../course/types.ts';
 import { distanceM, localFrame, type LngLat } from '../../../geo/geo.ts';
-import { capital, holeName, nameOf } from './about.ts';
+import { alike, capital, greenEdit, holeName, nameOf } from './about.ts';
 
 export type Tool =
   | { do: 'tee'; name: string; colour: TeeColour | null }
@@ -140,8 +140,9 @@ export function place(course: Course, d: Draft, spot: LngLat, accuracyM: number 
       break;
   }
   if (!hole) return { no: 'That hole has gone from the map.' };
-  const green = course.edits.find((e) => e.field === 'green' && e.target === hole.id);
-  const own = green?.field === 'green' ? green.value : null;
+  const old = greenEdit(course, hole.id);
+  const own = old?.value ?? null;
+  const target = old?.target ?? hole.id;
   switch (t.do) {
     case 'tee':
       return done(save({ field: 'tee', target: hole.id, key: t.name.toLowerCase(), value: { name: t.name, colour: t.colour, point: at, accuracyM } }), `${t.name} tee placed`);
@@ -152,7 +153,7 @@ export function place(course: Course, d: Draft, spot: LngLat, accuracyM: number 
       if (distanceM(at, hole.line[0]!) < SHORTEST_HOLE_M) return { no: 'That’s too close to the tee to be the green.' };
       // Edges the player set belong to the old spot if the green has moved a long way.
       const near = own !== null && distanceM(own.centre, at) < 15;
-      return done(save({ field: 'green', target: hole.id, value: { centre: at, front: near ? own.front : null, back: near ? own.back : null } }), 'Middle of the green moved');
+      return done(save({ field: 'green', target, value: { centre: at, front: near ? own.front : null, back: near ? own.back : null } }), 'Middle of the green moved');
     }
     case 'front':
     case 'back': {
@@ -163,7 +164,7 @@ export function place(course: Course, d: Draft, spot: LngLat, accuracyM: number 
       if (t.do === 'front' && !nearer) return { no: 'That’s past the middle of the green. The front is the side nearest the tee.' };
       if (t.do === 'back' && nearer) return { no: 'That’s short of the middle of the green. The back is the side furthest from the tee.' };
       const value = { centre: own?.centre ?? round(hole.green.centre), front: own?.front ?? null, back: own?.back ?? null, [t.do]: at };
-      return done(save({ field: 'green', target: hole.id, value }), `${capital(t.do)} of the green placed`);
+      return done(save({ field: 'green', target, value }), `${capital(t.do)} of the green placed`);
     }
   }
 }
@@ -187,9 +188,10 @@ function savePoints(course: Course, d: Draft, points: LngLat[], label: string): 
     const end = points[points.length - 1]!;
     // The line ends at the green, so moving its end moves the middle of the green.
     const moved = distanceM(end, hole.line[hole.line.length - 1]!) > 0.05;
-    const old = course.edits.find((e) => e.field === 'green' && e.target === hole.id);
-    const own = old?.field === 'green' ? old.value : null;
-    return done(join(save({ field: 'line', target: hole.id, value: points }), moved ? save({ field: 'green', target: hole.id, value: { centre: end, front: own?.front ?? null, back: own?.back ?? null } }) : join()));
+    const old = greenEdit(course, hole.id);
+    const green = { centre: end, front: old?.value.front ?? null, back: old?.value.back ?? null };
+    const lines = [hole, ...alike(course, hole)].map((h): Change => ({ field: 'line', target: h.id, value: points }));
+    return done(save(...lines, ...(moved ? [{ field: 'green', target: old?.target ?? hole.id, value: green } as const] : [])));
   }
   const old = t.do === 'reshape' ? featureOf(course, t.id) : undefined;
   if (!old || t.do !== 'reshape') return { no: 'That shape has gone from the map.' };

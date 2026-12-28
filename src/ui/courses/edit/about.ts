@@ -1,7 +1,7 @@
 /** What a hole has on the map, what is missing and what the player changed, in words. Pure. */
 import { cornersOf, direction, isDrawn, middleOf, whereOnHole } from '../../../course/draw.ts';
 import { teeColours } from '../../../course/link.ts';
-import { TEE_COLOURS, type Course, type CourseEdit, type TeeColour, type TeeSpot } from '../../../course/mine.ts';
+import { mapLine, TEE_COLOURS, type Course, type CourseEdit, type TeeColour, type TeeSpot } from '../../../course/mine.ts';
 import type { CourseFeature, FeatureKind, Hole } from '../../../course/types.ts';
 import { localFrame, nearestOnLine, type LngLat } from '../../../geo/geo.ts';
 import type { Units } from '../../units.ts';
@@ -105,7 +105,7 @@ export function aboutHole(course: Course, hole: Hole, units: Pick<Units, 'say'>)
   const same = hole.issues.includes('duplicate-number');
   const shape = (part: ShapePart): About => {
     const n = shapesOf(course, hole, part).length;
-    return { part, state: n ? 'ok' : 'unknown', text: n ? (part === 'fairway' || part === 'out_of_bounds' ? 'Mapped' : `${n} mapped`) : 'None mapped', mine: has(part) };
+    return { part, state: n ? 'ok' : 'unknown', text: part === 'fairway' || part === 'out_of_bounds' ? (n ? 'Mapped' : 'Not mapped') : n ? `${n} mapped` : 'None mapped', mine: has(part) };
   };
   return [
     { part: 'tee', state: tees.length ? 'ok' : 'missing', text: named.length ? list(named) : tees.length ? `${tees.length} mapped, no colours` : 'Not mapped', mine: has('tee') },
@@ -132,14 +132,30 @@ export const toFix = (course: Course, hole: Hole, units: Pick<Units, 'say'>): st
 
 /** The player's changes that belong to one hole, including shapes of the map's that they removed from it. */
 export function ownEdits(course: Course, hole: Hole): CourseEdit[] {
+  if (!course.edits.length) return [];
   const was = course.original.holes.find((h) => h.id === hole.id);
   const parts = ['tee', 'green', 'bunker', 'water', 'fairway', 'out_of_bounds'] as const;
   const shapes = new Set([
     ...parts.flatMap((p) => shapesOf(course, hole, p).map((x) => x.id)),
     ...(was ? parts.flatMap((p) => shapesOf({ pack: course.original }, was, p).map((x) => x.id)) : []),
   ]);
-  return course.edits.filter((e) => (e.field === 'shape' ? shapes.has(e.target) : e.target === hole.id));
+  const green = greenEdit(course, hole.id);
+  return course.edits.filter((e) => (e.field === 'shape' ? shapes.has(e.target) : e.target === hole.id || e === green));
 }
+
+type GreenEdit = Extract<CourseEdit, { field: 'green' }>;
+/** On a nine played twice the 3rd and the 12th share a green, so a change made on one is a change to the other. */
+export function greenEdit(course: Pick<Course, 'edits'>, holeId: string): GreenEdit | undefined {
+  const all = course.edits.filter((e): e is GreenEdit => e.field === 'green' && mapLine(e.target) === mapLine(holeId));
+  return all.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+}
+/** Other holes along the same line on the map that still look just like this one. */
+export const alike = (course: Pick<Course, 'pack'>, hole: Hole): Hole[] =>
+  course.pack.holes.filter((h) => h.id !== hole.id && mapLine(h.id) === mapLine(hole.id) && JSON.stringify(h.line) === JSON.stringify(hole.line));
+
+/** The holes a shape counts on. */
+export const holesWith = (course: Pick<Course, 'pack'>, id: string): Hole[] =>
+  course.pack.holes.filter((h) => h.green.featureId === id || [h.teeIds, h.bunkerIds, h.waterIds, h.fairwayIds].some((l) => l.includes(id)));
 export function partOfEdit(course: Course, e: CourseEdit): Part | null {
   switch (e.field) {
     case 'number':

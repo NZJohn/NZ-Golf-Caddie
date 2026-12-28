@@ -1,14 +1,14 @@
 /** The tools under the map, or beside it on a wide screen. One panel for each level: hole, part, shape. */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cornersOf, isDrawn, join, middleOf, removeHole, removeShape, save, type Plan } from '../../../course/draw.ts';
-import { TEE_COLOURS, type Course, type CourseEdit } from '../../../course/mine.ts';
+import { mapLine, TEE_COLOURS, type Course, type CourseEdit } from '../../../course/mine.ts';
 import type { CourseFeature, FeatureKind, Hole } from '../../../course/types.ts';
 import { Icon, type IconName } from '../../controls.tsx';
 import { Alert } from '../../layout.tsx';
 import { coursePath } from '../../route.ts';
 import type { Units } from '../../units.ts';
 import {
-  aboutHole, capital, holeName, inOrder, isMine, nameOf, NAMES, nextNumber, ownEdits, partOf, partOfEdit, placeWords, shapesOf, shapeWords, teesOf, type About,
+  aboutHole, capital, greenEdit, holeName, inOrder, isMine, nameOf, NAMES, nextNumber, ownEdits, partOf, partOfEdit, placeWords, shapesOf, shapeWords, teesOf, type About,
   type Part, type ShapePart, type State, type Tee,
 } from './about.ts';
 import type { Tool } from './tools.ts';
@@ -29,11 +29,18 @@ export interface Acts {
 }
 
 export function Panel({ title, left, right, children, foot }: { title: ReactNode; left?: ReactNode; right?: ReactNode; children?: ReactNode; foot?: ReactNode }) {
+  const h1 = useRef<HTMLHeadingElement>(null);
+  // What was tapped has gone with the last panel, so a keyboard or a screen reader starts again from this title.
+  useEffect(() => {
+    if (document.activeElement === document.body) h1.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <>
       <header className="ed-head">
         {left}
-        <h1 tabIndex={-1}>{title}</h1>
+        <h1 ref={h1} tabIndex={-1}>
+          {title}
+        </h1>
         {right}
       </header>
       <div className="ed-body">{children}</div>
@@ -209,8 +216,13 @@ function TeePanel({ hole, acts, up }: PartProps) {
   );
 }
 
+/** The change itself and, on a nine played twice, the same one to the other hole along that line. */
+const sameAs = (course: Course, edit: CourseEdit): string[] =>
+  course.edits.flatMap((e) =>
+    e.id === edit.id || (edit.field === 'line' && e.field === 'line' && mapLine(e.target) === mapLine(edit.target) && JSON.stringify(e.value) === JSON.stringify(edit.value)) ? [e.id] : [],
+  );
 const PutBack = ({ acts, edit, what }: { acts: Acts; edit: CourseEdit; what: string }) => (
-  <button className="row action" onClick={() => void acts.commit({ changes: [], drops: [edit.id] }, `${what} put back`)}>
+  <button className="row action" onClick={() => void acts.commit({ changes: [], drops: sameAs(acts.course, edit) }, `${what} put back`)}>
     <Icon name="undo" />
     Put back how the map had it
   </button>
@@ -218,8 +230,8 @@ const PutBack = ({ acts, edit, what }: { acts: Acts; edit: CourseEdit; what: str
 
 function GreenPanel({ hole, acts, up }: PartProps) {
   const { course } = acts;
-  const own = editFor(course, 'green', hole.id);
-  const mine = own?.field === 'green' ? own.value : null;
+  const own = greenEdit(course, hole.id);
+  const mine = own?.value ?? null;
   const shape = hole.green.featureId ? course.pack.features.find((x) => x.id === hole.green.featureId) : undefined;
   const spots: [Tool['do'] & ('middle' | 'front' | 'back'), string, boolean, string][] = [
     ['middle', 'Middle', true, mine ? 'Placed by you' : shape ? 'From the outline' : 'End of the hole line'],

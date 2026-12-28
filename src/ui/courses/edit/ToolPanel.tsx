@@ -101,7 +101,7 @@ export function ToolPanel(p: Props) {
             {(!moves || draft.picked !== null) && !p.standing && (
               <button className="btn grey" aria-label="I’m standing on it" onClick={() => setMarking(true)}>
                 <Icon name="here" />
-                {moves ? 'I’m on it' : 'I’m standing on it'}
+                {moves || (draft.tool.do === 'outline' && draft.points.length > 2) ? 'I’m on it' : 'I’m standing on it'}
               </button>
             )}
             {p.standing && (
@@ -190,7 +190,7 @@ function Marking({ title, units, onStop, onFix }: { title: string; units: Units;
         </p>
       ) : (
         <>
-          <p className="ed-hint">Stand still on the spot and hold the phone flat.</p>
+          <p className="ed-hint">Stand still on the spot for a few seconds.</p>
           <progress className="ed-progress" value={part} max={1} aria-label="Averaging your position" />
           <p className="ed-where">{soFar ? `Within about ${units.say(Math.max(1, soFar.accuracyM))} so far` : 'Finding your position…'}</p>
         </>

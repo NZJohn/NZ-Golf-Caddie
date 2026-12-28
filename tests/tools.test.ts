@@ -156,6 +156,24 @@ describe('fixing a hole', () => {
   });
 });
 
+describe('a nine played twice', () => {
+  it('moves the green and the line of both holes, and puts both back', () => {
+    const c = start(pack('tarras-golf-club'));
+    const h = c.pack.holes.find((x) => x.id.includes('#'))!;
+    const twin = c.pack.holes.find((x) => x.id !== h.id && x.id.split('#')[0] === h.id.split('#')[0])!;
+    const to = localFrame(h.green.centre).toLngLat([5, 0]);
+    const course = saved(c, plan(place(c, draftOf({ do: 'middle' }, h.id), to, null, id)));
+    for (const x of [h, twin]) expect(distanceM(course.pack.holes.find((y) => y.id === x.id)!.green.centre, to)).toBeLessThan(0.02);
+    // From the other hole it is still the one change, so putting that hole back undoes it for both.
+    const other = course.pack.holes.find((x) => x.id === twin.id)!;
+    const again = saved(course, plan(place(course, draftOf({ do: 'middle' }, twin.id), h.green.centre, null, id)));
+    expect(again.edits).toHaveLength(1);
+    expect(saved(course, { changes: [], drops: ownEdits(course, other).map((e) => e.id) }).pack).toBe(c.pack);
+    const bend = place(c, draftOf({ do: 'line' }, h.id), on(h, 80, 15), null, id);
+    expect(plan(bend).changes.map((x) => x.target).sort()).toEqual([h.id, twin.id].sort());
+  });
+});
+
 describe('every hole in the South Island’s richest and plainest courses', () => {
   it('can be described, and put back to exactly how it was', () => {
     for (const p of [wanaka, pack('christchurch-golf-club'), pack('te-anau-golf-club'), pack('otago-golf-club'), pack('cromwell-golf-club')]) {

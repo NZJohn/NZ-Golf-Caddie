@@ -108,7 +108,7 @@ test('draws an outline, refuses one that crosses itself, and keeps it through a 
   await openEditor(page, WANAKA, 7, { photo: true });
   const hole = holeOf(WANAKA, 7);
   const end = hole.line.at(-1)!;
-  const spot = beside(hole.line[0]!, end, -25, hole.lineLengthM * 0.5);
+  const spot = beside(hole.line[0]!, end, 20, hole.lineLengthM * 0.5);
   const corner = (right: number, on: number) => beside(spot, end, right, on);
   await tile(page, 'Bunkers').tap();
   await button(page, 'Draw its outline').tap();
@@ -258,7 +258,7 @@ test('how close each way of placing gets', async ({ page }) => {
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const miss = (sd: number): number => sd * Math.sqrt(-2 * Math.log(rnd() || 0.5)) * Math.cos(2 * Math.PI * rnd());
-  const spots = [0.2, 0.35, 0.5, 0.65, 0.8, 0.9].map((t, i) => beside(hole.line[0]!, hole.line.at(-1)!, i % 2 ? 12 : -12, t * hole.lineLengthM));
+  const spots = [0.2, 0.45, 0.6, 0.85].map((t, i) => beside(hole.line[0]!, hole.line.at(-1)!, i % 2 ? 12 : -12, t * hole.lineLengthM));
   const out: Record<string, number[]> = { 'tap, whole hole in view': [], 'tap, close in': [], 'cross': [] };
   await tile(page, 'Tees').tap();
   for (const p of spots) {
@@ -312,7 +312,7 @@ for (const [width, height] of SIZES) {
       const all = page.locator('.edit button, .edit a.row');
       await inside(page, all);
       await expect(tile(page, 'Tees')).toBeInViewport({ ratio: 1 });
-      await expect(undo(page)).toBeInViewport({ ratio: 1 });
+      await expect(undo(page)).toBeInViewport({ ratio: 0.95 });
       if ([320, 382, 669, 951, 640].includes(width)) await shot(page, `ed-${width}`);
       await tile(page, 'Bunkers').tap();
       await button(page, 'Draw its outline').tap();

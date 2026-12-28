@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Feature, FeatureCollection } from 'geojson';
 import { circle, cornersOf } from '../../../course/draw.ts';
-import { holeView, metresPerPixel } from '../../../course/measure.ts';
+import { fitView, holeBearing, holeView, metresPerPixel } from '../../../course/measure.ts';
 import type { Course } from '../../../course/mine.ts';
 import type { PhotoPack } from '../../../course/photo.ts';
 import type { CourseFeature, Hole } from '../../../course/types.ts';
 import { boxOf, localFrame, type LngLat } from '../../../geo/geo.ts';
 import CourseMap, { useMap, type Edges } from '../../map/CourseMap.tsx';
 import { Pin, Shapes } from '../../map/overlays.tsx';
-import { isMine, teesOf, type Part } from './about.ts';
+import { isMine, shapesOf, teesOf, type Part } from './about.ts';
 import { holeOf, movesPoints, pointsOf, preview, ringFor, type Draft } from './tools.ts';
 
 /** Where the cross is, for anything that has to follow it. Kept out of React's state, because it changes on every frame of a drag. */
@@ -50,7 +50,7 @@ const DARK = 'rgba(0, 0, 0, 0.7)';
 const role = (...r: string[]) => ['match', ['get', 'role'], r, true, false] as never;
 const LAYERS = [
   { type: 'line', filter: role('on'), layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 11, 'line-opacity': 0.55, 'line-blur': 2 } },
-  { type: 'fill', filter: ['all', role('new', 'bad'), ['==', ['geometry-type'], 'Polygon']] as never, paint: { 'fill-color': ['match', ['get', 'role'], 'bad', '#e02020', YOURS] as never, 'fill-opacity': 0.28 } },
+  { type: 'fill', filter: ['all', role('new', 'bad'), ['==', ['geometry-type'], 'Polygon']] as never, paint: { 'fill-color': ['match', ['get', 'role'], 'bad', '#e02020', YOURS] as never, 'fill-opacity': 0.16 } },
   { type: 'line', filter: role('mine', 'new', 'bad', 'around'), layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': DARK, 'line-width': 6 } },
   { type: 'line', filter: role('mine', 'new', 'around'), layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': YOURS, 'line-width': 3 } },
   { type: 'line', filter: role('bad'), layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [1.5, 1.5] } },
@@ -71,13 +71,14 @@ interface Props {
   hands: React.RefObject<MapHands | null>;
   /** How sure the phone was, when the cross is where they're standing. */
   standing: { at: LngLat; accuracyM: number } | null;
+  showCross: boolean;
   onTap: (at: LngLat) => void;
   onHole: (id: string) => void;
   /** The player has moved the map with a finger. */
   onDrag: () => void;
   padding: Edges;
 }
-export function EditMap({ course, photo, look, hole, part, selected, draft, cross, hands, standing, onTap, onHole, onDrag, padding }: Props) {
+export function EditMap({ course, photo, look, hole, part, selected, draft, cross, hands, standing, showCross, onTap, onHole, onDrag, padding }: Props) {
   return (
     <CourseMap
       course={course}
@@ -93,7 +94,7 @@ export function EditMap({ course, photo, look, hole, part, selected, draft, cros
       <Yours course={course} hole={hole} part={part} selected={selected} draft={draft} />
       {draft && <Drawing course={course} draft={draft} cross={cross} standing={standing} />}
       {hole && !draft && part === 'tee' && <TeePins course={course} hole={hole} />}
-      {draft && <CrossMark cross={cross} />}
+      {showCross && <CrossMark cross={cross} />}
     </CourseMap>
   );
 }
@@ -161,7 +162,13 @@ function Hands({ cross, hands, course, padding, onDrag }: Pick<Props, 'cross' | 
         const middle = f.toLngLat([(e.minX + e.maxX) / 2, (e.minY + e.maxY) / 2]);
         map.easeTo({ center: middle, offset: offset(), zoom: zoomFor(wide / Math.max(60, room * 0.8), middle[1]), duration: EASE }, own);
       },
-      home: (h) => map.easeTo({ ...holeView(latest.current.pack, h, box()), duration: EASE }),
+      home: (h) => {
+        const c = latest.current;
+        const spots = teesOf(c, h).flatMap((t) => (t.spot ? [t.point] : []));
+        // The player's own tees can be behind the map's.
+        const points = [...h.line, ...(['tee', 'green'] as const).flatMap((k) => shapesOf(c, h, k).flatMap((x) => cornersOf(x.geometry))), ...spots];
+        map.easeTo({ ...(spots.length ? fitView(points, holeBearing(h), box()) : holeView(c.pack, h, box())), duration: EASE });
+      },
       nudge: (right, up) => {
         const px = metresPerPixel(map.getZoom(), map.getCenter().lat);
         map.panBy([right / px, -up / px], { duration: 0 }, own);

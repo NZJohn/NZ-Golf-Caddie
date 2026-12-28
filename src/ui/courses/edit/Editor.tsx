@@ -1,6 +1,6 @@
 /** Fixing a course: the map, the tools under it, and what each tap does. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cornersOf, shapeAt } from '../../../course/draw.ts';
+import { cornersOf, isDrawn, shapeAt, type Plan } from '../../../course/draw.ts';
 import { holeOrder } from '../../../course/measure.ts';
 import type { Course } from '../../../course/mine.ts';
 import type { PhotoPack } from '../../../course/photo.ts';
@@ -11,7 +11,7 @@ import { Icon } from '../../controls.tsx';
 import type { Fix } from '../../gps.ts';
 import { back, coursePath, go, swap } from '../../route.ts';
 import type { Units } from '../../units.ts';
-import { partOf, placeWords, type Part } from './about.ts';
+import { capital, holesWith, partOf, placeWords, type Part } from './about.ts';
 import { CoursePanel } from './CoursePanel.tsx';
 import { CLOSE, Cross, dotUnder, EditMap, startAt, type MapHands } from './EditMap.tsx';
 import { HolePanel, PartPanel, ShapePanel, type Acts } from './Panels.tsx';
@@ -19,7 +19,7 @@ import { Questions } from './Questions.tsx';
 import { SharePanel } from './Sharing.tsx';
 import { ToolPanel } from './ToolPanel.tsx';
 import { draftOf, finish, holeOf, movesPoints, place, pointsOf, removePoint, straighten, type Draft, type Outcome, type Tool } from './tools.ts';
-import { useVisit } from './visit.ts';
+import { useVisit, type More } from './visit.ts';
 
 interface View {
   hole: string | null;
@@ -85,6 +85,17 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     setAdded(opening);
     if (opening !== at) goHole(opening);
   }, [opening, course, at, goHole, visit]);
+  // A new shape goes to the hole it is nearest to, which may not be this one. Say so, or it would seem to have vanished.
+  const [fresh, setFresh] = useState<{ id: string; label: string } | null>(null);
+  useEffect(() => {
+    const x = fresh && course.pack.features.find((f) => f.id === fresh.id);
+    if (!x) return;
+    setFresh(null);
+    const on = holesWith(course, x.id);
+    if (x.kind === 'out_of_bounds' || !hole || on.some((h) => h.id === at)) return;
+    const other = on.find((h) => h.number !== null)?.number;
+    visit.say(`${fresh.label}. ${other ? `It’s nearest to hole ${other}, so it’s listed there.` : 'It’s on the map, but too far from this hole to count on it.'}`);
+  }, [fresh, course]);
   // The shape or point being changed can go away underneath, by Undo or from another tab.
   useEffect(() => {
     if (draft && movesPoints(draft.tool)) {
@@ -111,6 +122,12 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     if (tool.do === 'hole' && hole) h.go(hole.green.centre, 0.55, true);
     else startAt(course, d, h);
   };
+  const commit = async (plan: Plan, label: string, on: string | null, more?: More) => {
+    const saved = await visit.commit(plan, label, on, more);
+    const added = plan.changes.find((c) => c.field === 'shape' && c.value && isDrawn(c.target) && !course.pack.features.some((f) => f.id === c.target));
+    if (saved === 'saved' && added && !more) setFresh({ id: added.target, label });
+    return saved;
+  };
   const apply = async (o: Outcome) => {
     setProblem('');
     if ('no' in o) return setProblem(o.no);
@@ -122,7 +139,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
       if (o.draft.tool.do === 'hole' && tee) hands.current?.go(tee, 1.2, true);
       return;
     }
-    const saved = await visit.commit(o.plan, o.label, o.hole);
+    const saved = await commit(o.plan, o.label, o.hole);
     if (saved === 'failed') return;
     if (saved === 'same') visit.say('Nothing changed.');
     if (o.hole !== at) return setOpening(o.hole);
@@ -167,7 +184,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     setStanding(null);
     setProblem('');
     hands.current?.nudge(way[0]! * m, way[1]! * m);
-    if (hole && cross.at) announce(capitalised(placeWords(hole, cross.at, units)));
+    if (hole && cross.at) announce(capital(placeWords(hole, cross.at, units)));
   };
   useEffect(() => {
     const f = (e: KeyboardEvent) => nudged.current(e);
@@ -179,7 +196,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     course,
     units,
     start,
-    commit: async (plan, label, more) => (await visit.commit(plan, label, at, more)) !== 'failed',
+    commit: async (plan, label, more) => (await commit(plan, label, at, more)) !== 'failed',
     say: visit.say,
     open: (p) => setView({ hole: at, part: p, selected: null }),
     select: (id) => {
@@ -212,6 +229,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
           cross={cross}
           hands={hands}
           standing={standing}
+          showCross={!!draft || about === 'questions'}
           onTap={tap}
           onHole={goHole}
           onDrag={() => {
@@ -290,7 +308,6 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     </main>
   );
 }
-const capitalised = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** How far down the phone's own clock and camera reach. The map runs under them, its buttons don't. */
 function useSafeTop() {
