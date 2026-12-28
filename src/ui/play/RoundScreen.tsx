@@ -161,7 +161,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     setAsked(false);
     keep(() => ({ gps: false }));
   }, [gps.blocked]);
-  const screenOff = useWakeLock(!state.paused);
+  const screenOff = useWakeLock(!state.paused && !round.practice);
   /** When the app last came into view. A position from before that is where the phone went into the pocket. */
   const back = useRef(Date.now());
   const [waiting, setWaiting] = useState(false);

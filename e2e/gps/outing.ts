@@ -3,7 +3,7 @@ import { distanceM, localFrame, type LngLat } from '../../src/geo/geo.ts';
 
 declare global {
   interface Window {
-    outing: { walk: (path: [lng: number, lat: number, mps: number][], everyS: number) => Promise<void>; hide: (hidden: boolean, seconds: number) => void; watching: () => number };
+    outing: { walk: (path: [lng: number, lat: number, mps: number][], everyS: number) => Promise<void>; hide: (hidden: boolean, seconds: number, at: [lng: number, lat: number]) => void; watching: () => number };
   }
 }
 /**
@@ -107,8 +107,9 @@ export class Outing {
             walking = false;
             keep();
           },
-          hide: (h, seconds) => {
+          hide: (h, seconds, where) => {
             hidden = h;
+            kept.at = where;
             kept.ahead += seconds * 1000;
             keep();
             document.dispatchEvent(new Event('visibilitychange'));
@@ -144,11 +145,11 @@ export class Outing {
   }
   /** Someone rings, or the screen locks: the app is out of sight and gets no readings. */
   async away(seconds: number, movedTo: LngLat = this.at): Promise<void> {
-    await this.#page.evaluate(() => window.outing.hide(true, 0));
-    await this.#page.waitForTimeout(300);
+    await this.#page.evaluate((at) => window.outing.hide(true, 0, at), this.at);
+    await this.#page.waitForTimeout(150);
     this.at = movedTo;
     this.seconds += seconds;
-    await this.#page.evaluate((s) => window.outing.hide(false, s), seconds);
+    await this.#page.evaluate(([s, at]) => window.outing.hide(false, s, at), [seconds, movedTo] as const);
     await this.stand(3);
   }
 }

@@ -235,6 +235,40 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
   expect(events.filter((e) => e.kind === 'goto').map((e) => e.kind === 'goto' && e.hole)).toEqual(holes.slice(1).map((h) => h.key));
 });
 
+test('nine holes with the phone locked in a pocket between shots', async ({ page, context, watch }) => {
+  test.skip(test.info().project.name !== 'pixel', 'One phone is enough for a whole round');
+  test.setTimeout(300_000);
+  page.setDefaultTimeout(10_000);
+  watch.expected.push(/GPU stall due to ReadPixels/);
+  await forecast(context, watch);
+  const course = courseOf('awatere-golf-club');
+  const tee = (h: RoundHole) => course.pack.holes.find((x) => x.id === h.holeId)!.line[0]!;
+  const first = course.pack.holes.find((h) => h.number === 1)!.line[0]!;
+  const outing = await Outing.begin(page, near(first, 10, 10), nineInTheMorning(), { accuracyM: 6, seed: 3 });
+  await putCourse(page, course.id, { records: { clubs: CLUBS } });
+  await page.goto(`./#play/new/${course.id}`);
+  await page.reload();
+  await page.getByRole('button', { name: /^Start round/ }).tap();
+  await expect(page).toHaveURL(/#play\/[0-9a-f-]{36}$/);
+  const round = (await savedRounds(page)).rounds[0]!;
+  const g = new Golfer(page, outing, course, round.holes, 'in the pocket', true);
+  await outing.walkTo(near(first, 1, 1));
+  for (const [i, h] of round.holes.entries()) {
+    const now = await g.playHole(h);
+    const next = round.holes[i + 1];
+    await g.leaveGreen(next ? near(tee(next), 1, -1) : near(outing.at, 70, 40));
+    await g.checkScore(now);
+    await button(page, next ? 'Save, next hole' : 'Save').tap();
+    if (next) await g.showing(next);
+  }
+  console.log('Pocket: waited', g.waited.join(' '), '. Scores put right:', g.corrected.join(' ') || 'none');
+  await button(page, 'Finish the round').tap();
+  await expect(page).toHaveURL(/\/summary$/);
+  const { events } = await savedRounds(page);
+  sameAsPlayed(events, g.played, round);
+  expect(count(events, 'shot')).toBe(g.played.reduce((s, p) => s + p.balls.length, 0));
+});
+
 /** Every shot where it was really hit from, in order, on the right hole, once. */
 function sameAsPlayed(events: RoundEvent[], played: Played[], { holes, players }: Round): void {
   const me = players.find((p) => p.me)!.id;
