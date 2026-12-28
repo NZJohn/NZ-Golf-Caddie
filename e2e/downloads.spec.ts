@@ -185,7 +185,7 @@ test('removing a course asks first, frees the space, and says what stays', async
   await coursesPage(page);
   await remove(page, WANAKA[1]).tap();
   const question = page.getByRole('alertdialog', { name: `Remove ${WANAKA[1]}?` });
-  await expect(question).toContainText('Your scorecards, changes and star stay.');
+  await expect(question).toContainText('Your scorecards, changes and favourites stay.');
   await shot(page, 'storage-remove-390-light');
   await question.getByRole('button', { name: 'Cancel' }).tap();
   await expect(row(page, WANAKA[1])).toBeVisible();

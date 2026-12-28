@@ -249,7 +249,7 @@ function BackupSettings({ settings }: { settings: Settings }) {
         <LoadBackup />
       </Group>
       <Group title="What’s in a backup" note="Downloaded courses aren’t in it, because you can download them again. Nor is your LINZ key.">
-        {['Your bags, clubs and settings', 'Scorecards you’ve entered', 'Changes you’ve made to courses', 'Starred courses'].map((what) => (
+        {['Your bags, clubs and settings', 'Scorecards you’ve entered', 'Changes you’ve made to courses', 'Your favourite courses'].map((what) => (
           <div key={what} className="row check">
             <span className="badge ok">
               <Icon name="check" />

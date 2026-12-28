@@ -53,7 +53,7 @@ export function CoursesPage() {
               </button>
             </Group>
           )}
-          <Group title={courses(ids.length)} note="These work with no signal. Removing one keeps your scorecards, changes and star.">
+          <Group title={courses(ids.length)} note="Downloaded courses work with no signal. Removing one keeps your scorecards, changes and favourites.">
             {ids.map((id) => (
               <Kept key={id} id={id} onRemove={setAsking} />
             ))}
@@ -65,7 +65,7 @@ export function CoursesPage() {
         open={!!asking}
         onClose={() => setAsking(null)}
         title={`Remove ${asking ? nameOf(asking.id) : 'this course'}?`}
-        text={`This frees ${sayBytes(asking ? asking.bytes + asking.photoBytes : 0)}. Your scorecards, changes and star stay. You’ll need a signal to download it again.`}
+        text={`This frees ${sayBytes(asking ? asking.bytes + asking.photoBytes : 0)}. Your scorecards, changes and favourites stay. You’ll need a signal to download it again.`}
         action="Remove"
         onAction={() => asking && void remove(asking)}
       />
