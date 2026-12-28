@@ -1,34 +1,11 @@
 /** What the player is in the middle of: undo, redo and a half-drawn shape. It survives a reload. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sideOf, stepFor, type Plan, type Step } from '../../../course/draw.ts';
-import type { Course, CourseEdit, TeeColour } from '../../../course/mine.ts';
-import type { FeatureKind } from '../../../course/types.ts';
-import type { LngLat } from '../../../geo/geo.ts';
+import type { Course, CourseEdit } from '../../../course/mine.ts';
 import { dropEdits, saveEdits } from '../../../store/courses.ts';
 import { db } from '../../../store/db.ts';
 import { announce } from '../../announce.tsx';
-
-export type Tool =
-  | { do: 'tee'; name: string; colour: TeeColour | null }
-  | { do: 'start' | 'middle' | 'front' | 'back' }
-  /** A new hole: the tee, then the green. */
-  | { do: 'hole'; number: number | null }
-  /** The bends in a hole line. */
-  | { do: 'line' }
-  | { do: 'outline' | 'round'; kind: FeatureKind }
-  | { do: 'reshape'; kind: FeatureKind; id: string };
-export interface Draft {
-  tool: Tool;
-  /** The hole it is for. */
-  hole: string | null;
-  /** Placed so far, for tools that need more than one. */
-  points: LngLat[];
-  /** Taken back, so they can be put in again. */
-  undone: LngLat[];
-  /** The point being moved, where there is something to move already. */
-  picked: number | null;
-}
-export const draftOf = (tool: Tool, hole: string | null): Draft => ({ tool, hole, points: [], undone: [], picked: null });
+import type { Draft } from './tools.ts';
 
 interface Kept {
   at: number;
