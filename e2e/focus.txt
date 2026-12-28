@@ -1,0 +1,2 @@
+e2e/short-game.spec.ts
+e2e/full-round.spec.ts
