@@ -1,0 +1,4 @@
+e2e/downloads.spec.ts
+e2e/measure.spec.ts
+e2e/backup.spec.ts
+e2e/phone.spec.ts
