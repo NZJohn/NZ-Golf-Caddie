@@ -14,6 +14,8 @@ import { check, SIZES } from './sizes.ts';
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 const card = (page: Page) => page.getByRole('group', { name: 'Plan for this hole' });
+/** All of what it says, whatever there is room for. */
+const line = (page: Page, says: string | RegExp) => card(page).getByRole('button', { name: says });
 const club = (page: Page) => page.locator('.advice .sign-club');
 const labels = (page: Page) => page.locator('.map-label');
 /** A round that starts on one hole of a course. */
@@ -45,9 +47,9 @@ test('on the tee: the plan starts with the club on the board, and goes as soon a
   await forecast(context, watch, { kmh: 0 });
   const stop = await standAt(context, tee(COURSE, 5), 4);
   await open(page, COURSE, 5);
-  await expect(card(page)).toContainText(/^\w.+, then .+/);
+  await expect(line(page, /^\w.+, then .+/)).toBeVisible();
   const first = (await club(page).innerText()).trim();
-  await expect(card(page).locator('b')).toHaveText(new RegExp(`^${first}, `));
+  await expect(line(page, new RegExp(`^${first}, `))).toBeVisible();
   // The way on from there is on the map, with the next club and how far.
   await expect(labels(page).first()).toHaveText(/^[\w -]+ \d+$/);
   await shot(page, `plan-tee-${test.info().project.name}`);
@@ -101,7 +103,7 @@ test('moving the target plans the rest again from there', async ({ page, context
   const stop = await standAt(context, tee(COURSE, 5), 4);
   await open(page, COURSE, 5);
   await expect(card(page)).toBeVisible();
-  const before = await card(page).locator('b').innerText();
+  const before = (await line(page, /whole plan/).getAttribute('aria-label'))!;
   const pin = page.getByRole('img', { name: /Where to aim/ });
   const flag = page.getByRole('img', { name: 'Flag' });
   const [a, b] = [(await pin.boundingBox())!, (await flag.boundingBox())!];
@@ -111,9 +113,9 @@ test('moving the target plans the rest again from there', async ({ page, context
   // Back down the hole, away from the flag.
   await page.mouse.move(x + (x - b.x) * 0.2, y + (y - b.y) * 0.35, { steps: 6 });
   await page.mouse.up();
-  await expect(card(page).locator('b')).not.toHaveText(before);
+  await expect.poll(() => line(page, /whole plan/).getAttribute('aria-label')).not.toBe(before);
   const first = (await club(page).innerText()).trim();
-  await expect(card(page).locator('b')).toHaveText(new RegExp(`^${first}, `));
+  await expect(line(page, new RegExp(`^${first}, `))).toBeVisible();
   await shot(page, `plan-moved-${test.info().project.name}`);
   await stop();
 });
@@ -128,7 +130,7 @@ test('a competition has no plan', async ({ page, context, watch }) => {
   await expect(labels(page)).toHaveCount(0);
   await button(page, 'More').tap();
   await expect(page.getByRole('dialog')).toContainText('About this hole');
-  await expect(page.getByRole('dialog')).not.toContainText('Plan');
+  await expect(page.getByRole('button', { name: /Plan for this hole/ })).toHaveCount(0);
   await stop();
 });
 
@@ -137,7 +139,7 @@ test('where nothing but the hole is mapped, it says so', async ({ page, context,
   const [id, hole] = ['kaituna-golf-club', packOf('kaituna-golf-club').holes.find((h) => h.lineLengthM > 330 && h.number)!];
   const stop = await standAt(context, hole.line[0]!, 4);
   await open(page, id, hole.number!);
-  await expect(card(page)).toContainText(', then ');
+  await expect(line(page, /, then /)).toBeVisible();
   await more(page, /^Plan for this hole/);
   await expect(page.getByRole('dialog')).toContainText(/Not mapped here: .*bunkers.* and water/);
   await expect(page.getByRole('dialog')).not.toContainText(/no bunkers/i);

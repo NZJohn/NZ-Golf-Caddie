@@ -366,9 +366,10 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   // The whole hole from the tee, and what comes after this shot on the way. It starts with the club on the board.
   const plan = usePlan(!strict && bag && shown?.smart && shown.asked && (!shots.length || ring?.onTheWay || open === 'more' || open === 'plan') ? { answer: shown.smart, asked: shown.asked, bag, clubs, units } : null);
-  const glance: HoleGlance | null = !strict && course && hole && from && flag ? { course, hole, terrain, units, from: from.at, flag, reachM: usual, plan, onTee: lie === 'tee' } : null;
+  const glance: HoleGlance | null = !strict && course && hole && from && flag ? { course, hole, terrain, units, from: from.at, target: ring?.at ?? flag, reachM: usual, plan, onTee: lie === 'tee' } : null;
   const planKey = `${rh.key}/plan`;
-  const planUp = !!glance && !!shown && lie === 'tee' && !shots.length && !placing && !spot && !state.paused && !unsure && !kept.later.includes(planKey);
+  /** It waits for the plan, unless there won't be one. */
+  const planUp = !!glance && !!shown && (!!plan || scene === null) && lie === 'tee' && !shots.length && !placing && !spot && !state.paused && !unsure && !kept.later.includes(planKey);
 
   const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
 
@@ -536,7 +537,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const edges = useEdges(area, panel, side, 1);
 
   // The credits are up beside Back here, so the hole can start just over the board.
-  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: round.practice ? edges.top + 22 : planUp ? edges.top : 68, bottom: edges.panel + 26 }), [edges, side, planUp]);
+  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: round.practice ? edges.top + 22 : planUp ? edges.top + 10 : 68, bottom: edges.panel + 26 }), [edges, side, planUp]);
 
   // The map shows what is left of the hole. It only moves when that has changed a good deal, which also saves the battery.
   const stage = useRef({ key: '', d: 0, n: 0 });

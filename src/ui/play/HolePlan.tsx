@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import type { Bag, Club } from '../../bag/model.ts';
 import type { CaddieAnswer, CaddieQuestion } from '../../caddie/caddie.ts';
-import { firstOf, planHolds, planLine, type HolePlan, type PlanQuestion } from '../../caddie/plan.ts';
+import { firstOf, planHolds, planLine, planShort, type HolePlan, type PlanQuestion } from '../../caddie/plan.ts';
 import { teeFacts, teeWords } from '../../caddie/tee.ts';
 import { SWING_WORDS } from '../../caddie/words.ts';
 import { goodHeights, holeClimb, shapeOf } from '../../course/measure.ts';
@@ -54,20 +54,20 @@ export interface HoleGlance {
   hole: Hole;
   terrain: Terrain | null;
   units: Units;
-  /** Where the next shot is hit from, and the flag. */
+  /** Where the next shot is hit from, and where it is going. */
   from: LngLat;
-  flag: LngLat;
+  target: LngLat;
   /** How far the longest club goes. Null without clubs. */
   reachM: number | null;
   plan: HolePlan | null;
   onTee: boolean;
 }
-function useGlance({ course, hole, terrain, units, from, flag, reachM, plan }: HoleGlance) {
+function useGlance({ course, hole, terrain, units, from, target, reachM }: HoleGlance) {
   // Walking about on the tee doesn't change what there is to carry.
-  const [x, y] = [from, plan && plan.shots.length > 1 ? plan.shots[0]!.to : flag].map((p) => p.map((v) => v.toFixed(4)).join());
+  const [x, y] = [from, target].map((p) => p.map((v) => v.toFixed(4)).join());
   return useMemo(() => {
     const far = reachM ?? 200;
-    const facts = teeFacts(course, hole, from, plan && plan.shots.length > 1 ? plan.shots[0]!.to : flag, far);
+    const facts = teeFacts(course, hole, from, target, far);
     const climb = holeClimb(course.pack, hole, terrain);
     const steep = climb !== null && Math.abs(climb) >= 3 ? sayClimb(climb, units) : null;
     const shape = shapeOf(hole);
@@ -76,20 +76,26 @@ function useGlance({ course, hole, terrain, units, from, flag, reachM, plan }: H
 }
 const sentence = (s: string): string => `${s[0]!.toUpperCase()}${s.slice(1)}`;
 
+/** Letters that fit across the card on an ordinary phone, and on the smallest. */
+const ROOM = [28, 20] as const;
 /** Two lines at the top of the map, out of the way of the club. A tap opens the rest, and the cross puts it away. */
 export function HolePlanCard({ onOpen, onHide, ...p }: HoleGlance & { onOpen: () => void; onHide: () => void }) {
   const strict = useCompetition();
   const { rows, look } = useGlance(p);
   if (strict || p.course.heightsHidden) return null;
-  const plan = p.plan && p.plan.shots.length > 1 ? planLine(p.plan) : null;
-  const lines = [plan, p.plan?.warnings[0], ...rows.map((r) => r.join(' ')), look && sentence(look)].filter((x) => !!x).slice(0, 2);
-  if (!lines.length) return null;
+  const plan = p.plan && p.plan.shots.length > 1 ? p.plan : null;
+  const lines = [plan && planLine(plan), p.plan?.warnings[0], ...rows.map((r) => r.join(' ')), look && sentence(look)].filter((x) => !!x).slice(0, 2) as string[];
+  const [first, second] = lines;
+  if (!first) return null;
+  const long = !plan || first.length <= ROOM[1] ? undefined : first.length <= ROOM[0] ? 'some' : 'most';
   return (
     <div className="plan-card" role="group" aria-label="Plan for this hole">
-      <button className="plan-open" onClick={onOpen}>
-        <b>{lines[0]}</b>
-        {lines[1] && <span>{lines[1]}</span>}
-        <span className="sr">. Show the whole plan</span>
+      <button className="plan-open" aria-label={`${lines.join('. ')}. Show the whole plan`} onClick={onOpen}>
+        <b data-short={long}>
+          <span>{first}</span>
+          {long && <span>{planShort(plan!)}</span>}
+        </b>
+        {second && <span>{second}</span>}
       </button>
       <button className="plan-hide" aria-label="Hide the plan" onClick={onHide}>
         <Icon name="close" />

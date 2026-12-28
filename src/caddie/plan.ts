@@ -5,7 +5,7 @@
  * leaves the fewest strokes, played on from where the one before it finishes. So a lay-up is short of the water, and at a
  * distance the player has a club for, because everywhere else costs more and not by a rule of its own.
  */
-import type { Bag } from '../bag/model.ts';
+import { shortName, type Bag } from '../bag/model.ts';
 import { dist, distanceM, localFrame, type LngLat, type XY } from '../geo/geo.ts';
 import type { Lie } from '../round/types.ts';
 import { UNITS, type Units } from '../ui/units.ts';
@@ -49,7 +49,7 @@ export interface HolePlan {
   shots: PlannedShot[];
   /** Average strokes to finish, putts included. */
   strokes: number;
-  /** Such as "Driver brings the left bunker into play". */
+  /** Such as "Driver risks the bunkers on the left". */
   warnings: string[];
   /** What isn't on the map here and might matter. */
   missing: string[];
@@ -215,15 +215,16 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
       }
       if (cost > 0.02 && (!worst || cost > worst.cost)) worst = { kind, cost, sides };
     }
-    const left = dist(long.end, flag);
-    if (!worst) return left < 60 ? `The ${low(name)} leaves only ${u.say(left)}, less than a full swing` : `The ${low(name)} gains too little to be worth the risk`;
+    if (!worst) {
+      const left = dist(long.end, flag);
+      return left < CHIP ? `${name} leaves an awkward ${u.say(left)}` : `${name} gains too little to risk`;
+    }
     if (worst.kind === 'rough') {
       const end = runsOut(long);
-      return end ? `The ${low(name)} runs out of fairway at ${u.say(end)}` : `The fairway is narrow where the ${low(name)} finishes`;
+      return end ? `${name} runs out of fairway at ${u.say(end)}` : `The fairway is narrow for the ${low(name)}`;
     }
-    const side = worst.sides.size === 1 && !worst.sides.has('middle') ? `${[...worst.sides][0]!} ` : '';
-    const what = { water: `the water ${side ? `on the ${side}` : ''}`.trim(), bunker: `the ${side}bunkers`, trees: `the trees ${side ? `on the ${side}` : ''}`.trim(), out: 'out of bounds' }[worst.kind as 'water' | 'bunker' | 'trees' | 'out'];
-    return `The ${low(name)} brings ${what} into play`;
+    const side = worst.sides.size === 1 && !worst.sides.has('middle') ? ` on the ${[...worst.sides][0]!}` : '';
+    return `${name} risks ${{ water: 'the water', bunker: 'the bunkers', trees: 'the trees', out: 'out of bounds' }[worst.kind as 'water' | 'bunker' | 'trees' | 'out']}${side}`;
   }
   /** Where the fairway ends on the way there, if that is before the ball stops. */
   function runsOut({ ux, uy, end }: Tried): number | null {
@@ -241,6 +242,8 @@ const TROUBLE: [Surface, number][] = [['water', 1.2], ['out', 2], ['trees', 0.7]
 const notKnown = ({ setup }: PlanQuestion, { known, ground }: Scene): string[] =>
   [unmappedWords(known), !ground && 'No laser heights here, so hills aren’t counted', !setup.wind && 'No forecast, so wind isn’t counted'].filter((x) => !!x) as string[];
 
+/** "D, 3w, SW", for where there is no room for more. */
+export const planShort = ({ shots }: HolePlan): string => shots.map((s) => (s.clubId === null ? 'chip' : `${s.size === 'full' ? '' : s.size === 'half' ? '½ ' : '¾ '}${shortName({ name: s.clubName })}`)).join(', ');
 /** "Driver, 3-wood, then half sand wedge". */
 export function planLine({ shots }: HolePlan): string {
   const names = shots.map((s, i) => {
