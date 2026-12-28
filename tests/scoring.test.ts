@@ -109,6 +109,11 @@ describe('different cards and loops', () => {
     expect(nine(11.2, 12)).toBe(6);
     expect(nine(12, 13)).toBe(6);
     expect(nine(12, 15)).toBe(8); // typed in by hand, so half of that: 7.5
+    // With no slope and rating the index stands in: 12.6 is 13 over 18, and over nine 6.3 is 6, not half of 13.
+    const rough = (index: number, eighteen: number) => handicapHere(round({ holes: holes(9), cards: [card({ slope: null, rating: null })], players: [player('Ana', eighteen, { handicapIndex: index })] }), 'Ana');
+    expect(rough(12.6, 13)).toBe(6);
+    expect(rough(12.6, 15)).toBe(8);
+    expect(rough(13, 13)).toBe(7);
   });
   it('gives strokes in order over the back nine', () => {
     const r = round({ holes: holes(9, 10), players: [player('Ana', 6)] });

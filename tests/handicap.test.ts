@@ -24,6 +24,19 @@ describe('course handicap', () => {
     expect([12.5, 12.49, 0.5, -0.5, -1.5, -1.51, -0.2].map(roundHandicap)).toEqual([13, 12, 1, 0, -1, -2, 0]);
     expect(Object.is(roundHandicap(-0.2), 0)).toBe(true);
   });
+  it('knows a half when the sum comes to a hair less', () => {
+    // 12.2 x 113 / 113 + 72.3 - 72 is 12.5, so 13.
+    const slope113 = (rating: number, extra: number) => card({ rating, slope: 113, pars: PARS.map((p, i) => (i < extra ? p + 1 : p)) });
+    expect(roundHandicap(courseHandicap(12.2, slope113(72.3, 1)).eighteen!)).toBe(13);
+    // -4.9 + 68.4 - 71 = -7.5, so plus 7.
+    expect(roundHandicap(courseHandicap(-4.9, slope113(68.4, 0)).eighteen!)).toBe(-7);
+    for (let i = -40; i <= 540; i++) {
+      for (let r = 660; r <= 740; r++) {
+        // In tenths: index + rating - 71, and a half goes up.
+        expect(roundHandicap(courseHandicap(i / 10, slope113(r / 10, 0)).eighteen!)).toBe(Math.floor((i + r - 710 + 5) / 10));
+      }
+    }
+  });
   it('reads a rating for nine holes and one for 18', () => {
     const nine = card({ pars: PARS.slice(0, 9), index: INDEX.slice(0, 9), rating: 35.2, slope: 113 }); // par 36
     expect(courseHandicap(20, nine)).toMatchObject({ nine: expect.closeTo(9.2, 6), eighteen: expect.closeTo(18.4, 6) });

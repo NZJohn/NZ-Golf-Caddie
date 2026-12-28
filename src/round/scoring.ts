@@ -1,6 +1,6 @@
 /** Who has what so far, for every way of scoring. Pure. What can't be worked out is null, and `cardNotes` says why. */
 import type { Scorecard } from '../course/mine.ts';
-import { courseHandicap, roundHandicap, shareOut, span } from './handicap.ts';
+import { courseHandicap, halfIndex, roundHandicap, shareOut, span } from './handicap.ts';
 import type { Format, HoleScore, Player, Round, RoundHole, RoundState } from './types.ts';
 
 /** What the card says about a hole for one player: men and women can have different pars. */
@@ -43,9 +43,12 @@ function ownHandicap(round: Round, player: Player | undefined): number | null {
   if (round.format === 'ambrose') return player.courseHandicap;
   if (span(round.holes.length) === 18) return roundHandicap(player.courseHandicap);
   // Halving a figure that is already rounded can be a stroke out, so go back to the index unless they typed their own figure.
-  const exact = courseHandicap(player.handicapIndex, cardOf(round, player.id));
-  const same = exact.eighteen !== null && roundHandicap(exact.eighteen) === roundHandicap(player.courseHandicap);
-  return roundHandicap(same ? exact.nine! : player.courseHandicap / 2);
+  const index = player.handicapIndex;
+  const exact = courseHandicap(index, cardOf(round, player.id));
+  // With no slope and rating the index stands in for it, as it did when the round was set up.
+  const eighteen = exact.eighteen ?? index;
+  if (eighteen === null || roundHandicap(eighteen) !== roundHandicap(player.courseHandicap)) return roundHandicap(player.courseHandicap / 2);
+  return roundHandicap(exact.nine ?? halfIndex(index!));
 }
 const isMatch = (round: Round): boolean => round.format === 'match' && round.players.length === 2;
 

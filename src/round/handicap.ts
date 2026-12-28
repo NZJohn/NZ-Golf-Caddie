@@ -4,8 +4,11 @@
  */
 import type { Scorecard } from '../course/mine.ts';
 
-/** To the nearest whole stroke, and a half goes up. So 12.5 is 13, and plus 1.5 is plus 1. */
-export const roundHandicap = (n: number): number => Math.round(n) || 0;
+/**
+ * To the nearest whole stroke, and a half goes up. So 12.5 is 13, and plus 1.5 is plus 1. Computers add tenths up a hair
+ * out: 12.2 + 72.3 - 72 comes to 12.499999999999996, which is a half all the same.
+ */
+export const roundHandicap = (n: number): number => Math.round(Math.round(n * 1e6) / 1e6) || 0;
 /** "12", or "+2" for a player who gives strokes back. */
 export const sayHandicap = (n: number): string => (n < 0 ? `+${Math.round(-n * 10) / 10}` : String(Math.round(n * 10) / 10));
 
@@ -18,6 +21,8 @@ export interface CourseHandicap {
 }
 /** A rating under this is for nine holes, whatever the card has on it. The lowest for 18 is about 55. */
 const NINE_RATING = 45;
+/** Half an index, to a tenth as the rules have it. */
+export const halfIndex = (index: number): number => Math.round(index * 5) / 10;
 
 /** Index x (slope / 113) + (rating - par), as the Rules of Handicapping have it. Not rounded. */
 export function courseHandicap(index: number | null, card: Pick<Scorecard, 'rating' | 'slope' | 'holes'> | null): CourseHandicap {
@@ -34,8 +39,7 @@ export function courseHandicap(index: number | null, card: Pick<Scorecard, 'rati
   const slope = card.slope! / 113;
   return {
     eighteen: index! * slope + 2 * (half - par),
-    // The rules round half an index to a tenth first.
-    nine: (Math.round(index! * 5) / 10) * slope + half - par,
+    nine: halfIndex(index!) * slope + half - par,
     missing,
   };
 }
