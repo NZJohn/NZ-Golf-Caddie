@@ -47,7 +47,7 @@ export function RoundCard({ state, score, onHole }: CardProps) {
   const worth = (p: PlayerScore, hole: RoundHole): string => {
     const r = p.holes[hole.key]!;
     const { skins, match } = score;
-    if (match) return hole.key in match.holes ? (match.holes[hole.key] === p.player.id ? 'won' : match.holes[hole.key] === null ? 'half' : '') : '';
+    if (match) return match.holes[hole.key] === p.player.id ? 'won' : '';
     if (skins) return skins.holes[hole.key]?.winner === p.player.id ? plural(skins.holes[hole.key]!.worth, 'skin') : '';
     if (score.format === 'stableford') return r.points === null ? '' : `${r.points} pt`;
     return r.net === null || !p.handicap ? '' : `net ${r.net}`;
@@ -66,6 +66,7 @@ export function RoundCard({ state, score, onHole }: CardProps) {
         if (!r.score) return !skipped && `${p.name} no score`;
         return `${p.name} ${[r.gross, sayHow(score.format, r), score.match || score.skins ? worth(p, hole) : ''].filter(Boolean).join(', ')}`;
       }),
+      score.match?.holes[hole.key] === null && 'halved',
     ].filter(Boolean).join('. ');
   };
   const total = (label: string, holes: RoundHole[], pick: (p: PlayerScore) => Sum) => {

@@ -46,7 +46,7 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
     <Screen title={finished ? 'Round finished' : 'Finish the round?'} pushed split left={<BackButton to={finished ? 'play' : path} />}>
       <p className="lead">
         {round.courseName}, {when(round.startedAt)}
-        {finished && round.finishedAt !== null && `. ${took(round.finishedAt - round.startedAt - state.pausedMs)}`}
+        {finished && took(round.finishedAt! - round.startedAt - state.pausedMs)}
         {round.practice && '. Practice round, from a chair'}
       </p>
       <Standings state={state} score={score} />
@@ -105,10 +105,10 @@ export default function SummaryScreen({ roundId, units }: RoundProps) {
 }
 
 const when = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-/** "3 h 52 min", without the time it was paused. */
+/** ". 3 h 52 min", without the time it was paused. Nothing for a round that was forgotten and finished the next day. */
 const took = (ms: number): string => {
-  const min = Math.max(0, Math.round(ms / 60_000));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+  const min = Math.round(ms / 60_000);
+  return min < 1 || min > 600 ? '' : min < 60 ? `. ${min} min` : `. ${Math.floor(min / 60)} h ${min % 60} min`;
 };
 
 /** How the person with the phone got on, hole by hole. */
