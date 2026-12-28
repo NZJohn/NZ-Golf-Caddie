@@ -12,8 +12,8 @@ export const PLACES: Place[] = ['tee', 'fairway', 'rough', 'sand', 'recovery', '
 /** Metres, a scratch player, a 20 handicapper. */
 type Row = [distanceM: number, scratch: number, twenty: number];
 const FAIRWAY: Row[] = [
-  [5, 2.15, 2.5], [20, 2.4, 2.8], [50, 2.65, 3.15], [100, 2.85, 3.55], [150, 3.05, 4], [200, 3.35, 4.5],
-  [250, 3.75, 4.95], [300, 3.95, 5.3], [400, 4.35, 6.05], [500, 4.8, 6.8], [600, 5.35, 7.6],
+  [5, 2.15, 2.5], [20, 2.4, 2.8], [50, 2.65, 3.15], [100, 2.85, 3.55], [150, 3.05, 3.95], [200, 3.3, 4.35],
+  [250, 3.6, 4.7], [300, 3.85, 5], [400, 4.2, 5.6], [500, 4.7, 6.25], [600, 5.15, 6.9],
 ];
 /** What each other place adds to the fairway at the same distance. */
 const EXTRA: Record<'rough' | 'sand' | 'recovery', Row[]> = {
