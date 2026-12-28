@@ -10,7 +10,7 @@ How sure this is: a program measured the fit from bunkers, which stand out well.
 
 ## The map is in the wrong place
 
-The photos are not the cause. A second set of photos, flown separately, shows the same shift on the first three. On the three courses checked that way, the app's photos match the original LINZ files to within a centimetre. Whoever drew these courses probably worked from a picture that was slightly out.
+The photos are not the cause. A second set of photos, flown separately, shows the same shift on the first three. The app's photos also match the original LINZ files to within a centimetre, checked at Queenstown, Christchurch and Wanaka. Whoever drew these courses probably worked from a picture that was slightly out.
 
 - **Millbrook, Remarkables 18**: everything needs to move about 1 m east and 3 m south (75 bunkers and 18 greens agree).
 - **The Hills**: about 1 m east and 3 m south (114 bunkers and 26 greens agree). Bunkers at holes 2 and 8 also don't match what is there now.
