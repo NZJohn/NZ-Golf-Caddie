@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CaddieAnswer, CaddieQuestion, Choice } from '../src/caddie/caddie.ts';
 import { eitherSide, offLineM, stillHolds, withSmart } from '../src/caddie/joined.ts';
 import type { ShotAdvice } from '../src/caddie/shot.ts';
-import { besideWords, chanceWords, shareWords, whereWords } from '../src/caddie/words.ts';
+import { besideWords, chanceWords, shareWords, unmappedWords, whereWords } from '../src/caddie/words.ts';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import { UNITS } from '../src/ui/units.ts';
 
@@ -54,13 +54,14 @@ describe('the smart club on the plain board', () => {
     expect(eitherSide(answer(choice('7i', 1), []))).toEqual({ shorter: null, longer: null });
   });
   it('keeps how far it is and what it plays like, and takes the club, the aim and the scatter', () => {
-    const got = withSmart(plain, answer(choice('8i', -2), [], { missing: ['No forecast', 'Bunkers not mapped'] }), ask(), null);
-    expect(got).toMatchObject({ distanceM: 130, climbM: 5, missing: ['No forecast', 'Bunkers not mapped'], answer: { best: { clubId: '8i', past: -2 }, playsLike: { total: 137 }, spread: { depth: 11, side: 8 } } });
+    const got = withSmart(plain, answer(choice('8i', -2), []), ask(), null);
+    expect(got).toMatchObject({ distanceM: 130, climbM: 5, missing: ['No forecast'], answer: { best: { clubId: '8i', past: -2 }, playsLike: { total: 137 }, spread: { depth: 11, side: 8 } } });
     expect(got.answer.best.drift).toBeCloseTo(5, 1); // aims left, so the ball would go right
   });
   it('measures from where the club goes, on a hole out of reach', () => {
     const goes = at([0, 125]);
-    const got = withSmart(plain, answer(choice('8i', -5), [choice('7i', 5)]), ask(), goes);
+    const to = (m: number) => ({ lands: { at: at([0, m]), alongM: 11, acrossM: 8, bearing: 0 } });
+    const got = withSmart(plain, answer(choice('8i', -2, to(125)), [choice('7i', 9, to(135))]), ask(), goes);
     expect(got.answer.best.past).toBeCloseTo(0, 1);
     expect(got.answer.longer!.past).toBeCloseTo(10, 1);
   });
@@ -77,11 +78,16 @@ describe('chances in words', () => {
   });
   it('says the green when that is what they are playing at, or the fairway, and nothing the map can’t say', () => {
     const c = { ...NONE, green: 0.05, fairway: 0.6, rough: 0.35 };
-    expect(chanceWords(c, KNOWN, true)).toBe('About 5% finish on the green');
-    expect(chanceWords(c, KNOWN, false)).toBe('About 65% finish on the fairway');
+    expect(chanceWords(c, KNOWN, true)).toBe('About 5% hit the green');
+    expect(chanceWords(c, KNOWN, false)).toBe('About 65% hit the fairway');
     expect(chanceWords(c, { ...KNOWN, fairways: false }, false)).toBeNull();
     expect(chanceWords(c, { ...KNOWN, greenOutline: false }, true)).toBeNull();
     expect(whereWords(c, { ...KNOWN, fairways: false }).map(([label]) => label)).toEqual(['Fairway', 'Fairway or rough', 'On the green']);
+  });
+  it('says what isn’t mapped, in one line', () => {
+    expect(unmappedWords(KNOWN)).toBeNull();
+    expect(unmappedWords({ ...KNOWN, water: false })).toBe('Not mapped here: water');
+    expect(unmappedWords({ ...KNOWN, fairways: false, water: false, trees: 'none' })).toBe('Not mapped here: fairway, water and trees');
   });
   it('says what the clubs either side would do', () => {
     expect(besideWords(-9, 'Front bunker in play.', UNITS.metres)).toBe('9 m short, front bunker in play');

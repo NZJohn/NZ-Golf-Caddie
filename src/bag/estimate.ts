@@ -73,11 +73,14 @@ export interface Spread {
   side: number;
 }
 
-/** Estimated from handicap until real shots replace it. No handicap is treated as 20. */
+/**
+ * Estimated from handicap until real shots replace it. No handicap is treated as 20. It is meant for shots on a course, so that
+ * an 18 handicapper hits an ordinary green from 150 m about one time in three.
+ */
 export function estimateSpread(kind: ClubKind, carry: number, handicap: number | null): Spread {
   const h = Math.max(-5, Math.min(54, handicap ?? 20));
   const wild = kind === 'driver' ? 1.15 : 1;
-  return { depth: (carry * (3.2 + 0.16 * h)) / 100, side: (carry * wild * (3 + 0.17 * h)) / 100 };
+  return { depth: (carry * (3.8 + 0.21 * h)) / 100, side: (carry * wild * (3.8 + 0.24 * h)) / 100 };
 }
 
 /**

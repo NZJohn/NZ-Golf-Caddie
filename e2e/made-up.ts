@@ -26,10 +26,10 @@ export async function smartSays(page: Page, says: Partial<Says>): Promise<void> 
         const reply = (id: number, reply: unknown, ms: number) => setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: { id, reply } })), ms);
         this.postMessage = ((m: { id: number; ask?: { kind: string; question?: Question } }) => {
           const kind = m.ask?.kind ?? '';
-          if (!['scene', 'caddie', 'plan'].includes(kind)) return post(m);
+          if (!['scene', 'caddie', 'plan', 'trees'].includes(kind)) return post(m);
           w.askedSmart.push(kind);
           const s = w.smartSays;
-          if (s.does === 'real' || (kind === 'scene' && s.does !== 'quiet' && s.does !== 'falls over')) return post(m);
+          if (s.does === 'real' || (['scene', 'trees'].includes(kind) && s.does !== 'quiet' && s.does !== 'falls over')) return post(m);
           if (s.does === 'falls over') return void setTimeout(() => this.dispatchEvent(new ErrorEvent('error', { message: 'made to fall over' })), s.afterMs);
           if (s.does === 'nothing' || (s.does === 'answer' && kind === 'plan')) return reply(m.id, null, s.afterMs);
           if (s.does === 'answer') reply(m.id, answer(m.ask!.question!, s), s.afterMs);

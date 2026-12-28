@@ -73,15 +73,15 @@ test('a chip or a pitch: the club, where to land it, how far it runs, and why', 
   await board(page).getByRole('button', { name: /^Or: / }).tap();
   await expect.poll(() => board(page).innerText()).toBe(first);
 
-  // Sand, a tap away.
+  // Sand, a tap away. It is a long way for a sand wedge.
   await button(page, 'Bunker').tap();
-  await expect(club(page)).toHaveText('Sand wedge');
+  await expect(club(page)).toHaveText('Gap wedge');
   await expect(board(page)).toContainText(/Bunker shot\. Land it /);
   await shot(page, `short-sand-${test.info().project.name}`);
 
   // A chip says nothing about how far the club goes, so it is saved with no size of swing.
   await mark(page).tap();
-  await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'shot', shot: { clubId: 'sw', size: null, lie: 'greensideBunker' } });
+  await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'shot', shot: { clubId: 'gw', size: null, lie: 'greensideBunker' } });
   await stop();
 });
 

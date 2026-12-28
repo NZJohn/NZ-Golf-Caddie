@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { shortName, type Bag, type Club, type Settings } from '../../bag/model.ts';
 import type { Option } from '../../caddie/calculator.ts';
-import type { CaddieAnswer } from '../../caddie/caddie.ts';
+import type { CaddieAnswer, CaddieQuestion, Choice } from '../../caddie/caddie.ts';
 import type { SwingSize } from '../../caddie/calibrate.ts';
 import { eitherSide, withSmart } from '../../caddie/joined.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
 import { lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
 import { relativeWind } from '../../caddie/wind.ts';
-import { aimWords, besideWords, chanceWords, CONFIDENCE_WORDS, shotReason, SWING_WORDS } from '../../caddie/words.ts';
+import { aimWords, besideWords, chanceWords, CONFIDENCE_WORDS, shotReason, SWING_WORDS, unmappedWords } from '../../caddie/words.ts';
 import type { ShortShot } from '../../caddie/short.ts';
 import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
@@ -142,6 +142,9 @@ export function Advice(p: AdviceProps) {
   const base: Advised | null = !plain || !goes ? plain : there && thereReply && Math.abs(thereReply.distanceM - there.distanceM) < 15 ? to(plain, thereReply) : null;
   const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked, goes) : null;
   const shown = joined ?? (short ? null : advice);
+  // Changing how to play it asks again, and the sheet it is changed on stays up with the last answer until the next.
+  const why = useRef<{ smart: CaddieAnswer; asked: CaddieQuestion } | null>(null);
+  if (joined && smart && smartAsked) why.current = { smart, asked: smartAsked };
 
   const [open, setOpen] = useState<'shot' | 'why' | null>(null);
   const s = asked?.question.setup ?? question.setup;
@@ -172,8 +175,8 @@ export function Advice(p: AdviceProps) {
           <Sheet open={open === 'shot'} onClose={() => setOpen(null)} title="This shot">
             <ShotSheet {...p} advice={shown} asked={s} windNow={wind} />
           </Sheet>
-          <Sheet open={open === 'why' && !!smart && !!joined} onClose={() => setOpen(null)} title="Why this club">
-            {smart && smartAsked && p.scene && <WhySheet smart={smart} asked={smartAsked} scene={p.scene} settings={settings} units={u} toFlag={!p.onTheWay} />}
+          <Sheet open={open === 'why' && !competition} onClose={() => setOpen(null)} title="Why this club">
+            {why.current && p.scene && bag && <WhySheet {...why.current} scene={p.scene} settings={settings} units={u} bag={bag} clubs={clubs} />}
           </Sheet>
         </>,
         document.body,
@@ -241,11 +244,14 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
   const { answer } = advice;
   const { best, longer, shorter, verdict } = answer;
   const beside = smart && eitherSide(smart);
+  /** Only what the club on the board doesn't have as well: that has just been said. */
+  const also = (c: Choice | null | undefined) => (c?.risk && c.risk !== smart?.best.risk ? c.risk : null);
   // Where the middle of these shots finishes. A shot at the flag that gets there leaves a putt, and that goes without saying.
   const left = smart && flag && (onTheWay || smart.best.layUp || verdict === 'too-far') ? distanceM(smart.best.lands.at, flag) : verdict === 'too-far' ? -best.past : null;
   // What a lie does is a guess until the player puts in their own figures.
   const guessed = best.estimate || (!s.effect && s.lie !== 'tee' && s.lie !== 'fairway');
-  const notes = [...advice.missing, ...(old ? [old] : []), ...(s.wind?.source === 'player' ? ['Using the wind you set'] : [])];
+  const unmapped = smart && scene ? unmappedWords(scene.known) : null;
+  const notes = [...advice.missing, ...(unmapped ? [unmapped] : []), ...(old ? [old] : []), ...(s.wind?.source === 'player' ? ['Using the wind you set'] : [])];
   return (
     <>
       <p className="sign-swing">
@@ -279,7 +285,7 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
       )}
       {verdict === 'ok' && (
         <ul className="advice-near">
-          {[shorter, best, longer].map((o) => o && <Finish key={o === best ? 'best' : o.clubId} o={o} on={o === best} risk={(o === shorter ? beside?.shorter : o === longer ? beside?.longer : null)?.risk ?? null} units={u} />)}
+          {[shorter, best, longer].map((o) => o && <Finish key={o === best ? 'best' : o.clubId} o={o} on={o === best} risk={also(o === shorter ? beside?.shorter : o === longer ? beside?.longer : null)} units={u} />)}
         </ul>
       )}
     </>
@@ -292,7 +298,7 @@ const Finish = ({ o, on, risk, units }: { o: Option; on: boolean; risk: string |
     <span aria-hidden>{shortName(o)}</span> <b>{besideWords(o.past, risk, units)}</b>
   </li>
 );
-/** "About 60% finish on the green. Front bunker in play. High confidence." */
+/** "About 60% hit the green. Front bunker in play. High confidence." */
 const likely = ({ best, confidence }: CaddieAnswer, { known }: { known: Parameters<typeof chanceWords>[1] }, toFlag: boolean): string =>
   [chanceWords(best.chances, known, toFlag), best.risk?.replace(/\.$/, ''), CONFIDENCE_WORDS[confidence]].filter(Boolean).join('. ') + '.';
 

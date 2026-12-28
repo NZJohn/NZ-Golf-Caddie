@@ -5,6 +5,7 @@ import { chooseShot, type CaddieAnswer, type CaddieQuestion } from '../caddie/ca
 import { planHole, type HolePlan } from '../caddie/plan.ts';
 import { buildScene, type Scene } from '../caddie/scene.ts';
 import { adviseShot, type ShotAdvice, type ShotQuestion } from '../caddie/shot.ts';
+import { treeAdvice, type TreeAdvice } from '../caddie/ways.ts';
 import type { Course } from '../course/mine.ts';
 import type { Terrain } from '../course/terrain.ts';
 
@@ -16,6 +17,8 @@ export type Ask =
   /** Asked once for a hole, and kept here. The questions after it name the scene by its key. */
   | { kind: 'scene'; course: Course; terrain: Terrain | null; holeId: string }
   | { kind: 'caddie'; bag: Bag; clubs: Club[]; question: CaddieQuestion; tries?: number }
+  /** What to do about trees in the way, for the same question. */
+  | { kind: 'trees'; bag: Bag; clubs: Club[]; question: CaddieQuestion }
   | { kind: 'plan'; bag: Bag; clubs: Club[]; question: CaddieQuestion; tries?: number };
 export interface Replies {
   answer: Result;
@@ -25,6 +28,7 @@ export interface Replies {
   scene: Scene | null;
   /** Null when the scene can't support an answer. */
   caddie: CaddieAnswer | null;
+  trees: TreeAdvice | null;
   plan: HolePlan | null;
 }
 
@@ -47,9 +51,9 @@ function answer(ask: Ask): Replies[Ask['kind']] {
     return scene;
   }
   const t = tuned(ask.bag, ask.clubs);
-  if (ask.kind === 'caddie' || ask.kind === 'plan') {
+  if (ask.kind === 'caddie' || ask.kind === 'plan' || ask.kind === 'trees') {
     if (ask.question.setup.competition || scene?.key !== ask.question.scene) return null;
-    return (ask.kind === 'caddie' ? chooseShot : planHole)(ask.question, scene, ask.bag, t);
+    return { caddie: chooseShot, plan: planHole, trees: treeAdvice }[ask.kind](ask.question, scene, ask.bag, t);
   }
   if (ask.kind === 'answer') return recommend(ask.bag, t, ask.conditions);
   if (ask.kind === 'shot') return adviseShot(ask.question, ask.bag, t);
