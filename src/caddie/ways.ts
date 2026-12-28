@@ -94,7 +94,7 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
     const lean = l.carry > 0 ? l.side / l.carry : 0;
     track.side.forEach((y, i) => (track.side[i] = y - lean * i * 2));
     const { depth, side } = estimateSpread(club.kind as Exclude<typeof club.kind, 'putter'>, 100, bag.handicap);
-    const vary = { reach: (depth * effect.spread) / 100, sideDeg: Math.atan((side * effect.spread * (low ? PUNCH_SIDE : 1)) / 100) / DEG, accuracyM };
+    const vary = { reach: (depth * effect.spread) / 100, sideDeg: Math.atan((side * effect.spread * (low ? PUNCH_SIDE : 1)) / 100) / DEG, accuracyM, low };
     return { track, finish: l.carry + run, look: checkTrees(sky, track, turn, vary) };
   };
 

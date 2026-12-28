@@ -98,10 +98,12 @@ export interface Strike {
   reach?: number;
   /** The ball is this far right of where it was thought to be, metres. */
   shiftM?: number;
+  /** Punched low on purpose, to go under the branches. Any other shot is stopped by a tree it is lower than. */
+  low?: boolean;
 }
 type Met = 'top' | 'maybe' | 'under';
 /** Follows one shot and says each time it meets a tree, or passes `within` metres over one. `met` returns true to stop there. */
-function meets(sky: Skyline, { z, side }: Track, { turnDeg, reach = 1, shiftM = 0 }: Strike, met: (alongM: number, how: Met, tree: number, ball: number, cell: number) => boolean, within?: number): void {
+function meets(sky: Skyline, { z, side }: Track, { turnDeg, reach = 1, shiftM = 0, low: punched = false }: Strike, met: (alongM: number, how: Met, tree: number, ball: number, cell: number) => boolean, within?: number): void {
   const { trees, level, scene } = sky;
   const { ground } = scene;
   const low = reach < 1 ? reach * reach : 1;
@@ -126,11 +128,11 @@ function meets(sky: Skyline, { z, side }: Track, { turnDeg, reach = 1, shiftM = 
     if (own && x <= OWN_TREE) continue;
     const ball = (z[j]! * (1 - f) + z[k]! * f) * low - (ground ? ground[cell]! - level : 0);
     if (ball >= tree + spare) continue;
-    if (met(x, ball >= tree ? 'maybe' : tree >= TALL_M && ball < BRANCHES_M ? 'under' : 'top', tree, ball, cell)) return;
+    if (met(x, ball >= tree ? 'maybe' : punched && tree >= TALL_M && ball < BRANCHES_M ? 'under' : 'top', tree, ball, cell)) return;
   }
 }
 
-/** Where one shot hits a tree, metres from the ball. Null if it gets past, over the top or under the branches. For judging hundreds of shots. */
+/** Where one shot hits a tree, metres from the ball. Null if it gets past. For judging hundreds of shots. */
 export function hitsTree(sky: Skyline, track: Track, strike: Strike): number | null {
   let hit: number | null = null;
   meets(sky, track, strike, (alongM, how) => {
@@ -140,12 +142,16 @@ export function hitsTree(sky: Skyline, track: Track, strike: Strike): number | n
   return hit;
 }
 
-/** How far along the last branches are that this flight has to stay under. Null if it hits one, or if there are none to go under. */
+/** Trees deeper than this have too many trunks in them to thread. */
+const DEEP_M = 20;
+/** How far along the last branches are that a punch has to stay under. Null if it hits one, the trees are too deep, or there are none to go under. */
 export function underTo(sky: Skyline, track: Track, turnDeg: number): number | null {
+  let from = 0;
   let to: number | null = null;
-  meets(sky, track, { turnDeg }, (alongM, how) => {
-    to = how === 'under' ? alongM : null;
-    return how !== 'under';
+  meets(sky, track, { turnDeg, low: true }, (alongM, how) => {
+    from ||= alongM;
+    to = how === 'under' && alongM - from <= DEEP_M ? alongM : null;
+    return to === null;
   });
   return to;
 }
@@ -153,7 +159,7 @@ export function underTo(sky: Skyline, track: Track, turnDeg: number): number | n
 export interface TreeLook extends TreeCheck {
   /** About what share of these shots would catch something. An estimate. */
   share: number;
-  /** The middle shot goes under the branches, if the gap there is as big as is usual. */
+  /** A punch that goes under the branches, if the gap there is as big as is usual. */
   under: boolean;
   /** What the middle shot goes over with least to spare, or into, whatever the others do. Null when there is nothing under it. */
   over: TreeCheck['at'];
@@ -170,6 +176,8 @@ export interface Vary {
   sideDeg: number;
   /** How far out the ball's position could be. */
   accuracyM?: number | null;
+  /** Punched low, to go under the branches. */
+  low?: boolean;
 }
 
 /** Five shots across, three deep and three places the ball might really be, each counting for about as many as finish near it. */
@@ -194,7 +202,7 @@ export function checkTrees(sky: Skyline, track: Track, aimDeg: number, vary: Var
       for (const [off, wo] of vary.accuracyM ? THREE : ALONE) {
         const wide = sd * vary.sideDeg;
         let worst = 0;
-        meets(sky, track, { turnDeg: aimDeg + wide, reach: Math.max(0.3, 1 + far * vary.reach), shiftM: off * (vary.accuracyM ?? 0) }, (alongM, how, heightM, ballM, cell) => {
+        meets(sky, track, { turnDeg: aimDeg + wide, reach: Math.max(0.3, 1 + far * vary.reach), shiftM: off * (vary.accuracyM ?? 0), low: vary.low ?? false }, (alongM, how, heightM, ballM, cell) => {
           if (COUNTS[how] <= worst) return false;
           worst = COUNTS[how];
           if (!sd && !far && !off) middle = how;
@@ -242,9 +250,9 @@ function closest(sky: Skyline, track: Track, aimDeg: number): Thing | null {
 const NEAR_M = 25;
 /** "About 1 in 5." Never surer than the survey is. */
 const oneIn = (share: number): string => {
-  if (share >= 0.45) return share > 0.7 ? 'Most' : 'About half';
+  if (share > 0.7) return 'Most';
   const n = Math.round(1 / share);
-  return `About 1 in ${n}`;
+  return n < 3 ? 'About half' : `About 1 in ${n}`;
 };
 /** How a shot gets on with the trees, as a sentence. Null when there is nothing over there to speak of. */
 export function treeWords(l: TreeLook, u: Units): string | null {
@@ -263,8 +271,9 @@ export function treeWords(l: TreeLook, u: Units): string | null {
     if (l.over && spare! >= 0 && Math.abs(l.over.alongM - at.alongM) < NEAR_M) return `Clears ${them} ${u.say(l.over.alongM)} away by only about ${u.say(Math.max(1, spare!))}. ${catches}`;
     return `${thing} close to the line, ${away}. ${catches}`;
   }
-  const high = at.ballM < 1 ? 'hardly off the ground' : `only about ${u.say(at.ballM)} up`;
-  return at.ballM < at.heightM ? `${thing} in the way ${away}, about ${u.say(at.heightM)} tall. The ball is ${high} there.` : `${thing} on both sides, ${away}. ${catches}`;
+  if (at.ballM > at.heightM) return `${thing} on both sides, ${away}. ${catches}`;
+  const high = at.heightM - at.ballM < 1.5 ? 'about level with the top' : at.ballM < 1 ? 'hardly off the ground' : `only about ${u.say(at.ballM)} up`;
+  return `${thing} in the way ${away}, about ${u.say(at.heightM)} tall. The ball is ${high} there.`;
 }
 /** Where the trees come from, and how far to trust that. */
 export function treeSource({ trees, treesFrom }: Scene['known']): string {
