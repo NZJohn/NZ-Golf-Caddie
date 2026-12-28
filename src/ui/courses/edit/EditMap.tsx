@@ -62,6 +62,8 @@ interface Props {
   course: Course;
   photo: PhotoPack | null;
   look: 'photo' | 'drawn';
+  /** Address of sharper photos, for a player with their own LINZ key. */
+  sharper: string | null;
   hole: Hole | null;
   part: Part | null;
   /** The shape the player is looking at. */
@@ -78,12 +80,13 @@ interface Props {
   onDrag: () => void;
   padding: Edges;
 }
-export function EditMap({ course, photo, look, hole, part, selected, draft, cross, hands, standing, showCross, onTap, onHole, onDrag, padding }: Props) {
+export function EditMap({ course, photo, look, sharper, hole, part, selected, draft, cross, hands, standing, showCross, onTap, onHole, onDrag, padding }: Props) {
   return (
     <CourseMap
       course={course}
       photo={photo}
       look={look}
+      sharper={sharper}
       hole={hole?.id ?? null}
       onTap={onTap}
       onHole={draft ? undefined : onHole}
@@ -105,7 +108,7 @@ function CrossMark({ cross }: { cross: Cross }) {
   const map = useMap();
   // Where it is, for the browser tests to aim with. Set by hand, so nothing is drawn again for it.
   useEffect(() => {
-    const tell = () => cross.at && Object.assign(ref.current!.dataset, { at: cross.at.join(), scale: String(cross.mPerPx), turn: String(map.getBearing()) });
+    const tell = () => cross.at && ref.current && Object.assign(ref.current.dataset, { at: cross.at.join(), scale: String(cross.mPerPx), turn: String(map.getBearing()) });
     tell();
     return cross.subscribe(tell);
   }, [cross, map]);

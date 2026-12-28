@@ -5,7 +5,7 @@ import {
 import type { Change, Course, TeeColour } from '../../../course/mine.ts';
 import type { CourseFeature, FeatureKind, Hole } from '../../../course/types.ts';
 import { distanceM, localFrame, type LngLat } from '../../../geo/geo.ts';
-import { alike, capital, greenEdit, holeName, nameOf } from './about.ts';
+import { alike, capital, greenEdit, holeName, nameOf, partOf, type Part } from './about.ts';
 
 export type Tool =
   | { do: 'tee'; name: string; colour: TeeColour | null }
@@ -53,6 +53,10 @@ export function pointsOf(course: Course, d: Draft): { points: LngLat[]; closed: 
   }
   return { points: d.points, closed: false };
 }
+
+/** The list to come back to when a tool is done. */
+export const partFor = (t: Tool): Part | null =>
+  t.do === 'tee' || t.do === 'start' ? 'tee' : t.do === 'middle' || t.do === 'front' || t.do === 'back' ? 'green' : 'kind' in t ? partOf(t.kind) : null;
 
 export interface Words {
   title: string;

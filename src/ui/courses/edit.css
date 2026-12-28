@@ -12,6 +12,7 @@
 .ed-map {
   position: relative;
   min-width: 0;
+  --credit: 6px;
   scroll-padding-top: env(safe-area-inset-top); /* read by the screen, to keep the hole clear of the phone's clock */
 }
 .ed-glass {
@@ -30,6 +31,9 @@
   position: absolute;
   top: calc(env(safe-area-inset-top) + 8px);
   left: calc(env(safe-area-inset-left) + 10px);
+}
+.ed-map .map-credit {
+  font-size: 10px;
 }
 .ed-side {
   position: absolute;
@@ -446,6 +450,9 @@
   .ed-side .ed-two {
     display: flex;
     width: auto;
+  }
+  .ed-map .map-credit {
+    max-width: calc(100% - 128px);
   }
   .ed-two button + button {
     border-top: 0;

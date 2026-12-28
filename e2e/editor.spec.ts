@@ -59,6 +59,7 @@ test('starts a course from nothing', async ({ page }) => {
   await placeAt(page, green, 'Green is here');
   await expect(button(page, 'Hole 1. Show all holes')).toBeVisible();
   await expect(button(page, 'Add hole 2')).toBeVisible();
+  await expect(tile(page, 'Bunkers')).toContainText('None mapped');
   await page.waitForTimeout(800);
   await shot(page, 'ed-castle-hole');
   const [edit] = await editsOf(page);
@@ -66,6 +67,42 @@ test('starts a course from nothing', async ({ page }) => {
   expect(distanceM(line[0]!, tee)).toBeLessThan(2.5);
   expect(distanceM(line[1]!, green)).toBeLessThan(1);
 });
+
+test('deletes a hole, takes that back, and puts a hole back how the map had it', async ({ page }) => {
+  await openEditor(page, WANAKA, 3, { photo: true });
+  await button(page, 'Delete this hole').tap();
+  await said(page, 'Hole 3 deleted.');
+  await expect(page.getByRole('button', { name: /^Hole 3\./ })).toHaveCount(0);
+  await expect(button(page, 'Add hole 3')).toBeVisible();
+  await undo(page).tap();
+  await expect(button(page, 'Hole 3. Show all holes')).toBeVisible();
+  // A bunker drawn on this hole and beside another one says where it went.
+  const other = holeOf(WANAKA, 14);
+  await page.goto(`./#courses/${WANAKA}/edit/${encodeURIComponent(other.id)}`);
+  await tile(page, 'Bunkers').tap();
+  await page.getByRole('button', { name: /^Bunker/ }).first().tap();
+  await button(page, 'Delete it').tap();
+  await said(page, 'Bunker deleted.');
+  await expect(page.getByText('Removed by you')).toBeVisible();
+  await page.waitForTimeout(500);
+  await shot(page, 'ed-removed');
+  await button(page, 'Back to hole 14').tap();
+  await expect(tile(page, 'Bunkers')).toContainText('You changed this');
+  await button(page, 'Put this hole back how the map had it').tap();
+  await said(page, 'Hole 14 put back.');
+  expect(await editsOf(page)).toEqual([]);
+});
+
+for (const theme of ['dark', 'outdoor']) {
+  test(`in ${theme} colours`, async ({ page }) => {
+    await openEditor(page, WANAKA, 14, { photo: true, records: { settings: [{ id: 'app', theme, activeBagId: 'bag' }] } });
+    await shot(page, `ed-${theme}`);
+    await tile(page, 'Bunkers').tap();
+    await button(page, 'Round, 2 taps').tap();
+    await page.waitForTimeout(500);
+    await shot(page, `ed-${theme}-place`);
+  });
+}
 
 test('shows every hole, and swaps two numbers', async ({ page }) => {
   await openEditor(page, WANAKA, undefined, { photo: true });

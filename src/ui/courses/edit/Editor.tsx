@@ -1,10 +1,11 @@
 /** Fixing a course: the map, the tools under it, and what each tap does. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { cornersOf, isDrawn, shapeAt, type Plan } from '../../../course/draw.ts';
 import { holeOrder } from '../../../course/measure.ts';
 import type { Course } from '../../../course/mine.ts';
 import type { PhotoPack } from '../../../course/photo.ts';
 import { distanceM, type LngLat } from '../../../geo/geo.ts';
+import { useLinz } from '../../../store/courses.ts';
 import { newId } from '../../../store/db.ts';
 import { announce } from '../../announce.tsx';
 import { Icon } from '../../controls.tsx';
@@ -18,7 +19,7 @@ import { HolePanel, PartPanel, ShapePanel, type Acts } from './Panels.tsx';
 import { Questions } from './Questions.tsx';
 import { SharePanel } from './Sharing.tsx';
 import { ToolPanel } from './ToolPanel.tsx';
-import { draftOf, finish, holeOf, movesPoints, place, pointsOf, removePoint, straighten, type Draft, type Outcome, type Tool } from './tools.ts';
+import { draftOf, finish, holeOf, movesPoints, partFor, place, pointsOf, removePoint, straighten, type Draft, type Outcome, type Tool } from './tools.ts';
 import { useVisit, type More } from './visit.ts';
 
 interface View {
@@ -29,7 +30,7 @@ interface View {
   selected: string | null;
 }
 /** Room for the buttons around the map. The cross and the hole keep to what is left. */
-const EDGES = { top: 60, right: 68, bottom: 44, left: 12 };
+const EDGES = { top: 60, right: 68, bottom: 52, left: 12 };
 
 interface Props {
   course: Course;
@@ -50,6 +51,8 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
   const [standing, setStanding] = useState<Fix | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
+  const linz = useLinz();
+  const sharper = useOnline() ? (linz?.url ?? null) : null;
   const cross = useRef(new Cross()).current;
   const hands = useRef<MapHands | null>(null);
   const [frame, safeTop] = useSafeTop();
@@ -144,6 +147,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     if (saved === 'same') visit.say('Nothing changed.');
     if (o.hole !== at) return setOpening(o.hole);
     visit.setDraft(o.draft);
+    if (!o.draft && draft) setView({ hole: at, part: partFor(draft.tool), selected: null });
     if (!o.draft && hole) hands.current?.home(hole);
   };
   const press = () => {
@@ -221,7 +225,8 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
         <EditMap
           course={course}
           photo={photo}
-          look={photo ? look : 'drawn'}
+          look={photo || sharper ? look : 'drawn'}
+          sharper={sharper}
           hole={hole}
           part={part}
           selected={shape?.id ?? null}
@@ -244,7 +249,7 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
           </button>
         )}
         <div className="ed-side">
-          {photo && (
+          {(photo || sharper) && (
             <button className="ed-glass" aria-label={look === 'photo' ? 'Show the drawn map' : 'Show the photo'} onClick={() => setLook(look === 'photo' ? 'drawn' : 'photo')}>
               <Icon name="layers" />
             </button>
@@ -308,6 +313,17 @@ export function Editor({ course, photo, holeId, units, look: first }: Props) {
     </main>
   );
 }
+
+const useOnline = (): boolean =>
+  useSyncExternalStore(
+    (f) => {
+      for (const e of ['online', 'offline']) window.addEventListener(e, f);
+      return () => {
+        for (const e of ['online', 'offline']) window.removeEventListener(e, f);
+      };
+    },
+    () => navigator.onLine,
+  );
 
 /** How far down the phone's own clock and camera reach. The map runs under them, its buttons don't. */
 function useSafeTop() {
