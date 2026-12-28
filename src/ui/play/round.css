@@ -1,6 +1,24 @@
 /* The hole being played: what the player holds on the course. */
 .round .hole-panel {
-  max-height: 76%;
+  max-height: 62%;
+}
+/* With advice on it the board keeps one height, or the map would move every time the words changed. */
+.round .hole-panel[data-full] {
+  height: 60%;
+}
+.round .hole-scroll {
+  flex: 1;
+}
+/* Up beside Back, where it covers nothing. The hole runs down to the board. */
+.round .map-credit {
+  top: calc(env(safe-area-inset-top) + 14px);
+  bottom: auto;
+  left: calc(max(10px, env(safe-area-inset-left)) + 56px);
+  max-width: calc(100% - 76px);
+}
+.round:has(.practice-bar, .search-clock) .map-credit {
+  top: calc(env(safe-area-inset-top) + 66px);
+  left: max(10px, env(safe-area-inset-left));
 }
 .round .hole-board header {
   gap: 10px;
@@ -197,14 +215,6 @@ button.hole-sign {
   color: #000;
 }
 
-.practice-here {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 64px);
-  left: 10px;
-  right: 10px;
-  max-width: 460px;
-  margin: 0 auto;
-}
 .search-clock {
   display: flex;
   align-items: center;
@@ -288,6 +298,14 @@ button.hole-sign {
 
 /* A short phone keeps some of the map by giving up the finer print, which is a tap away. */
 @media (max-width: 519px) and (max-height: 700px) {
+  .round .hole-panel,
+  .round .hole-panel[data-full] {
+    height: auto;
+    max-height: 66%;
+  }
+  .round .hole-panel[data-full] {
+    height: 66%;
+  }
   .round .reading h2 {
     line-height: 17px;
     font-size: 14px;
@@ -324,8 +342,17 @@ button.hole-sign {
 
 /* Side by side: the board is a block of its own on the right. */
 @media (min-width: 700px), (min-width: 520px) and (orientation: landscape) {
-  .round .hole-panel {
+  .round .hole-panel,
+  .round .hole-panel[data-full] {
+    height: auto;
     max-height: none;
+  }
+  .round .map-credit,
+  .round:has(.practice-bar, .search-clock) .map-credit {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+    left: calc(max(10px, env(safe-area-inset-left)) + 74px);
+    max-width: calc(100% - 100px);
   }
   .round .hole-board {
     padding: 4px 14px 8px;
@@ -351,9 +378,6 @@ button.hole-sign {
   [data-theme='outdoor'] .round-do .side-btn {
     background: #fff;
     border-color: #000;
-  }
-  .practice-here {
-    right: 24px;
   }
 }
 @media (max-height: 420px) {

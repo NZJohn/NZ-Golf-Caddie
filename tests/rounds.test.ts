@@ -9,7 +9,7 @@ import { competitionUnderWay } from '../src/store/competition.ts';
 import { db } from '../src/store/db.ts';
 import { held } from '../src/store/held.ts';
 import { currentRound, deleteRound, openRound, record, saveHeld, startRound, undeleteRound } from '../src/store/rounds.ts';
-import { hit, round, shot, SmallStore } from './aRound.ts';
+import { hit, round, shot, SmallStore } from './phoneRound.ts';
 import { readPack } from './packs.ts';
 
 let small: SmallStore;

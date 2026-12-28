@@ -35,6 +35,8 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
   - What screens show: `scorecard.ts` (par, stroke index and length to show, card warnings), `cardTyping.ts`, `completeness.ts` (score and gaps), `search.ts`, `measure.ts` (distances, climbs, map views), `slope.ts` (green slopes), `fix.ts` (steadies raw GPS)
 - `src/worker`: `caddie.worker.ts`, asked through `useAsk` in `client.ts`. `terrain.ts` and its worker unpack heights
 - `src/store`: `db.ts` (Dexie), `backup.ts` (backup file checks and merging), `downloads.ts` (getting courses, the queue), `courses.ts` (`useCourse`, `loadTerrain`, `loadPhoto`, `useLinz`, saving changes and cards)
+  - Rounds: `rounds.ts` (`record` is the only way to add to a round), `held.ts` (each tap is in localStorage until the database has it, so a killed app or a full phone loses nothing), `competition.ts` (`useCompetition`)
+- `src/round/check.ts` checks rounds from files, and `competition.ts` says what competition mode takes away
 - `src/ui`: screens. `App.tsx` picks one from the address after `#`, and `route.ts` moves between them. `layout.tsx`, `controls.tsx`, `styles.css`, `toast.tsx`, `announce.tsx` and `units.ts` are shared. `gps.ts` is the one GPS watch for the whole app. `phone.ts` holds the install, GPS and storage checks. From 700 px wide (`WIDE` in `layout.tsx`) two screens show side by side in `Panes`
 - `src/ui/settings`: Courses on this phone, Aerial photos, credits
 - `src/ui/courses`: one file per screen, picked by `CoursesArea.tsx` from `#courses/<course>/<map, cards or edit>/<hole or card>`. Build links with `coursePath`. `CoursesScreen` is the list. `place.ts` keeps the scroll place
@@ -52,6 +54,8 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
 - Never change a distance the player has confirmed, or a change they made to a course. If new map data disagrees, ask.
 - The player's work is only on their phone. For a new table add a new `version()` in `db.ts`, never change an old one. Then add it to `makeBackup`, `loadBackup` and the checks in `backup.ts`, and raise `BACKUP_VERSION`. Old backups must still load.
 - The caddie never makes up an answer. Out of range, too high and no clubs each have their own reply.
+- A round is its events. They are only ever added, never changed. An undo is one more event.
+- While a competition round is under way, `getCourse` leaves out heights, `loadTerrain` gives none and `openRound` drops old advice. A screen that shows a height, a club, a line or a lie must also ask `useCompetition()`. `e2e/competition.spec.ts` walks every address in the app, so add new ones to its list.
 - The flight tests come from the brief. Don't loosen one without telling the user.
 - "None mapped" is not "none there". Say "bunkers not mapped", never "no bunkers".
 - Player height comes from the DEM, never from GPS. Climbs and slopes need the laser survey (`lidar-1m`), never the 8 m model.
@@ -82,6 +86,7 @@ The user wants every South Island course covered. Rebuild the region after chang
 - `layers()` in `drawn.ts` must return the same layers in the same order for every look and theme, because the map changes only what differs.
 - A fresh copy of the project has no photos. Fetch them from `course-photos` (see the README). Making them again can change every version, and then every phone is offered an update.
 - PowerShell drops the bare `--`, so npm keeps the flags for itself. Read `process.env.npm_config_<flag>` as well as `process.argv`.
+- Every event keeps its time in `at`. A penalty's place goes in as `at` too, and `record` moves it to `place`.
 - One OSM hole line can be two holes (`ref=3;12`). It becomes two `Hole` records, ids `osm:w1#3` and `osm:w1#12`. `mapLine` gives what they share.
 - Par and stroke index are often tagged per tee and gender (`par:women:red`). Use `holeInfo` in `scorecard.ts`, which sorts that out. Wānaka is like this.
 - Overpass reports timeouts inside a 200 response, in `remark`.
