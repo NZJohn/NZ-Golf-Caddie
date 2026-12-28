@@ -151,6 +151,7 @@ describe('a round in a few words', () => {
     expect(match([4, 4], [5, 5])).toEqual({ big: '2 up', small: '16 to play' });
     expect(match([5, 5], [4, 4])).toEqual({ big: '2 down', small: '16 to play' });
     expect(match([4], [4])).toEqual({ big: 'All square', small: '17 to play' });
+    expect(match([5, 5], [])).toEqual({ big: '10', small: 'after 2 holes' });
     expect(match(all(4).slice(0, 10), all(5).slice(0, 10))).toEqual({ big: '10 and 8', small: 'Won' });
   });
 });

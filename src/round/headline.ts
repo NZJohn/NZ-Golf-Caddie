@@ -22,7 +22,8 @@ export function headline(state: RoundState): Headline {
   const after = total.played < total.holes ? `after ${count(total.played, 'hole')}` : null;
 
   const match = matchOf(state);
-  if (match) {
+  // Until a hole has been decided there are only strokes to show.
+  if (match && Object.keys(match.holes).length) {
     const { up, leader, left, won } = match;
     if (!leader) return { big: 'All square', small: left ? `${left} to play` : null };
     const ahead = leader.id === me.id;

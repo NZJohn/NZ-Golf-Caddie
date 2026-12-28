@@ -27,7 +27,7 @@ export function NewRound({ courseId, practice = false, ...area }: Props) {
   const strict = rounds.find((r) => r.competition && r.finishedAt === null);
   if (strict) {
     return (
-      <Screen title={practice ? 'Practice' : 'New round'} pushed left={<BackButton to="play">Play</BackButton>}>
+      <Screen title={practice ? 'Practice' : 'New round'} pushed split left={<BackButton to="play">Play</BackButton>}>
         <p className="lead">You have a competition round going at {strict.courseName}. Finish it before starting anything else.</p>
         <a className="btn" href={`#play/${strict.id}`}>
           Back to your round
@@ -37,7 +37,7 @@ export function NewRound({ courseId, practice = false, ...area }: Props) {
   }
   if (!courseId) {
     return (
-      <Screen title={practice ? 'Practise where?' : 'Which course?'} pushed left={<BackButton to="play">Play</BackButton>}>
+      <Screen title={practice ? 'Practise where?' : 'Which course?'} pushed split left={<BackButton to="play">Play</BackButton>}>
         <PickCourse rounds={rounds} href={(id) => `#${root}/${encodeURIComponent(id)}`} />
       </Screen>
     );
@@ -66,14 +66,14 @@ function ForCourse(props: ForCourseProps) {
   const left = <BackButton to={root}>Course</BackButton>;
   if (!about) {
     return (
-      <Screen title="Course" pushed left={left}>
+      <Screen title="Course" pushed split left={left}>
         <p className="lead">That course isn’t in this version of the app.</p>
       </Screen>
     );
   }
   const percent = Math.round(d.part * 100);
   return (
-    <Screen title={about.name} pushed left={left}>
+    <Screen title={about.name} pushed split left={left}>
       {d.state === 'downloading' ? (
         <div className="group getting">
           <p>
