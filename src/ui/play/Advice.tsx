@@ -9,6 +9,7 @@ import { LIE_NAMES } from '../../caddie/lies.ts';
 import type { Scene } from '../../caddie/scene.ts';
 import { lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
 import type { ShortShot } from '../../caddie/short.ts';
+import { stanceAt, stanceReason } from '../../caddie/stance.ts';
 import { relativeWind } from '../../caddie/wind.ts';
 import { wayWords } from '../../caddie/ways.ts';
 import { aimWords, besideWords, chanceWords, confidenceWords, shotReason, SWING_WORDS, unmappedWords } from '../../caddie/words.ts';
@@ -158,6 +159,13 @@ export function Advice(p: AdviceProps) {
   const way = stuck && treesAsked && distanceM(treesAsked.question.setup.from, from) < 15 ? trees?.ways.find((w) => w.clubId !== smart!.best.option.clubId || Math.abs(w.aimDeg - smart!.best.aimDeg) > 8) : null;
   const past = way ? wayWords(way, u) : null;
 
+  const slope = useMemo(() => {
+    if (!joined || !smartAsked || !p.scene) return null;
+    const { from, target, lie, accuracyM } = smartAsked.setup;
+    const stance = stanceAt(p.scene, from, lineOf(from, target), { lie, accuracyM: accuracyM ?? null });
+    return stance && stanceReason(stance);
+  }, [!joined, smartAsked, p.scene]);
+
   const [open, setOpen] = useState<'shot' | 'why' | null>(null);
   const s = asked?.question.setup ?? question.setup;
   const best = shown?.kind === 'advice' ? shown.answer.best : null;
@@ -179,7 +187,7 @@ export function Advice(p: AdviceProps) {
         </button>
       </div>
       {short && <ShortGame now={short} distanceM={question.distanceM} units={u} />}
-      {shown && <Body {...p} onTheWay={p.onTheWay || !!(joined && goes)} advice={shown} s={joined && goes ? { ...s, laserM: null } : s} forecast={wind} smart={joined && smart} past={past} coming={coming} onWhy={() => setOpen('why')} />}
+      {shown && <Body {...p} onTheWay={p.onTheWay || !!(joined && goes)} advice={shown} s={joined && goes ? { ...s, laserM: null } : s} forecast={wind} smart={joined && smart} past={past} slope={slope} coming={coming} onWhy={() => setOpen('why')} />}
       {!competition && advice && lie !== 'tee' && <Lies {...p} />}
       {/* Out of the board, or its white letters would come along. */}
       {createPortal(
@@ -229,11 +237,13 @@ interface BodyProps extends AdviceProps {
   smart: CaddieAnswer | null;
   /** Another way past trees: over, round, under or out, and with what. */
   past: [label: string, what: string] | null;
+  /** Why the aim or the club allows for the ground under their feet. */
+  slope: string | null;
   /** The smart answer is on its way. */
   coming: boolean;
   onWhy: () => void;
 }
-function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competition, smart, past, coming, onWhy, scene, flag }: BodyProps) {
+function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competition, smart, past, slope, coming, onWhy, scene, flag }: BodyProps) {
   const to = onTheWay ? 'To the ring on the map' : 'To the flag';
   const old = forecast?.source === 'forecast' && weatherAgeMs !== null && weatherAgeMs > OLD_FORECAST_MS ? `The wind is from a forecast ${sayAge(weatherAgeMs)}` : null;
   const laser = s.laserM === null ? null : 'Laser distance';
@@ -246,7 +256,7 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
     );
   }
   const blows = s.wind ? relativeWind(s.wind.fromDeg, lineOf(s.from, s.target)) : 0;
-  const why = (a: Parameters<typeof shotReason>[0]) => shotReason(a, { climbM: advice.climbM, windKmh: s.wind?.kmh ?? 0, windFromDeg: blows, lie: s.lie }, u);
+  const why = (a: Parameters<typeof shotReason>[0]) => shotReason(a, { climbM: advice.climbM, windKmh: s.wind?.kmh ?? 0, windFromDeg: blows, lie: s.lie, slope }, u);
   if (advice.kind !== 'advice') {
     return (
       <>

@@ -97,14 +97,18 @@ test('a provisional off the tee is hit off the tee', async ({ page, context, wat
   const stop = await standAt(context, along(1, 0));
   await putRounds(page, [roundOf('now')]);
   await openRound(page);
-  await expect(big(page)).toHaveText('Driver');
+  // Whichever long club the caddie likes on this tee, once it has looked at the hazards. Off grass it would be a shorter one.
+  await expect(page.locator('button.advice-chance')).toBeVisible();
+  await expect(big(page)).toHaveText(/^(Driver|3-wood)$/);
+  const club = (await big(page).innerText()).trim();
   await markButton(page).tap();
   await expect(markButton(page)).toContainText('2');
   await more(page, /Hit a provisional/);
   await page.waitForTimeout(1300);
-  await expect(big(page)).toHaveText('Driver');
+  await expect(page.locator('button.advice-chance')).toBeVisible();
+  await expect(big(page)).toHaveText(club);
   await markButton(page).tap();
-  await expect(strip(page)).toContainText('Provisional saved: Driver, tee');
+  await expect(strip(page)).toContainText(`Provisional saved: ${club}, tee`);
   expect((await eventsOf(page)).at(-1)).toMatchObject({ kind: 'shot', shot: { lie: 'tee', provisional: true } });
   await stop();
 });

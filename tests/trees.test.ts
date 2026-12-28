@@ -146,6 +146,13 @@ describe('ways past them', () => {
     expect(w[0]!.aimDeg).toBeGreaterThan(0);
     expect(ways(made({ trees: block(30, [40, 60], [-5, 20]) }), 140).ways[0]!.aimDeg).toBeLessThan(0);
   });
+  it('round on the side with the fairway, when it is as near either way', () => {
+    for (const side of [-1, 1]) {
+      const s = made({ trees: block(30, [40, 60], [-6, 6]), surface: (x) => (x * side > 5 ? 'fairway' : 'rough') });
+      const w = ways(s, 140).ways.find((x) => x.kind === 'around')!;
+      expect(Math.sign(w.aimDeg)).toBe(side);
+    }
+  });
   it('never round into water', () => {
     const s = made({ trees: block(30, [40, 60], [-20, 5]), surface: (x) => (x > 12 ? 'water' : 'rough') });
     for (const w of ways(s, 140).ways) if (w.kind === 'around') expect(w.aimDeg).toBeLessThan(0);
