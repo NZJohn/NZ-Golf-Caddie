@@ -1,0 +1,55 @@
+# Tests the branches that are being worked on. It never publishes: only deploy.yml does, and only from main.
+name: Check a work branch
+
+on:
+  push:
+    branches: ['phase-*', 'p2-*', 'p3-*']
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a run that is still going.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # e2e/focus.txt names the tests to run, one file to a line. Without it, all of them, split in four.
+      - id: parts
+        run: if [ -f e2e/focus.txt ]; then echo 'parts=["1/1"]' >> "$GITHUB_OUTPUT"; else echo 'parts=["1/4","2/4","3/4","4/4"]' >> "$GITHUB_OUTPUT"; fi
+
+  browser:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        env:
+          SHOTS: '1'
+        run: npx playwright test --reporter=list --shard=${{ matrix.part }} $(cat e2e/focus.txt 2>/dev/null)
+      # Puts the app's screenshots in the log as text, since the log is what the build machine can read.
+      - name: Screenshots
+        if: always()
+        run: for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "SHOT-START $(basename "$f")"; base64 -w 2000 "$f"; echo "SHOT-END"; done
