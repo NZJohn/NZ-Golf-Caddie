@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/mod
 import { measuredAir, refreshEstimates } from '../bag/estimate.ts';
 import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
 import type { CoursePack } from '../course/types.ts';
-import { BACKUP_APP, BACKUP_VERSION, mergeClub, newerOnly, type Backup } from './backup.ts';
+import { BACKUP_APP, BACKUP_VERSION, mergeClub, mergeMyCourse, newerOnly, type Backup } from './backup.ts';
 
 /** Ids of deleted records. Nothing reads them yet: a future sync would need them. */
 interface Deleted {
@@ -131,11 +131,21 @@ export const makeBackup = (now: Date): Promise<Backup> =>
 export const loadBackup = (b: Backup): Promise<number> =>
   db.transaction('rw', [db.bags, db.clubs, db.settings, db.deleted, db.scorecards, db.courseEdits, db.myCourses], async () => (await loadClubs(b)) + (await loadCourseWork(b)));
 
+/** Records to write after merging each with the one already here. */
+function changed<T extends { id: string }>(here: T[], incoming: T[], merge: (mine: T, theirs: T) => T): T[] {
+  const have = new Map(here.map((r) => [r.id, r]));
+  return incoming.flatMap((r) => {
+    const mine = have.get(r.id);
+    const merged = mine ? merge(mine, r) : r;
+    return JSON.stringify(merged) === JSON.stringify(mine) ? [] : [merged];
+  });
+}
+
 async function loadCourseWork({ scorecards = [], courseEdits = [], myCourses = [] }: Backup): Promise<number> {
   await db.deleted.bulkDelete([...scorecards, ...courseEdits].map((x) => x.id));
   const cards = newerOnly(await db.scorecards.toArray(), scorecards);
   const edits = newerOnly(await db.courseEdits.toArray(), courseEdits);
-  const stars = newerOnly(await db.myCourses.toArray(), myCourses);
+  const stars = changed(await db.myCourses.toArray(), myCourses, mergeMyCourse);
   await db.scorecards.bulkPut(cards);
   await db.courseEdits.bulkPut(edits);
   await db.myCourses.bulkPut(stars);
@@ -154,12 +164,7 @@ async function loadClubs(b: Backup): Promise<number> {
     return b.bags.length + b.clubs.length;
   }
   const bags = newerOnly(await db.bags.toArray(), b.bags);
-  const here = new Map((await db.clubs.toArray()).map((c) => [c.id, c]));
-  const clubs = b.clubs.flatMap((c) => {
-    const mine = here.get(c.id);
-    const merged = mine ? mergeClub(mine, c) : c;
-    return JSON.stringify(merged) === JSON.stringify(mine) ? [] : [merged];
-  });
+  const clubs = changed(await db.clubs.toArray(), b.clubs, mergeClub);
   await db.bags.bulkPut(bags);
   await db.clubs.bulkPut(clubs);
   for (const id of new Set([...bags.map((x) => x.id), ...clubs.map((c) => c.bagId)])) await refresh(id);

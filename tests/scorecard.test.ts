@@ -346,6 +346,9 @@ describe('typing a card in', () => {
     expect(paste(empty, { field: 'lengthM', number: 1 }, METRES.join(' '))!.card.holes.map((h) => h.lengthM)).toEqual(METRES);
     expect(paste(empty, { field: 'par', number: 1 }, 'hello')).toBeNull();
     expect(paste(empty, { field: 'rating', number: null }, '69.8')!.card.rating).toBe(69.8);
+    expect(paste(empty, { field: 'slope', number: null }, '121')!.card.slope).toBe(121);
+    // A phone number, a date and a total.
+    for (const text of ['0211234567', '2026', '5902']) for (const field of ['rating', 'slope'] as const) expect(paste(empty, { field, number: null }, text), text).toBeNull();
     expect(paste(empty, { field: 'par', number: 17 }, '4\n5\n3')!.filled).toBe(2);
   });
 });

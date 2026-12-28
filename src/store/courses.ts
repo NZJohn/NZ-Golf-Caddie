@@ -48,9 +48,9 @@ async function once<K extends 'terrain' | 'photo'>(id: string, kind: K, version:
 export async function loadTerrain(id: string): Promise<Terrain | null> {
   const saved = await db.downloads.get(id);
   return once(id, 'terrain', saved?.version ?? '', async () => {
-    const meta = (await db.packs.get(id))?.pack.terrain;
-    const file = meta && (await db.packFiles.get(`${id}/terrain`));
-    return file ? unpackTerrain(file.bytes, meta) : null;
+    // Read together: an update between the two would put new heights on the old scale.
+    const [meta, file] = await db.transaction('r', db.packs, db.packFiles, async () => [(await db.packs.get(id))?.pack.terrain, await db.packFiles.get(`${id}/terrain`)] as const);
+    return meta && file ? unpackTerrain(file.bytes, meta) : null;
   });
 }
 /** Null when the phone has no photo of this course. */
@@ -107,8 +107,8 @@ export function useLinz(): { key: string; url: string } | null {
 
 export async function saveMyCourse(id: string, change: Partial<Omit<MyCourse, 'id' | 'updatedAt'>>): Promise<void> {
   await db.transaction('rw', db.myCourses, async () => {
-    const old = (await db.myCourses.get(id)) ?? { id, favourite: false, openedAt: null };
-    await db.myCourses.put({ ...old, ...change, updatedAt: Date.now() });
+    const old = (await db.myCourses.get(id)) ?? { id, favourite: false, openedAt: null, updatedAt: 0 };
+    await db.myCourses.put({ ...old, ...change, updatedAt: change.favourite === undefined ? old.updatedAt : Date.now() });
   });
 }
 

@@ -89,6 +89,7 @@ export interface MyCourse {
   id: string;
   favourite: boolean;
   openedAt: number | null;
+  /** When the star was put on or taken off. Opening the course isn't counted, or it would beat a star in an older backup. */
   updatedAt: number;
 }
 

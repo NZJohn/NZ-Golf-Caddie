@@ -76,6 +76,12 @@ describe('backup', () => {
     ['an impossible temperature', JSON.stringify({ ...good, bags: [{ ...bag, measuredTempC: -300 }] }), /damaged/],
     ['a club from no bag', JSON.stringify({ ...good, bags: [] }), /damaged/],
   ])('refuses %s', (_, text, message) => expect(() => parseBackup(text)).toThrow(message));
+  it('reads back a bag whose guesses are wild because one ball speed was mistyped', () => {
+    const lob = { ...make('lw'), monitor: { ballSpeedMph: 210, launchDeg: 30, spinRpm: 2000 } };
+    const clubs = refreshEstimates([make('driver'), make('3w'), lob]);
+    expect(clubs[0]!.carry!.metres).toBeGreaterThan(500);
+    expect(parseBackup(JSON.stringify({ ...good, clubs })).clubs).toEqual(clubs);
+  });
   it('only takes what is new or newer', () => {
     const at = (id: string, updatedAt: number) => ({ id, updatedAt });
     expect(newerOnly([at('a', 5), at('b', 5)], [at('a', 4), at('b', 6), at('c', 1)])).toEqual([at('b', 6), at('c', 1)]);

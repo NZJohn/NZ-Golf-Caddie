@@ -1,8 +1,12 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { existsSync, readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writePhoto } from '../src/course/photo.ts';
 import type { CourseError } from '../src/course/provider.ts';
+import { decodeTerrain, encodeTerrain } from '../src/course/terrain.ts';
+import { gunzip } from '../src/course/unzip.ts';
 import {
   cancelDownload, downloadCourse, downloadMany, getCourse, loadPhoto, loadTerrain, needsUpdate, photoMissing, provider, removeDownload, saveCard, saveEdits,
   saveMyCourse, startDownload,
@@ -266,9 +270,18 @@ describe('updating', () => {
 describe('several at once', () => {
   it('are fetched one at a time, and one that fails doesn’t stop the rest', async () => {
     instead[files[0]!] = () => send('', { status: 503 });
-    expect(await downloadMany([WANAKA, CROMWELL])).toEqual({ failed: [WANAKA] });
+    expect(await downloadMany([WANAKA, CROMWELL])).toEqual({ failed: [WANAKA], cancelled: [] });
     expect(asked.indexOf(`courses/${CROMWELL}.json`)).toBeGreaterThan(asked.lastIndexOf(files[0]!));
     expect(await db.downloads.toCollection().primaryKeys()).toEqual([CROMWELL]);
+  });
+  it('tells one that was cancelled from one that failed', async () => {
+    instead[files[0]!] = () => send('', { status: 503 });
+    const slow = `courses/${CROMWELL}.json`;
+    instead[slow] = hangs;
+    const both = downloadMany([WANAKA, CROMWELL]);
+    await vi.waitFor(() => expect(asked).toContain(slow));
+    cancelDownload(CROMWELL);
+    expect(await both).toEqual({ failed: [WANAKA], cancelled: [CROMWELL] });
   });
   it('asking twice for the same course is one download', async () => {
     expect(await Promise.all([startDownload(WANAKA), startDownload(WANAKA)])).toEqual([true, true]);
@@ -321,6 +334,91 @@ describe('removing', () => {
     await removeDownload(WANAKA);
     expect(await going).toBe(false);
     await nothingSaved();
+  });
+});
+
+/** What the app does in another tab reaches this one only through the database. */
+describe('with the app open twice', () => {
+  const inOtherTab = {
+    remove: () => db.transaction('rw', db.downloads, db.packs, db.packFiles, async () => {
+      await db.downloads.delete(WANAKA);
+      await db.packs.delete(WANAKA);
+      await db.packFiles.where('courseId').equals(WANAKA).delete();
+    }),
+  };
+  const hold = (file: string): (() => void) => {
+    let letGo = () => {};
+    const gate = new Promise<void>((r) => (letGo = r));
+    instead[file] = async () => {
+      await gate;
+      return send(bytes(file));
+    };
+    return letGo;
+  };
+
+  it('a course removed in one while the other updates it stays removed, and isn’t left without its heights and photo', async () => {
+    await downloadCourse(WANAKA);
+    about(WANAKA).version = 'new';
+    const letGo = hold(files[0]!);
+    const going = fails();
+    await vi.waitFor(() => expect(asked.filter((f) => f === files[0])).toHaveLength(2));
+    await inOtherTab.remove();
+    letGo();
+    expect(await going).toBe('gone');
+    await nothingSaved();
+  });
+  it('cancelling in one keeps the course the other has finished downloading', async () => {
+    for (const file of files) {
+      await inOtherTab.remove();
+      const letGo = hold(file);
+      asked = [];
+      const stop = new AbortController();
+      const here = downloadCourse(WANAKA, { signal: stop.signal });
+      await vi.waitFor(() => expect(asked).toContain(file));
+      instead = {};
+      expect(await downloadCourse(WANAKA)).toBeNull(); // the other tab
+      stop.abort();
+      letGo();
+      await expect(here, file).rejects.toMatchObject({ name: 'AbortError' });
+      expect(await db.downloads.get(WANAKA), file).toMatchObject({ photoVersion: 'p1' });
+      expect(await db.packFiles.count(), file).toBe(2);
+    }
+  });
+  it('heights being opened while the other updates them are all old or all new, never a mix', async () => {
+    await downloadCourse(WANAKA);
+    const { pack } = (await db.packs.get(WANAKA))!;
+    const meta = pack.terrain!;
+    const old = decodeTerrain(await gunzip(bytes(files[1]!)), meta);
+    const higher = { ...meta, ground: { ...meta.ground, baseM: meta.ground.baseM + 100 } };
+    const again = new Uint8Array(gzipSync(encodeTerrain(old.ground, old.canopy, meta.width, higher.ground.baseM, meta.ground.unitM, meta.canopy!.unitM)));
+    const update = () => db.transaction('rw', db.packs, db.packFiles, async () => {
+      await db.packs.put({ id: WANAKA, pack: { ...pack, terrain: higher } });
+      await db.packFiles.put({ id: `${WANAKA}/terrain`, courseId: WANAKA, bytes: again });
+    });
+    const get = db.packs.get.bind(db.packs) as (id: string) => Promise<unknown>;
+    let updating: Promise<void> | undefined;
+    vi.spyOn(db.packs, 'get').mockImplementation(((id: string) => get(id).then((x) => {
+      updating ??= Dexie.ignoreTransaction(update);
+      return x;
+    })) as never);
+    const got = (await loadTerrain(WANAKA))!;
+    vi.restoreAllMocks();
+    await updating;
+    const i = old.ground.findIndex((m) => !Number.isNaN(m));
+    expect(got.ground[i]).toBeCloseTo(old.ground[i]!, 1);
+  });
+  it('a photo the other has fetched in the meantime isn’t forgotten', async () => {
+    about(WANAKA).photo = null;
+    await downloadCourse(WANAKA);
+    about(WANAKA).version = 'new';
+    const letGo = hold(files[0]!);
+    const going = downloadCourse(WANAKA);
+    await vi.waitFor(() => expect(asked.filter((f) => f === files[0])).toHaveLength(2));
+    await db.packFiles.put({ id: `${WANAKA}/photo`, courseId: WANAKA, bytes: photo });
+    await db.downloads.update(WANAKA, { photoVersion: 'p1', photoBytes: photo.length });
+    letGo();
+    expect(await going).toBeNull();
+    expect(await db.downloads.get(WANAKA)).toMatchObject({ version: 'new', photoVersion: 'p1', photoBytes: photo.length });
   });
 });
 
