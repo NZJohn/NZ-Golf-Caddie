@@ -9,9 +9,11 @@ import { LIE_NAMES } from '../../caddie/lies.ts';
 import type { Scene } from '../../caddie/scene.ts';
 import { lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
 import { relativeWind } from '../../caddie/wind.ts';
+import type { ShortShot } from '../../caddie/short.ts';
 import { aimWords, besideWords, chanceWords, confidenceWords, shotReason, SWING_WORDS, unmappedWords } from '../../caddie/words.ts';
 import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
+import type { Hole } from '../../course/types.ts';
 import { distanceM, type LngLat } from '../../geo/geo.ts';
 import type { Lie, Wind } from '../../round/types.ts';
 import { compassPoint, sayAge, type WeatherHour } from '../../round/weather.ts';
@@ -21,6 +23,7 @@ import { Estimate, Icon } from '../controls.tsx';
 import { Sheet } from '../layout.tsx';
 import type { Units } from '../units.ts';
 import './advice.css';
+import { ShortGame, useShortGame } from './ShortGame.tsx';
 import { ShotSheet } from './ShotSheet.tsx';
 import { useSmart, type SceneNow } from './smart.ts';
 import { WhySheet } from './WhySheet.tsx';
@@ -62,12 +65,16 @@ export interface AdviceProps {
   /** The ground round the hole, for the smart caddie. Null, and only the plain advice shows. */
   scene?: SceneNow;
   flag?: LngLat | null;
+  /** For the slope of its green. */
+  hole?: Hole | null;
   /** The player chose the target. */
   picked?: boolean;
   /** Told each new plain answer. Null while there isn't one. */
   onAdvice?: (advice: ShotAdvice | null) => void;
   /** Told what is on the board, so that Mark shot can fill in the club and the map can show where it goes. */
   onShown?: (shown: Shown | null) => void;
+  /** Told the chip, pitch or bunker shot on the board instead. Null when there isn't one. */
+  onShort?: (shot: ShortShot | null) => void;
 }
 type Advised = Extract<ShotAdvice, { kind: 'advice' }>;
 /** The club on the board, and what goes with it. */
@@ -122,8 +129,12 @@ export function Advice(p: AdviceProps) {
   const advice: ShotAdvice | null = ask ? reply : competition || !bag ? { kind: 'distance', distanceM: question.distanceM } : null;
   useEffect(() => p.onAdvice?.(advice), [advice?.kind, reply]);
 
+  // Close in, it is where to land it that matters, and the shorter swings have no say.
+  const short = useShortGame(p);
+  useEffect(() => p.onShort?.(short?.shot ?? null), [short?.shot]);
+
   // The plain club is up first, and the smart caddie is only asked after it.
-  const plain = !competition && advice?.kind === 'advice' ? advice : null;
+  const plain = !competition && !short && advice?.kind === 'advice' ? advice : null;
   const { answer: smart, asked: smartAsked, coming } = useSmart(plain && bag && p.flag ? { question, bag, clubs, scene: p.scene, flag: p.flag, picked: !!p.picked, settings } : null);
   // On a hole out of reach there is nothing to aim at but where the club goes, so how far and "plays like" are for there.
   const goes = smart && p.onTheWay && !p.picked ? smart.best.lands.at : null;
@@ -131,7 +142,7 @@ export function Advice(p: AdviceProps) {
   const { reply: thereReply } = useAsk<'shot'>(there && bag ? { kind: 'shot', bag, clubs, question: there } : null);
   const base: Advised | null = !plain || !goes ? plain : there && thereReply && Math.abs(thereReply.distanceM - there.distanceM) < 15 ? to(plain, thereReply) : null;
   const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked, goes) : null;
-  const shown = joined ?? advice;
+  const shown = joined ?? (short ? null : advice);
   // Changing how to play it asks again, and the sheet it is changed on stays up with the last answer until the next.
   const why = useRef<{ smart: CaddieAnswer; asked: CaddieQuestion } | null>(null);
   if (joined && smart && smartAsked) why.current = { smart, asked: smartAsked };
@@ -151,11 +162,12 @@ export function Advice(p: AdviceProps) {
   return (
     <section className="sign advice" aria-busy={!advice || undefined} aria-label={competition ? 'Distance' : 'Club'}>
       <div className="advice-top">
-        <Head advice={shown} units={u} distanceM={question.distanceM} />
+        <Head advice={shown} name={short?.shot.clubName} units={u} distanceM={question.distanceM} />
         <button className="round-btn" aria-label={competition ? 'Club and laser distance' : 'Change this shot, or see the working'} onClick={(e) => (e.currentTarget.focus(), setOpen('shot'))}>
           <Icon name="tune" />
         </button>
       </div>
+      {short && <ShortGame now={short} distanceM={question.distanceM} units={u} />}
       {shown && <Body {...p} advice={shown} s={s} forecast={wind} smart={joined && smart} coming={coming} onWhy={() => setOpen('why')} />}
       {!competition && advice && lie !== 'tee' && <Lies {...p} />}
       {/* Out of the board, or its white letters would come along. */}
@@ -179,8 +191,8 @@ const to = (a: Advised, there: ShotAdvice): Advised =>
   there.kind === 'advice' ? there : { ...a, distanceM: there.distanceM, climbM: there.kind === 'distance' ? null : there.climbM, answer: { ...a.answer, verdict: 'ok', playsLike: null } };
 
 /** The biggest words on the screen: the club, or how far when there is no club to give. */
-function Head({ advice, units: u, distanceM: d }: { advice: ShotAdvice | null; units: Units; distanceM: number }) {
-  const text = advice?.kind === 'advice' ? advice.answer.best.name : u.say(advice?.distanceM ?? d);
+function Head({ advice, name, units: u, distanceM: d }: { advice: ShotAdvice | null; name?: string | undefined; units: Units; distanceM: number }) {
+  const text = name ?? (advice?.kind === 'advice' ? advice.answer.best.name : u.say(advice?.distanceM ?? d));
   return (
     <p className="sign-club" style={{ '--chars': text.length } as React.CSSProperties}>
       {text}
