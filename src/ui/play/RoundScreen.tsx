@@ -370,7 +370,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const planKey = `${rh.key}/plan`;
   const planUp = !!glance && !!shown && lie === 'tee' && !shots.length && !placing && !spot && !state.paused && !unsure && !kept.later.includes(planKey);
 
-  const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, windGrowsWithHeight: settings.windGrowsWithHeight });
+  const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, settings });
 
   // ---- What the buttons do ----
 
