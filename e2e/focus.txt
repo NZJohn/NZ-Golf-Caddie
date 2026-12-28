@@ -1,1 +1,2 @@
-e2e/score.spec.ts
+e2e/start.spec.ts
+e2e/start-sizes.spec.ts
