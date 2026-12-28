@@ -11,7 +11,7 @@ import type { CoursePack } from '../src/course/types.ts';
 import { toNZTM } from '../src/geo/nztm.ts';
 import { COURSES } from './lib/paths.ts';
 
-const files = (await readdir(COURSES)).filter((f) => f.endsWith('.json') && f !== 'index.json');
+const files = (await readdir(COURSES)).filter((f) => f.endsWith('.json') && f !== 'index.json' && f !== 'photos.json');
 let errors = 0;
 const odd: string[] = [];
 const total = { holes: 0, lidar: 0, contour: 0, none: 0, bytes: 0 };

@@ -52,6 +52,9 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark' | 'outdoor';
   windGrowsWithHeight: boolean;
   lastBackupAt: number | null;
+  courseLook: 'photo' | 'drawn';
+  /** The player's own LINZ Basemaps key. It stays on this phone and is left out of backups. */
+  linzKey: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -61,6 +64,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
   windGrowsWithHeight: false,
   lastBackupAt: null,
+  courseLook: 'photo',
+  linzKey: null,
 };
 
 export const MAX_CLUBS = 14;

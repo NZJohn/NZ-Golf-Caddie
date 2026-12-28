@@ -1,13 +1,31 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/model.ts';
 import { measuredAir, refreshEstimates } from '../bag/estimate.ts';
+import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
+import type { CoursePack } from '../course/types.ts';
 import { mergeClub, newerOnly, type Backup } from './backup.ts';
 
 /** Ids of deleted records. Nothing reads them yet: a future sync would need them. */
 interface Deleted {
   id: string;
-  table: 'bags' | 'clubs';
+  table: 'bags' | 'clubs' | 'scorecards' | 'courseEdits';
   at: number;
+}
+
+/** A course kept on the phone, as downloaded. It can always be fetched again, so it isn't in backups. */
+export interface SavedPack {
+  id: string;
+  pack: CoursePack;
+  version: string;
+  photoVersion: string | null;
+  bytes: number;
+  downloadedAt: number;
+}
+/** Terrain and photo, apart from the pack so that listing courses doesn't read megabytes. */
+interface PackFile {
+  id: string;
+  courseId: string;
+  bytes: Uint8Array;
 }
 
 export const db = new Dexie('golf-caddie') as Dexie & {
@@ -15,8 +33,14 @@ export const db = new Dexie('golf-caddie') as Dexie & {
   clubs: EntityTable<Club, 'id'>;
   settings: EntityTable<Settings, 'id'>;
   deleted: EntityTable<Deleted, 'id'>;
+  myCourses: EntityTable<MyCourse, 'id'>;
+  scorecards: EntityTable<Scorecard, 'id'>;
+  courseEdits: EntityTable<CourseEdit, 'id'>;
+  packs: EntityTable<SavedPack, 'id'>;
+  packFiles: EntityTable<PackFile, 'id'>;
 };
 db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', deleted: 'id' });
+db.version(2).stores({ myCourses: 'id', scorecards: 'id, courseId', courseEdits: 'id, courseId', packs: 'id', packFiles: 'id, courseId' });
 
 export const newId = (): string => crypto.randomUUID();
 

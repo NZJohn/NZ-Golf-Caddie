@@ -47,6 +47,8 @@ function readSettings(v: unknown): Settings {
     theme: oneOf(s.theme, ['auto', 'light', 'dark', 'outdoor'] as const) ? s.theme : DEFAULT_SETTINGS.theme,
     windGrowsWithHeight: s.windGrowsWithHeight === true,
     lastBackupAt: isNumber(s.lastBackupAt) ? s.lastBackupAt : null,
+    courseLook: oneOf(s.courseLook, ['photo', 'drawn'] as const) ? s.courseLook : DEFAULT_SETTINGS.courseLook,
+    linzKey: null,
   };
 }
 

@@ -5,6 +5,7 @@ import { bagClubs, db, getSettings } from '../store/db.ts';
 import { activeBag, BagScreen, ChartsScreen } from './BagScreen.tsx';
 import { AddClub, ClubEditor } from './ClubEditor.tsx';
 import { Icon } from './controls.tsx';
+import { CoursesArea, coversTabs } from './courses/CoursesArea.tsx';
 import { Announcer } from './announce.tsx';
 import { Panes, useWide } from './layout.tsx';
 import { QuickSetup } from './QuickSetup.tsx';
@@ -16,6 +17,7 @@ import { UNITS } from './units.ts';
 
 const TABS = [
   ['shot', 'Shot', 'shot'],
+  ['courses', 'Courses', 'courses'],
   ['bag', 'My bag', 'bag'],
   ['settings', 'Settings', 'settings'],
 ] as const;
@@ -31,7 +33,8 @@ export function App() {
       clubs: bag ? await bagClubs(bag.id) : [],
     };
   }, []);
-  const [tab = 'shot', sub, id] = useRoute();
+  const route = useRoute();
+  const [tab = 'shot', sub, id] = route;
   const wide = useWide();
   const arrived = useRef(false);
 
@@ -82,6 +85,9 @@ export function App() {
       const right = open ?? (wide ? <ChartsScreen bag={bag} clubs={clubs} units={units} /> : null);
       screen = <Panes wide={wide} left={wide || !open ? list : null} right={right} />;
     }
+  } else if (tab === 'courses') {
+    screen = <CoursesArea route={route} settings={settings} units={units} wide={wide} />;
+    full = coversTabs(route);
   } else screen = <ShotScreen bag={bag} clubs={clubs} settings={settings} units={units} wide={wide} />;
 
   return (
@@ -93,7 +99,7 @@ export function App() {
       {bag && !full && (
         <nav className="tabs">
           {TABS.map(([path, text, icon]) => (
-            <a key={path} href={`#${path}`} aria-current={(tab === 'bag' || tab === 'settings' ? tab : 'shot') === path ? 'page' : undefined}>
+            <a key={path} href={`#${path}`} aria-current={(['courses', 'bag', 'settings'].includes(tab) ? tab : 'shot') === path ? 'page' : undefined}>
               <Icon name={icon} />
               {text}
             </a>

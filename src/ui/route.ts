@@ -9,7 +9,7 @@ window.addEventListener('hashchange', (e) => {
   // Side by side, moving between clubs or settings isn't going deeper. If the phone is then folded,
   // Back should go to the list and not to whatever was open before. The same goes for coming here
   // from another club or setting, such as with the phone's own Back.
-  if (!replaced) moved = !matchMedia('(min-width: 700px)').matches && !/#(bag|settings)\//.test(e.oldURL);
+  if (!replaced) moved = !matchMedia('(min-width: 700px)').matches && !/#(bag|settings|courses)\//.test(e.oldURL);
   replaced = false;
 });
 let replaced = false;
@@ -33,4 +33,8 @@ export const useRoute = (): string[] =>
   useSyncExternalStore(subscribe, () => location.hash)
     .replace(/^#\/?/, '')
     .split('/')
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(decodeURIComponent);
+
+/** A link to a screen of one course. Hole ids hold characters that mean something in an address. */
+export const coursePath = (id: string, ...rest: string[]): string => ['courses', id, ...rest].map(encodeURIComponent).join('/');

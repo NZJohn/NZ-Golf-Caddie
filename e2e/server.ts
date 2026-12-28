@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { BASE, PORT } from './site.ts';
 
 const ROOT = fileURLToPath(new URL('./.dist', import.meta.url));
+const DATA = fileURLToPath(new URL('../data', import.meta.url));
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -26,7 +27,7 @@ const TYPES: Record<string, string> = {
 async function build(): Promise<void> {
   const vite = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
   for (let tries = 1; ; tries++) {
-    const run = spawnSync(process.execPath, [vite, 'build', '--outDir', 'e2e/.dist', '--emptyOutDir'], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8' });
+    const run = spawnSync(process.execPath, [vite, 'build', '--outDir', 'e2e/.dist', '--emptyOutDir'], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', env: { ...process.env, SKIP_COURSES: '1' } });
     if (run.status === 0) return;
     const busy = /another Vite build process/i.test(run.stdout + run.stderr);
     if (!busy || tries === 10) throw new Error(`The build failed.\n${run.stdout}${run.stderr}`);
@@ -44,7 +45,9 @@ createServer((req, res) => {
   }
   let file = path.startsWith(BASE) ? normalize(join(ROOT, path.slice(BASE.length))) : '';
   if (file && existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-  if (!file.startsWith(ROOT + sep) || !existsSync(file)) {
+  // Course files are served from where they are, so the tests don't copy them all.
+  if (/^(courses|photos)\//.test(path.slice(BASE.length))) file = normalize(join(DATA, path.slice(BASE.length)));
+  if (![ROOT, join(DATA, 'courses'), join(DATA, 'photos')].some((d) => file.startsWith(d + sep)) || !existsSync(file)) {
     res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
     return;
   }

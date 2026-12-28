@@ -1,8 +1,8 @@
 # NZ golf caddie
 
-Phone web app (PWA) that recommends a golf club by simulating ball flight. Real terrain comes with the course phases. The full brief is `docs/BRIEF.md`, the owner's own words, so don't edit it. The plan is `docs/PLAN.md`. Choices are logged in `DECISIONS.md`.
+Phone web app (PWA) that recommends a golf club by simulating ball flight. The full brief is `docs/BRIEF.md`, the owner's own words, so don't edit it. The plan is `docs/PLAN.md`. Choices are logged in `DECISIONS.md`.
 
-**Status: Phase 0 done. Phase 1 (flight engine, bag, calculator) is built and waiting for the owner's phone test. Do not start Phase 2 until the user says so.**
+**Status: Phases 0 and 1 done. Phase 2 (courses, map, editor, scorecards) is being built on the branch `phase-2`. `main` publishes to the owner's phone, so merge only when it is finished. Do not start Phase 3 until the user says so.**
 
 ## Commands
 
@@ -22,10 +22,13 @@ A push to `main` runs `.github/workflows/deploy.yml`: checks, unit tests, browse
 - `src/bag`: `model.ts` (clubs, bags, settings, the club list), `estimate.ts` (missing distances, part swings, scatter). Pure
 - `src/caddie`: `calibrate.ts` (tune a club to the player's carry), `calculator.ts` (recommendation, plays-like), `wind.ts`, `words.ts` (the sentences shown). Pure
 - `src/worker`: runs the caddie off the main thread. Screens ask it through `useAsk` in `client.ts`
-- `src/store`: `db.ts` (Dexie), `backup.ts` (backup file checks and merging)
+- `src/store`: `db.ts` (Dexie. Add a new `version()` for a new table, never change an old one), `backup.ts` (backup file checks and merging)
 - `src/ui`: screens. `App.tsx` picks one from the address after `#`. From 700 px wide (`WIDE` in `layout.tsx`) two show side by side in `Panes`. `phone.ts` holds install, GPS and storage checks
 - `src/geo`: pure geometry. `geo.ts` (local metre frame, polygons), `nztm.ts` (EPSG:2193), `clip.ts`
-- `src/course`: `types.ts` (the pack format), `terrain.ts` (terrain encode, decode, sample). Not used by the app yet
+- `src/course`: `types.ts` (the pack format), `terrain.ts` (terrain encode, decode, sample), `photo.ts` (photo file), `mine.ts` (scorecards, changes and the `Course` every screen reads), `edits.ts` (puts changes on top of a pack), `provider.ts` (where courses come from), `shipped.ts` (the ones published with the app). Pure
+- `src/store/courses.ts`: downloads, `useCourse`, `loadTerrain`, `loadPhoto`, saving changes and cards
+- `src/ui/courses`: one file per screen, picked by `CoursesArea.tsx` from `#courses/<course>/<screen>/<hole or card>`. Build links with `coursePath`
+- `src/ui/map`: `CourseMap.tsx` (children get the map from `useMap`), `overlays.tsx` (`Shapes`, `Pin`), `maplibre.ts` (the only file that imports the map library). Loaded only when a map opens
 - `scripts`: `audit.ts`, `build-course.ts`, `build-region.ts`, `check-packs.ts`
 - `scripts/lib`: `overpass.ts`, `osm.ts` (parsing), `facilities.ts` (find courses, own features), `features.ts` (tag to kind), `holes.ts` (link features to holes, loops), `lidar.ts` (LINZ COG reads), `pack.ts` (build and write one pack), `report.ts`, `preview.ts`
 - `tests`: Vitest. `e2e`: Playwright, which builds into `e2e/.dist` and serves it from a folder, as GitHub Pages does

@@ -17,6 +17,7 @@ import { overpass, type OsmElement } from './lib/overpass.ts';
 import { packArea, writePack } from './lib/pack.ts';
 import { COURSE_REPORTS, COURSES, REPORTS } from './lib/paths.ts';
 import { pool } from './lib/pool.ts';
+import { packVersion } from './lib/version.ts';
 
 /** Cook Strait is the only gap: every North Island course south of 40.4°S is east of 174.5°E. */
 const REGIONS: Record<string, (p: LngLat) => boolean> = {
@@ -66,14 +67,15 @@ await building;
 
 // Index of every pack on disk, for the app's course list.
 const packs = await Promise.all(
-  (await readdir(COURSES)).filter((n) => n.endsWith('.json') && n !== 'index.json').map(async (n) => {
-    const text = await readFile(path.join(COURSES, n), 'utf8');
-    return { p: JSON.parse(text) as CoursePack, size: text.length };
+  (await readdir(COURSES)).filter((n) => n.endsWith('.json') && !['index.json', 'photos.json'].includes(n)).map(async (n) => {
+    const text = await readFile(path.join(COURSES, n));
+    const p = JSON.parse(text.toString('utf8')) as CoursePack;
+    return { p, size: text.length, version: packVersion(p, p.terrain && (await readFile(path.join(COURSES, p.terrain.file)))) };
   }),
 );
 const has = (h: CoursePack['holes'][number], issue: string) => !h.issues.some((x) => x === issue);
 const index = packs
-  .map(({ p, size }) => ({
+  .map(({ p, size, version }) => ({
     id: p.id,
     name: p.name,
     centre: p.centre,
@@ -84,6 +86,7 @@ const index = packs
     bunkers: p.features.filter((f) => f.kind === 'bunker').length,
     ground: p.terrain?.ground.source ?? null,
     treeHeights: !!p.terrain?.canopy,
+    version,
     bytes: size + (p.terrain?.bytes ?? 0),
   }))
   .sort((a, b) => a.name.localeCompare(b.name));
