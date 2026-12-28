@@ -6,14 +6,16 @@
  * distance the player has a club for, because everywhere else costs more and not by a rule of its own.
  */
 import type { Bag } from '../bag/model.ts';
-import { dist, localFrame, type LngLat, type XY } from '../geo/geo.ts';
+import { dist, distanceM, localFrame, type LngLat, type XY } from '../geo/geo.ts';
 import type { Lie } from '../round/types.ts';
 import { UNITS, type Units } from '../ui/units.ts';
 import { least, lookAhead, MANY, NEAR, type Tally, type Tried } from './ahead.ts';
 import { chooseShot, type CaddieAnswer, type CaddieQuestion } from './caddie.ts';
 import type { TunedBag } from './calculator.ts';
 import type { SwingSize } from './calibrate.ts';
+import { stillHolds } from './joined.ts';
 import { ON, type Scene, type Surface } from './scene.ts';
+import { unmappedWords } from './words.ts';
 
 /** A shot that is settled already. */
 export interface FirstShot {
@@ -67,6 +69,14 @@ const ASIDES = Array.from({ length: 15 }, (_, i) => (i - 7) * 4);
 
 export const firstOf = ({ best }: CaddieAnswer): FirstShot => ({ clubId: best.option.clubId, size: best.option.size, to: best.lands.at, strokes: best.strokes });
 
+/** Metres where the first shot finishes can move before the rest needs planning again. */
+const SAME_SPOT = 8;
+/** Whether a plan made for `was` still does: the same first club, to about the same place, from about the same tee. */
+export const planHolds = (was: PlanQuestion, now: PlanQuestion): boolean =>
+  stillHolds(was, now) &&
+  was.units === now.units &&
+  (was.first && now.first ? was.first.clubId === now.first.clubId && was.first.size === now.first.size && distanceM(was.first.to, now.first.to) < SAME_SPOT : was.first === now.first);
+
 export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBag): HolePlan | null {
   if (q.setup.competition || q.setup.lie === 'green' || scene.line.length < 2) return null;
   const { setup } = q;
@@ -111,7 +121,7 @@ export function planHole(q: PlanQuestion, scene: Scene, bag: Bag, tuned: TunedBa
     lie = lieAt(lastEnd);
   }
   // One that stops half way isn't a plan.
-  return shots.at(-1)?.to === q.flag ? { shots, strokes, warnings, missing: notKnown(scene) } : null;
+  return shots.at(-1)?.to === q.flag ? { shots, strokes, warnings, missing: notKnown(q, scene) } : null;
 
   /** The shot the caddie has already given for here. */
   function asSettled(swings: TunedBag): Tried | null {
@@ -221,13 +231,15 @@ const low = (name: string): string => `${name[0]!.toLowerCase()}${name.slice(1)}
 /** About what each costs, in strokes, to tell which matters most. */
 const TROUBLE: [Surface, number][] = [['water', 1.2], ['out', 2], ['trees', 0.7], ['bunker', 0.5], ['rough', 0.2]];
 
-function notKnown(scene: Scene): string[] {
-  const { known } = scene;
-  const none = [!known.fairways && 'fairway', !known.bunkers && 'bunkers', !known.water && 'water'].filter((x) => x !== false);
-  const out: string[] = [];
-  if (none.length) out.push(`${none.map((x, i) => (i ? x : `${x[0]!.toUpperCase()}${x.slice(1)}`)).join(none.length > 2 ? ', ' : ' and ')} not mapped here`);
-  if (known.trees === 'none') out.push('Trees aren’t known here');
-  if (!scene.ground) out.push('No laser heights, so hills aren’t counted');
-  return out;
-}
+/** In the words the board uses. */
+const notKnown = ({ setup }: PlanQuestion, { known, ground }: Scene): string[] =>
+  [unmappedWords(known), !ground && 'No laser heights here, so hills aren’t counted', !setup.wind && 'No forecast, so wind isn’t counted'].filter((x) => !!x) as string[];
 
+/** "Driver, 3-wood, then half sand wedge". */
+export function planLine({ shots }: HolePlan): string {
+  const names = shots.map((s, i) => {
+    const name = i ? low(s.clubName) : s.clubName;
+    return s.clubId === null ? 'a chip or pitch' : s.size === 'full' ? name : `${s.size === 'half' ? (i ? 'half' : 'Half') : '¾'} ${low(s.clubName)}`;
+  });
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')}, then ${names.at(-1)!}`;
+}
