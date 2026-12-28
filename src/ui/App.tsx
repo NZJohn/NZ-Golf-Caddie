@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useCompetition, useCompetitionKnown } from '../store/competition.ts';
 import { bagClubs, db, getSettings } from '../store/db.ts';
@@ -13,7 +13,7 @@ import { LockedScreen } from './play/Competition.tsx';
 import { PlayArea } from './play/PlayArea.tsx';
 import { Panes, useWide } from './layout.tsx';
 import { QuickSetup } from './QuickSetup.tsx';
-import { useRoute } from './route.ts';
+import { swap, useRoute } from './route.ts';
 import { SettingsPage, SettingsScreen } from './SettingsScreen.tsx';
 import { ShotScreen } from './ShotScreen.tsx';
 import { Toaster } from './toast.tsx';
@@ -27,7 +27,26 @@ const TABS = [
   ['settings', 'Settings', 'settings'],
 ] as const;
 
+/** A round nobody has touched for this long was most likely forgotten, so the app opens on the list with it at the top. */
+const FORGOTTEN_MS = 12 * 3_600_000;
+
+/** Opens on the round being played, with no taps, unless the address already leads somewhere. */
+async function openOnRound(): Promise<void> {
+  if (!/^#?\/?(play\/?)?$/.test(location.hash)) return;
+  const going = (await db.rounds.orderBy('startedAt').reverse().toArray()).find((r) => r.finishedAt === null && !r.practice);
+  if (going) swap(Date.now() - going.updatedAt < FORGOTTEN_MS ? `play/${going.id}` : 'play');
+}
+
 export function App() {
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    // First whatever was tapped as the app was last closed. Whatever happens here, the app has to open.
+    void saveHeld()
+      .catch(() => undefined)
+      .then(openOnRound)
+      .catch(() => undefined)
+      .finally(() => setOpened(true));
+  }, []);
   const data = useLiveQuery(async () => {
     const settings = await getSettings();
     const bag = await activeBag(settings.activeBagId);
@@ -65,10 +84,8 @@ export function App() {
     if (arrived.current && document.activeElement === document.body) [...document.querySelectorAll('h1')].pop()?.focus({ preventScroll: true });
     arrived.current = !!data;
   }, [tab, sub, id, !data]);
-  // Whatever was tapped as the app was last closed.
-  useEffect(() => void saveHeld(), []);
 
-  if (!data || !known) return null;
+  if (!data || !known || !opened) return null;
   const { settings, bag, bags, clubs } = data;
   const units = UNITS[settings.units];
 

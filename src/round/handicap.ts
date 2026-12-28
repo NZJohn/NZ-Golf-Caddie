@@ -40,6 +40,9 @@ export function courseHandicap(index: number | null, card: Pick<Scorecard, 'rati
   };
 }
 
+/** Handicaps are for nine holes or for 18. */
+export const span = (holes: number): 9 | 18 => (holes <= 9 ? 9 : 18);
+
 /** Strokes on the hole that is `rank` hardest of `n`, counting from 0. A plus handicap gives them back on the easiest. */
 export function strokesAt(handicap: number, rank: number, n: number): number {
   if (handicap >= 0) return Math.floor(handicap / n) + (rank < handicap % n ? 1 : 0);
@@ -58,9 +61,11 @@ export interface Ranked {
  *
  * With 18 different ones the stroke index is the order. Otherwise the holes are put in order by it, so nine holes of an
  * 18-hole card count as 1 to 9, and a nine played twice with one index for both gets its strokes the first time round first.
+ *
+ * Holes that aren't in the round, because the map doesn't have them, still have their place in the order.
  */
 export function shareOut(handicap: number, holes: Ranked[]): Map<string, number | null> {
-  const n = holes.length;
+  const n = span(holes.length);
   const known = holes.filter((h) => h.strokeIndex !== null).sort((a, b) => a.strokeIndex! - b.strokeIndex! || a.lap - b.lap || a.number - b.number);
   const values = new Set(known.map((h) => h.strokeIndex!));
   const printed = n === 18 && values.size === known.length && [...values].every((v) => v >= 1 && v <= 18);

@@ -23,8 +23,7 @@ export function runs(course: Course): Run[] {
     const make = (part: string, name: string, short: string, numbers: number[]): Run => ({ id: `${card.loopId}/${part}`, card, name, short, numbers });
     const { numbers } = card;
     const all = make(String(numbers.length), card.name, card.short, numbers);
-    const twice = numbers.length === 18 && !mapHole(course, { loopId: card.loopId, holes: blank(numbers) }, 18)?.number;
-    if (numbers.length !== 18 || isTwice(course, card) || twice) return [all];
+    if (numbers.length !== 18 || isTwice(course, card)) return [all];
     return [all, make('front', 'Front nine', 'Front 9', numbers.slice(0, 9)), make('back', 'Back nine', 'Back 9', numbers.slice(9))];
   });
   const seen = new Set<string>();
@@ -128,6 +127,14 @@ export function known(rounds: Round[], courseId: string): Known[] {
     }
   }
   return out;
+}
+
+export const FORMAT_NAMES: Record<Format, string> = { stroke: 'Stroke play', stableford: 'Stableford', match: 'Match play', skins: 'Skins', ambrose: 'Ambrose' };
+/** Why a format won't work out with these players, or null. A warning only: the group can still sort it out. */
+export function formatNeeds(format: Format, players: number): string | null {
+  if (format === 'match' && players !== 2) return 'Match play is between two players.';
+  if (format === 'skins' && players < 2) return 'Skins needs two or more players.';
+  return null;
 }
 
 export interface Plan {

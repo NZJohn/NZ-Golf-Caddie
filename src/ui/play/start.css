@@ -1,0 +1,133 @@
+/* Starting a round, and the list of rounds */
+.row.check .btn.small {
+  flex: none;
+}
+.row.check .badge:not(.ok, .no) {
+  background: var(--fill);
+}
+.comp .prose b {
+  display: block;
+  margin-top: 8px;
+}
+.page:has(> .start-bar) {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 108px);
+}
+.start-bar {
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
+  padding: 10px max(16px, calc(50% - 264px)) calc(env(safe-area-inset-bottom) + 14px);
+  background: var(--glass);
+  border-top: var(--hair) solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+}
+.start-bar .btn {
+  min-height: 64px;
+  border-radius: 32px;
+  font-size: 20px;
+}
+/* Open wide, the button stays off the fold, under the right thumb. */
+@media (min-width: 700px) {
+  .start-bar {
+    left: calc(50% + 20px);
+    right: env(safe-area-inset-right);
+    padding-left: 0;
+    padding-right: 20px;
+    background: none;
+    border: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (max-height: 500px) {
+  .start-bar .btn {
+    min-height: 52px;
+  }
+}
+
+/* A row whose button won't fit beside the words puts it underneath. */
+@media (max-width: 370px) {
+  .row.check {
+    flex-wrap: wrap;
+  }
+  .row.check .row-text {
+    flex: 1 1 calc(100% - 60px);
+  }
+  .row.check .btn.small {
+    margin: 0 0 6px 42px;
+  }
+}
+
+.btn.tall {
+  min-height: 72px;
+  border-radius: 36px;
+  font-size: 22px;
+  text-align: center;
+}
+.btn small {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* The round being played */
+.going {
+  padding: 18px 20px 16px;
+}
+.going h2 {
+  color: var(--letter);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.going p {
+  font-size: 19px;
+  margin-top: 4px;
+}
+.going .when {
+  font-size: 15px;
+}
+.going .btn {
+  min-height: 72px;
+  margin-top: 16px;
+  border-radius: 36px;
+  font-size: 24px;
+  background: var(--letter);
+  color: #000;
+}
+.going .plain {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 6px;
+  color: var(--board-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.row.past {
+  min-height: 74px;
+}
+.past .row-value b {
+  display: block;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.past .row-value small {
+  font-size: 15px;
+}
+.stamp {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 9px;
+  border: 1.5px solid currentColor;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}

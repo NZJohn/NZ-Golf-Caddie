@@ -26,9 +26,10 @@ const put = (at: LngLat, still = true) => pretend({ at, accuracyM: 3, time: Date
 
 export interface PracticeArgs {
   state: RoundState;
-  course: Course;
+  /** Without a course and a hole on the map there is nowhere to practise. */
+  course: Course | null;
   terrain: Terrain | null;
-  hole: Hole;
+  hole: Hole | null;
   bag: Bag | null;
   clubs: Club[];
   windGrowsWithHeight: boolean;
@@ -50,9 +51,9 @@ export interface Practice extends Ball {
 /** Null in a real round, which it does nothing to. */
 export function usePractice({ state, course, terrain, hole, bag, clubs, windGrowsWithHeight }: PracticeArgs): Practice | null {
   const on = state.round.practice;
-  const flag = useMemo(() => flagAt(course, hole, state.pins[state.hole]), [course, hole, state.pins, state.hole]);
+  const flag = useMemo(() => course && hole && flagAt(course, hole, state.pins[state.hole]), [course, hole, state.pins, state.hole]);
   const ball = useMemo(() => {
-    if (!on) return null;
+    if (!on || !course || !hole || !flag) return null;
     const setup: PracticeSetup = { course, terrain, bag, clubs, firmness: 'normal', windGrowsWithHeight };
     return practiceBall(state, hole, flag, setup);
   }, [on, state, course, terrain, hole, flag, bag, clubs, windGrowsWithHeight]);
@@ -96,7 +97,7 @@ export function usePractice({ state, course, terrain, hole, bag, clubs, windGrow
     };
   }, [on]);
 
-  if (!ball) return null;
+  if (!ball || !course || !hole || !flag) return null;
   const marked = {
     strokes: state.shots.filter((x) => x.hole === state.hole && !x.dead).length + state.penalties.filter((p) => p.hole === state.hole).reduce((n, p) => n + p.strokes, 0),
     penalties: state.penalties.filter((p) => p.hole === state.hole).reduce((n, p) => n + p.strokes, 0),

@@ -1,4 +1,5 @@
 /** A first guess at a hole's score, from the shots that were marked on it. Pure. */
+import { tally } from './holes.ts';
 import type { HoleScore, RoundState } from './types.ts';
 
 export interface FromMarks {
@@ -8,13 +9,12 @@ export interface FromMarks {
   /** No putts were marked, so two were put in. */
   puttsGuessed: boolean;
 }
-/** Null when nothing was marked there. */
+/** Null when nothing was marked there, or when nobody has said yet which of two balls counts. */
 export function fromMarks(state: RoundState, key: string): FromMarks | null {
-  const kept = state.shots.filter((s) => s.hole === key && !s.dead && !s.provisional);
-  if (!kept.length) return null;
-  const penalties = state.penalties.reduce((a, p) => a + (p.hole === key ? p.strokes : 0), 0);
-  const marked = kept.filter((s) => s.lie === 'green').length;
-  const shots = kept.length - marked;
-  const putts = marked || 2;
-  return { score: { strokes: shots + putts + penalties, putts, penalties, pickedUp: false }, shots, puttsGuessed: !marked };
+  const { strokes, putts, penalties, undecided } = tally(state, key);
+  const shots = strokes - putts - penalties;
+  if (undecided || shots + putts === 0) return null;
+  const puttsGuessed = putts === 0;
+  const all = puttsGuessed ? 2 : putts;
+  return { score: { strokes: shots + all + penalties, putts: all, penalties, pickedUp: false }, shots, puttsGuessed };
 }

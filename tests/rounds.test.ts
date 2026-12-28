@@ -4,42 +4,16 @@ import { completeness } from '../src/course/completeness.ts';
 import type { Course } from '../src/course/mine.ts';
 import { allowed, HIDDEN, stamp, withoutHeights } from '../src/round/competition.ts';
 import { replay } from '../src/round/replay.ts';
-import type { EventBody, Round, Shot } from '../src/round/types.ts';
+import type { EventBody, Shot } from '../src/round/types.ts';
 import { competitionUnderWay } from '../src/store/competition.ts';
 import { db } from '../src/store/db.ts';
 import { held } from '../src/store/held.ts';
 import { currentRound, deleteRound, openRound, record, saveHeld, startRound, undeleteRound } from '../src/store/rounds.ts';
+import { hit, round, shot, SmallStore } from './aRound.ts';
 import { readPack } from './packs.ts';
 
-/** The browser's small store, which Node doesn't have. */
-class Small {
-  kept = new Map<string, string>();
-  full = false;
-  get length() {
-    return this.kept.size;
-  }
-  key = (i: number) => [...this.kept.keys()][i] ?? null;
-  getItem = (k: string) => this.kept.get(k) ?? null;
-  setItem = (k: string, v: string) => {
-    if (this.full) throw new DOMException('No room', 'QuotaExceededError');
-    this.kept.set(k, v);
-  };
-  removeItem = (k: string) => void this.kept.delete(k);
-}
-let small: Small;
+let small: SmallStore;
 
-export const round = (id = 'r', extra: Partial<Round> = {}): Round => ({
-  id, courseId: 'wanaka-golf-club', courseName: 'Wanaka Golf Club',
-  holes: [1, 2, 3].map((number) => ({ key: `h${number}`, holeId: `h${number}`, lap: 1 as const, number })),
-  players: [{ id: 'me', name: 'Me', me: true, gender: 'men', cardId: null, handicapIndex: null, courseHandicap: null }],
-  cards: [], format: 'stroke', net: false, bagId: null, competition: false, practice: false, startedAt: 1000, finishedAt: null, updatedAt: 1000, ...extra,
-});
-let shots = 0;
-export const shot = (extra: Partial<Shot> = {}): Shot => ({
-  id: `s${++shots}`, hole: 'h1', from: [169.1 + shots * 0.001, -44.7], accuracyM: 4, lie: 'fairway', clubId: 'c', clubName: '7-iron', size: 'full', target: null,
-  advised: { clubId: 'c', size: 'full', playsLikeM: 141 }, wind: null, tempC: 12, end: null, provisional: false, dead: false, at: 5, ...extra,
-});
-const hit = (extra?: Partial<Shot>): EventBody => ({ kind: 'shot', shot: shot(extra) });
 const kept = async (id = 'r') => (await db.roundEvents.where('roundId').equals(id).toArray().catch(() => db.roundEvents.filter((e) => e.roundId === id).toArray())).sort((a, b) => a.n - b.n);
 
 /** Makes the database turn away every new event with this error, until told to stop. */
@@ -53,7 +27,7 @@ function refuse(error: () => Error): () => void {
 const noRoom = () => Object.assign(new Error('No room'), { name: 'QuotaExceededError' });
 
 beforeEach(async () => {
-  small = new Small();
+  small = new SmallStore();
   vi.stubGlobal('localStorage', small);
   await Promise.all(db.tables.map((t) => t.clear()));
 });
@@ -62,10 +36,11 @@ afterEach(() => void vi.unstubAllGlobals());
 describe('saving what happens in a round', () => {
   it('numbers events 1, 2, 3 even when fifty are tapped at once', async () => {
     await startRound(round());
-    await Promise.all(Array.from({ length: 50 }, () => record('r', hit())));
+    const tapped = Array.from({ length: 50 }, () => hit());
+    await Promise.all(tapped.map((e) => record('r', e)));
     const events = await kept();
     expect(events.map((e) => e.n)).toEqual(Array.from({ length: 50 }, (_, i) => i + 1));
-    expect(events.map((e) => e.kind === 'shot' && e.shot.id)).toEqual(Array.from({ length: 50 }, (_, i) => `s${shots - 49 + i}`));
+    expect(events.map((e) => e.kind === 'shot' && e.shot.id)).toEqual(tapped.map((e) => e.kind === 'shot' && e.shot.id));
     expect(small.length).toBe(0);
   });
   it('takes a tap that bounced as one: the same shot, penalty or undo', async () => {
