@@ -5,6 +5,7 @@ import { aimAt, flagAt } from '../src/round/aim.ts';
 import { keyOf, nextHole } from '../src/round/holes.ts';
 import { onGreen, practiceBall, puttOut, teeAt } from '../src/round/practice.ts';
 import { replay } from '../src/round/replay.ts';
+import { makeRound, runs } from '../src/round/setup.ts';
 import type { PracticeSetup } from '../src/round/simulate.ts';
 import type { EventBody, Round, RoundEvent, RoundState, Shot } from '../src/round/types.ts';
 import { packIds, readPack } from './packs.ts';
@@ -148,4 +149,17 @@ it('knows the green from its outline, or by distance when it has none', () => {
   const bare = { ...h, green: { ...h.green, featureId: null } };
   expect(onGreen(course, bare, h.green.centre)).toBe(true);
   expect(onGreen(course, bare, [h.green.centre[0] + 0.0003, h.green.centre[1]])).toBe(false);
+});
+
+it('leaves holes that aren’t on the map out of a practice round, but not out of a real one', () => {
+  const course = courseOf('alexandra-golf-club');
+  course.pack = { ...course.pack, holes: course.pack.holes.filter((h) => h.number !== 7) };
+  const run = runs(course)[0]!;
+  const plan = { course, run, start: 'none', format: 'stroke' as const, net: false, players: [], bagId: null, competition: true };
+  const real = makeRound({ ...plan, practice: false }, 'a', 1);
+  const practice = makeRound({ ...plan, practice: true }, 'b', 1);
+  expect(real.holes).toHaveLength(18);
+  expect(practice.holes.map((h) => h.number)).toEqual(real.holes.map((h) => h.number).filter((n) => n !== 7));
+  // Practice never locks anything.
+  expect(practice).toMatchObject({ practice: true, competition: false });
 });

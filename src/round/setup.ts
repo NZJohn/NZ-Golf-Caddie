@@ -1,7 +1,7 @@
 /** Turning a few choices into a round. Pure. */
 import type { Course, Gender, Scorecard, TeeColour } from '../course/mine.ts';
 import { cardName, cardShapes, mapTees, newCard, type CardShape } from '../course/scorecard.ts';
-import { holeSets, startingAt, type HoleSet } from './holes.ts';
+import { holeSets, isMapped, startingAt, type HoleSet } from './holes.ts';
 import type { Format, Player, Round, RoundHole } from './types.ts';
 
 /** Something that can be played here, and the shape of card that goes with it. */
@@ -141,7 +141,8 @@ export function makeRound(p: Plan, id: string, now: number): Round {
     id,
     courseId: p.course.id,
     courseName: p.course.pack.name,
-    holes: startingAt(p.run.holes, p.start),
+    // There is nowhere to hit a practice ball on a hole that isn't on the map.
+    holes: startingAt(p.practice ? p.run.holes.filter(isMapped) : p.run.holes, p.start),
     ...dealt(tees(p.course, p.run), p.players),
     format: p.format,
     net: p.net,
