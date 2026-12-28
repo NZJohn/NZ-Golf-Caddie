@@ -19,7 +19,7 @@ const roundOn = (course: Course): Round => ({
   players: [{ id: 'me', name: 'Sam', me: true, gender: 'men', cardId: null, handicapIndex: null, courseHandicap: null }],
   cards: [], format: 'stroke', net: false, bagId: null, competition: false, practice: true, startedAt: 0, finishedAt: null, updatedAt: 0,
 });
-const setupOf = (course: Course): PracticeSetup => ({ course, terrain: null, bag: null, clubs: [], firmness: 'normal', windGrowsWithHeight: false, lie: () => ({ distance: 1, spread: 1 }) });
+const setupOf = (course: Course): PracticeSetup => ({ course, terrain: null, bag: null, clubs: [], firmness: 'normal', windGrowsWithHeight: false });
 
 /** Plays a hole or a round the way the screens do: one event for each tap, and everything read back from them. */
 function player(course: Course) {
