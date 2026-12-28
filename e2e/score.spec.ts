@@ -302,7 +302,9 @@ test.describe('every size', () => {
       await expect(row(page, 1)).toBeVisible();
       await check('card', some);
       await row(page, 17).tap();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      // With a score in, everything on the sheet can be tapped.
+      await pick(page, 'You', 5);
+      await expect(page.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: '2', exact: true })).toBeEnabled();
       await check('entry', some || height === 678 || height === 360);
       await page.getByRole('button', { name: 'Putts and penalties for Jo' }).tap();
       await page.getByRole('button', { name: 'More scores for Bartholomew' }).tap();
