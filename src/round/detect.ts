@@ -18,7 +18,7 @@ export type Offer =
   | { kind: 'score'; hole: string }
   /**
    * They are at the next hole. Go there by itself only if this one has its score, and only if it is `sure`: they have
-   * stood on its tee. Someone walking up its fairway may be missing it out.
+   * finished this one and stood on that tee, with no other beside it. Someone walking up its fairway may be missing it out.
    */
   | { kind: 'next'; hole: string; sure: boolean }
   /** They are on a hole that isn't next. Always ask. */
@@ -62,7 +62,7 @@ const SEARCH_S = 360;
 const SILENCE_S = 60;
 /** Standing this near the next tee, for this long, is being on it. Two looks, because the first can be a rough one. */
 const TEED_M = 20;
-const TEED_S = 5;
+const TEED_S = 10;
 /** What a marked shot says against being anywhere but on the hole showing. */
 const HINT = 0.5;
 /** However far off a place is, one look only says so much against it. */
@@ -135,7 +135,9 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
   let away = false;
   /** The next hole still to play, after the one the round is on. -1 on the last. */
   let ahead = -1;
-  /** Seconds they have stood on the tee of that one. */
+  /** Holes still to play after that. */
+  let others: number[] = [];
+  /** Seconds they have stood on the tee of the next one and no other. */
   let teed = 0;
 
   /** All on one hole. Where on it, the next few positions will show. */
@@ -215,6 +217,8 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
     const fit = new Float64Array(n * 4).fill(FLOOR);
     const blur = Math.max(7, accuracyM * 1.3);
     const off = (d: number, spare: number, wide: number): number => -0.5 * (Math.max(0, d - spare) / wide) ** 2;
+    const toTee: number[] = [];
+    let offGreen = Infinity;
     let nearest = Infinity;
     let stray = false;
     for (let i = 0; i < n; i++) {
@@ -238,11 +242,16 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
         if (seconds > SILENCE_S) quiet = true;
         else if (line < 30 && Math.min(tee, green) > 40) quiet = false;
         stray = line < SEARCH_M && astray < SEARCH_S;
-      } else if (i === ahead && still && tee < TEED_M) teed += Math.min(seconds, TEED_S);
+      }
+      toTee[i] = tee;
+      if (i === here) offGreen = green;
       put(GREEN, 1 + off(green, 0, blur));
       // Straight to the next tee, or by way of the clubhouse.
       fit[at(i, LEAVING)] = Math.max(-1.5, 0.2 - (still ? 0.7 : 0) + off(walk, 15, 25));
     }
+    // Where two tees are side by side, standing there doesn't say which hole is next. Nor does putting out beside one.
+    const reached = toTee[ahead] ?? Infinity;
+    if (still && reached < Math.min(TEED_M, offGreen) && !others.some((i) => toTee[i]! < TEED_M)) teed += Math.min(seconds, 5);
     if (playing && stray) {
       // Nobody has to be on the fairway of the hole they are playing. Their ball can be on another one, or on its tee.
       let least = -0.6;
@@ -269,6 +278,7 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
       if (here < 0) return { hole: null, place: null, offer: null };
       const finished = done.includes(hole);
       ahead = holes.findIndex((h, i) => i > here && !done.includes(h.key));
+      others = holes.flatMap((h, i) => (i !== here && lines[i] !== lines[here] && lines[i] !== lines[ahead] && !done.includes(h.key) ? [i] : []));
       if (last?.hole !== hole) {
         // Moved on by the app, or changed by hand. With the score put in on the way over they are still between two holes,
         // and it isn't settled which tee they are walking to.
@@ -303,7 +313,7 @@ export function holeWatcher(course: Course, holes: RoundHole[]): HoleWatcher {
       const bestKey = holes[best]!.key;
       const kind = best === ahead ? 'next' : 'other';
       // Not a hole they are only walking away from, or one that is finished.
-      if (best !== here && !done.includes(bestKey) && chance(best) - p[at(best, LEAVING)]! > sure(kind, bestKey, kind === 'next' ? needed : 0.95)) offer = kind === 'next' ? { kind, hole: bestKey, sure: teed >= TEED_S } : { kind, hole: bestKey };
+      if (best !== here && !done.includes(bestKey) && chance(best) - p[at(best, LEAVING)]! > sure(kind, bestKey, kind === 'next' ? needed : 0.95)) offer = kind === 'next' ? { kind, hole: bestKey, sure: teed >= TEED_S && (holed || quiet) } : { kind, hole: bestKey };
       else if (!finished && beyond > sure('score', hole, needed)) offer = { kind: 'score', hole };
       else offer = null;
 

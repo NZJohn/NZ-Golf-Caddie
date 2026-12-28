@@ -1,7 +1,8 @@
 /** What just happened in a round, in words. */
 import { LIE_NAMES } from '../../caddie/lies.ts';
 import { SWING_WORDS } from '../../caddie/words.ts';
-import type { PenaltyKind, RoundEvent, RoundState, Shot } from '../../round/types.ts';
+import { sideName } from '../../round/scoring.ts';
+import type { PenaltyKind, Player, Round, RoundEvent, RoundState, Shot } from '../../round/types.ts';
 import type { Units } from '../units.ts';
 
 export const PENALTIES: Record<PenaltyKind, string> = { lost: 'Lost ball', outOfBounds: 'Out of bounds', water: 'In the water', unplayable: 'Unplayable', other: 'Penalty' };
@@ -12,6 +13,9 @@ export function sayShot(s: Shot): string {
   const size = s.size && s.size !== 'full' ? `, ${SWING_WORDS[s.size].toLowerCase()}` : '';
   return `${club}${size}${s.lie ? `, ${LIE_NAMES[s.lie].toLowerCase()}` : ''}`;
 }
+
+/** "No score for you", and for anyone else their name. */
+export const whose = (round: Round, p: Player): string => sideName(round, p).replace(/^You\b/, 'you');
 
 /** What Undo takes back. */
 export function sayEvent(e: RoundEvent, s: RoundState): string {
@@ -32,8 +36,11 @@ export function sayEvent(e: RoundEvent, s: RoundState): string {
       return `the penalty on hole ${number(e.hole)}`;
     case 'provisional':
       return e.use === 'keep' ? 'playing the provisional ball' : 'finding the first ball';
-    case 'score':
-      return `${s.round.players.find((p) => p.id === e.player)?.name ?? 'the'}${s.round.players.some((p) => p.id === e.player) ? '’s' : ''} score on hole ${number(e.hole)}`;
+    case 'score': {
+      const p = s.round.players.find((x) => x.id === e.player);
+      const who = p ? whose(s.round, p) : null;
+      return `${who === null ? 'the' : who === 'you' ? 'your' : `${who}’s`} score on hole ${number(e.hole)}`;
+    }
     case 'goto':
       return e.why === 'skip' ? 'skipping a hole' : `going to hole ${number(e.hole)}`;
     case 'pin':

@@ -1486,6 +1486,7 @@ a.row {
   animation: fade 0.2s;
 }
 .toast button {
+  flex: none;
   min-height: 48px;
   padding: 0 16px;
   font-weight: 700;
