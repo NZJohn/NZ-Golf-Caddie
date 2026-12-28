@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { clearMiddle, courseView, greenView, holeView, limits, numberSpots, type Space, type View } from '../../course/measure.ts';
+import { clearMiddle, courseView, fitView, greenView, holeView, limits, numberSpots, type Space, type View } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
 import type { PhotoPack } from '../../course/photo.ts';
 import type { LngLat } from '../../geo/geo.ts';
@@ -36,6 +36,11 @@ export interface CourseMapProps {
   padding?: Edges | undefined;
   /** Close on this hole's green instead of all of it. */
   close?: boolean | undefined;
+  /**
+   * What to fit on the screen instead of all of the hole, and which way is up. A new `key` moves the map there even if
+   * the player has moved it. Points that change under the same key don't move it.
+   */
+  fit?: { key: string; points: LngLat[]; up: number } | null | undefined;
   /** With the whole course in view, a tap on a hole's number or its line. */
   onHole?: ((id: string) => void) | undefined;
   /** Address of sharper photos, with {z}, {x} and {y} in it. Used only with signal, and only closer in than the course's own photo. */
@@ -48,7 +53,7 @@ const CLEAR: Edges = { top: 40, right: 40, bottom: 40, left: 40 };
 const FADE = 220;
 
 export default function CourseMap(props: CourseMapProps) {
-  const { course, photo, look, hole, padding = CLEAR, close = false, sharper = null, label = 'Course map', children } = props;
+  const { course, photo, look, hole, padding = CLEAR, close = false, fit = null, sharper = null, label = 'Course map', children } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -63,12 +68,14 @@ export default function CourseMap(props: CourseMapProps) {
   /** Where the map was when the phone dropped it. */
   const keep = useRef<View | null>(null);
   const drops = useRef<number[]>([]);
+  const want = `${hole}/${close}/${fit?.key ?? ''}`;
   const applied = useRef<{ look: Look; layers: LayerSpecification[]; pack: unknown }>({ look, layers: [], pack: null });
 
   const target = (): View => {
-    const { course: c, hole: id, close: near, padding: p = CLEAR } = now.current;
+    const { course: c, hole: id, close: near, fit: f, padding: p = CLEAR } = now.current;
     const el = box.current!;
     const space = { width: el.clientWidth, height: el.clientHeight, ...p };
+    if (f && !near) return fitView(f.points, f.up, space);
     const h = c.pack.holes.find((x) => x.id === id);
     return h ? (near ? greenView : holeView)(c.pack, h, space) : courseView(c.pack, space);
   };
@@ -116,7 +123,7 @@ export default function CourseMap(props: CourseMapProps) {
     }
     setBroken(false);
     applied.current = { look, layers: first, pack: course.pack };
-    showing.current = `${hole}/${close}`;
+    showing.current = want;
     m.touchZoomRotate.disableRotation();
     m.keyboard.disableRotation();
     m.setMissingStyleImageResolver((id) => {
@@ -175,11 +182,10 @@ export default function CourseMap(props: CourseMapProps) {
 
   useEffect(() => {
     if (!map) return;
-    const want = `${hole}/${close}`;
     if (showing.current === want) return;
     showing.current = want;
     show(map, calm() ? 0 : 650);
-  }, [map, hole, close]);
+  }, [map, want]);
   useEffect(() => {
     if (map && !moved.current) show(map, 0);
   }, [map, padding.top, padding.right, padding.bottom, padding.left]);

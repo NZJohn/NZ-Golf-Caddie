@@ -108,7 +108,8 @@ function useDialog(open: boolean) {
   return ref;
 }
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+/** `close` is for a sheet with its own button to finish with, where Done at the top could be taken for it. */
+export function Sheet({ open, onClose, title, close, children }: { open: boolean; onClose: () => void; title: string; close?: string; children: ReactNode }) {
   const ref = useDialog(open);
   useEffect(() => {
     // On iPhone a drag on a sheet too short to scroll would move the page behind it.
@@ -122,8 +123,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       <div className="sheet-body">
         <header>
           <h2>{title}</h2>
-          <button className="nav-btn strong" onClick={onClose}>
-            Done
+          <button className={close ? 'nav-btn' : 'nav-btn strong'} onClick={onClose}>
+            {close ?? 'Done'}
           </button>
         </header>
         {open && children}

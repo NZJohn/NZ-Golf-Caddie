@@ -1,4 +1,5 @@
 import type { Units } from '../ui/units.ts';
+import type { Lie } from '../round/types.ts';
 import type { Answer, Conditions } from './calculator.ts';
 import type { SwingSize } from './calibrate.ts';
 import { windWords } from './wind.ts';
@@ -25,6 +26,31 @@ export function reasonWords(a: Answer, c: Conditions, u: Units): string {
   if (air >= 1.5) parts.push('heavy, cold air');
   if (air <= -1.5) parts.push('warm or thin air');
   if (!parts.length) return 'Level, with no wind.';
+  const last = parts.pop()!;
+  const text = parts.length ? `${parts.join(', ')} and ${last}` : last;
+  return `${text[0]!.toUpperCase()}${text.slice(1)}.`;
+}
+
+const LIE_REASONS: Partial<Record<Lie, string>> = {
+  lightRough: 'light rough',
+  heavyRough: 'heavy rough',
+  fairwayBunker: 'sand',
+  greensideBunker: 'sand',
+  bare: 'bare ground',
+  trees: 'under trees',
+};
+/** "Uphill 6 m, into the wind and from heavy rough." Only what changes the number, with the biggest first left to the eye. */
+export function shotReason(a: Pick<Answer, 'playsLike'>, s: { climbM: number | null; windKmh: number; windFromDeg: number; lie: Lie; noWind: boolean }, u: Units): string {
+  const parts: string[] = [];
+  const up = s.climbM ?? 0;
+  if (u.show(Math.abs(up)) >= 1) parts.push(`${up > 0 ? 'uphill' : 'downhill'} ${u.say(Math.abs(up))}`);
+  if (s.windKmh >= 1) parts.push(windWords(s.windKmh, s.windFromDeg));
+  const air = a.playsLike?.air ?? 0;
+  if (air >= 1.5) parts.push('heavy, cold air');
+  if (air <= -1.5) parts.push('warm or thin air');
+  const lie = LIE_REASONS[s.lie];
+  if (lie) parts.push(lie === 'under trees' ? lie : `from ${lie}`);
+  if (!parts.length) return s.climbM === null ? 'No heights here.' : s.noWind ? 'Level.' : 'Level, with no wind.';
   const last = parts.pop()!;
   const text = parts.length ? `${parts.join(', ')} and ${last}` : last;
   return `${text[0]!.toUpperCase()}${text.slice(1)}.`;

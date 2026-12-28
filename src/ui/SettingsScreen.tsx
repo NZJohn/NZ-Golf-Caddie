@@ -1,13 +1,15 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Bag, Settings } from '../bag/model.ts';
 import { useSavedCourses } from '../store/courses.ts';
-import { db, deleteBag, makeBackup, newBag, saveBag, saveSettings } from '../store/db.ts';
+import { db, deleteBag, newBag, saveBag, saveSettings } from '../store/db.ts';
+import { useRounds } from '../store/rounds.ts';
 import { NumberRow } from './ClubEditor.tsx';
 import { Choice, Icon, Select, Stepper, Switch } from './controls.tsx';
 import { Alert, Group, LinkRow, Screen } from './layout.tsx';
 import { LoadBackup } from './LoadBackup.tsx';
 import { checkGps, checkOffline, checkStorage, checkWakeLock, installPrompt, isInstalled, isIPhone, type Check } from './phone.ts';
 import { go } from './route.ts';
+import { saveBackup, saveRounds } from './saveFile.ts';
 import { CoursesPage } from './settings/CoursesPage.tsx';
 import { Credits } from './settings/Credits.tsx';
 import { keyNote, PhotosPage } from './settings/PhotosPage.tsx';
@@ -205,28 +207,10 @@ function BagSettings({ bag, bags }: { bag: Bag; bags: Bag[] }) {
 function BackupSettings({ settings }: { settings: Settings }) {
   const [problem, setProblem] = useState('');
 
-  const save = async () => {
+  const rounds = useRounds();
+  const run = (save: () => Promise<boolean>) => {
     setProblem('');
-    const now = new Date();
-    const day = now.toLocaleDateString('en-CA');
-    const f = new File([JSON.stringify(await makeBackup(now), null, 1)], `golf-caddie-backup-${day}.json`, { type: 'application/json' });
-    // Installed iPhone apps can't download files, but they can share them to Files.
-    if (isIPhone() && navigator.canShare?.({ files: [f] })) {
-      try {
-        await navigator.share({ files: [f] });
-      } catch (e) {
-        if ((e as Error).name !== 'AbortError') setProblem('The phone couldn’t share the backup. Try again.');
-        return;
-      }
-    } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(f);
-      a.download = f.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    }
-    // The backup is made. If only its date can't be kept, saying "that didn't save" would be wrong.
-    await saveSettings({ lastBackupAt: now.getTime() }).catch(() => undefined);
+    save().catch((e: Error) => setProblem(e.message));
   };
 
   return (
@@ -244,13 +228,20 @@ function BackupSettings({ settings }: { settings: Settings }) {
             {settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleDateString('en-NZ', { dateStyle: 'medium' }) : 'Never'}
           </span>
         </div>
-        <button className="row action" onClick={() => void save()}>
+        <button className="row action" onClick={() => run(saveBackup)}>
           Save a backup
         </button>
         <LoadBackup />
       </Group>
+      {!!rounds?.length && (
+        <Group note="Your rounds on their own, in a file that loads like a backup. They are in every backup as well.">
+          <button className="row action" onClick={() => run(() => saveRounds())}>
+            Save all rounds to a file
+          </button>
+        </Group>
+      )}
       <Group title="What’s in a backup" note="Downloaded courses aren’t in it, because you can download them again. Nor is your LINZ key.">
-        {['Your bags, clubs and settings', 'Scorecards you’ve entered', 'Changes you’ve made to courses', 'Your favourite courses'].map((what) => (
+        {['Your rounds, with every shot and score', 'Your bags, clubs and settings', 'Scorecards you’ve entered', 'Changes you’ve made to courses', 'Your favourite courses'].map((what) => (
           <div key={what} className="row check">
             <span className="badge ok">
               <Icon name="check" />
