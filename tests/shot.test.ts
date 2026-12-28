@@ -22,6 +22,7 @@ const bag: Bag = { id: 'b', name: 'Test', handicap: 18, measuredTempC: 15, measu
 const CARRY: Record<string, number> = { driver: 200, '3w': 180, '4h': 165, '5i': 152, '6i': 142, '7i': 132, '8i': 121, '9i': 110, pw: 99, gw: 86, sw: 71 };
 const clubs: Club[] = CATALOGUE.filter((c) => CARRY[c.key]).map((c, i) => ({ ...newClub('b', c, i, c.key, 0), carry: { metres: CARRY[c.key]!, estimate: false } }));
 const tuned = tuneBag(bag, clubs);
+/** Runs no further than it carries, so that this is the brief's sum, which counts where the ball lands. */
 const seven = tuneBag(bag, [{ ...clubs.find((c) => c.id === '7i')!, carry: { metres: 130, estimate: false }, total: 130 }]);
 
 // ---- Made-up ground ----

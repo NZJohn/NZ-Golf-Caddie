@@ -149,7 +149,7 @@ What you're in the middle of is kept apart, in the browser's small storage, so a
 | Open-Meteo | One real request, sent from GitHub's test machine on 28 December 2026, answered as documented. The machine this was built on can't reach it, so every other test uses made-up weather |
 | The app in Chromium | Unit tests, and browser tests at two phone sizes, run on GitHub. The layout is also checked at other sizes, folded, unfolded and sideways |
 | A whole round | **In a browser only**, with made-up GPS that walks the course. 18 holes at Wānaka with a reload, a phone call and no signal from the 6th. A nine played twice by four players. Nine holes with the phone locked between shots |
-| Knowing which hole you're on | Simulated walks round 16 real courses, with GPS error like a phone's. It had the right hole by the tee shot in about 98 of 100 or better, and about 95 of 100 when two holes were missed out |
+| Knowing which hole you're on | Simulated walks round 16 real courses, with GPS error like a phone's. In normal rounds on 156 courses no shot was saved on the wrong hole. With two holes missed out, 12 shots in 7,135 were. When it isn't sure, it asks |
 | Club advice over real ground | On 12 holes of real courses, carries came within half a metre of a separate calculation. On level ground it agrees with the calculator to within a metre |
 | Sunset | Within a minute of 56 times published by LINZ |
 | Club within 3 seconds | In a browser slowed to a quarter of its speed, the club came up 2 to 4 seconds after a reload. Not timed on a phone |

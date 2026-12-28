@@ -138,7 +138,7 @@ Newest last. Each one can be changed. Say so if you disagree.
 ### Playing a hole
 
 91. **Once GPS has worked in a round, it starts again after a reload without a tap.** That is an exception to 45: a phone that allowed it only once may put its question again.
-92. **The app changes hole by itself only once the hole has your score.** Otherwise it asks. The one exception is a shot marked on the next tee: it belongs to that hole, even if the last one has no score yet.
+92. **The app changes hole by itself only once the hole has your score.** Otherwise it asks. It moves by itself only after you stand on the next tee. When it isn't sure, Mark shot asks "Which hole is this shot on?". In simulated rounds that happened when it wasn't needed about once in 13 rounds, which is a small price for not saving shots on the wrong hole.
 93. **The score opens by itself when you leave the green, and once more at the next tee.** After that there is only a note.
 94. **On a hole out of reach, the target is where your longest club stops, or the corner if that comes first.** In a competition it is the flag, unless you pick another spot.
 95. **A shot marked before the GPS has caught up is saved as soon as it does,** if that is within 12 seconds. After that you put the ball on the map yourself.
@@ -173,6 +173,14 @@ Newest last. Each one can be changed. Say so if you disagree.
 115. **Putts, and how much short shots spread, are estimates in practice.** Your usual miss pulls the ball that way, which changes 27.
 116. **Practice leaves out holes that aren't on the map.** Trees don't stop a ball, and your usual shape isn't used yet.
 
+### Found in the review
+
+117. **A second tap on the same spot within half a second is ignored,** and so is an Undo right after another tap. Cold thumbs and gloves tap twice. Before this, a double tap on Save marked a shot that was never hit.
+118. **A club, lie or target you picked for a shot you didn't mark is dropped after 40 m,** so it can't follow you to the next shot.
+119. **Players on tees with a higher par get the difference in extra strokes,** half of it over nine holes (Rules of Handicapping 6.2b). At Wānaka the men's par is 70 and the women's 72. The card says when this has been done. Stableford and Ambrose don't need it.
+120. **A player taken out and added again by the same name is the same player,** so their scores come back.
+121. **In a competition, the lengths of this round's own shots are hidden until it is finished,** and practice rounds can't be opened. This is a strict reading of Rule 4.3a and easy to change.
+
 ### Left for later
 
-117. **The GPS doesn't slow down between shots yet.** The brief asks for that in section 11, to save battery. It is left for Phase 6.
+122. **The GPS doesn't slow down between shots yet.** The brief asks for that in section 11, to save battery. It is left for Phase 6.
