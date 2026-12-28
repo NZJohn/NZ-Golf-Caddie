@@ -24,7 +24,7 @@ export const useSavedCourses = (): SavedCourse[] | undefined => useLiveQuery(() 
 
 // ---- One download ----
 
-const mb = (bytes: number): string => (bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
+export const sayBytes = (bytes: number): string => (bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
 
 /** Refuses before starting if the phone says there isn't room. Some browsers don't say. */
 async function checkRoom(needed: number): Promise<void> {
@@ -33,7 +33,7 @@ async function checkRoom(needed: number): Promise<void> {
   const free = Math.max(0, quota - usage);
   // Storing takes a little more than the files themselves.
   if (free < needed * 1.1) {
-    throw new CourseError('space', `Not enough room on this phone. This needs ${mb(needed * 1.1)} and there is ${mb(free)} free.`);
+    throw new CourseError('space', `Not enough room on this phone. This needs ${sayBytes(needed * 1.1)} and there is ${sayBytes(free)} free.`);
   }
 }
 const full = (e: unknown): boolean => {
