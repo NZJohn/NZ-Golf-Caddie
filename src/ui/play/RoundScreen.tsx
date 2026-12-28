@@ -383,7 +383,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     run();
   };
   /** Practice does as the caddie says, and that isn't always straight at the flag. On the course nobody knows whether they did. */
-  const toward = (round.practice && !picked && shown?.smart?.best.lands.at) || (ring?.at ?? null);
+  const toward = (round.practice && !picked && !next.club && shown?.smart?.best.lands.at) || (ring?.at ?? null);
   /** A shot from here, with everything the screen says about it now. */
   const shotAt = (at: LngLat, accuracyM: number | null): Shot => ({
     ...plain(rh.key, at, accuracyM), lie, ...(lie === 'green' && !next.lie && accuracyM !== null && onEdge(course!, rh, at, accuracyM) && { edge: true }), clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: toward,
