@@ -5,6 +5,7 @@ import { readPhoto } from '../course/photo.ts';
 import { CourseError, type CourseSummary, type FetchOptions } from '../course/provider.ts';
 import { shippedCourses } from '../course/shipped.ts';
 import type { CoursePack } from '../course/types.ts';
+import { gunzip } from '../course/unzip.ts';
 import { db, type SavedCourse } from './db.ts';
 
 export const provider = shippedCourses(globalThis.document?.baseURI ?? 'http://localhost/');
@@ -52,13 +53,6 @@ export function checkPack(id: string, p: CoursePack): void {
   if (typeof p !== 'object' || p === null) throw damaged();
   if (typeof p.schema === 'number' && p.schema > 1) throw new CourseError('newer', 'That course needs a newer version of the app. Update the app, then try again.');
   if (p.schema !== 1 || p.id !== id || ![p.holes, p.features, p.loops, p.boundary, p.centre].every(Array.isArray)) throw damaged();
-}
-
-/** Some servers unzip a .gz file on the way, so look before unzipping it here. */
-export async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
-  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
-  const out = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
 /**

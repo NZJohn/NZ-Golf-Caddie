@@ -1,7 +1,10 @@
 import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/model.ts';
+import { isCourseEdit, isMyCourse, isObject, isNumber, isScorecard } from '../course/check.ts';
+import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
 
 export const BACKUP_APP = 'nz-golf-caddie';
-export const BACKUP_VERSION = 1;
+/** 1: clubs and settings. 2: scorecards, course changes and stars as well. */
+export const BACKUP_VERSION = 2;
 
 export interface Backup {
   app: typeof BACKUP_APP;
@@ -10,11 +13,12 @@ export interface Backup {
   bags: Bag[];
   clubs: Club[];
   settings: Settings;
+  /** What the player has added to courses. Not in version 1 files. */
+  scorecards?: Scorecard[];
+  courseEdits?: CourseEdit[];
+  myCourses?: MyCourse[];
 }
 
-type Loose = Record<string, unknown>;
-const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isNumber = (v: unknown, min = -Infinity, max = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const oneOf = <T>(v: unknown, list: readonly T[]): v is T => list.includes(v as T);
 const isDistance = (v: unknown): boolean => v === null || (isObject(v) && isNumber(v.metres, 0, 500) && typeof v.estimate === 'boolean');
@@ -48,7 +52,9 @@ function readSettings(v: unknown): Settings {
     windGrowsWithHeight: s.windGrowsWithHeight === true,
     lastBackupAt: isNumber(s.lastBackupAt) ? s.lastBackupAt : null,
     courseLook: oneOf(s.courseLook, ['photo', 'drawn'] as const) ? s.courseLook : DEFAULT_SETTINGS.courseLook,
+    // Never in a backup, so anything here was put there by someone else.
     linzKey: null,
+    linzKeyAt: null,
   };
 }
 
@@ -61,18 +67,22 @@ export function parseBackup(text: string): Backup {
     throw new Error('That file isn’t a backup from this app.');
   }
   if (!isObject(data) || data.app !== BACKUP_APP) throw new Error('That file isn’t a backup from this app.');
-  if (!isNumber(data.version, 1)) throw new Error('That backup is damaged, so nothing was imported.');
+  const damaged = new Error('That backup is damaged, so nothing was imported.');
+  if (!isNumber(data.version, 1)) throw damaged;
   if (data.version > BACKUP_VERSION) {
     throw new Error('That backup is from a newer version of the app. Update the app, then try again.');
   }
-  const { bags, clubs } = data;
-  if (!Array.isArray(bags) || !Array.isArray(clubs) || !bags.every(isBag) || !clubs.every(isClub)) {
-    throw new Error('That backup is damaged, so nothing was imported.');
-  }
+  const { app, version, exportedAt, bags, clubs } = data;
+  if (!Array.isArray(bags) || !Array.isArray(clubs) || !bags.every(isBag) || !clubs.every(isClub)) throw damaged;
   const ids = new Set(bags.map((b) => b.id));
-  if (!clubs.every((c) => ids.has(c.bagId))) throw new Error('That backup is damaged, so nothing was imported.');
-  return { ...(data as unknown as Backup), settings: readSettings(data.settings) };
+  if (!clubs.every((c) => ids.has(c.bagId))) throw damaged;
+  const backup = { app, version, exportedAt, bags, clubs, settings: readSettings(data.settings) } as Backup;
+  if (version < 2) return backup;
+  const { scorecards, courseEdits, myCourses } = data;
+  if (!every(scorecards, isScorecard) || !every(courseEdits, isCourseEdit) || !every(myCourses, isMyCourse)) throw damaged;
+  return { ...backup, scorecards, courseEdits, myCourses };
 }
+const every = <T>(v: unknown, ok: (x: unknown) => x is T): v is T[] => Array.isArray(v) && v.every(ok);
 
 /** Records to write: anything new, and anything newer than what is already here. */
 export function newerOnly<T extends { id: string; updatedAt: number }>(here: T[], incoming: T[]): T[] {
