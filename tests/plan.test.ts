@@ -150,13 +150,16 @@ it('reads as one line', () => {
   expect(say(s('Gap wedge', 'half'))).toBe('Half gap wedge');
 });
 
+function open(id: string): { course: Course; terrain: Terrain | null } {
+  const pack = readPack(id);
+  const file = pack.terrain && readFileSync(new URL(`../data/courses/${pack.terrain.file}`, import.meta.url));
+  return { course: buildCourse(pack, [], []), terrain: file && decodeTerrain(new Uint8Array(gunzipSync(file)), pack.terrain!) };
+}
 describe('on real holes', () => {
   // Water, trees, bunkers, doglegs, hills, no laser, and hardly anything mapped.
   const IDS = ['wanaka-golf-club', 'otago-golf-club', 'clearwater-golf-club', 'jacks-point-golf-course', 'arrowtown-golf-club', 'nelson-golf-club', 'cromwell-golf-club', 'kaituna-golf-club', 'naseby-golf-club'];
   it.each(IDS)('%s: every plan joins up, gets there and stays out of trouble', (id) => {
-    const pack = readPack(id);
-    const course = buildCourse(pack, [], []);
-    const terrain = pack.terrain && decodeTerrain(new Uint8Array(gunzipSync(readFileSync(new URL(`../data/courses/${pack.terrain.file}`, import.meta.url)))), pack.terrain);
+    const { course, terrain } = open(id);
     course.pack.holes.filter((_, i) => i % 3 === 0).forEach((hole, i) => {
       const who = [LONG, SHORT, USUAL][i % 3]!;
       const { q, scene, plan } = ask(course, terrain, hole, who);
@@ -180,4 +183,11 @@ describe('on real holes', () => {
       expect(planHole({ ...q, first: firstOf(answer) }, scene, who.bag, who.tuned)).toEqual(plan);
     });
   }, 60_000);
+  it('trees the survey saw right in front of a tee don’t have anyone hitting a wedge off a long hole', () => {
+    const { course, terrain } = open('otago-golf-club');
+    for (const number of [13, 14]) {
+      const hole = course.pack.holes.find((h) => h.number === number)!;
+      for (const who of [LONG, SHORT]) expect(ask(course, terrain, hole, who).plan!.shots[0]!.clubId).toMatch(/^(driver|3w|5w)$/);
+    }
+  });
 });
