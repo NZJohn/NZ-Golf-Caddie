@@ -1,5 +1,6 @@
 /** Where the flag is, and what to aim at from where the player stands. Pure. */
 import type { Club } from '../bag/model.ts';
+import { canHit, effectOf, type LieChanges } from '../caddie/lies.ts';
 import type { Course } from '../course/mine.ts';
 import type { Hole } from '../course/types.ts';
 import { bearing, chordThrough, dist, localFrame, nearestOnLine, type LngLat, type XY } from '../geo/geo.ts';
@@ -80,11 +81,9 @@ function pointAlong(line: XY[], m: number): XY {
 }
 
 /** How far the longest club goes from here, roll and all. Null without clubs. */
-export function reach(clubs: Club[], lie: Lie | null): number | null {
-  const rough = lie === 'lightRough' || lie === 'heavyRough' || lie === 'trees';
-  const far = clubs
-    .filter((c) => c.enabled && c.kind !== 'putter' && c.carry && (lie === 'tee' || c.kind !== 'driver' || c.offGround) && (!rough || c.fromRough))
-    .map((c) => c.total ?? c.carry!.metres * 1.05);
+export function reach(clubs: Club[], lie: Lie | null, mine?: LieChanges): number | null {
+  const on = lie ?? 'fairway';
+  const far = clubs.filter((c) => c.enabled && c.carry && canHit(c, on)).map((c) => (c.total ?? c.carry!.metres * 1.05) * effectOf(on, mine).carry);
   return far.length ? Math.max(...far) : null;
 }
 
