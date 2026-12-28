@@ -49,8 +49,8 @@ export function standings(state: RoundState, score: RoundScore): Standing[] {
     const t = p.total;
     const gross = t.gross === null ? '' : number(t.gross);
     const against = t.toPar === null ? '' : sayToPar(t.toPar);
-    const far = t.played === 0 ? 'no scores yet' : t.whole ? '' : `after ${plural(t.played, 'hole')}`;
-    const line = (...words: string[]) => words.filter(Boolean).join(', ');
+    const far = t.played === 0 ? 'no scores yet' : t.played === t.holes ? t.pickedUp > 0 && `picked up on ${t.pickedUp}` : `after ${plural(t.played, 'hole')}`;
+    const line = (...words: (string | false)[]) => words.filter(Boolean).join(', ');
     const own = { id: p.player.id, name: p.name };
     if (score.format === 'stableford') return { ...own, main: t.points === null ? '–' : plural(t.points, 'point'), sub: line(gross && `${gross} strokes`, against, far) };
     if (score.skins) return { ...own, main: plural(score.skins.won[p.player.id] ?? 0, 'skin'), sub: line(gross && `${gross} strokes`, against, far) };

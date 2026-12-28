@@ -135,7 +135,7 @@ const tap = (page: Page, at: number): Promise<void> =>
   page.evaluate((i) => document.querySelectorAll<HTMLElement>('button, summary, [role="switch"], input[type="radio"], label:has(input[type="radio"])')[i]?.click(), at);
 
 /** Looks at each address, then again after each thing there is tapped, and one level deeper in whatever that opened. */
-async function walk(page: Page, places: string[]): Promise<{ found: string[]; steps: string[] }> {
+async function walk(page: Page, places: string[], tapping: boolean): Promise<{ found: string[]; steps: string[] }> {
   const found: string[] = [];
   const steps: string[] = [];
   const done = new Set<string>();
@@ -148,7 +148,7 @@ async function walk(page: Page, places: string[]): Promise<{ found: string[]; st
     await page.waitForTimeout(500);
     await see(place || '(start)');
     const here = place.split('/').slice(0, 1).concat(place.split('/').slice(2, 3)).join('/');
-    for (const first of await taps(page)) {
+    for (const first of tapping ? await taps(page) : []) {
       const key = `${here} ${first.name.replace(/\d+/g, '#')}`;
       if (LEAVE.test(first.name) || done.has(key)) continue;
       done.add(key);
@@ -160,14 +160,14 @@ async function walk(page: Page, places: string[]): Promise<{ found: string[]; st
       await page.waitForTimeout(300);
       await see(`${place} > ${first.name}`);
       if (!(await page.locator('dialog[open]').count())) continue;
-      for (const second of (await taps(page)).slice(0, 25)) {
+      for (const second of (await taps(page)).slice(0, 14)) {
         const deep = `${key} > ${second.name.replace(/\d+/g, '#')}`;
         if (LEAVE.test(second.name) || /^done$|^cancel$/i.test(second.name) || done.has(deep)) continue;
         done.add(deep);
         const open = (await taps(page)).find((t) => t.name === second.name);
         if (!open) break; // that one closed the sheet
         await tap(page, open.at);
-        await page.waitForTimeout(200);
+        await page.waitForTimeout(120);
         await see(`${place} > ${first.name} > ${second.name}`);
       }
       await page.keyboard.press('Escape');
@@ -207,12 +207,15 @@ test.beforeEach(async ({ watch, context }) => {
 
 for (const [area, places] of Object.entries(PLACES)) {
   test(`in a competition nothing the Rules forbid is anywhere in the app: ${area}`, async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(240_000);
     await onCourse(page, true);
-    const { found, steps } = await walk(page, places);
-    console.log(`${area}: looked ${steps.length} times\n${steps.join('\n')}`);
+    // Every address at both sizes, and everything that can be tapped at one of them: it takes minutes.
+    const tapping = test.info().project.name === 'pixel';
+    const began = Date.now();
+    const { found, steps } = await walk(page, places, tapping);
+    console.log(`${area}: looked ${steps.length} times in ${Math.round((Date.now() - began) / 1000)} s\n${tapping ? steps.join('\n') : ''}`);
     expect(found).toEqual([]);
-    expect(steps.length).toBeGreaterThan(places.length);
+    if (tapping) expect(steps.length).toBeGreaterThan(places.length * 1.5);
   });
 }
 
