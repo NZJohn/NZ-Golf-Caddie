@@ -154,7 +154,7 @@ const MAX_SPEED = 230;
  * be above or below the ball.
  */
 export function speedForCarry(swing: Swing, target: number, air: Air = STILL_AIR, targetHeight = 0): number | null {
-  const carry = (v: number): number => simulate(swing(v), air, { targetHeight }).landing?.carry ?? -1;
+  const carry = (v: number): number => simulate(swing(v), air, { targetHeight, targetDistance: target }).landing?.carry ?? -1;
   let lo = MIN_SPEED;
   let hi = MAX_SPEED;
   if (carry(hi) < target) return null;

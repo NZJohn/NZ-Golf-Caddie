@@ -49,7 +49,7 @@ export interface Settings {
   id: 'app';
   activeBagId: string | null;
   units: 'metres' | 'yards';
-  theme: 'auto' | 'light' | 'dark';
+  theme: 'auto' | 'light' | 'dark' | 'outdoor';
   windGrowsWithHeight: boolean;
   lastBackupAt: number | null;
 }

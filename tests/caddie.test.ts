@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estimateCarry, estimateSpread } from '../src/bag/estimate.ts';
 import { CATALOGUE, newClub, usesPartSwings, type Bag, type Club } from '../src/bag/model.ts';
-import { recommend, type Answer, type Conditions } from '../src/caddie/calculator.ts';
+import { recommend, tuneBag, type Answer, type Conditions } from '../src/caddie/calculator.ts';
 import { tuneClub } from '../src/caddie/calibrate.ts';
 import { relativeWind, windParts, windWords } from '../src/caddie/wind.ts';
 import type { ClubKind } from '../src/flight/clubs.ts';
@@ -18,8 +18,14 @@ const flat: Conditions = {
   distance: 132, height: 0, windKmh: 0, windFromDeg: 0, tempC: 15, altitudeM: 0,
   firmness: 'normal', from: 'ground', aimFor: 'land', windGrowsWithHeight: false,
 };
+const tunedOnce = new Map<string, ReturnType<typeof tuneBag>>();
+const tuned = (b: Bag, list: Club[]) => {
+  const key = JSON.stringify([b, list]);
+  if (!tunedOnce.has(key)) tunedOnce.set(key, tuneBag(b, list));
+  return tunedOnce.get(key)!;
+};
 const ask = (c: Partial<Conditions>, list = clubs, b = bag): Answer => {
-  const r = recommend(b, list, { ...flat, ...c });
+  const r = recommend(b, tuned(b, list), { ...flat, ...c });
   if (r.problem) throw new Error(r.problem);
   return r;
 };
@@ -66,8 +72,8 @@ describe('wind direction means where it comes FROM', () => {
   });
   it('says it in words', () => {
     expect(windWords(20, 0)).toBe('into the wind');
-    expect(windWords(20, 45)).toBe('into the wind, from the right');
-    expect(windWords(20, 270)).toBe('wind from the left');
+    expect(windWords(20, 45)).toBe('into the wind from the right');
+    expect(windWords(20, 270)).toBe('across from the left');
     expect(windWords(20, 180)).toBe('downwind');
     expect(windWords(0, 90)).toBe('no wind');
   });
@@ -92,10 +98,48 @@ describe('recommendation', () => {
     expect(p.wind).toBeGreaterThan(5);
     expect(p.air).toBeGreaterThan(0.5);
   });
-  it('plays-like does not depend on which club is recommended', () => {
-    const up = { distance: 130, height: 10, windKmh: 20 };
-    expect(Math.abs(ask(up).playsLike!.total - 156)).toBeLessThanOrEqual(1.5);
-    expect(ask({ ...up, from: 'tee' }).playsLike!.total).toBeCloseTo(ask(up).playsLike!.total, 6);
+  it('plays-like matches the brief for a bag with only a 7-iron in it', () => {
+    const seven = clubs.filter((k) => k.id === '7i').map((k) => ({ ...k, carry: { metres: 130, estimate: false } }));
+    const p = ask({ distance: 130, height: 10, windKmh: 20 }, seven).playsLike!;
+    expect(Math.abs(p.total - 156)).toBeLessThanOrEqual(1.5);
+  });
+  it.each([
+    ['calm', {}],
+    ['a stiff headwind', { windKmh: 30 }],
+    ['a gale in the face', { windKmh: 40 }],
+    ['a gale behind', { windKmh: 40, windFromDeg: 180 }],
+    ['well below', { height: -20 }],
+    ['well above, into the wind', { height: 20, windKmh: 20 }],
+  ])('plays-like never jumps, goes missing or argues with the club: %s', (_, where) => {
+    let last: number | null = null;
+    for (let distance = 75; distance <= 190; distance++) {
+      const a = ask({ ...where, distance, from: 'tee' });
+      if (a.verdict !== 'ok') continue;
+      const total = a.playsLike!.total;
+      if (last !== null) {
+        expect(total).toBeGreaterThan(last - 0.01);
+        expect(total - last).toBeLessThan(5);
+      }
+      last = total;
+      // Judged by where it lands, the club to hit is one of the two whose usual distances are nearest.
+      const byCarry = clubs.filter((k) => k.carry).sort((x, y) => Math.abs(x.carry!.metres - total) - Math.abs(y.carry!.metres - total));
+      expect(byCarry.slice(0, 2).map((k) => k.id)).toContain(a.best.clubId);
+    }
+    expect(last).not.toBeNull();
+  });
+  it('after a part swing, the next longer choice is a full swing with the same club', () => {
+    const wedges = clubs.map((k) => (k.id === 'sw' ? { ...k, half: { metres: 48, estimate: true } } : k));
+    const a = ask({ distance: 48 }, wedges);
+    expect([a.best.clubId, a.best.size]).toEqual(['sw', 'half']);
+    expect([a.longer!.clubId, a.longer!.size]).toEqual(['sw', 'full']);
+  });
+  it('judges the wind by height above the slope, not above the ball', () => {
+    // 20 m below is still 20 m of air to fall through, all of it windy.
+    const steady = ask({ distance: 130, height: -20, windKmh: 40 });
+    const rising = ask({ distance: 130, height: -20, windKmh: 40, windGrowsWithHeight: true });
+    const carry = (a: Answer, id: string) => [a.best, a.longer, a.shorter].find((o) => o?.clubId === id)?.carry;
+    const id = steady.best.clubId;
+    expect(carry(rising, id)! - carry(steady, id)!).toBeLessThan(4);
   });
   it('aims into a crosswind', () => {
     expect(ask({ windKmh: 20, windFromDeg: 90 }).best.drift).toBeLessThan(-8);
@@ -119,8 +163,8 @@ describe('recommendation', () => {
   });
   it('never makes up a number it cannot support', () => {
     expect(recommend(bag, [], flat)).toEqual({ problem: 'no-clubs' });
-    expect(recommend(bag, clubs.map((c) => ({ ...c, enabled: false })), flat)).toEqual({ problem: 'no-clubs' });
-    expect(recommend(bag, clubs, { ...flat, height: 60 })).toEqual({ problem: 'cannot-reach-height' });
+    expect(recommend(bag, tuneBag(bag, clubs.map((c) => ({ ...c, enabled: false }))), flat)).toEqual({ problem: 'no-clubs' });
+    expect(recommend(bag, tuneBag(bag, clubs), { ...flat, height: 60 })).toEqual({ problem: 'cannot-reach-height' });
   });
   it('prefers a full swing unless a part swing is clearly closer', () => {
     const list = clubs.map((c) => (c.id === 'pw' ? { ...c, threeQuarter: { metres: 87, estimate: true } } : c));

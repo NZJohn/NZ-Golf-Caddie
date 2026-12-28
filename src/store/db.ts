@@ -1,0 +1,121 @@
+import Dexie, { type EntityTable } from 'dexie';
+import { DEFAULT_SETTINGS, type Bag, type Club, type Settings } from '../bag/model.ts';
+import { measuredAir, refreshEstimates } from '../bag/estimate.ts';
+import type { Conditions } from '../caddie/calculator.ts';
+import { mergeClub, newerOnly, type Backup } from './backup.ts';
+
+/** Small things worth keeping across a reload, such as what was last typed into the calculator. */
+interface Saved {
+  key: 'shot';
+  value: Conditions;
+}
+/** Ids of deleted records. Nothing reads them yet: a future sync would need them. */
+interface Deleted {
+  id: string;
+  table: 'bags' | 'clubs';
+  at: number;
+}
+
+export const db = new Dexie('golf-caddie') as Dexie & {
+  bags: EntityTable<Bag, 'id'>;
+  clubs: EntityTable<Club, 'id'>;
+  settings: EntityTable<Settings, 'id'>;
+  saved: EntityTable<Saved, 'key'>;
+  deleted: EntityTable<Deleted, 'id'>;
+};
+db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', saved: 'key', deleted: 'id' });
+
+export const newId = (): string => crypto.randomUUID();
+
+export const getSettings = async (): Promise<Settings> => ({ ...DEFAULT_SETTINGS, ...(await db.settings.get('app')) });
+export const saveSettings = (change: Partial<Settings>): Promise<void> =>
+  db.transaction('rw', db.settings, async () => {
+    await db.settings.put({ ...(await getSettings()), ...change });
+  });
+
+export const bagClubs = async (bagId: string): Promise<Club[]> =>
+  (await db.clubs.where('bagId').equals(bagId).toArray()).sort((a, b) => a.order - b.order);
+
+export const newBag = (name: string): Bag => ({
+  id: newId(),
+  name,
+  handicap: null,
+  measuredTempC: 15,
+  measuredAltitudeM: 0,
+  updatedAt: Date.now(),
+});
+
+/**
+ * Bring every remaining estimate in a bag up to date. These keep their old time stamp: a new guess
+ * is not a change the player made, so it must not look newer than one they did when backups merge.
+ */
+async function refresh(bagId: string): Promise<void> {
+  const bag = await db.bags.get(bagId);
+  const before = await bagClubs(bagId);
+  const after = refreshEstimates(before, bag && measuredAir(bag));
+  await db.clubs.bulkPut(after.filter((c, i) => c !== before[i]));
+}
+
+export const saveClubs = (bagId: string, changed: Club[]): Promise<void> =>
+  db.transaction('rw', db.bags, db.clubs, async () => {
+    const now = Date.now();
+    await db.clubs.bulkPut(changed.map((c) => ({ ...c, updatedAt: now })));
+    await refresh(bagId);
+  });
+
+/** Takes only what changed, so two quick edits can't undo each other. */
+export const saveBag = (id: string, change: Partial<Omit<Bag, 'id'>>): Promise<void> =>
+  db.transaction('rw', db.bags, db.clubs, async () => {
+    await db.bags.update(id, { ...change, updatedAt: Date.now() });
+    await refresh(id);
+  });
+
+export const deleteClub = (club: Club): Promise<void> =>
+  db.transaction('rw', db.bags, db.clubs, db.deleted, async () => {
+    await db.clubs.delete(club.id);
+    await db.deleted.put({ id: club.id, table: 'clubs', at: Date.now() });
+    await refresh(club.bagId);
+  });
+export const undeleteClub = (club: Club): Promise<void> =>
+  db.transaction('rw', db.bags, db.clubs, db.deleted, async () => {
+    await db.clubs.put(club);
+    await db.deleted.delete(club.id);
+    await refresh(club.bagId);
+  });
+
+/** Adds a backup to what is here and says how many records changed. On an empty phone it becomes everything. */
+export const loadBackup = (b: Backup): Promise<number> =>
+  db.transaction('rw', db.bags, db.clubs, db.settings, db.deleted, async () => {
+    await db.deleted.bulkDelete([...b.bags, ...b.clubs].map((x) => x.id));
+    if ((await db.clubs.count()) === 0 && b.clubs.length) {
+      await db.bags.clear(); // only bags with no clubs in them
+      await db.bags.bulkPut(b.bags);
+      await db.clubs.bulkPut(b.clubs);
+      const active = b.bags.find((x) => x.id === b.settings.activeBagId) ?? b.bags[0]!;
+      await saveSettings({ ...b.settings, activeBagId: active.id, lastBackupAt: null });
+      return b.bags.length + b.clubs.length;
+    }
+    const bags = newerOnly(await db.bags.toArray(), b.bags);
+    const here = new Map((await db.clubs.toArray()).map((c) => [c.id, c]));
+    const clubs = b.clubs.flatMap((c) => {
+      const mine = here.get(c.id);
+      const merged = mine ? mergeClub(mine, c) : c;
+      return JSON.stringify(merged) === JSON.stringify(mine) ? [] : [merged];
+    });
+    await db.bags.bulkPut(bags);
+    await db.clubs.bulkPut(clubs);
+    for (const id of new Set([...bags.map((x) => x.id), ...clubs.map((c) => c.bagId)])) await refresh(id);
+    if (!(await getSettings()).activeBagId) await saveSettings({ activeBagId: b.bags[0]?.id ?? null });
+    return bags.length + clubs.length;
+  });
+
+export const deleteBag = (bag: Bag): Promise<void> =>
+  db.transaction('rw', db.bags, db.clubs, db.settings, db.deleted, async () => {
+    const at = Date.now();
+    const clubs = await bagClubs(bag.id);
+    await db.clubs.bulkDelete(clubs.map((c) => c.id));
+    await db.bags.delete(bag.id);
+    await db.deleted.bulkPut([{ id: bag.id, table: 'bags', at }, ...clubs.map((c): Deleted => ({ id: c.id, table: 'clubs', at }))]);
+    const next = await db.bags.toCollection().first();
+    await saveSettings({ activeBagId: next?.id ?? null });
+  });

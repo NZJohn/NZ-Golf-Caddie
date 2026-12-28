@@ -1,9 +1,9 @@
 import type { Bag, Club } from '../bag/model.ts';
-import { estimateSpread, type Spread } from '../bag/estimate.ts';
+import { estimateSpread, measuredAir, type Spread } from '../bag/estimate.ts';
 import { speedForCarry } from '../flight/clubs.ts';
 import { airDensity, pressureAt, simulate, type Air } from '../flight/physics.ts';
 import { roll, type Firmness } from '../flight/roll.ts';
-import { measuredAir, tuneClub, type SwingSize, type TunedSwing } from './calibrate.ts';
+import { tuneClub, type SwingSize, type TunedSwing } from './calibrate.ts';
 import { windParts } from './wind.ts';
 
 export interface Conditions {
@@ -78,21 +78,25 @@ const PART_SWING_COST = 3;
 /** Further than this from the longest or shortest swing and the honest answer is "out of range". */
 const OUT_OF_RANGE = 8;
 
-export function recommend(bag: Bag, clubs: Club[], c: Conditions): Result {
-  const usable = clubs.filter((k) => k.enabled && k.kind !== 'putter' && (c.from === 'tee' || k.kind !== 'driver' || k.offGround));
-  const tuned = usable.flatMap((club) => tuneClub(club, bag).map((t) => ({ club, t })));
+/** Tuning is the slow part and only changes when the bag does, so it is done once and reused. */
+export type TunedBag = { club: Club; t: TunedSwing }[];
+export const tuneBag = (bag: Bag, clubs: Club[]): TunedBag =>
+  clubs.filter((k) => k.enabled).flatMap((club) => tuneClub(club, bag).map((t) => ({ club, t })));
+
+export function recommend(bag: Bag, whole: TunedBag, c: Conditions): Result {
+  const tuned = whole.filter(({ club }) => c.from === 'tee' || club.kind !== 'driver' || club.offGround);
   if (!tuned.length) return { problem: 'no-clubs' };
 
   const air = airFor(c);
-  const options: { o: Option; club: Club; t: TunedSwing }[] = [];
+  const all: { o: Option; club: Club; t: TunedSwing }[] = [];
   for (const { club, t } of tuned) {
-    const f = simulate(t.launch, air, { targetHeight: c.height, pathStep: 0.12 });
+    const f = simulate(t.launch, air, { targetHeight: c.height, targetDistance: c.distance, pathStep: 0.12 });
     if (!f.landing) continue;
     const run = roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg: f.landing.landingDeg, firmness: c.firmness, slope: 0 });
     const finish = f.landing.carry + run;
     const path: [number, number][] = [];
     for (let i = 0; i < f.path.length; i += 3) path.push([f.path[i]!, f.path[i + 2]!]);
-    options.push({
+    all.push({
       club,
       t,
       o: {
@@ -110,11 +114,16 @@ export function recommend(bag: Bag, clubs: Club[], c: Conditions): Result {
       },
     });
   }
+  // A long club that only just climbs to a high target can land short of a shorter, higher one. Nobody
+  // should be told to hit it: a slightly thin strike never gets there.
+  const outdone = (x: (typeof all)[number]) =>
+    c.height > 0 && x.o.size === 'full' && all.some((y) => y.o.size === 'full' && y.t.carry < x.t.carry && y.o.carry >= x.o.carry);
+  const options = all.filter((x) => !outdone(x));
   if (!options.length) return { problem: 'cannot-reach-height' };
 
   const cost = (x: Option) => Math.abs(x.past) + (x.size === 'full' ? 0 : PART_SWING_COST);
   const best = options.reduce((a, b) => (cost(b.o) < cost(a.o) ? b : a));
-  const full = options.filter((x) => x.o.size === 'full' && x.club.id !== best.club.id).map((x) => x.o);
+  const full = options.filter((x) => x.o.size === 'full' && x !== best).map((x) => x.o);
   const longer = full.filter((x) => x.past > best.o.past).sort((a, b) => a.past - b.past)[0] ?? null;
   const shorter = full.filter((x) => x.past < best.o.past).sort((a, b) => b.past - a.past)[0] ?? null;
 
@@ -127,34 +136,50 @@ export function recommend(bag: Bag, clubs: Club[], c: Conditions): Result {
     spread: estimateSpread(best.club.kind as Exclude<Club['kind'], 'putter'>, best.o.carry, bag.handicap),
     longer,
     shorter,
-    playsLike: playsLike(usualClub(tuned.map((x) => x.t), c.distance), bag, c, air),
+    playsLike: playsLike(tuned.map((x) => x.t), bag, c, air),
   };
 }
 
-/**
- * Plays-like is worked out with the club the player would hit this far on a calm flat day, not
- * the one recommended. Clubs react differently to wind and height, and this way the number does
- * not jump when the recommendation changes. It is also what reproduces the brief's table.
- */
-function usualClub(tuned: TunedSwing[], distance: number): TunedSwing {
-  return tuned
-    .filter((t) => t.size === 'full')
-    .reduce((a, b) => (Math.abs(b.carry - distance) < Math.abs(a.carry - distance) ? b : a));
+interface Mark {
+  t: TunedSwing;
+  /** Where it comes down in the conditions being asked about. */
+  lands: number;
 }
 
 /**
- * The flat, still carry, in the conditions the bag was measured in, that needs the same swing.
+ * The flat, still carry that gives the same result. It is read off between the two full swings
+ * that land either side of the target in these conditions, so it always agrees with the club that
+ * gets there and never jumps from one metre to the next. Past either end of the bag, the end club
+ * is swung harder or softer. With one club that is the whole calculation, as in the brief's table.
+ *
  * Parts are added one at a time in a fixed order (height, wind, air), so they always sum.
  */
-export function playsLike(t: TunedSwing, bag: Bag, c: Conditions, air: Air): PlaysLike | null {
+export function playsLike(swings: TunedSwing[], bag: Bag, c: Conditions, air: Air): PlaysLike | null {
   const base = measuredAir(bag);
-  const flatFor = (a: Air, height: number): number | null => {
-    const v = speedForCarry(t.swing, c.distance, a, height);
-    return v === null ? null : (simulate(t.swing(v), base).landing?.carry ?? null);
+  const target = { targetHeight: c.height, targetDistance: c.distance };
+  const full = swings.filter((t) => t.size === 'full').sort((x, y) => x.carry - y.carry);
+  const flatFor = (a: Air): number | null => {
+    // Shortest club first. One that lands no further than a shorter club, such as a 3-wood that only
+    // just climbs to a high target, would make the scale run backwards, so it is left out.
+    let under: Mark | null = null;
+    let over: Mark | null = null;
+    for (const t of full) {
+      const lands = simulate(t.launch, a, target).landing?.carry;
+      if (lands === undefined || lands <= (under?.lands ?? 0)) continue;
+      if (lands <= c.distance) under = { t, lands };
+      else {
+        over = { t, lands };
+        break;
+      }
+    }
+    if (under && over) return under.t.carry + ((c.distance - under.lands) / (over.lands - under.lands)) * (over.t.carry - under.t.carry);
+    const end = (under ?? over)?.t;
+    const v = end ? speedForCarry(end.swing, c.distance, a, c.height) : null;
+    return v === null ? null : (simulate(end!.swing(v), base).landing?.carry ?? null);
   };
-  const up = flatFor(base, c.height);
-  const windy = flatFor({ ...air, density: base.density }, c.height);
-  const all = flatFor(air, c.height);
+  const up = flatFor(base);
+  const windy = flatFor({ ...air, density: base.density });
+  const all = flatFor(air);
   if (up === null || windy === null || all === null) return null;
   return { total: all, elevation: up - c.distance, wind: windy - up, air: all - windy };
 }

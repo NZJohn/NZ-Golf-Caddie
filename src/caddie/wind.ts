@@ -26,8 +26,8 @@ export function windWords(speedKmh: number, fromDeg: number): string {
   const side = a < 180 ? 'right' : 'left';
   const off = a < 180 ? a : 360 - a;
   if (off <= 11) return 'into the wind';
-  if (off < 70) return `into the wind, from the ${side}`;
-  if (off <= 110) return `wind from the ${side}`;
-  if (off < 169) return `downwind, from the ${side}`;
+  if (off < 70) return `into the wind from the ${side}`;
+  if (off <= 110) return `across from the ${side}`;
+  if (off < 169) return `downwind from the ${side}`;
   return 'downwind';
 }

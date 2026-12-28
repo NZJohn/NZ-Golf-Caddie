@@ -1,6 +1,7 @@
 import type { Bag, Club } from '../bag/model.ts';
 import { partSwing, speedForCarry, swingFor, type ClubKind, type Swing } from '../flight/clubs.ts';
-import { airDensity, pressureAt, simulate, type Air, type Flight, type Launch } from '../flight/physics.ts';
+import { measuredAir } from '../bag/estimate.ts';
+import { simulate, type Flight, type Launch } from '../flight/physics.ts';
 import { defaultRoll } from '../flight/roll.ts';
 
 export type SwingSize = 'full' | 'threeQuarter' | 'half';
@@ -20,25 +21,19 @@ export interface TunedSwing {
   carryIsEstimate: boolean;
 }
 
-export const measuredAir = (bag: Pick<Bag, 'measuredTempC' | 'measuredAltitudeM'>): Air => ({
-  density: airDensity(bag.measuredTempC, pressureAt(bag.measuredAltitudeM)),
-  windAlong: 0,
-  windAcross: 0,
-});
-
 /** Every swing the club offers. Empty for a putter or a club with no usable distance. */
 export function tuneClub(club: Club, bag: Bag): TunedSwing[] {
   if (club.kind === 'putter') return [];
   const kind: ClubKind = club.kind;
   const air = measuredAir(bag);
   const swing = swingFor(kind, club.loft, club.trajectory, club.monitor ?? {});
-  // A typed ball speed is a measurement of the shot itself, so it sets the carry.
+  // A typed ball speed beats a typed carry: see carryFromSpeed.
   const speed = club.monitor?.ballSpeedMph ?? (club.carry ? speedForCarry(swing, club.carry.metres, air) : null);
   if (!speed) return [];
   const launch = swing(speed);
   const full = simulate(launch, air).landing;
   if (!full) return [];
-  const ownRoll = club.total !== null && club.carry ? Math.max(0, club.total - club.carry.metres) : null;
+  const ownRoll = club.total !== null ? Math.max(0, club.total - full.carry) : null;
   const out: TunedSwing[] = [
     {
       clubId: club.id,
@@ -74,7 +69,8 @@ export function tuneClub(club: Club, bag: Bag): TunedSwing[] {
   return out;
 }
 
-const AXIS = { straight: 0, draw: -5, fade: 5 } as const;
+/** A distance no ball leaves this club fast enough to reach. Almost always a typing slip. */
+export const tooFar = (club: Club, bag: Bag): boolean => !!club.carry && club.kind !== 'putter' && tuneClub(club, bag).length === 0;
 
 export interface ClubFlight {
   clubId: string;
@@ -91,8 +87,9 @@ export interface ClubFlight {
   path: [number, number][];
 }
 
-export function flatFlight(t: TunedSwing, club: Club, bag: Bag): ClubFlight {
-  const f: Flight = simulate({ ...t.launch, axisDeg: AXIS[club.shape] }, measuredAir(bag), { pathStep: 0.1 });
+/** Side-on, still air. Draw and fade are not drawn: from the side they look the same. */
+export function flatFlight(t: TunedSwing, bag: Bag): ClubFlight {
+  const f: Flight = simulate(t.launch, measuredAir(bag), { pathStep: 0.1 });
   const path: [number, number][] = [];
   for (let i = 0; i < f.path.length; i += 3) path.push([f.path[i]!, f.path[i + 2]!]);
   return {

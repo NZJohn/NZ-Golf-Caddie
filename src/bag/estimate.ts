@@ -1,5 +1,20 @@
-import { naturalShot, type ClubKind } from '../flight/clubs.ts';
-import { simulate } from '../flight/physics.ts';
+import { naturalShot, swingFor, type ClubKind } from '../flight/clubs.ts';
+import { airDensity, pressureAt, simulate, STILL_AIR, type Air } from '../flight/physics.ts';
+import { usesPartSwings, type Bag, type Club } from './model.ts';
+
+/** Still air on the day the distances were measured. */
+export const measuredAir = (bag: Pick<Bag, 'measuredTempC' | 'measuredAltitudeM'>): Air => ({
+  density: airDensity(bag.measuredTempC, pressureAt(bag.measuredAltitudeM)),
+  windAlong: 0,
+  windAcross: 0,
+});
+
+/** A typed ball speed is a measurement of the shot itself, so it sets the carry. Null without one. */
+export function carryFromSpeed(c: Club, air: Air): Club['carry'] {
+  if (c.kind === 'putter' || !c.monitor?.ballSpeedMph) return null;
+  const landing = simulate(swingFor(c.kind, c.loft, c.trajectory, c.monitor)(c.monitor.ballSpeedMph), air).landing;
+  return landing && { metres: Math.round(landing.carry * 10) / 10, estimate: false };
+}
 
 /** Share of a full carry. Estimates, used until the player enters their own. */
 export const THREE_QUARTER = 0.86;
@@ -63,4 +78,37 @@ export function estimateSpread(kind: ClubKind, carry: number, handicap: number |
   const h = Math.max(-5, Math.min(54, handicap ?? 20));
   const wild = kind === 'driver' ? 1.15 : 1;
   return { depth: (carry * (3.2 + 0.16 * h)) / 100, side: (carry * wild * (3 + 0.17 * h)) / 100 };
+}
+
+/**
+ * Recalculate every distance still marked as an estimate from the ones the player has
+ * confirmed. Confirmed numbers are never touched. With nothing confirmed, nothing changes.
+ */
+export function refreshEstimates(list: Club[], air: Air = STILL_AIR): Club[] {
+  const clubs = list.map((c) => {
+    const carry = carryFromSpeed(c, air);
+    return carry && (carry.metres !== c.carry?.metres || c.carry.estimate) ? { ...c, carry } : c;
+  });
+  const known: KnownClub[] = clubs.flatMap((c) =>
+    c.kind !== 'putter' && c.carry && !c.carry.estimate ? [{ kind: c.kind, loft: c.loft, carry: c.carry.metres }] : [],
+  );
+  return clubs.map((c) => {
+    if (c.kind === 'putter') return c;
+    let carry = c.carry;
+    if (!carry || carry.estimate) {
+      const metres = estimateCarry(c.kind, c.loft, known);
+      if (metres !== null) carry = { metres, estimate: true };
+    }
+    const part = (d: Club['half'], share: number): Club['half'] =>
+      d?.estimate && carry ? { metres: Math.round(carry.metres * share), estimate: true } : d;
+    const next = { ...c, carry, threeQuarter: part(c.threeQuarter, THREE_QUARTER), half: part(c.half, HALF) };
+    return JSON.stringify(next) === JSON.stringify(c) ? c : next;
+  });
+}
+
+/** Part swings a new club starts with: wedges have both, everything else none until asked for. */
+export function startingPartSwings(c: Club): Club {
+  if (c.kind !== 'wedge' || !usesPartSwings(c)) return c;
+  const start = { metres: 0, estimate: true };
+  return { ...c, threeQuarter: start, half: start };
 }

@@ -1,0 +1,24 @@
+import { useSyncExternalStore } from 'react';
+
+/** Screens live in the address after #, so the phone's own Back button works. */
+export const go = (path: string): void => {
+  location.hash = path;
+};
+let moved = false;
+window.addEventListener('hashchange', () => (moved = true));
+export const back = (fallback: string): void => {
+  // Opened straight onto this screen: there is nothing in the app to go back to.
+  // Side by side, the list is still on screen, so close this half rather than retrace steps.
+  if (matchMedia('(min-width: 700px)').matches) location.replace(`#${fallback}`);
+  else if (moved) history.back();
+  else go(fallback);
+};
+const subscribe = (f: () => void) => {
+  window.addEventListener('hashchange', f);
+  return () => window.removeEventListener('hashchange', f);
+};
+export const useRoute = (): string[] =>
+  useSyncExternalStore(subscribe, () => location.hash)
+    .replace(/^#\/?/, '')
+    .split('/')
+    .filter(Boolean);

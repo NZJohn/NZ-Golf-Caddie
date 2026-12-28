@@ -168,3 +168,11 @@ describe('roll', () => {
     expect(roll({ ...base, base: -4 })).toBe(0);
   });
 });
+
+it('a bank rising from the player’s feet stops the ball at once', () => {
+  const bank = (x: number): number => Math.min(3, Math.max(0, x) * Math.tan((15 * Math.PI) / 180));
+  const f = simulate({ ballSpeedMph: 150, launchDeg: 10, spinRpm: 2700 }, STILL_AIR, { ground: bank });
+  expect(f.landing!.carry).toBeLessThan(1);
+  // A touch of rounding in the ground height under the ball is not a bank.
+  expect(simulate({ ballSpeedMph: 150, launchDeg: 10, spinRpm: 2700 }, STILL_AIR, { ground: () => 0.02 }).landing!.carry).toBeGreaterThan(150);
+});

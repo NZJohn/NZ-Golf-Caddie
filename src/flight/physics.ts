@@ -66,6 +66,8 @@ export interface Flight {
 export interface SimOptions {
   /** A level target this far above (+) or below (−) the ball. Use this or `ground`, not both. */
   targetHeight?: number;
+  /** How far off that level target is. Lets the wind be judged by height above a straight slope to it. */
+  targetDistance?: number;
   /** Real terrain. The ball stops where it first meets it, going up or coming down. */
   ground?: Ground;
   /** Seconds between saved path points. */
@@ -87,7 +89,9 @@ const WIND_REF = Math.log(10 / ROUGHNESS);
 const windFactor = (height: number): number => Math.max(0, Math.log(Math.max(height, ROUGHNESS) / ROUGHNESS) / WIND_REF);
 
 export function simulate(launch: Launch, air: Air = STILL_AIR, options: SimOptions = {}): Flight {
-  const { targetHeight = 0, ground, pathStep = 0 } = options;
+  const { targetHeight = 0, targetDistance = 0, ground, pathStep = 0 } = options;
+  const rise = targetDistance > 0 ? targetHeight / targetDistance : 0;
+  const groundAt = ground ?? ((x: number): number => rise * Math.max(0, Math.min(targetDistance, x)));
   const v0 = launch.ballSpeedMph * MPH;
   const la = launch.launchDeg * DEG;
   const st = (launch.startDeg ?? 0) * DEG;
@@ -114,8 +118,8 @@ export function simulate(launch: Launch, air: Air = STILL_AIR, options: SimOptio
   const path: number[] = pathStep > 0 ? [0, 0, 0] : [];
   let nextPoint = pathStep;
 
-  const accelerate = (ux0: number, uy0: number, uz: number, height: number, t: number): void => {
-    const w = air.windGrowsWithHeight ? windFactor(height) : 1;
+  const accelerate = (ux0: number, uy0: number, uz: number, px: number, py: number, pz: number, t: number): void => {
+    const w = air.windGrowsWithHeight ? windFactor(pz - groundAt(px, py)) : 1;
     const ux = ux0 - air.windAlong * w;
     const uy = uy0 - air.windAcross * w;
     const speed = Math.sqrt(ux * ux + uy * uy + uz * uz);
@@ -143,11 +147,11 @@ export function simulate(launch: Launch, air: Air = STILL_AIR, options: SimOptio
 
   const h = STEP / 2;
   for (let t = 0; t < MAX_TIME; t += STEP) {
-    accelerate(vx, vy, vz, z, t);
+    accelerate(vx, vy, vz, x, y, z, t);
     const mx = vx + ax * h;
     const my = vy + ay * h;
     const mz = vz + az * h;
-    accelerate(mx, my, mz, z + vz * h, t + h);
+    accelerate(mx, my, mz, x + vx * h, y + vy * h, z + vz * h, t + h);
     const nx = x + mx * STEP;
     const ny = y + my * STEP;
     const nz = z + mz * STEP;
@@ -155,10 +159,12 @@ export function simulate(launch: Launch, air: Air = STILL_AIR, options: SimOptio
     const wy = vy + ay * STEP;
     const wz = vz + az * STEP;
 
-    const before = z - (ground ? ground(x, y) : targetHeight);
+    // The ball starts on the ground, even where rounding in the terrain puts it a touch below.
+    const start = z - (ground ? ground(x, y) : targetHeight);
+    const before = ground && t === 0 ? Math.max(0, start) : start;
     const after = nz - (ground ? ground(nx, ny) : targetHeight);
     // A level target only counts on the way down. Real ground stops the ball either way.
-    const lands = ground ? after < 0 && before >= 0 && t > 0 : after < 0 && before >= 0 && wz < 0;
+    const lands = ground ? after < 0 && before >= 0 : after < 0 && before >= 0 && wz < 0;
     if (lands) {
       const f = before / (before - after);
       const cx = x + f * (nx - x);

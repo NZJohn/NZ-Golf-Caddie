@@ -1,0 +1,113 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect } from 'react';
+import { useRegisterSW } from 'virtual:pwa-register/react';
+import { bagClubs, db, getSettings } from '../store/db.ts';
+import { activeBag, BagScreen, ChartsScreen } from './BagScreen.tsx';
+import { AddClub, ClubEditor } from './ClubEditor.tsx';
+import { Icon } from './controls.tsx';
+import { Panes, useWide } from './layout.tsx';
+import { QuickSetup } from './QuickSetup.tsx';
+import { useRoute } from './route.ts';
+import { SettingsPage, SettingsScreen } from './SettingsScreen.tsx';
+import { ShotScreen } from './ShotScreen.tsx';
+import { Toaster } from './toast.tsx';
+import { UNITS } from './units.ts';
+
+const TABS = [
+  ['shot', 'Shot', 'shot'],
+  ['bag', 'My bag', 'bag'],
+  ['settings', 'Settings', 'settings'],
+] as const;
+
+export function App() {
+  const data = useLiveQuery(async () => {
+    const settings = await getSettings();
+    const bag = await activeBag(settings.activeBagId);
+    return {
+      settings,
+      bag,
+      bags: await db.bags.toArray(),
+      clubs: bag ? await bagClubs(bag.id) : [],
+      shot: (await db.saved.get('shot'))?.value,
+    };
+  }, []);
+  const [tab = 'shot', sub, id] = useRoute();
+  const wide = useWide();
+
+  const theme = data?.settings.theme;
+  useEffect(() => {
+    if (!theme) return;
+    document.documentElement.dataset.theme = theme;
+    // The phone's status bar takes its colour from here.
+    const page = getComputedStyle(document.documentElement).getPropertyValue('--page').trim();
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m, i) => {
+      m.content = theme === 'auto' ? ['#f2f2f7', '#000000'][i]! : page;
+    });
+  }, [theme]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise from scrollTo, which React would take for a clean-up function.
+    void window.scrollTo(0, 0);
+  }, [tab, sub]);
+
+  if (!data) return null;
+  const { settings, bag, bags, clubs, shot } = data;
+  const units = UNITS[settings.units];
+
+  let screen;
+  let full = false; // a screen with its own Cancel or Done, so no tabs
+  if (!bag) screen = <QuickSetup first units={units} />;
+  else if (tab === 'settings') {
+    const root = <SettingsScreen settings={settings} bag={bag} page={wide ? (sub ?? 'bag') : undefined} />;
+    const page = (name: string) => <SettingsPage key={name} page={name} settings={settings} bag={bag} bags={bags} />;
+    const right = sub ?? (wide ? 'bag' : null);
+    screen = <Panes wide={wide} left={wide || !sub ? root : null} right={right && page(right)} />;
+  } else if (tab === 'bag') {
+    const club = sub === 'club' ? clubs.find((c) => c.id === id) : undefined;
+    const list = <BagScreen bag={bag} bags={bags} clubs={clubs} units={units} wide={wide} current={club?.id} />;
+    const open = club ? (
+      <ClubEditor key={club.id} club={club} clubs={clubs} bag={bag} units={units} />
+    ) : sub === 'new' ? (
+      <AddClub bag={bag} clubs={clubs} />
+    ) : null;
+    if (sub === 'setup' && clubs.length === 0) {
+      screen = <QuickSetup bag={bag} units={units} />;
+      full = true;
+    } else {
+      full = !!open && !wide;
+      const right = open ?? (wide ? <ChartsScreen bag={bag} clubs={clubs} units={units} /> : null);
+      screen = <Panes wide={wide} left={wide || !open ? list : null} right={right} />;
+    }
+  } else screen = <ShotScreen bag={bag} clubs={clubs} settings={settings} saved={shot} units={units} wide={wide} />;
+
+  return (
+    <>
+      <Update />
+      {screen}
+      <Toaster />
+      {bag && !full && (
+        <nav className="tabs">
+          {TABS.map(([path, text, icon]) => (
+            <a key={path} href={`#${path}`} aria-current={(tab === 'bag' || tab === 'settings' ? tab : 'shot') === path ? 'page' : undefined}>
+              <Icon name={icon} />
+              {text}
+            </a>
+          ))}
+        </nav>
+      )}
+    </>
+  );
+}
+
+/** A new version waits until the player says so. */
+function Update() {
+  const { needRefresh, updateServiceWorker } = useRegisterSW();
+  if (!needRefresh[0]) return null;
+  return (
+    <div className="update" role="status">
+      <span>A new version is ready.</span>
+      <button className="btn small" onClick={() => void updateServiceWorker(true)}>
+        Update
+      </button>
+    </div>
+  );
+}

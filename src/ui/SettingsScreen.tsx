@@ -1,0 +1,284 @@
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { Bag, Settings } from '../bag/model.ts';
+import { BACKUP_APP, BACKUP_VERSION, type Backup } from '../store/backup.ts';
+import { db, deleteBag, getSettings, newBag, saveBag, saveSettings } from '../store/db.ts';
+import { NumberRow } from './ClubEditor.tsx';
+import { Choice, Icon, Select, Stepper, Switch } from './controls.tsx';
+import { Alert, BackButton, Group, LinkRow, Screen } from './layout.tsx';
+import { LoadBackup } from './LoadBackup.tsx';
+import { checkGps, checkOffline, checkStorage, checkWakeLock, installPrompt, isInstalled, isIPhone, type Check } from './phone.ts';
+import { go } from './route.ts';
+import { toast } from './toast.tsx';
+
+const COLOURS = { bag: '#2a9d4e', wind: '#1c93a8', backup: '#0a6fe0', phone: '#5856d6', info: '#7a7a80' };
+
+export function SettingsPage({ settings, bag, bags, page }: { settings: Settings; bag: Bag; bags: Bag[]; page: string }) {
+  switch (page) {
+    case 'wind':
+      return <WindSettings settings={settings} />;
+    case 'backup':
+      return <BackupSettings settings={settings} />;
+    case 'phone':
+      return <PhoneCheck />;
+    case 'about':
+      return <About />;
+    default:
+      return <BagSettings key={bag.id} bag={bag} bags={bags} />;
+  }
+}
+
+/** `page` is the one open alongside, when there is room for both. */
+export function SettingsScreen({ settings, bag, page }: { settings: Settings; bag: Bag; page?: string }) {
+  return (
+    <Screen title="Settings">
+      <Install />
+      <Group>
+        <LinkRow href="#settings/bag" current={page === 'bag'} icon="bag" colour={COLOURS.bag} label="Player and bag" value={bag.name} />
+      </Group>
+      <Group>
+        <div className="row stack">
+          <Choice label="Distances in" value={settings.units} options={[['metres', 'Metres'], ['yards', 'Yards']]} onChange={(units) => void saveSettings({ units })} />
+        </div>
+        <div className="row stack">
+          <Choice
+            label="Screen"
+            value={settings.theme}
+            options={[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['outdoor', 'Bright sun']]}
+            onChange={(theme) => void saveSettings({ theme })}
+          />
+        </div>
+      </Group>
+      <Group>
+        <LinkRow href="#settings/wind" current={page === 'wind'} icon="wind" colour={COLOURS.wind} label="Wind" value={settings.windGrowsWithHeight ? 'Stronger up high' : 'Steady'} />
+        <LinkRow
+          href="#settings/backup" current={page === 'backup'}
+          icon="backup"
+          colour={COLOURS.backup}
+          label="Backup"
+          value={settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' }) : 'None yet'}
+        />
+        <LinkRow href="#settings/phone" current={page === 'phone'} icon="phone" colour={COLOURS.phone} label="Phone check" />
+        <LinkRow href="#settings/about" current={page === 'about'} icon="info" colour={COLOURS.info} label="About the numbers" />
+      </Group>
+    </Screen>
+  );
+}
+
+const SubPage = ({ title, children }: { title: string; children: ReactNode }) => (
+  <Screen pushed title={title} left={<BackButton to="settings">Settings</BackButton>}>
+    {children}
+  </Screen>
+);
+
+const WindSettings = ({ settings }: { settings: Settings }) => (
+  <SubPage title="Wind">
+    <Group note="Forecasts give the wind at 10 metres. Turn this on to weaken it near the ground and strengthen it above. It’s an approximation.">
+      <Switch label="Stronger wind up high" value={settings.windGrowsWithHeight} onChange={(windGrowsWithHeight) => void saveSettings({ windGrowsWithHeight })} />
+    </Group>
+  </SubPage>
+);
+
+const About = () => (
+  <SubPage title="About the numbers">
+    <Group>
+      <p className="row prose">
+        Every shot is worked out from drag, lift, spin, wind and air density, tuned so each club carries the distance you entered. Launch and spin start
+        from published LPGA and PGA Tour averages.
+      </p>
+      <p className="row prose">
+        Anything marked “Estimate” is a guess until you replace it: missing distances, bounce and roll, part swings and scatter.
+      </p>
+    </Group>
+    <Group>
+      <div className="row">
+        <span className="row-text">Version</span>
+        <span className="row-value">{new Date(__BUILT__).toLocaleString('en-NZ', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+      </div>
+    </Group>
+  </SubPage>
+);
+
+function Install() {
+  const prompt = useSyncExternalStore(installPrompt.subscribe, installPrompt.get);
+  if (isInstalled()) return null;
+  return (
+    <section className="group install">
+      <img src="./icon-192.png" alt="" width="60" height="60" />
+      <div>
+        <h2>Install on this phone</h2>
+        <p>
+          {prompt
+            ? 'Opens full screen and works with no signal.'
+            : isIPhone()
+              ? 'In Safari, tap Share, then Add to Home Screen. Open it from the new icon.'
+              : 'Open your browser’s menu and choose Install app, or Add to Home screen.'}
+        </p>
+      </div>
+      {prompt && (
+        <button className="btn" onClick={() => void installPrompt.show()}>
+          Install
+        </button>
+      )}
+    </section>
+  );
+}
+
+function BagSettings({ bag, bags }: { bag: Bag; bags: Bag[] }) {
+  const [name, setName] = useState(bag.name);
+  const [asking, setAsking] = useState(false);
+  const add = async () => {
+    const b = newBag(`Bag ${bags.length + 1}`);
+    await db.bags.put(b);
+    await saveSettings({ activeBagId: b.id });
+    go('bag/setup');
+  };
+  return (
+    <SubPage title="Player and bag">
+      <Group>
+        {bags.length > 1 && (
+          <label className="row">
+            <span className="row-text">In use</span>
+            <Select label="In use" value={bag.id} options={bags.map((b) => [b.id, b.name])} onChange={(id) => void saveSettings({ activeBagId: id })} />
+          </label>
+        )}
+        <label className="row">
+          <span className="row-text">Name</span>
+          <input
+            className="text"
+            value={name}
+            maxLength={24}
+            autoComplete="off"
+            enterKeyHint="done"
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => (name.trim() ? void saveBag(bag.id, { name: name.trim() }) : setName(bag.name))}
+          />
+        </label>
+        <NumberRow id="hcp" label="Handicap" hint="Used to guess your scatter" unit="" decimals min={0} max={54} value={bag.handicap} onChange={(handicap) => void saveBag(bag.id, { handicap })} />
+      </Group>
+      <Group title="When you measured your distances" note="Cold or heavy air shortens every club. These let the app allow for the difference on the day.">
+        <Stepper label="Temperature" value={bag.measuredTempC} min={-5} max={40} unit="°C" onChange={(measuredTempC) => void saveBag(bag.id, { measuredTempC })} />
+        <Stepper label="Height above sea level" value={bag.measuredAltitudeM} step={50} min={0} max={1500} unit="m" onChange={(measuredAltitudeM) => void saveBag(bag.id, { measuredAltitudeM })} />
+      </Group>
+      <Group>
+        <button className="row action" onClick={() => void add()}>
+          Add another bag
+        </button>
+        {bags.length > 1 && (
+          <button className="row action danger" onClick={() => setAsking(true)}>
+            Delete {bag.name}
+          </button>
+        )}
+      </Group>
+      <Alert
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={`Delete ${bag.name}?`}
+        text="This removes the bag and all its clubs. It can’t be undone."
+        action="Delete"
+        onAction={() => void deleteBag(bag)}
+      />
+    </SubPage>
+  );
+}
+
+function BackupSettings({ settings }: { settings: Settings }) {
+  const [problem, setProblem] = useState('');
+
+  const save = async () => {
+    setProblem('');
+    const now = new Date();
+    const backup: Backup = {
+      app: BACKUP_APP,
+      version: BACKUP_VERSION,
+      exportedAt: now.toISOString(),
+      bags: await db.bags.toArray(),
+      clubs: await db.clubs.toArray(),
+      settings: await getSettings(),
+    };
+    const day = now.toLocaleDateString('en-CA');
+    const f = new File([JSON.stringify(backup, null, 1)], `golf-caddie-backup-${day}.json`, { type: 'application/json' });
+    // Installed iPhone apps can't download files, but they can share them to Files.
+    if (isIPhone() && navigator.canShare?.({ files: [f] })) {
+      try {
+        await navigator.share({ files: [f] });
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') setProblem('The phone couldn’t share the backup. Try again.');
+        return;
+      }
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(f);
+      a.download = f.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+    await saveSettings({ lastBackupAt: now.getTime() });
+  };
+
+  return (
+    <SubPage title="Backup">
+      <p className="lead">Your clubs live only on this phone. Save a copy somewhere safe.</p>
+      {problem && (
+        <p className="warn" role="alert">
+          {problem}
+        </p>
+      )}
+      <Group note="Loading a backup adds what’s missing and keeps the newer copy of anything you already have. A guess never replaces a distance you’ve confirmed.">
+        <div className="row">
+          <span className="row-text">Last saved</span>
+          <span className="row-value">
+            {settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleDateString('en-NZ', { dateStyle: 'medium' }) : 'Never'}
+          </span>
+        </div>
+        <button className="row action" onClick={() => void save()}>
+          Save a backup
+        </button>
+        <LoadBackup />
+      </Group>
+    </SubPage>
+  );
+}
+
+const CHECKS: [string, () => Promise<Check>][] = [
+  ['Location', checkGps],
+  ['Screen stays on', checkWakeLock],
+  ['Works offline', checkOffline],
+  ['Clubs are kept', checkStorage],
+];
+
+function PhoneCheck() {
+  const [results, setResults] = useState<Record<string, Check>>({});
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setResults({});
+    await Promise.all(CHECKS.map(async ([name, check]) => {
+      const r = await check().catch((e: Error): Check => ({ ok: false, text: e.message }));
+      setResults((old) => ({ ...old, [name]: r }));
+    }));
+    setBusy(false);
+  };
+  return (
+    <SubPage title="Phone check">
+      <p className="lead">Checks the things a round will need. Your position isn’t saved or sent anywhere.</p>
+      <Group>
+        {CHECKS.map(([name]) => {
+          const r = results[name];
+          return (
+            <div key={name} className="row check">
+              <span className={r ? (r.ok ? 'badge ok' : 'badge no') : 'badge'}>{r && <Icon name={r.ok ? 'check' : 'warn'} />}</span>
+              <span className="row-text">
+                {name}
+                <small>{r ? r.text : busy ? 'Checking' : 'Not checked yet'}</small>
+              </span>
+            </div>
+          );
+        })}
+      </Group>
+      <button className="btn" disabled={busy} onClick={() => void run()}>
+        {busy ? 'Checking' : 'Check this phone'}
+      </button>
+    </SubPage>
+  );
+}
