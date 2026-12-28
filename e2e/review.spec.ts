@@ -18,7 +18,7 @@ async function sheet(name: string, pics: Buffer[], cols: number): Promise<void> 
   mkdirSync('shots', { recursive: true });
   await sharp({ create: { width: (width + 8) * cols, height: (height + 8) * Math.ceil(pics.length / cols), channels: 3, background: '#ff00ff' } })
     .composite(pics.map((input, i) => ({ input, left: (i % cols) * (width + 8), top: Math.floor(i / cols) * (height + 8) })))
-    .jpeg({ quality: 62 })
+    .jpeg({ quality: 52 })
     .toFile(`shots/${name}.jpg`);
 }
 const snap = (page: Page) => page.screenshot({ scale: 'css' });
@@ -54,7 +54,7 @@ for (const [width, height] of SIZES) {
     test.setTimeout(180_000);
     const name = `${width}x${height}`;
     const found: string[] = [];
-    const pics: Buffer[] = [];
+    let pics: Buffer[] = [];
     const take = async (what: string) => {
       await page.waitForTimeout(700);
       found.push(...(await check(page)).map((p) => `${what}: ${p}`));
@@ -83,9 +83,10 @@ for (const [width, height] of SIZES) {
       await page.goto('./#courses/queenstown-golf-club/map');
       await drawn(page);
       await take(`${t} whole`);
+      await sheet(`all-${name}-${t}`, pics, width > height ? 2 : 5);
+      pics = [];
     }
     await stop();
-    await sheet(`all-${name}`, pics, width > 600 ? 5 : 5);
     console.log(`CHECK ${name} ${JSON.stringify(found)}`);
   });
 }
@@ -111,12 +112,13 @@ test('odd courses, drawn', async ({ page }) => {
   test.setTimeout(180_000);
   const pics: Buffer[] = [];
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const [id, n] of [['tokarahi-golf-club', 10], ['tokarahi-golf-club', 0], ['te-anau-golf-club', 0], ['te-anau-golf-club', 12], ['clearwater-golf-club', 13], ['clearwater-golf-club', 0], ['cromwell-golf-club', 4], ['otago-golf-club', 14], ['chateris-bay-golf-club', 15], ['castle-hill-golf-course-9-hole-rustic', 0], ['jacks-point-golf-course', 5], ['port-chalmers-golf-club', 1]] as const) {
-    await openMap(page, id, n || undefined, settings(['light', 'dark', 'outdoor'][pics.length % 3]!, 'drawn'));
+  let part = 0;
+  for (const [id, n] of [['tokarahi-golf-club', 10], ['tokarahi-golf-club', 0], ['te-anau-golf-club', 0], ['te-anau-golf-club', 13], ['clearwater-golf-club', 13], ['clearwater-golf-club', 0], ['cromwell-golf-club', 4], ['otago-golf-club', 14], ['chateris-bay-golf-club', 15], ['castle-hill-golf-course-9-hole-rustic', 0], ['jacks-point-golf-course', 5], ['port-chalmers-golf-club', 1]] as const) {
+    await openMap(page, id, n || undefined, settings(['light', 'dark', 'outdoor'][pics.length % 3]!, 'drawn', 'yards'));
     await page.waitForTimeout(400);
     pics.push(await snap(page));
+    if (pics.length === 6) await sheet(`odd-${++part}`, pics.splice(0), 6);
   }
-  await sheet('odd', pics, 6);
 });
 
 test('wanaka photo, holes', async ({ page }) => {

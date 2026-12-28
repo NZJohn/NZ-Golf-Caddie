@@ -180,6 +180,24 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   await stopAgain();
 });
 
+test('where am I, with the whole course showing', async ({ page, context }) => {
+  const h = holeOf(WANAKA, 3);
+  const stop = await standAt(context, h.line[0]!, 5);
+  await openMap(page, WANAKA);
+  await button(page, 'Show where I am').tap();
+  await expect(page.getByRole('img', { name: 'You are here, to within 5 m' })).toBeVisible({ timeout: 15_000 });
+  await expect(title(page)).toHaveText('Wanaka Golf Club');
+  await shot(page, 'me-whole');
+  await page.getByRole('button', { name: 'You look to be on hole 3. Go there' }).tap();
+  await expect(title(page)).toContainText('Hole 3');
+  await expect(reading(page)).toContainText('From you');
+  // And from a hole back out to all of it.
+  await page.getByRole('button', { name: /^Hole 3/ }).tap();
+  await button(page, 'Whole course').tap();
+  await expect(title(page)).toHaveText('Wanaka Golf Club');
+  await stop();
+});
+
 test('on a nine played twice, the 10th isn’t taken for the 1st', async ({ page, context }) => {
   const [first, tenth] = [holeOf('tokarahi-golf-club', 1), holeOf('tokarahi-golf-club', 10)];
   const stop = await standAt(context, tenth.line[0]!, 5);

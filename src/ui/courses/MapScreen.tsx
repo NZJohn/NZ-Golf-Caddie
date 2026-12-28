@@ -176,7 +176,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
     </HoleDetails>
   );
   const start = here ? (gps.old ? 'From where you were' : 'From you') : 'From the tee';
-  const rest = here ? climb(terrain, here.at, hole!.green.centre) : rise;
+  const rest = here && hole ? climb(terrain, here.at, hole.green.centre) : rise;
   const origin = `${start}${here ? ` (±${units.say(here.accuracyM)})` : ''}${rest === null ? '' : `, green ${sayClimb(rest, units)}`}`;
 
   return (
