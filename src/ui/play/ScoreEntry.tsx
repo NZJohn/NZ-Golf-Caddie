@@ -68,8 +68,8 @@ export function ScoreEntry({ state, hole, units, onSave, onClose, action = 'Save
         <div className="scores-foot">
           <button
             className="btn"
-            onClick={async () => {
-              if (bounced()) return; // the tap that opened this, twice
+            onClick={async (e) => {
+              if (bounced(e)) return; // the tap that opened this, twice
               if (offered) await save(me!, offered.score);
               onClose(true);
             }}

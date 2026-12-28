@@ -297,7 +297,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     const last = shots.at(-1);
     if (!course || !hole || !from || strict) return last ? null : 'tee';
     // A provisional is hit from the same place, and so is another ball off the tee.
-    if (last && (next.provisional || (last.lie === 'tee' && from.how !== 'shot' && distanceM(from.at, last.from) < 15))) return last.lie;
+    if (last && (next.provisional ? MOVED_M : last.lie === 'tee' && from.how !== 'shot' ? 15 : 0) > distanceM(from.at, last.from)) return last.lie;
     if (from.how === 'shot') return last ? null : 'tee';
     return guessLie(course, hole.id, from.at, terrain, !last).lie;
   }, [course, hole, from, terrain, shots, next.provisional]);
@@ -412,9 +412,9 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   };
   const changeLook = () => void saveSettings({ courseLook: look === 'photo' ? 'drawn' : 'photo' });
 
-  const undo = async () => {
+  const undo = async (click: { timeStamp: number }) => {
     const e = state.lastEvent;
-    if (!e || bounced(350)) return;
+    if (!e || bounced(click, 350)) return;
     const what = sayEvent(e, state);
     const took = await save({ kind: 'undo', event: e.id });
     setSaid(null);
@@ -454,8 +454,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     if (placing) return setPlacing({ ...placing, at });
     setSpot({ hole: rh.key, at, by: here?.at ?? null });
   };
-  const placed = async () => {
-    if (!placing || bounced()) return;
+  const placed = async (click: { timeStamp: number }) => {
+    if (!placing || bounced(click)) return;
     if (placing.what === 'flag') await save({ kind: 'pin', hole: rh.key, pin: { where: 'placed', at: placing.at } });
     else if (placing.what === 'shot') await save({ kind: 'shotChange', shot: placing.id, change: { from: placing.at, accuracyM: null } });
     else if (placing.what === 'forgotten') await addForgotten(placing.at);
@@ -743,7 +743,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             <button className="side-btn" onClick={() => setPlacing(null)}>
               Cancel
             </button>
-            <button className="mark" onClick={() => void placed()}>
+            <button className="mark" onClick={(e) => void placed(e)}>
               {placing.what === 'ball' && placing.mark ? 'Mark shot here' : 'Put it here'}
             </button>
           </div>
@@ -755,7 +755,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
           </div>
         ) : (
           <div className="round-do">
-            <button className="side-btn" disabled={!state.lastEvent} aria-label={state.lastEvent ? `Undo ${sayEvent(state.lastEvent, state)}` : 'Nothing to undo'} onClick={() => void undo()}>
+            <button className="side-btn" disabled={!state.lastEvent} aria-label={state.lastEvent ? `Undo ${sayEvent(state.lastEvent, state)}` : 'Nothing to undo'} onClick={(e) => void undo(e)}>
               <Icon name="undo" />
               Undo
             </button>
@@ -768,7 +768,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                 {after ? `Hole ${after.number}` : 'Finish'}
               </button>
             ) : (
-              <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onClick={() => (round.practice || !bounced()) && void mark()}>
+              <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onClick={(e) => (round.practice || !bounced(e)) && void mark()}>
                 {waiting ? 'Finding you…' : round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
                 <small>{waiting ? 'Tap again to use the map' : [shots.length + 1, clubName, lie && lie !== 'tee' && LIE_NAMES[lie].toLowerCase()].filter(Boolean).join(', ')}</small>
               </button>

@@ -94,6 +94,7 @@
     display: none;
   }
   .advice-lies button {
+    padding: 2px 0;
     font-size: 14px;
   }
 }

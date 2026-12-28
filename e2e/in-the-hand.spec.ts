@@ -9,7 +9,7 @@ import { standAt } from './gps/stand.ts';
 import { drawn, holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
-import { SIZES } from './sizes.ts';
+import { check, SIZES } from './sizes.ts';
 
 const HOLE = holeOf(COURSE, 1);
 function along(number: number, part: number, right = 0): LngLat {
@@ -301,5 +301,23 @@ test('the clock for a lost ball doesn’t follow them to the next hole', async (
   await page.getByRole('button', { name: 'Hole 2, no score' }).tap();
   await expect(page.locator('.map-screen')).toHaveAttribute('data-hole', holeOf(COURSE, 2).id);
   await expect(page.getByRole('timer')).toHaveCount(0);
+  await stop();
+});
+
+test('everything on the strip fits beside the thumb on a small phone', async ({ page, context, watch }) => {
+  test.skip(test.info().project.name !== 'pixel', 'The size is set here');
+  await forecast(context, watch);
+  const stop = await standAt(context, along(1, 0.55));
+  for (const [width, height] of [[320, 568], [640, 360]] as const) {
+    await page.setViewportSize({ width, height });
+    await putRounds(page, [roundOf('now')], [teeShot()]);
+    await openRound(page);
+    await expect(big(page)).toHaveText(/\w/);
+    const map = (await page.locator('.map-area').boundingBox())!;
+    await page.touchscreen.tap(map.x + 150, map.y + 100);
+    await expect(button(page, 'Clear')).toBeVisible();
+    await check(page, `${width}x${height}, a spot on the map`);
+    await button(page, 'Clear').tap();
+  }
   await stop();
 });

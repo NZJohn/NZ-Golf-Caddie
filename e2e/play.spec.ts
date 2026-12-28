@@ -80,7 +80,10 @@ test('on the tee: how far, which club, then a shot marked, measured and taken ba
   await expect(strip(page)).toContainText('6-iron, heavy rough');
   await button(page, 'Undo').or(page.getByRole('button', { name: /^Undo/ })).first().tap();
   await expect(strip(page)).not.toContainText('Shot 2 saved');
+  // Faster than this, a tap on Undo counts as the last one bouncing.
+  await page.waitForTimeout(400);
   await page.getByRole('button', { name: /^Undo/ }).tap();
+  await page.waitForTimeout(400);
   await page.getByRole('button', { name: /^Undo shot 2/ }).tap();
   await expect(markButton(page)).toContainText('2');
   await button(page, 'Put back').tap();
@@ -170,6 +173,9 @@ test('a lost ball: the clock survives a reload, then a provisional, penalties an
   await shot(page, `round-search-${test.info().project.name}`);
   await clock.getByRole('button', { name: 'Found' }).tap();
   await expect(clock).toBeHidden();
+  // Found on the clock is the answer to the strip's question too. It wasn't theirs after all, so that is taken back.
+  await expect(strip(page)).not.toContainText('Is the first ball found?');
+  await page.getByRole('button', { name: 'Undo finding the first ball' }).tap();
   await strip(page).getByRole('button', { name: 'Lost' }).tap();
   await more(page, /Shots on this hole/);
   await settled(page);
@@ -179,7 +185,7 @@ test('a lost ball: the clock survives a reload, then a provisional, penalties an
   await more(page, /Penalty or drop/);
   await shot(page, `round-penalty-${test.info().project.name}`);
   await page.getByRole('dialog').getByRole('button', { name: /In the water/ }).tap();
-  await expect.poll(async () => (await eventsOf(page)).map((e) => e.kind)).toEqual(['shot', 'shot', 'provisional', 'penalty']);
+  await expect.poll(async () => (await eventsOf(page)).map((e) => e.kind)).toEqual(['shot', 'shot', 'provisional', 'undo', 'provisional', 'penalty']);
 
   await button(page, 'Score').tap();
   await settled(page);

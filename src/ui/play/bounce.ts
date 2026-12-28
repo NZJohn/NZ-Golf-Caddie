@@ -17,6 +17,6 @@ window.addEventListener(
   },
   true,
 );
-/** Whether the tap being handled now is the second of two on the same spot, no further apart than this. */
-export const bounced = (withinMs = 600): boolean =>
-  !!before && !!last && performance.now() - last.at < 1000 && last.at - before.at < withinMs && Math.hypot(last.x - before.x, last.y - before.y) < 40;
+/** Whether this click is the second of two taps on the same spot, no further apart than this. */
+export const bounced = (click: { timeStamp: number }, withinMs = 600): boolean =>
+  !!before && !!last && click.timeStamp - last.at < 1000 && last.at - before.at < withinMs && Math.hypot(last.x - before.x, last.y - before.y) < 40;

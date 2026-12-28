@@ -35,14 +35,16 @@ function short(n: number, metres: number, right = 0): LngLat {
 }
 const numbered = (bodies: EventBody[]): RoundEvent[] => bodies.map((b, i) => ({ ...b, id: `e${i + 1}`, roundId: 'now', n: i + 1, at: Date.now() - (bodies.length - i) * 60_000 }) as RoundEvent);
 const hit = (n: number, id: string, from: LngLat, clubName: string, lie: Shot['lie']): EventBody => ({ kind: 'shot', shot: { id, hole: map(n).id, from, accuracyM: 4, lie, clubId: null, clubName, size: 'full', target: null, advised: null, wind: null, tempC: null, end: null, provisional: false, dead: false, at: Date.now() - 60_000 } });
+/** Over the men's par. */
 const PLAYED: Record<string, number[]> = {
-  me: [5, 5, 4, 6, 4, 5, 3, 5, 6, 4, 4, 5, 6, 5, 4, 3, 5, 5],
-  hemi: [4, 5, 3, 5, 5, 4, 3, 5, 5, 4, 3, 5, 5, 4, 5, 4, 4, 4],
-  mere: [6, 5, 4, 6, 6, 6, 4, 5, 6, 5, 4, 6, 7, 5, 6, 4, 5, 6],
-  jo: [6, 7, 4, 7, 6, 5, 5, 6, 7, 6, 5, 6, 6, 7, 5, 4, 6, 7],
+  me: [1, 0, 1, 1, 0, 1, 2, 0, 1, 1, 0, 1, 0, 1, 1, -1, 1, 1],
+  hemi: [0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, -1, 1, 0, 1],
+  mere: [2, 1, 1, 1, 2, 1, 1, 2, 1, 1, 0, 2, 1, 1, 2, 1, 1, 2],
+  jo: [2, 2, 1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 1, 3, 0, 2, 1, 2],
 };
+const parOf = (i: number): number => white.card!.holes.find((x) => x.number === run.holes[i]!.number)!.par!;
 const scores = (upTo: number): EventBody[] =>
-  run.holes.slice(0, upTo).flatMap((h, i) => Object.entries(PLAYED).map(([player, s]): EventBody => ({ kind: 'score', hole: h.key, player, score: { strokes: s[i]!, putts: player === 'me' ? (i % 4 === 1 ? 1 : 2) : null, penalties: 0, pickedUp: false } })));
+  run.holes.slice(0, upTo).flatMap((h, i) => Object.entries(PLAYED).map(([player, s]): EventBody => ({ kind: 'score', hole: h.key, player, score: { strokes: parOf(i) + s[i]!, putts: player === 'me' ? (i % 4 === 1 ? 1 : 2) : null, penalties: 0, pickedUp: false } })));
 const goto = (n: number): EventBody => ({ kind: 'goto', hole: map(n).id, why: 'player' });
 async function open(page: Page, r: Round, bodies: EventBody[], where = '', settings: object = {}): Promise<void> {
   await putCourse(page, WANAKA, { photo: true, records: { clubs: courseBag(), rounds: [r], roundEvents: numbered(bodies), settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', ...settings }] } });
@@ -74,7 +76,7 @@ test.describe('for the owner', () => {
     await stop();
 
     // On a hole, with advice
-    const N = 6;
+    const N = 3;
     stop = await standAt(context, short(N, 138, 4), 4);
     await open(page, round(FOUR), [...scores(N - 1), goto(N), hit(N, 'a', map(N).line[0]!, 'Driver', 'tee')]);
     await drawn(page);
@@ -85,13 +87,13 @@ test.describe('for the owner', () => {
     await final(page, 'shot-marked');
     await button(page, 'Score').tap();
     await settled(page);
-    await page.getByRole('group', { name: 'Score for Hemi' }).getByRole('button', { name: /^4/ }).tap();
-    await page.getByRole('group', { name: 'Score for Mere' }).getByRole('button', { name: /^6/ }).tap();
+    await page.getByRole('group', { name: 'Score for Hemi' }).getByRole('button', { name: /par/ }).tap();
+    await page.getByRole('group', { name: 'Score for Mere' }).getByRole('button', { name: /^5/ }).tap();
     await final(page, 'score-for-four');
     await stop();
 
-    stop = await standAt(context, short(12, 150, -3), 4);
-    await open(page, round(FOUR), [...scores(11), goto(12), hit(12, 'a', map(12).line[0]!, 'Driver', 'tee')], '', { theme: 'outdoor' });
+    stop = await standAt(context, short(14, 152, -3), 4);
+    await open(page, round(FOUR), [...scores(13), goto(14), hit(14, 'a', map(14).line[0]!, 'Driver', 'tee')], '', { theme: 'outdoor' });
     await drawn(page);
     await expect(page.locator('.advice .sign-club')).toHaveText(/iron|hybrid|wedge|wood/);
     await final(page, 'bright-sun');
