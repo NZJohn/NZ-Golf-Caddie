@@ -371,7 +371,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** It waits for the plan, unless there won't be one. */
   const planUp = !!glance && !!shown && (!!plan || scene === null) && lie === 'tee' && !shots.length && !placing && !spot && !state.paused && !unsure && !kept.later.includes(planKey);
 
-  const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, settings });
+  const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, settings, scene });
 
   // ---- What the buttons do ----
 

@@ -54,19 +54,20 @@ export interface ShortNow {
   /** Shows the other way to play it. Null when there is only one worth saying. */
   swap: (() => void) | null;
 }
-/** Looking at a green for the first time is the slow part, so it is done while the player is still walking up to it. */
-const AHEAD_MS = 4000;
+/** Looking at a green for the first time is the slow part, so it is done while the player is still walking up to it, and not on the tee with everything else. */
+const [AHEAD_M, AHEAD_MS] = [180, 3000];
 
 /** Null when it isn't a short shot, in a competition, and when there is nothing sensible to say. Then the usual advice stands. */
 export function useShortGame({ course, terrain, hole, from, target, lie, bag, clubs, settings, laserM = null, accuracyM, wind, competition }: ShortArgs): ShortNow | null {
   const firmness = settings.firmness ?? 'normal';
   const last = useRef<{ hole: string; lie: Lie; shot: ShortShot } | null>(null);
   const [other, setOther] = useState<string | null>(null);
+  const near = lie !== 'tee' && distanceM(from, target) < AHEAD_M;
   useEffect(() => {
-    if (competition || !hole || terrain === undefined) return;
+    if (competition || !hole || terrain === undefined || !near) return;
     const t = window.setTimeout(() => void greenside(course, terrain, hole, firmness), AHEAD_MS);
     return () => window.clearTimeout(t);
-  }, [course, terrain, hole, firmness, competition]);
+  }, [course, terrain, hole, firmness, competition, near]);
 
   const answer = useMemo(() => {
     const was = last.current?.hole === hole?.id && last.current?.lie === lie ? last.current!.shot : null;
