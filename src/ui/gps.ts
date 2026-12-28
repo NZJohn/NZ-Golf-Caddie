@@ -204,7 +204,7 @@ export function markHere({ onProgress, signal }: MarkOptions = {}): Promise<Fix>
       const spot = averageSpot(got);
       if (!from) {
         onProgress?.(0, null);
-        if (allowed !== 'yes') started = now;
+        if (document.hidden || allowed !== 'yes') started = now;
         else if (now - started > FIND_MS) onFailure(NOT_YET);
         else if ((now - started) % 5000 < 250) again(); // a phone lying still may have nothing new to say
         return;
