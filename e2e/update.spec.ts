@@ -1,0 +1,566 @@
+/**
+ * The owner's phone has the live version on it, with the only copy of their clubs. After Update, is it all still there?
+ *
+ * These use the two real builds at one address: the version that is live now (see `live.ts`), then this one. The live version is
+ * driven by its own `golfer.ts`, so changing a screen here doesn't stop these tests working the old one.
+ *
+ * If one fails because this version means to keep or show something differently, that is the question to answer before publishing:
+ * what happens to the clubs of someone who already has the app?
+ */
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { BrowserContextOptions, Locator, Page } from '@playwright/test';
+import * as nextSteps from './golfer.ts';
+import { expect, test as base } from './golfer.ts';
+import { liveVersion, type Built } from './live.ts';
+import { shot } from './shots.ts';
+import { BASE } from './site.ts';
+
+type Steps = typeof nextSteps;
+/** Every record in every database, and everything in localStorage. */
+interface Kept {
+  tables: Record<string, unknown[]>;
+  words: Record<string, string>;
+}
+/** What the screens say. */
+interface Seen {
+  bags: Record<string, nextSteps.Row[]>;
+  clubs: Record<string, string[]>;
+  shot: string[];
+  settings: Record<string, string[]>;
+  colours: string | undefined;
+}
+
+// ---- The website ----
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',
+};
+interface Site {
+  url: string;
+  publish: (v: Built) => void;
+  /** Never finish sending these files. Returns how many times they were asked for. */
+  stick: (files: RegExp | null) => () => number;
+}
+async function open(): Promise<Site & { close: () => void }> {
+  let now: Built | null = null;
+  let stuck: RegExp | null = null;
+  let asked = 0;
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+    const name = path.startsWith(BASE) ? path.slice(BASE.length) || 'index.html' : '';
+    if (stuck?.test(name)) {
+      asked++;
+      return;
+    }
+    const file = now && name ? join(/^(courses|photos)\//.test(name) ? join(now.source, 'data') : now.dist, name) : '';
+    if (!file || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'max-age=600' });
+    createReadStream(file).pipe(res);
+  });
+  await new Promise<void>((ready) => server.listen(0, 'localhost', ready));
+  return {
+    url: `http://localhost:${(server.address() as AddressInfo).port}${BASE}`,
+    publish: (v) => (now = v),
+    stick: (files) => {
+      stuck = files;
+      asked = 0;
+      return () => asked;
+    },
+    close: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
+// ---- Reading a phone ----
+
+const kept = (page: Page): Promise<Kept> =>
+  page.evaluate(async () => {
+    const tables: Record<string, unknown[]> = {};
+    for (const { name } of await indexedDB.databases()) {
+      const db = await new Promise<IDBDatabase>((done, fail) => {
+        const r = indexedDB.open(name!);
+        r.onsuccess = () => done(r.result);
+        r.onerror = () => fail(r.error);
+      });
+      const names = [...db.objectStoreNames];
+      const asks = names.map((n) => db.transaction(n).objectStore(n).getAll());
+      await Promise.all(asks.map((a) => new Promise((done, fail) => ((a.onsuccess = done), (a.onerror = () => fail(a.error))))));
+      names.forEach((n, i) => (tables[`${name}/${n}`] = asks[i]!.result));
+      db.close();
+    }
+    return { tables, words: { ...localStorage } };
+  });
+
+/** Boxes, switches and choices with what is in them, as a screen reader finds them. */
+async function values(area: Locator): Promise<string[]> {
+  await area.evaluate((el) => el.querySelectorAll('details').forEach((d) => (d.open = true)));
+  return (await area.ariaSnapshot()).split('\n').map((l) => l.trim()).filter((l) => /^- (textbox|combobox|option|radio|switch|slider|status)\b/.test(l));
+}
+const answer = async (page: Page, s: Steps): Promise<string[]> => [
+  ...(await Promise.all([s.bestClub(page), s.swingLine(page), s.playsLine(page)].map((l) => l.innerText()))),
+  ...(await values(page.getByRole('main').first())),
+];
+
+/** Opens every screen that shows something the player put in. */
+async function look(page: Page, s: Steps): Promise<Seen> {
+  await s.openTab(page, 'Shot');
+  await expect(s.playsLine(page)).toBeVisible();
+  const lastShot = await answer(page, s);
+
+  await s.openTab(page, 'My bag');
+  const pick = page.getByRole('combobox', { name: 'Bag in use' });
+  const inUse = await pick.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]!.text);
+  const mine = await s.readBag(page);
+  const bags: Seen['bags'] = { [inUse]: mine };
+  // The list changes a moment after the name in the box does.
+  for (const name of (await pick.getByRole('option').allTextContents()).filter((n) => n !== inUse)) {
+    await s.useBag(page, name);
+    await expect.poll(async () => (bags[name] = await s.readBag(page))).not.toEqual(mine);
+  }
+  await s.useBag(page, inUse);
+  await expect.poll(() => s.readBag(page)).toEqual(mine);
+  const clubs: Seen['clubs'] = {};
+  for (const { name } of mine) {
+    await s.editClub(page, name);
+    clubs[name] = await values(page.getByRole('main').first());
+    await s.cancelEdit(page);
+  }
+
+  const settings: Seen['settings'] = {};
+  await s.openSettings(page);
+  settings.first = await values(page.getByRole('main').first());
+  for (const part of ['Player and bag', 'Wind'] as const) {
+    await s.openSettings(page, part);
+    settings[part] = await values(page.getByRole('main').first());
+  }
+  await s.openSettings(page, 'Backup');
+  settings.backup = [await page.getByText('Last saved').locator('xpath=..').innerText()];
+  return { bags, clubs, shot: lastShot, settings, colours: await page.evaluate(() => document.documentElement.dataset.theme) };
+}
+
+// ---- A golfer who has had the app for a while ----
+
+async function useTheApp(page: Page, s: Steps): Promise<Buffer> {
+  const change = async (club: string, how: () => Promise<unknown>) => {
+    await s.editClub(page, club);
+    await how();
+    await s.save(page);
+  };
+  const box = (name: string) => page.getByRole('textbox', { name, exact: true });
+
+  await s.setUp(page); // three known distances, the rest estimated
+  await change('5-iron', () => s.editorCarry(page).fill('151'));
+  await change('8-iron', () => s.button(page, 'That’s right').tap());
+  await change('9-iron', async () => {
+    await s.editorCarry(page).fill('112');
+    await box('Total').fill('117');
+    await s.choose(page, 'Height', 'Low');
+    await s.choose(page, 'Usual shape', 'Draw');
+    await s.choose(page, 'Usual miss', 'Right');
+  });
+  await change('Sand wedge', () => page.getByRole('textbox', { name: '¾ swing carry' }).fill('55'));
+  await change('3-wood', async () => {
+    await page.getByText('Launch monitor numbers').tap();
+    await box('Ball speed').fill('128');
+    await box('Spin').fill('3900');
+  });
+  await change('Gap wedge', () => s.turn(page, 'In the bag', false));
+  await s.removeClub(page, '4-hybrid');
+  await s.addClubLink(page).tap();
+  await page.getByRole('button', { name: /^My own club/ }).tap();
+  await expect(s.heading(page, 'My own club')).toBeVisible();
+  await box('Name').fill('Wānaka special');
+  await s.press(s.more(page, 'loft'), 2);
+  await s.save(page);
+
+  await s.openSettings(page, 'Player and bag');
+  await box('Name').fill('Sunday bag');
+  await box('Handicap').fill('14.5');
+  await s.press(s.more(page, 'temperature'), 3);
+  await s.press(s.more(page, 'height above sea level'), 6);
+  await s.button(page, 'Add another bag').tap();
+  await s.fillSetup(page, { Driver: 160, '7-iron': 100 });
+  await s.useBag(page, 'Sunday bag');
+
+  await s.openSettings(page, 'Wind');
+  await s.turn(page, 'Stronger wind up high', true);
+  await s.openSettings(page);
+  await s.choose(page, 'Distances in', 'Yards');
+  await s.choose(page, 'Screen', 'Dark');
+
+  await s.openTab(page, 'Shot');
+  await s.typeDistance(page, 147);
+  await s.press(s.more(page, 'height'), 6);
+  await s.press(s.more(page, 'wind'), 3);
+  await s.tapRing(page, 60);
+  await s.openGroundAndAir(page);
+  await s.choose(page, 'Where it lands is', 'Firm');
+  await s.press(s.less(page, 'temperature'), 4);
+  await s.closeSheet(page);
+  const { path } = await s.saveBackup(page);
+  await expect(page.getByText('Never', { exact: true })).toHaveCount(0);
+  return readFileSync(path);
+}
+
+// ---- Getting ready ----
+
+interface Phone {
+  kept: Kept;
+  seen: Seen;
+  /** The backup file it saved. */
+  backup: Buffer;
+}
+interface Versions {
+  live: Built & { steps: Steps };
+  next: Built & { steps: Steps };
+}
+const PROJECT = fileURLToPath(new URL('..', import.meta.url));
+
+const test = base.extend<{ site: Site }, { versions: Versions; server: Site; phone: Phone }>({
+  versions: [
+    async ({}, use) => {
+      const { source, dist } = liveVersion();
+      const steps = (await import(pathToFileURL(join(source, 'e2e/golfer.ts')).href)) as Steps;
+      await use({ live: { source, dist, steps }, next: { source: PROJECT, dist: fileURLToPath(new URL('./.dist', import.meta.url)), steps: nextSteps } });
+    },
+    { scope: 'worker', timeout: 180_000 },
+  ],
+  server: [
+    async ({}, use) => {
+      const site = await open();
+      await use(site);
+      site.close();
+    },
+    { scope: 'worker' },
+  ],
+  /** Set up once by hand in the live version. Tests that need the same phone get a copy of what it kept. */
+  phone: [
+    async ({ browser, versions: { live }, server }, use, info) => {
+      server.publish(live);
+      const context = await browser.newContext({ ...(info.project.use as BrowserContextOptions), baseURL: server.url });
+      const page = await context.newPage();
+      const backup = await useTheApp(page, live.steps);
+      const seen = await look(page, live.steps);
+      const phone = { backup, seen, kept: await kept(page) };
+      await context.close();
+      await use(phone);
+    },
+    { scope: 'worker', timeout: 180_000 },
+  ],
+  site: async ({ server, versions, watch }, use) => {
+    // Not the port the other tests use. Nothing else is allowed.
+    watch.expected.push(new RegExp(`^request to another host: ${new URL(server.url).host}$`));
+    server.publish(versions.live);
+    server.stick(null);
+    await use(server);
+    server.stick(null);
+  },
+  baseURL: async ({ server }, use) => use(server.url),
+});
+
+/** Storing a whole version can take a while on a slow machine. */
+const SLOW = { timeout: 30_000 };
+const ready = (page: Page): Locator => page.getByText('A new version is ready.');
+/** Leave the app and come back to it, without closing it. */
+const comeBack = (page: Page): Promise<unknown> => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+/** Wait until the app has stored itself on the phone. */
+const stored = (page: Page): Promise<void> => page.evaluate(async () => void (await navigator.serviceWorker.ready));
+
+const appFile = (v: Built): string => /assets\/index-[\w-]+\.js/.exec(readFileSync(join(v.dist, 'index.html'), 'utf8'))![0];
+/** Which of the two is on the screen. */
+const running = (page: Page): Promise<string> => page.evaluate(() => /assets\/index-[\w-]+\.js/.exec(document.querySelector<HTMLScriptElement>('script[type="module"]')!.src)![0]);
+
+/** The live version, stored on the phone and in use, with the golfer's things in it. */
+async function hasLiveVersion(page: Page, { live }: Versions, phone: Phone): Promise<void> {
+  await page.goto('./');
+  await expect(live.steps.heading(page, 'What’s in your bag?')).toBeVisible();
+  await page.evaluate(async ({ tables, words }) => {
+    for (const [where, records] of Object.entries(tables)) {
+      const [name, table] = where.split('/') as [string, string];
+      const db = await new Promise<IDBDatabase>((done, fail) => {
+        const r = indexedDB.open(name);
+        r.onsuccess = () => done(r.result);
+        r.onerror = () => fail(r.error);
+      });
+      const t = db.transaction(table, 'readwrite');
+      for (const record of records) t.objectStore(table).put(record);
+      await new Promise((done, fail) => ((t.oncomplete = done), (t.onerror = () => fail(t.error))));
+      db.close();
+    }
+    for (const [key, text] of Object.entries(words)) localStorage.setItem(key, text);
+  }, phone.kept);
+  await stored(page);
+  await page.reload();
+  await expect(live.steps.playsLine(page)).toBeVisible();
+  expect(await running(page)).toBe(appFile(live));
+  expect(await kept(page)).toEqual(phone.kept);
+}
+/** Every record and every field, exactly as it was. A new version may add tables, but not touch these. */
+async function expectAllKept(page: Page, before: Kept): Promise<void> {
+  const now = await kept(page);
+  for (const [name, records] of Object.entries(before.tables)) expect(now.tables[name], name).toEqual(records);
+  expect(now.words).toEqual(before.words);
+}
+async function expectRunning(page: Page, v: Versions, which: 'live' | 'next'): Promise<void> {
+  await expect(v[which].steps.playsLine(page)).toBeVisible(SLOW);
+  expect(await running(page)).toBe(appFile(v[which]));
+}
+
+/** The browser's ordinary cache is emptied too, because it would hide a file the app forgot to store. */
+async function loseSignal(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.clearBrowserCache');
+  await cdp.detach();
+  await page.context().setOffline(true);
+}
+/** What a phone does to an app it wants the memory back from: everything stops at once, with no goodbye. */
+async function kill(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.stopAllWorkers');
+  const gone = page.waitForEvent('crash');
+  void cdp.send('Page.crash').catch(() => undefined);
+  await gone;
+  await page.close();
+}
+async function openAgain(page: Page): Promise<Page> {
+  const again = await page.context().newPage();
+  await again.goto('./');
+  await expect(again.getByRole('navigation')).toBeVisible(SLOW);
+  return again;
+}
+/** The phone may take until the second opening to swap the versions over. Nothing may be missing either time. */
+async function openUntilNew(page: Page, v: Versions, before: Kept): Promise<Page> {
+  for (let opened = 1; ; opened++) {
+    page = await openAgain(page);
+    const which = (await running(page)) === appFile(v.next) ? 'next' : 'live';
+    await expectRunning(page, v, which);
+    await expectAllKept(page, before);
+    if (which === 'next') return page;
+    expect(opened, 'openings before the new version is used').toBe(1);
+    await page.close();
+  }
+}
+
+// ---- The tests ----
+
+test('Update keeps every club, bag, setting and the last shot, to the last field', async ({ page, site, versions }) => {
+  test.setTimeout(180_000); // Every screen, three times.
+  const { live, next } = versions;
+  await useTheApp(page, live.steps);
+  await stored(page);
+  await page.reload();
+  const seen = await look(page, live.steps);
+  const before = await kept(page);
+  // Make sure there is something to lose, and of every sort.
+  expect(before.tables['golf-caddie/bags']).toHaveLength(2);
+  expect(before.tables['golf-caddie/clubs']).toHaveLength(24);
+  expect(before.tables['golf-caddie/deleted']).toHaveLength(1);
+  expect(before.tables['golf-caddie/settings']).toEqual([expect.objectContaining({ units: 'yards', theme: 'dark', windGrowsWithHeight: true })]);
+  expect(before.tables['golf-caddie/settings'], 'a backup was saved').not.toEqual([expect.objectContaining({ lastBackupAt: null })]);
+  expect(JSON.parse(before.words['golf-caddie-shot']!)).toMatchObject({ windKmh: 15, windFromDeg: 60, firmness: 'firm', tempC: 11 });
+  expect(seen.shot.join()).toContain('147 yd');
+
+  site.publish(next);
+  await comeBack(page);
+  await expect(ready(page)).toBeVisible(SLOW);
+  expect(await running(page)).toBe(appFile(live));
+  await live.steps.openTab(page, 'Shot');
+  await shot(page, `update-ready-${test.info().project.name}`);
+  await live.steps.button(page, 'Update').tap();
+  await expect.poll(() => running(page).catch(() => ''), SLOW).toBe(appFile(next));
+  await expectRunning(page, versions, 'next');
+  await expect(ready(page)).toHaveCount(0);
+  await shot(page, `update-done-${test.info().project.name}`);
+
+  await expectAllKept(page, before);
+  expect(await look(page, next.steps)).toEqual(seen);
+
+  // All of it is on the phone, so it opens the same with no signal.
+  await loseSignal(page);
+  await page.reload();
+  await expect(next.steps.heading(page, 'Backup')).toBeVisible();
+  expect(await look(page, next.steps)).toEqual(seen);
+  await expectRunning(page, versions, 'next');
+});
+
+test('Update works with no signal, once the new version is on the phone', async ({ page, site, versions, phone }) => {
+  test.slow();
+  await hasLiveVersion(page, versions, phone);
+  site.publish(versions.next);
+  await comeBack(page);
+  await expect(ready(page)).toBeVisible(SLOW);
+  await loseSignal(page);
+  await versions.live.steps.button(page, 'Update').tap();
+  await expect.poll(() => running(page).catch(() => ''), SLOW).toBe(appFile(versions.next));
+  await expectRunning(page, versions, 'next');
+  await expectAllKept(page, phone.kept);
+  expect(await look(page, versions.next.steps)).toEqual(phone.seen);
+});
+
+test('closing the app instead of tapping Update keeps everything too', async ({ page, site, versions, phone }) => {
+  test.slow();
+  await hasLiveVersion(page, versions, phone);
+  site.publish(versions.next);
+  await comeBack(page);
+  await expect(ready(page)).toBeVisible(SLOW);
+  await page.close();
+  const now = await openUntilNew(page, versions, phone.kept);
+  expect(await look(now, versions.next.steps)).toEqual(phone.seen);
+});
+
+test('a phone that loses signal and shuts the app halfway through the download still has the old version, whole', async ({ page, site, versions, phone, watch }) => {
+  test.slow();
+  await hasLiveVersion(page, versions, phone);
+  // The new page is stored before the biggest file, which never finishes.
+  const assets = join(versions.next.dist, 'assets');
+  const biggest = readdirSync(assets).filter((f) => f.endsWith('.js')).sort((a, b) => statSync(join(assets, b)).size - statSync(join(assets, a)).size)[0]!;
+  const asked = site.stick(new RegExp(biggest.replaceAll('.', '\\.')));
+  watch.expected.push(new RegExp(`^request failed: \\S+/${biggest.replaceAll('.', '\\.')} `));
+  site.publish(versions.next);
+  await comeBack(page);
+  await expect.poll(asked, SLOW).toBeGreaterThan(0);
+  const newPage = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await caches.open(k)).keys()))).flat().filter((r) => r.url.includes('index.html')).length);
+  expect(await newPage(), 'both versions’ pages are stored').toBe(2);
+  await loseSignal(page);
+  await kill(page);
+
+  let again = await openAgain(page);
+  await expectRunning(again, versions, 'live');
+  await expect(ready(again)).toHaveCount(0);
+  await expectAllKept(again, phone.kept);
+  expect(await look(again, versions.live.steps)).toEqual(phone.seen);
+
+  // With a signal it picks up the new version after all.
+  await again.context().setOffline(false);
+  site.stick(null);
+  await again.close();
+  again = await openAgain(again);
+  await expect(ready(again)).toBeVisible(SLOW);
+  await versions.live.steps.button(again, 'Update').tap();
+  await expect.poll(() => running(again).catch(() => ''), SLOW).toBe(appFile(versions.next));
+  await expectRunning(again, versions, 'next');
+  await expectAllKept(again, phone.kept);
+});
+
+for (const ms of [0, 40, 150, 500]) {
+  test(`a phone that kills the app ${ms} ms after Update is tapped loses nothing`, async ({ page, site, versions, phone, watch }) => {
+    test.slow();
+    watch.expected.push(/^request failed: /); // whatever it was in the middle of
+    await hasLiveVersion(page, versions, phone);
+    site.publish(versions.next);
+    await comeBack(page);
+    await expect(ready(page)).toBeVisible(SLOW);
+    await loseSignal(page);
+    await versions.live.steps.button(page, 'Update').tap();
+    await page.waitForTimeout(ms);
+    await kill(page);
+    // Killed again while the new version opens for the first time and adds its tables.
+    const first = await page.context().newPage();
+    await first.goto('./', { waitUntil: 'commit' });
+    await first.waitForTimeout(ms);
+    await kill(first);
+
+    const again = await openUntilNew(first, versions, phone.kept);
+    expect(await look(again, versions.next.steps)).toEqual(phone.seen);
+  });
+}
+
+test('with the app open twice, Update in one brings the other along', async ({ page, context, site, versions, phone }) => {
+  test.slow();
+  await hasLiveVersion(page, versions, phone);
+  const other = await context.newPage();
+  await other.goto('./');
+  await expectRunning(other, versions, 'live');
+  site.publish(versions.next);
+  await comeBack(page);
+  await comeBack(other);
+  await expect(ready(page)).toBeVisible(SLOW);
+  await expect(ready(other)).toBeVisible(SLOW);
+  await page.bringToFront();
+  await versions.live.steps.button(page, 'Update').tap();
+  for (const p of [page, other]) {
+    await expect.poll(() => running(p).catch(() => ''), SLOW).toBe(appFile(versions.next));
+    await p.bringToFront();
+    await expectRunning(p, versions, 'next');
+    await expectAllKept(p, phone.kept);
+  }
+});
+
+test('if the new version has to be withdrawn, going back to the old one keeps everything', async ({ page, site, versions, phone, watch }) => {
+  test.slow();
+  await hasLiveVersion(page, versions, phone);
+  for (const [to, from] of [['next', 'live'], ['live', 'next']] as const) {
+    site.publish(versions[to]);
+    await comeBack(page);
+    await expect(ready(page)).toBeVisible(SLOW);
+    await versions[from].steps.button(page, 'Update').tap();
+    await expect.poll(() => running(page).catch(() => ''), SLOW).toBe(appFile(versions[to]));
+    await expectRunning(page, versions, to);
+    await expectAllKept(page, phone.kept);
+  }
+  expect(await look(page, versions.live.steps)).toEqual(phone.seen);
+});
+
+// ---- Backups ----
+
+const backupFile = (buffer: Buffer) => ({ name: 'golf-caddie-backup.json', mimeType: 'application/json', buffer });
+
+test('a backup saved by the live version loads in this one, and all of it comes back', async ({ page, site, versions: { next }, phone }) => {
+  test.slow();
+  const s = next.steps;
+  site.publish(next);
+  await page.goto('./');
+  await expect(s.heading(page, 'What’s in your bag?')).toBeVisible();
+  await s.loadBackup(page, backupFile(phone.backup));
+  await s.openTab(page, 'My bag');
+  await expect(s.clubRow(page, 'Wānaka special')).toBeVisible();
+
+  const now = await kept(page);
+  for (const table of ['bags', 'clubs']) expect(now.tables[`golf-caddie/${table}`], table).toEqual(phone.kept.tables[`golf-caddie/${table}`]);
+  // This phone hasn't saved a backup itself yet.
+  expect(now.tables['golf-caddie/settings']).toEqual([expect.objectContaining({ ...(phone.kept.tables['golf-caddie/settings']![0] as object), lastBackupAt: null })]);
+  const seen = await look(page, s);
+  expect({ ...seen, shot: null, settings: { ...seen.settings, backup: null } }).toEqual({ ...phone.seen, shot: null, settings: { ...phone.seen.settings, backup: null } });
+
+  // Loading it again finds nothing to add.
+  await s.openSettings(page, 'Backup');
+  await s.loadBackup(page, backupFile(phone.backup));
+  await expect(page.getByText('You already have everything in that backup.')).toBeVisible();
+  expect((await kept(page)).tables['golf-caddie/clubs']).toEqual(phone.kept.tables['golf-caddie/clubs']);
+});
+
+test('a backup saved by this version is taken by the live one, or turned away with the reason', async ({ page, site, versions: { live, next }, phone }) => {
+  test.slow();
+  site.publish(next);
+  await page.goto('./');
+  await expect(next.steps.heading(page, 'What’s in your bag?')).toBeVisible();
+  await next.steps.loadBackup(page, backupFile(phone.backup));
+  const { path } = await next.steps.saveBackup(page);
+  const newer = readFileSync(path);
+
+  site.publish(live);
+  await live.steps.wipePhone(page);
+  expect(await running(page)).toBe(appFile(live));
+  const empty = await kept(page);
+  await live.steps.loadBackup(page, backupFile(newer));
+  const version = (file: Buffer) => (JSON.parse(file.toString()) as { version: number }).version;
+  if (version(newer) > version(phone.backup)) {
+    await expect(page.getByRole('alert')).toContainText('newer version of the app');
+    expect(await kept(page)).toEqual(empty);
+  } else {
+    await live.steps.openTab(page, 'My bag');
+    await expect(live.steps.clubRow(page, 'Wānaka special')).toBeVisible();
+    expect((await kept(page)).tables['golf-caddie/clubs']).toEqual(phone.kept.tables['golf-caddie/clubs']);
+  }
+});

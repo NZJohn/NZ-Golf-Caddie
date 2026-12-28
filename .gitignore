@@ -5,6 +5,7 @@ data/cache/
 .env.local
 *.log
 e2e/.dist/
+.live/
 test-results/
 playwright-report/
 data/photos/
