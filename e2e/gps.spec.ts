@@ -4,6 +4,8 @@ import { build } from 'vite';
 import type { Gps } from '../src/ui/gps.ts';
 import { button, expect, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
+import { drawn, holeOf, openMap } from './on-course.ts';
+import { shot } from './shots.ts';
 
 /** The probe page, built once for each worker. The app has no screen that shows all of this. */
 let probe = '';
@@ -279,5 +281,99 @@ test.describe('with the browser’s own location service', () => {
     expect(await gps(page)).toMatchObject({ fix: null, finding: true });
     await context.setGeolocation({ latitude: -44.7, longitude: 169.1, accuracy: 6 });
     await expect.poll(async () => (await gps(page)).fix?.accuracyM).toBe(6);
+  });
+});
+
+test.describe('the dot on the map', () => {
+  const WANAKA = 'wanaka-golf-club';
+  const tee = holeOf(WANAKA, 7).line[0]!;
+  /** `up` metres north of the tee. */
+  const at = (up: number, more: FakeReading = {}): FakeReading => ({ lng: tee[0], lat: tee[1] + up / 111_130, ...more });
+  const dot = (page: Page) => page.locator('.me');
+  /** How many times the map has drawn anything. */
+  const strokes = (page: Page) => page.evaluate(() => (window as unknown as { strokes: number }).strokes);
+
+  test.beforeEach(async ({ page, watch }) => {
+    watch.expected.push(/GPU stall due to ReadPixels/);
+    await fakePhone(page);
+    await page.addInitScript(() => {
+      const w = window as unknown as { strokes: number };
+      w.strokes = 0;
+      const draw = WebGL2RenderingContext.prototype.drawElements;
+      WebGL2RenderingContext.prototype.drawElements = function (...a) {
+        w.strokes++;
+        return draw.apply(this, a);
+      };
+    });
+    await page.clock.install();
+    await openMap(page, WANAKA, 7);
+    await button(page, 'Show where I am').tap();
+  });
+
+  test('is in the right place, and says when it is rough or old', async ({ page }) => {
+    await expect(dot(page)).toHaveCount(0);
+    await say(page, at(0, { accuracy: 5 }));
+    await expect(dot(page)).toHaveAccessibleName('You are here, to within 5 m');
+    await expect(dot(page)).toHaveText('');
+    await drawn(page);
+    await shot(page, 'me-good');
+
+    await page.waitForTimeout(1100);
+    await say(page, at(0, { accuracy: 25 }));
+    await page.waitForTimeout(1100);
+    for (let i = 0; i < 3; i++) {
+      await say(page, at(0, { accuracy: 25 }));
+      await page.waitForTimeout(300);
+    }
+    await page.clock.fastForward(15 * 60_000); // an old average, then only poor ones
+    await say(page, at(0, { accuracy: 25 }));
+    await expect(dot(page)).toHaveText('±25 m');
+    await expect(dot(page)).toHaveAccessibleName('You are here, to within 25 m');
+    await drawn(page);
+    await shot(page, 'me-rough');
+
+    await page.clock.fastForward(32_000);
+    await expect(dot(page)).toHaveText('Old position');
+    await expect(dot(page)).toHaveAccessibleName(/^Where you were/);
+    await drawn(page);
+    await shot(page, 'me-old');
+    await button(page, 'Show where I am').tap();
+    await expect(dot(page)).toHaveCount(0);
+  });
+
+  test('follows the player, but draws nothing while they stand still', async ({ page }) => {
+    await say(page, at(0));
+    await drawn(page);
+    const start = (await dot(page).boundingBox())!;
+    const before = await strokes(page);
+    expect(before).toBeGreaterThan(0);
+    for (let i = 1; i <= 6; i++) {
+      await page.waitForTimeout(500);
+      await say(page, at(i % 2 ? 0.3 : -0.3));
+    }
+    await page.waitForTimeout(500);
+    expect(await strokes(page), 'the map drew nothing').toBe(before);
+    for (let i = 1; i <= 5; i++) {
+      await page.waitForTimeout(1000);
+      await say(page, at(12 * i, { speed: 5.5 }));
+    }
+    await page.waitForTimeout(500);
+    const end = (await dot(page).boundingBox())!;
+    expect(Math.hypot(end.x - start.x, end.y - start.y)).toBeGreaterThan(20);
+    expect(await strokes(page)).toBeGreaterThan(before);
+  });
+
+  test('lets a tap through to the map', async ({ page }) => {
+    await say(page, at(60));
+    await drawn(page);
+    const box = (await dot(page).boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.locator('.reading')).toContainText('To the spot');
+  });
+
+  test('explains itself when location is turned off', async ({ page }) => {
+    await page.evaluate(() => window.phone.fail(1));
+    await expect(page.getByText(/^Location is turned off/).first()).toBeVisible();
+    await shot(page, `me-blocked-${test.info().project.name}`);
   });
 });

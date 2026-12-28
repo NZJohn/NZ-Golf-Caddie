@@ -1,2 +1,1 @@
-e2e/map.spec.ts
---project=pixel
+e2e/gps.spec.ts
