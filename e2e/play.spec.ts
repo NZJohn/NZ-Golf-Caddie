@@ -381,3 +381,27 @@ test('the way to the tee, and distances that outlive the map', async ({ page, co
   await expect(markButton(page)).toContainText('2');
   await stop();
 });
+
+test('opening and closing a folding phone loses nothing', async ({ page, context, watch }) => {
+  test.skip(test.info().project.name !== 'pixel', 'The size is set here');
+  await forecast(context, watch);
+  await page.setViewportSize({ width: 466, height: 678 });
+  const stop = await standAt(context, along(1, 0.5));
+  await putRounds(page, [roundOf('now')]);
+  await openRound(page);
+  await more(page, /^Note/);
+  const box = page.getByRole('textbox', { name: 'Note for hole 1' });
+  await box.fill('Two bunkers you can’t see');
+  await page.setViewportSize({ width: 951, height: 620 });
+  await expect(box).toHaveValue('Two bunkers you can’t see');
+  await button(page, 'Done').tap();
+  await more(page, /Put my ball on the map/);
+  await expect(strip(page)).toContainText('Tap where your ball is');
+  await page.setViewportSize({ width: 466, height: 678 });
+  await expect(strip(page)).toContainText('Tap where your ball is');
+  await button(page, 'Put it here').tap();
+  await expect(page.getByText('From your ball on the map')).toBeVisible();
+  await page.setViewportSize({ width: 951, height: 620 });
+  await expect(page.getByText('From your ball on the map')).toBeVisible();
+  await stop();
+});
