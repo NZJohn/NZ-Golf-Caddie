@@ -20,6 +20,7 @@ function along(number: number, part: number, right = 0): LngLat {
   return f.toLngLat([x * part + (y / d) * right, y * part - (x / d) * right]);
 }
 const big = (page: Page) => page.locator('.advice .sign-club');
+const CLUB = /^(Driver|\d-(wood|hybrid|iron)|(Pitching|Gap|Sand) wedge)$/;
 const middle = async (page: Page): Promise<number> => Number(/\d+/.exec(await page.locator('.reading dl > div', { hasText: /^Middle/ }).locator('dd').innerText())![0]);
 const strip = (page: Page) => page.locator('.round-strip');
 /** The big one. What it says changes, and where it is doesn't. */
@@ -449,4 +450,25 @@ test('putting the record right: a forgotten shot goes in its place, and one can 
   await expect(markButton(page)).toContainText('3');
   await page.getByRole('button', { name: /^Undo deleting a shot/ }).tap();
   await expect(markButton(page)).toContainText('4');
+});
+
+test('opened again in the middle of a hole on a slow phone, the club is there in seconds', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  const stop = await standAt(context, along(1, 0.5));
+  await putRounds(page, [roundOf('now')]);
+  await openRound(page);
+  await expect(big(page)).toHaveText(CLUB);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const from = Date.now();
+  await page.reload();
+  await expect(page.getByText('Middle')).toBeVisible({ timeout: 15_000 });
+  const figures = Date.now() - from;
+  await expect(big(page)).toHaveText(CLUB, { timeout: 15_000 });
+  const club = Date.now() - from;
+  await page.locator('.map[data-ready]').waitFor({ timeout: 20_000 });
+  console.log(`At a quarter of the speed: distances after ${figures} ms, the club after ${club} ms, the map after ${Date.now() - from} ms`);
+  expect(club).toBeLessThan(8000);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await stop();
 });

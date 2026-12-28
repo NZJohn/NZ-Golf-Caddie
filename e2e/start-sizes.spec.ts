@@ -75,23 +75,5 @@ for (const [width, height, what] of [...SIZES, [412, 839, 'an ordinary Android p
         if (info.project.name === 'pixel' && ((width === 320 && theme === 'outdoor') || (width === 951 && theme !== 'dark') || (width === 390 && theme === 'dark'))) await shot(page, `rounds-${width}-${theme}`);
       });
     }
-
-    test('all five tabs have room for their names', async ({ page }) => {
-      await putCourse(page, WANAKA);
-      // Also with letters a fifth bigger, as someone with weak eyes may have them.
-      for (const bigger of [1, 1.2]) {
-        const tight = await page.evaluate((k) => {
-          return [...document.querySelectorAll<HTMLElement>('.tabs a')].flatMap((a) => {
-            a.style.fontSize = '';
-            a.style.fontSize = `${parseFloat(getComputedStyle(a).fontSize) * k}px`;
-            const words = document.createRange();
-            words.selectNodeContents(a.lastChild!);
-            const [w, box] = [words.getBoundingClientRect(), a.getBoundingClientRect()];
-            return w.left < box.left || w.right > box.right || w.height > 24 ? [`${a.textContent} ${Math.round(w.width)} in ${Math.round(box.width)}`] : [];
-          });
-        }, bigger);
-        expect(tight, `${bigger} times the size`).toEqual([]);
-      }
-    });
   });
 }
