@@ -1,8 +1,17 @@
 .short-side {
   display: block;
   width: 100%;
-  height: 46px;
-  margin: 4px 0 -4px;
+  height: 38px;
+  margin-top: 3px;
+}
+.short-run {
+  padding-bottom: 3px;
+  font-size: 17px;
+  line-height: 1.28;
+}
+.short-run b {
+  color: var(--letter);
+  font-size: 20px;
 }
 .short-side path {
   fill: none;
@@ -52,6 +61,15 @@
   border-radius: 50%;
   outline: 2px solid #000;
   box-shadow: inset 0 0 0 2px #000;
+}
+
+/* What the ball is lying on stays a tap away. The other way to play it can wait for a scroll. */
+.sign.advice:has(.short-run) {
+  display: flex;
+  flex-direction: column;
+}
+.short-other {
+  order: 1;
 }
 
 /* The picture is the first thing to go where the board is short. */

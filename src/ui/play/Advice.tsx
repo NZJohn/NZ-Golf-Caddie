@@ -8,8 +8,8 @@ import { eitherSide, goesTo, withSmart } from '../../caddie/joined.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
 import type { Scene } from '../../caddie/scene.ts';
 import { lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
-import { relativeWind } from '../../caddie/wind.ts';
 import type { ShortShot } from '../../caddie/short.ts';
+import { relativeWind } from '../../caddie/wind.ts';
 import { wayWords } from '../../caddie/ways.ts';
 import { aimWords, besideWords, chanceWords, confidenceWords, shotReason, SWING_WORDS, unmappedWords } from '../../caddie/words.ts';
 import type { Course } from '../../course/mine.ts';
@@ -84,6 +84,8 @@ export interface Shown {
   playsLikeM: number | null;
   /** Null when it is the plain advice that is up. */
   smart: CaddieAnswer | null;
+  /** What `smart` was worked out from. The plan for the hole goes on from there. */
+  asked: CaddieQuestion | null;
   /** Where the smart caddie would put it, when that isn't by the flag. The player's own target stays where they put it. */
   goes: LngLat | null;
 }
@@ -160,7 +162,7 @@ export function Advice(p: AdviceProps) {
   const s = asked?.question.setup ?? question.setup;
   const best = shown?.kind === 'advice' ? shown.answer.best : null;
   const playsLikeM = shown?.kind === 'advice' && shown.answer.verdict === 'ok' ? (shown.answer.playsLike?.total ?? null) : null;
-  useEffect(() => p.onShown?.(best && { best, playsLikeM, smart: joined && smart, goes: joined && goes }), [best?.clubId, best?.size, playsLikeM, joined && smart]);
+  useEffect(() => p.onShown?.(best && { best, playsLikeM, smart: joined && smart, asked: joined && smartAsked, goes: joined && goes }), [best?.clubId, best?.size, playsLikeM, joined && smart]);
   const said = useRef(best?.name);
   useEffect(() => {
     // Only a new club. The distance changes at every step, and nobody wants that read out.

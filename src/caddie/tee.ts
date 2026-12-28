@@ -1,6 +1,6 @@
 /**
- * What a tee shot has to deal with: what it must carry, and how far it can go before the fairway runs out. These are
- * distances off the map and nothing else, so a competition can show them.
+ * What a tee shot has to deal with: what it must carry, and how far it can go before the fairway runs out. All of it comes
+ * off the map, and only what is on it.
  */
 import type { Course } from '../course/mine.ts';
 import type { Hole } from '../course/types.ts';

@@ -66,7 +66,7 @@ function strike(p: Pattern, a: number, b: number, c: number, d: number): [long: 
   const bad = c < p.bad;
   const wide = lopsided(bell(b), p.pull[1]);
   // Bad strikes are outside the usual spread nearly always, so the good ones sit closer in for the two in three to hold.
-  let long = lopsided(bell(a), p.pull[0]) * p.depthM * (1 - 1.15 * p.bad) - p.lean * wide * p.depthM * 0.6;
+  let long = lopsided(bell(a), p.pull[0]) * p.depthM * (1 - 1.15 * p.bad + 0.8 * p.bad * p.bad) - p.lean * wide * p.depthM * 0.6;
   if (bad) long -= p.carryM * (LEAST_LOST + (MOST_LOST - LEAST_LOST) * d * d);
   return [Math.max(5 - p.carryM, long), wide * p.sideM * (bad ? 1.3 : 0.94)];
 }

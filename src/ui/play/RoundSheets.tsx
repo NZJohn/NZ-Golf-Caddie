@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usesPartSwings, type Club } from '../../bag/model.ts';
 import type { SwingSize } from '../../caddie/calibrate.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
+import { planLine } from '../../caddie/plan.ts';
 import { SWING_WORDS } from '../../caddie/words.ts';
 import { holeClimb } from '../../course/measure.ts';
 import type { Course } from '../../course/mine.ts';
@@ -12,7 +13,7 @@ import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
 import { hasEdges } from '../../round/aim.ts';
 import { holesLeft, isDone, nextHole, previousHole, shotLength } from '../../round/holes.ts';
-import { cardOf } from '../../round/scoring.ts';
+import { cardOf, strokesOn } from '../../round/scoring.ts';
 import { LIES, type EventBody, type HoleScore, type PenaltyKind, type Player, type RoundHole, type RoundState, type Shot } from '../../round/types.ts';
 import { useCompetition } from '../../store/competition.ts';
 import { record } from '../../store/rounds.ts';
@@ -23,11 +24,12 @@ import { HoleDetails } from '../map/HoleDetails.tsx';
 import { go } from '../route.ts';
 import type { Units } from '../units.ts';
 import { WhatIsOff } from './Competition.tsx';
+import { HoleOverview, type HoleGlance } from './HolePlan.tsx';
 import type { Next } from './kept.ts';
 import { PENALTIES, sayShot, sayStrokes, whose } from './say.ts';
 import { ScoreEntry } from './ScoreEntry.tsx';
 
-export type Open = 'holes' | 'more' | 'shots' | 'score' | 'penalty' | 'flag' | 'note' | 'hole' | 'finish' | { shot: string };
+export type Open = 'holes' | 'more' | 'plan' | 'shots' | 'score' | 'penalty' | 'flag' | 'note' | 'hole' | 'finish' | { shot: string };
 export type Place = 'flag' | 'ball' | 'forgotten' | { shot: Shot };
 
 export interface SheetsProps {
@@ -37,6 +39,8 @@ export interface SheetsProps {
   course: Course | null;
   terrain: Terrain | null;
   hole: Hole | null;
+  /** What the plan for the hole is made of. Null in a competition, and for a hole that isn't on the map. */
+  glance: HoleGlance | null;
   /** The hole being played, as the round has it. */
   rh: RoundHole;
   me: Player;
@@ -95,6 +99,9 @@ export function RoundSheets(p: SheetsProps) {
       </Sheet>
       <Sheet open={open === 'more'} onClose={shut('more')} title={title}>
         <More {...p} />
+      </Sheet>
+      <Sheet open={open === 'plan' && !!p.glance} onClose={shut('plan')} title={`Plan for hole ${rh.number}`}>
+        {p.glance && <HoleOverview {...p.glance} gets={strokesOn(state, p.me.id, rh)} wrote={p.wrote} onNote={() => setOpen('note')} />}
       </Sheet>
       <Sheet open={open === 'shots'} onClose={shut('shots')} title={`Shots on hole ${rh.number}`}>
         <Shots {...p} />
@@ -178,13 +185,14 @@ function Holes({ state, me, rh, goTo }: SheetsProps) {
   );
 }
 
-function More({ state, course, hole, shots, next, setNext, setOpen, place, search, save, look, changeLook, screenOff, time, wrote }: SheetsProps) {
+function More({ state, course, hole, glance, shots, next, setNext, setOpen, place, search, save, look, changeLook, screenOff, time, wrote }: SheetsProps) {
   const { round } = state;
   return (
     <>
       <Group>
         <Action icon="shot" label="Shots on this hole" value={String(shots.length)} onClick={() => setOpen('shots')} />
         <Action icon="card" colour="#b0561c" label="Scorecard" onClick={() => go(`play/${round.id}/card`)} />
+        {glance && <Action icon="map" colour="#0a5bd8" label="Plan for this hole" hint={glance.plan ? planLine(glance.plan) : undefined} onClick={() => setOpen('plan')} />}
         {hole && <Action icon="info" colour="#0a5bd8" label="About this hole" hint="Bunkers, water, shape and the green" onClick={() => setOpen('hole')} />}
       </Group>
       <Group title="Trouble">

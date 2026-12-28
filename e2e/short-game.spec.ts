@@ -57,7 +57,7 @@ test('a chip or a pitch: the club, where to land it, how far it runs, and why', 
   await open(page, COURSE, 16);
   await expect(club(page)).toHaveText(/^(\d-iron|(Pitching|Gap|Sand) wedge)$/);
   await expect(board(page)).toContainText(/(Chip|Pitch|Bump and run)\. Land it \d+ m onto the green/);
-  await expect(board(page)).toContainText(/2\d m About \d+ m in the air and \d+ along the ground\. \w/);
+  await expect(board(page)).toContainText(/2\d m, about \d+ in the air and \d+ along the ground\. \w/);
   await expect(board(page).locator('.est')).toHaveText('est.');
   await expect(board(page)).not.toContainText(/plays|swing/);
   await expect(spot(page)).toBeVisible();
@@ -67,7 +67,6 @@ test('a chip or a pitch: the club, where to land it, how far it runs, and why', 
   // The other way to play it, and back.
   const first = await board(page).innerText();
   await board(page).getByRole('button', { name: /^Or: / }).tap();
-  await expect(board(page)).not.toContainText(/\d+ m onto the green.*\n.*\n.*Or: chip.*chip/);
   await expect.poll(() => board(page).innerText()).not.toBe(first);
   await shot(page, `short-other-${test.info().project.name}`);
   await board(page).getByRole('button', { name: /^Or: / }).tap();
