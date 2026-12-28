@@ -206,6 +206,16 @@ describe('jumps and old readings', () => {
     for (let t = 20; t < 32; t++) p = filter.add({ at: there, accuracyM: 5, time: START + t * 1000 });
     expect(distanceM(p!.at, there)).toBeLessThan(1);
   });
+  it('starts afresh when the phone comes back somewhere else', () => {
+    const filter = positionFilter();
+    for (let t = 0; t < 20; t++) filter.add({ at: TEE, accuracyM: 5, time: START + t * 1000 });
+    const there = ground.toLngLat([80, 0]);
+    expect(distanceM(filter.add({ at: there, accuracyM: 5, time: START + 80_000 })!.at, there)).toBeLessThan(0.1);
+    // Back on the same spot, the average carries on.
+    for (let t = 0; t < 20; t++) filter.add({ at: there, accuracyM: 5, time: START + 81_000 + t * 1000 });
+    const near = filter.add({ at: ground.toLngLat([83, 0]), accuracyM: 5, time: START + 130_000 })!;
+    expect(distanceM(near.at, there)).toBeLessThan(0.5);
+  });
   it('moves straight away from a rough first guess to a good one', () => {
     const filter = positionFilter();
     filter.add({ at: ground.toLngLat([400, 0]), accuracyM: 60, time: START });

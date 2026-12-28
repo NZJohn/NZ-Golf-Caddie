@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import type { Gps } from '../src/ui/gps.ts';
 import { button, expect, test } from './golfer.ts';
+import { standAt } from './gps/stand.ts';
 
 /** The probe page, built once for each worker. The app has no screen that shows all of this. */
 let probe = '';
@@ -28,32 +29,22 @@ interface FakeReading {
 }
 declare global {
   interface Window {
-    phone: { say: (r: FakeReading) => void; fail: (code: 1 | 2 | 3) => void; watching: () => number; began: () => number; asked: () => number; hide: (hidden: boolean) => void };
+    phone: { say: (r: FakeReading) => void; fail: (code: 1 | 2 | 3) => void; watching: () => number; began: () => number; hide: (hidden: boolean) => void };
   }
 }
 /** A phone whose GPS says only what the test tells it to. */
 async function fakePhone(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const watches = new Map<number, { ok: PositionCallback; no?: PositionErrorCallback | null }>();
-    let once: { ok: PositionCallback; no?: PositionErrorCallback | null }[] = [];
     let next = 1;
-    let asked = 0;
     const geolocation = {
       watchPosition: (ok: PositionCallback, no?: PositionErrorCallback | null) => (watches.set(next, { ok, no: no ?? null }), next++),
       clearWatch: (id: number) => void watches.delete(id),
-      getCurrentPosition: (ok: PositionCallback, no?: PositionErrorCallback | null) => {
-        asked++;
-        once.push({ ok, no: no ?? null });
-      },
     };
     Object.defineProperty(navigator, 'geolocation', { value: geolocation });
     let hidden = false;
     Object.defineProperty(document, 'hidden', { get: () => hidden });
-    const everyone = () => {
-      const all = [...watches.values(), ...once];
-      once = [];
-      return all;
-    };
+    const everyone = () => [...watches.values()];
     window.phone = {
       say: ({ lat = -44.69, lng = 169.14, accuracy = 5, speed = null, age = 0 }) => {
         const p = { coords: { latitude: lat, longitude: lng, accuracy, speed, altitude: 9999, altitudeAccuracy: 1, heading: null }, timestamp: Date.now() - age };
@@ -64,7 +55,6 @@ async function fakePhone(page: Page): Promise<void> {
       },
       watching: () => watches.size,
       began: () => next - 1,
-      asked: () => asked,
       hide: (h) => {
         hidden = h;
         document.dispatchEvent(new Event('visibilitychange'));
@@ -151,7 +141,7 @@ test.describe('with a pretend phone', () => {
     await button(page, 'One').tap();
     await say(page);
     await page.clock.runFor(12_000);
-    expect(await page.evaluate(() => window.phone.asked())).toBe(1);
+    expect(await page.evaluate(() => [window.phone.began(), window.phone.watching()])).toEqual([2, 1]);
     expect((await gps(page)).old).toBe(false);
     await page.clock.runFor(20_000);
     expect((await gps(page)).old).toBe(true);
@@ -161,7 +151,11 @@ test.describe('with a pretend phone', () => {
 
   test('no signal is explained, and it keeps trying', async ({ page }) => {
     await button(page, 'One').tap();
-    await page.clock.runFor(21_000);
+    // However long they take over the phone's own question, that isn't a lack of signal.
+    await page.clock.runFor(60_000);
+    expect(await gps(page)).toMatchObject({ problem: null, finding: true });
+    expect(await page.evaluate(() => window.phone.began())).toBe(1);
+    await page.evaluate(() => window.phone.fail(3));
     const none = await gps(page);
     expect(none.problem).toMatch(/No position yet.*view of the sky/);
     expect(none.finding).toBe(true);
@@ -234,6 +228,16 @@ test.describe('with a pretend phone', () => {
     await stand(page, 3);
     await button(page, 'Stop marking').tap();
     await expect(marked(page)).toHaveText(/^AbortError/);
+    // Put away halfway: it starts again rather than mixing two places.
+    await button(page, 'Mark').tap();
+    await stand(page, 5);
+    await page.evaluate(() => window.phone.hide(true));
+    await page.clock.runFor(60_000);
+    await page.evaluate(() => window.phone.hide(false));
+    await stand(page, 5, { lat: north(200) });
+    await expect(marked(page)).toHaveText('marking');
+    await stand(page, 6, { lat: north(200) });
+    expect((JSON.parse(await marked(page).innerText()) as { at: [number, number] }).at[1]).toBeCloseTo(north(200), 5);
     await button(page, 'Mark').tap();
     await page.clock.runFor(21_000);
     await expect(marked(page)).toHaveText(/^Error: No position yet/);
@@ -258,20 +262,22 @@ test.describe('with the browser’s own location service', () => {
     await openProbe(page);
     await button(page, 'One').tap();
     await expect.poll(async () => (await gps(page)).fix?.accuracyM).toBe(7);
-    await context.setGeolocation({ latitude: -44.7001, longitude: 169.1, accuracy: 7 });
+    const walkOff = await standAt(context, [169.1, -44.7001], 9);
     await button(page, 'Mark').tap();
-    await expect(marked(page)).toHaveText(/accuracyM/, { timeout: 15_000 });
+    await expect(marked(page)).toHaveText(/"accuracyM":(8|9).*could be (8|9) m out/, { timeout: 15_000 });
+    await walkOff();
   });
 
-  test('a position set long before is ignored as old', async ({ page, context }) => {
+  // Chromium keeps the time a pretend position was set. A test that needs one has to set it just before.
+  test('a position from long before is not shown', async ({ page, context }) => {
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation({ latitude: -44.7, longitude: 169.1, accuracy: 7 });
     await openProbe(page);
-    await page.waitForTimeout(12_000);
-    const age = await page.evaluate(() => new Promise<number>((done) => navigator.geolocation.getCurrentPosition((p) => done(Date.now() - p.timestamp), () => done(-1), { maximumAge: 0 })));
-    console.log(`Chromium says a position set 12 s ago is ${age} ms old`);
+    await page.waitForTimeout(11_000);
     await button(page, 'One').tap();
-    await page.waitForTimeout(3000);
-    console.log(`and the app then has ${JSON.stringify(await gps(page))}`);
+    await page.waitForTimeout(1500);
+    expect(await gps(page)).toMatchObject({ fix: null, finding: true });
+    await context.setGeolocation({ latitude: -44.7, longitude: 169.1, accuracy: 6 });
+    await expect.poll(async () => (await gps(page)).fix?.accuracyM).toBe(6);
   });
 });

@@ -35,6 +35,7 @@ const PICK_UP = 2.5;
 const PROOF_MS = 8000;
 /** How long an average can run. Older readings don't help if the player has shuffled about. */
 const KEEP_MS = 90_000;
+const SILENCE_S = 10;
 /** Phones claim better than this, but there is no trusting it under open sky, let alone trees. */
 const BEST_M = 3;
 
@@ -202,6 +203,11 @@ export function positionFilter(): PositionFilter {
       still = true;
     } else run.push(point);
     odd = [];
+    // After a silence, readings from before it only count if this one bears them out.
+    if (last && seconds(last, point) > SILENCE_S && dist(last.p, point.p) > Math.max(BEST_M, point.acc)) {
+      run = [point];
+      still = true;
+    }
 
     const was = still;
     still = !moving();
