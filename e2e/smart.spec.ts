@@ -170,7 +170,7 @@ test('real answers: an approach, a tee shot out of reach, and a target of their 
   stop = await standAt(context, holeOf(COURSE, 9).line[0]!, 4);
   await open(page, COURSE, 9, { first: true });
   await expect(chance(page)).toHaveText(/hit the fairway\. /);
-  await expect(board(page)).toContainText(/\d+ m, plays \d+ ?To the ring on the map\. (Leaves|Short of trouble, leaves) about \d+ m\./);
+  await expect(board(page)).toContainText(/\d+ m, plays \d+ ?To the ring\. (Leaves|Short of trouble, leaves) about \d+ m\./);
   await expect(board(page).locator('.advice-near .on')).toContainText('right on it');
   await page.waitForTimeout(1500);
   await shot(page, name('real-tee'));

@@ -148,6 +148,8 @@ describe('why a shot plays as it does', () => {
     expect(with_(3, 14, -2)).toBe('Uphill 3 m and into the wind.');
     // "130 m, plays 129. Uphill 1 m." would look like a mistake.
     expect(with_(1, 0, -2)).toBe('Uphill 1 m and in warm or thin air.');
+    // And so would this: 5 up and 4 down with the wind, and the air takes 3 more off.
+    expect(with_(5, -4, -3)).toMatch(/^Uphill 5 m, .* and in warm or thin air\.$/);
     expect(with_(0, 0, -2)).toBe('In warm or thin air.');
     expect(with_(0, 0, -1)).toBe('Level.');
   });

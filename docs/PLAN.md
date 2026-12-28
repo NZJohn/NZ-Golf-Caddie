@@ -173,7 +173,8 @@ None of these holds up Phase 5. Your first rounds will answer most of them.
 1. **Are the estimates about right for you?** How far your shots scatter, what each lie and slope does, how far a ball runs, and the usual time for a round. You can change the lies and the strokes table in Settings.
 2. **Does the app follow you from hole to hole on your own course?** It was tuned on simulated walks. The hole number is always on the screen, so watch whether it asks too often or gets one wrong, most of all if you miss out some holes.
 3. **Does a plays-like number that goes by where the ball stops feel right up a steep hill?** That is where it differs most from the version before.
-4. **Is the screen readable in full sun?** The "Bright sun" theme has only been seen on a computer.
+4. **Does the caddie pick clubs that make sense to you?** If it seems too careful or too bold, try Aggressive or Safe in Settings, Caddie. If one club is plainly wrong, a screenshot shows what it was thinking.
+5. **Is the screen readable in full sun?** The "Bright sun" theme has only been seen on a computer.
 
 ## Risks now
 

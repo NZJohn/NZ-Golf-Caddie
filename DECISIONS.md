@@ -231,4 +231,4 @@ Newest last. Each one can be changed. Say so if you disagree.
 ### Found in the review
 
 149. **The lies are always on the screen.** On a small phone, long words used to push them behind the bar at the bottom. Now they stay above it, over the end of the words, until you scroll. What comes with the smart answer goes under them, so they don't move under your thumb.
-150. **The reason names warm, thin or cold air only when nothing else counts for more.** It is much the same all day, and took a line on nearly every shot. The working behind the club always has it.
+150. **The reason names warm, thin or cold air only when nothing else counts for more, or when the number would look wrong without it.** It is much the same all day, and took a line on nearly every shot. The working behind the club always has it.

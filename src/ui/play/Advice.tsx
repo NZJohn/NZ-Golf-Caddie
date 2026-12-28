@@ -295,7 +295,7 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
         </b>{' '}
         <span>
           {laser && `${laser}. `}
-          {onTheWay && !laser && `${to}. `}
+          {onTheWay && !laser && 'To the ring. '}
           {left === null ? '' : `${verdict === 'too-far' && !onTheWay ? 'Out of reach, leaves' : smart?.best.layUp ? 'Short of trouble, leaves' : 'Leaves'} about ${u.say(left)}. `}
           {why(answer)}
         </span>
