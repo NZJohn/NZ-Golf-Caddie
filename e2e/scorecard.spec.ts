@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { Scorecard } from '../src/course/mine.ts';
-import { button, expect, heading, settled, test } from './golfer.ts';
+import { button, choose, expect, heading, settled, test } from './golfer.ts';
 import { shot } from './shots.ts';
 
 // Made-up numbers. Nothing here is copied from a real card.
@@ -65,7 +65,7 @@ const total = (page: Page, name: string): Locator => page.getByRole('row', { nam
 
 let taps = 0;
 /** Seconds to look at the card for the next few numbers, and to press one key. Zero unless timing it. */
-const PACE = process.env.CARD_PACE ? { look: 1200, press: 350, find: 700 } : { look: 0, press: 0, find: 0 };
+const PACE = !process.env.CARD_FAST ? { look: 1200, press: 350, find: 700 } : { look: 0, press: 0, find: 0 };
 async function tap(page: Page, target: Locator, wait: number): Promise<void> {
   if (wait) await page.waitForTimeout(wait);
   await target.tap();
@@ -89,7 +89,9 @@ test('a whole card by thumb, off paper', async ({ page }) => {
   const from = Date.now();
   await tap(page, page.getByRole('link', { name: 'Add a scorecard' }), PACE.find);
   await tap(page, button(page, 'White'), PACE.look);
-  await tap(page, page.getByText('Men', { exact: true }), PACE.find);
+  if (PACE.find) await page.waitForTimeout(PACE.find);
+  await choose(page, 'For', 'Men');
+  taps++;
   await tap(page, button(page, 'Start typing'), PACE.find);
   await expect(heading(page, 'White, men')).toBeVisible();
   await expect(cell(page, 'Hole 1 par')).toHaveAttribute('aria-current', 'true');
@@ -193,7 +195,7 @@ test('Wānaka: the map fills in par and stroke index, for men and women apart, t
   await expect(page.getByRole('alert')).toHaveText('Pick the tees first.');
   await button(page, 'Yellow').tap();
   await expect(page.getByRole('alert')).toHaveText('Choose men or women first.');
-  await page.getByText('Women', { exact: true }).tap();
+  await choose(page, 'For', 'Women');
   await expect(page.getByText('The map has par and stroke index for some holes.')).toBeVisible();
   await page.reload(); // the choices are still there
   await expect(button(page, 'Yellow')).toHaveAttribute('aria-pressed', 'true');
@@ -219,7 +221,7 @@ test('Wānaka: the map fills in par and stroke index, for men and women apart, t
 
   // The men's card for the same tees has its own.
   await button(page, 'Card details').tap();
-  await page.getByRole('dialog').getByText('Men', { exact: true }).tap();
+  await choose(page, 'For', 'Men');
   await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
   await expect(heading(page, 'Yellow, men')).toBeVisible();
   await expect.poll(async () => (await stored(page))[0]!.holes[0]).toMatchObject({ par: 4, strokeIndex: 4, fromMap: ['strokeIndex'] });
@@ -248,8 +250,8 @@ test('a second tee asks only for the lengths, and a card can be deleted and brou
 test('a card in yards keeps the printed numbers', async ({ page }) => {
   await open(page, PARS_ONLY, 'new');
   await button(page, 'Blue').tap();
-  await page.getByText('Men', { exact: true }).tap();
-  await page.getByText('Yards', { exact: true }).tap();
+  await choose(page, 'For', 'Men');
+  await choose(page, 'Lengths on the card are in', 'Yards');
   await button(page, 'Start typing').tap();
   await button(page, 'Yes, all the same').tap();
   await cell(page, 'Hole 1 length').tap();
@@ -261,7 +263,7 @@ test('a card in yards keeps the printed numbers', async ({ page }) => {
   await expect(cell(page, 'Hole 2 length')).toHaveText('411');
   // Set to yards by mistake: the numbers stay, and now mean metres.
   await button(page, 'Card details').tap();
-  await page.getByRole('dialog').getByText('Metres', { exact: true }).tap();
+  await choose(page, 'Lengths on the card are in', 'Metres');
   await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
   await expect(cell(page, 'Hole 2 length')).toHaveText('411');
   await expect.poll(async () => (await stored(page))[0]!.holes[1]!.lengthM).toBeCloseTo(411, 6);
@@ -297,7 +299,7 @@ test('a keyboard works too: typing, Tab, Enter, arrows and paste', async ({ page
 test('across each hole, for those who read a card that way', async ({ page }) => {
   await open(page, BARE, 'k', { cards: [made({ id: 'k', holes: made().holes.map((h) => ({ ...h, par: null, strokeIndex: null, lengthM: null })), rating: null, slope: null })] });
   await button(page, 'Card details').tap();
-  await page.getByRole('dialog').getByText('Across each hole', { exact: true }).tap();
+  await choose(page, 'Type it in', 'Across each hole');
   await page.getByRole('dialog').getByRole('button', { name: 'Done' }).tap();
   await cell(page, 'Hole 1 par').tap();
   const height = (await pad(page).boundingBox())!.height;
@@ -383,7 +385,7 @@ test.describe('every size', () => {
 
       await page.goto(`./#courses/${WANAKA}/cards/new`);
       await button(page, 'Yellow').tap();
-      await page.getByText('Women', { exact: true }).tap();
+      await choose(page, 'For', 'Women');
       await check('new', some);
       await button(page, 'Start typing').tap();
       await expect(button(page, 'Yes, all the same')).toBeVisible();

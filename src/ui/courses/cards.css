@@ -281,12 +281,6 @@
   height: 23px;
   margin-left: 2px;
   background: currentColor;
-  animation: blink 1.1s step-end infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
 }
 [data-theme='outdoor'] .cell.empty:not(.on)::before {
   background: #fff;
