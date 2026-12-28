@@ -479,7 +479,7 @@ function reason(a: Aim, t: Tried, b: Between, lie: Lie, side: number): string {
   else if (lie === 'trees') out.push('Keep it low, under the branches.');
   else if (b.wet) out.push('Water on the way, so carry it.');
   else if (b.sand) out.push('Sand on the way, so carry it.');
-  else if (b.room >= 6 && past > 4 && t.carry > a.far - 3) out.push('Long is better than short here.');
+  else if (past > 4 && b.room >= 9 && t.carry > a.far - 3) out.push('Long is better than short here.');
   else if (past > (b.room < 6 ? 2.5 : 4)) out.push(b.room < 9 ? 'Little green before the flag, so it won’t stop beside it.' : 'It won’t stop beside the flag from here.');
   else if (kind === 'pitch' && t.carry < 1.25 * run) out.push('Carry the edge of the green, then let it run.');
   else if (kind === 'pitch') out.push(b.room < 9 ? 'Little green before the flag, so it has to stop.' : b.rough > 3 ? 'Too much rough on the way to run it.' : a.far > 25 ? 'Too far to run it.' : SOFTER);
