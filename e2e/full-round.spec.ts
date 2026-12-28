@@ -44,6 +44,7 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
   expect(holes.map((h) => h.number)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
 
   const g = new Golfer(page, outing, course, holes, 'a fine day');
+  await page.locator('.map[data-ready]').waitFor();
   await outing.walkTo(near(tee(1), 1.5, -1));
   await shot(page, 'full-first-tee');
 
@@ -139,7 +140,7 @@ test('a nine played twice by four players, in Stableford', async ({ page, contex
   const first = pack.holes.find((h) => h.number === 1)!.line[0]!;
   // This phone gives no speed with its readings, and is a little rougher.
   const outing = await Outing.begin(page, near(first, 20, 15), nineInTheMorning(), { accuracyM: 7, speed: false, seed: 21 });
-  await putCourse(page, course.id, { records: { clubs: CLUBS, cards } });
+  await putCourse(page, course.id, { records: { clubs: CLUBS, scorecards: cards } });
   await page.goto('./#play/new/frankton-golf-centre');
   await page.reload();
 

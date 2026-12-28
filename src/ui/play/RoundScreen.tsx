@@ -243,7 +243,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
 
   const tapped = useRef(0);
   const markAt = async (at: LngLat, accuracyM: number | null) => {
-    if (Date.now() - tapped.current < AGAIN_MS || !course) return;
+    if (Date.now() - tapped.current < (round.practice ? 300 : AGAIN_MS) || !course) return;
     tapped.current = Date.now();
     const shot: Shot = {
       ...plain(rh.key, at, accuracyM), lie, clubId: club?.id ?? null, clubName, size: club?.size ?? null, target: aim?.at ?? null,
@@ -471,9 +471,9 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
 
         <div className="map-top">
           <BackButton to="play" />
+          {round.practice && <PracticeBar practice={practice} units={units} />}
           {kept.searching !== null && <Search since={kept.searching} onDone={(lost) => (keep(() => ({ searching: null })), lost && setOpen('penalty'))} />}
         </div>
-        {round.practice && <div className="practice-here">{practice ? <PracticeBar practice={practice} units={units} spot={to} onSpotUsed={() => setSpot(null)} /> : <p className="practice-bar"><strong>Practice</strong></p>}</div>}
         <div className="map-tools">
           {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
           {course && <Tool icon="here" text="Centre" label="Show what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
@@ -531,8 +531,8 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
             <button className="btn small on-board" onClick={() => (setNext({ target: to! }), setSpot(null))}>
               Aim here
             </button>
-            <button className="btn small on-board" onClick={() => (setNext({ ball: to!, ballGps: gps.fix?.at ?? null }), setSpot(null))}>
-              My ball is here
+            <button className="btn small on-board" onClick={() => (practice ? practice.goTo(to!) : setNext({ ball: to!, ballGps: gps.fix?.at ?? null }), setSpot(null))}>
+              {practice ? 'Stand there' : 'My ball is here'}
             </button>
             <button className="btn small on-board" onClick={() => setSpot(null)}>
               Clear
@@ -540,7 +540,7 @@ function Playing({ state, course, photo, settings, units, clubs, bag, roundId }:
           </div>
         ) : (
             <div className="round-strip" data-warn={note?.warn || undefined} role="status">
-              <span>{note?.text ?? (shots.length || rh !== round.holes[0] ? sayRoundTime(time) : 'Tap Mark shot at your ball, before you hit it.')}</span>
+              <span>{note?.text ?? (shots.length || rh !== round.holes[0] ? sayRoundTime(time) : round.practice ? 'Tap Hit it, and see where the ball goes.' : 'Tap Mark shot at your ball, before you hit it.')}</span>
               {note?.actions?.map(([label, run]) => (
                 <button key={label} className="btn small on-board" onClick={run}>
                   {label}
