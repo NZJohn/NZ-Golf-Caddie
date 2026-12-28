@@ -23,6 +23,7 @@ import {
   type Space,
   type View,
 } from '../src/course/measure.ts';
+import { buildCourse } from '../src/course/edits.ts';
 import type { Course, CourseEdit } from '../src/course/mine.ts';
 import { decodeTerrain } from '../src/course/terrain.ts';
 import type { CoursePack, Hole } from '../src/course/types.ts';
@@ -210,6 +211,19 @@ describe('distances to the green', () => {
     const edit = { field: 'green', target: 'h', value: h.green, id: 'e', courseId: 'c', updatedAt: 1 } as CourseEdit;
     const d = toGreen(asCourse({ ...small, holes: [h] }, [edit]), h, at(0, 0));
     expect([Math.round(d.front!), Math.round(d.back!)]).toEqual([280, 320]);
+  });
+  it('uses the points the player placed for both holes, where one green is played twice', () => {
+    const twice = pack('tokarahi-golf-club');
+    const [first, tenth] = [1, 10].map((n) => twice.holes.find((h) => h.number === n)!) as [Hole, Hole];
+    expect(tenth.green.centre).toEqual(first.green.centre);
+    const front = localFrame(first.green.centre).toLngLat([3, -25]);
+    const edit: CourseEdit = { field: 'green', target: first.id, value: { centre: first.green.centre, front, back: null }, id: 'e', courseId: twice.id, updatedAt: 1 };
+    const c = buildCourse(twice, [edit], []);
+    for (const id of [first.id, tenth.id]) {
+      const h = c.pack.holes.find((x) => x.id === id)!;
+      expect(h.green.front, id).toEqual(front);
+      expect(toGreen(c, h, h.line[0]!).front, id).toBeCloseTo(distanceM(h.line[0]!, front), 1);
+    }
   });
   it('agrees with the pack on real holes: front before centre before back', () => {
     const c = asCourse(wanaka);
