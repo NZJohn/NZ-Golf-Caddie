@@ -390,3 +390,22 @@ test.describe('the dot on the map', () => {
     await shot(page, `me-blocked-${test.info().project.name}`);
   });
 });
+
+test('a pretend position reaches practice screens only, and never starts the real GPS', async ({ page }) => {
+  await fakePhone(page);
+  await openProbe(page);
+  await button(page, 'Practice').tap();
+  await button(page, 'Pretend').tap();
+  await expect.poll(async () => (await gps(page, 'Practice')).fix?.at).toEqual([170, -45]);
+  expect(await page.evaluate(() => window.phone.watching())).toBe(0);
+
+  // A real round takes no notice of one that was left on.
+  await button(page, 'One').tap();
+  await say(page, { lat: -44.69, lng: 169.14 });
+  await expect.poll(async () => (await gps(page)).fix?.at).toEqual([169.14, -44.69]);
+  expect((await gps(page, 'Practice')).fix?.at).toEqual([170, -45]);
+
+  await button(page, 'Stop pretending').tap();
+  await expect.poll(async () => (await gps(page, 'Practice')).fix).toBeNull();
+  expect((await gps(page)).fix?.at).toEqual([169.14, -44.69]);
+});

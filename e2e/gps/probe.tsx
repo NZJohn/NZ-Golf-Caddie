@@ -1,11 +1,11 @@
 /** A page that uses the GPS code the way the screens do, and shows what it says as text. Only for gps.spec.ts. */
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { markHere, roughWarning, useGps, useLocationAllowed } from '../../src/ui/gps.ts';
+import { markHere, pretend, roughWarning, useGps, useLocationAllowed } from '../../src/ui/gps.ts';
 
-function Watcher({ name }: { name: string }) {
+function Watcher({ name, practice = false }: { name: string; practice?: boolean }) {
   const [on, setOn] = useState(false);
-  const gps = useGps(on);
+  const gps = useGps(on, practice);
   return (
     <section aria-label={name}>
       <button onClick={() => setOn(!on)}>{name}</button>
@@ -47,6 +47,9 @@ createRoot(box).render(
     <Permission />
     <Watcher name="One" />
     <Watcher name="Two" />
+    <Watcher name="Practice" practice />
+    <button onClick={() => pretend({ at: [170, -45], accuracyM: 3, time: Date.now() })}>Pretend</button>
+    <button onClick={() => pretend(null)}>Stop pretending</button>
     <Marker />
   </main>,
 );
