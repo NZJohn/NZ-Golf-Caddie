@@ -233,3 +233,12 @@ Newest last. Each one can be changed. Say so if you disagree.
 149. **The lies are always on the screen.** On a small phone, long words used to push them behind the bar at the bottom. Now they stay above it, over the end of the words, until you scroll. The one exception is the smallest phone (320 px wide) just after you mark a shot, where the club and the distance come first. What comes with the smart answer goes under them, so they don't move under your thumb.
 150. **The reason names warm, thin or cold air only when nothing else counts for more, or when the number would look wrong without it.** It is much the same all day, and took a line on nearly every shot. The working behind the club always has it.
 151. **After the last hole, being 40 m off its green is enough for the score to open.** Before, walking back beside the hole looked like playing it, and the score often didn't open by itself.
+152. **Heavy rough costs 15% of the carry, not 20%.** In published tests from the deepest rough anyone measured, shots lost 12 to 15%. You can still change it under Settings, Lies.
+153. **The app only says "high confidence" when it knows enough to:** your handicap, the lie, and the hole's hazards. Otherwise medium is the most it says.
+154. **Clubs that would skim along the ground off a downslope are left out,** so nobody is told to hit a 3-wood off a steep one.
+155. **When two choices are nearly as good, the one more likely to find water gives way.**
+156. **The plan says so when its last shot usually comes up short of the flag.**
+157. **Mark shot saves the club that was on the screen when your finger went down,** even if the answer changes at that moment.
+158. **Both background workers start while the course is opening.** The map waits up to 1.2 seconds for the smart club, so it doesn't slow the answer down. On a phone six times slower than the test machine, the first smart answer on a hole takes about 1.2 seconds and later ones about half a second. The plain club is there before that.
+159. **A ball put on the map by hand more than 15 m from the last place gets no club, lie or target from there.** The app asks afresh.
+160. **The surveyed trees left out in front of a tee are mentioned in the side view.** They still don't count in the advice, as 131 says.
