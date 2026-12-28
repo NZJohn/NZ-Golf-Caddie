@@ -170,6 +170,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // Walking off lets go of a ball put on the map by hand.
   useEffect(() => {
     if (next.ball && next.ballGps && here && !gps.old && distanceM(next.ballGps, here.at) > Math.max(25, here.accuracyM)) setNext({ ball: null, ballGps: null });
+    if (next.laserAt && here && !gps.old && distanceM(next.laserAt, here.at) > Math.max(12, here.accuracyM)) setNext({ laserM: null, laserAt: null });
   }, [here]);
 
   /** On the way to the tee, distances are still from the tee: that is the shot to think about. */
@@ -583,7 +584,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                   wind={state.wind}
                   onWind={(w) => void save({ kind: 'wind', wind: w })}
                   laserM={next.laserM}
-                  onLaser={(laserM) => setNext({ laserM })}
+                  onLaser={(laserM) => setNext({ laserM, laserAt: laserM === null ? null : from.at })}
                   club={next.club}
                   onClub={(club) => setNext({ club })}
                   competition={strict}

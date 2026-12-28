@@ -27,7 +27,7 @@ Phone web app (PWA) that recommends a golf club by simulating ball flight. The f
 
 - `src/flight`: `physics.ts` (the simulation), `clubs.ts` (tour averages, launch and spin, speed for a carry), `roll.ts`. Pure
 - `src/bag`: `model.ts` (clubs, bags, settings, the club list), `estimate.ts` (missing distances, part swings, scatter). Pure
-- `src/caddie`: `calibrate.ts` (tune a club to the player's carry), `calculator.ts` (recommendation, plays-like), `wind.ts`, `words.ts` (the sentences shown). Pure
+- `src/caddie`: `calibrate.ts` (tune a club to the player's carry), `calculator.ts` (recommendation, plays-like), `shot.ts` (the same over a course's real ground, and the competition gate), `lies.ts` (what a lie does, which clubs suit it, guessing it from the map), `hazards.ts` (bunkers and water ahead, to reach and to carry), `wind.ts`, `words.ts` (the sentences shown). Pure
 - `src/geo`: `geo.ts` (local metre frame, polygons), `nztm.ts` (EPSG:2193), `clip.ts`. Pure
 - `src/course`: pure, apart from the downloads in `shipped.ts` and the key check in `linz.ts`
   - The files: `types.ts` (pack format), `terrain.ts` (heights), `photo.ts` (photo file), `unzip.ts`, `provider.ts` (where courses come from), `shipped.ts` (the ones published with the app), `linz.ts` (the player's own LINZ key)

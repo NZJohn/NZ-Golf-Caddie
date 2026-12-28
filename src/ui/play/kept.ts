@@ -14,8 +14,10 @@ export interface Next {
   club: { id: string; size: SwingSize } | null;
   provisional: boolean;
   laserM: number | null;
+  /** Where it was typed, so that walking off lets go of it too. */
+  laserAt: LngLat | null;
 }
-export const NOTHING: Next = { target: null, ball: null, ballGps: null, lie: null, club: null, provisional: false, laserM: null };
+export const NOTHING: Next = { target: null, ball: null, ballGps: null, lie: null, club: null, provisional: false, laserM: null, laserAt: null };
 
 export interface Kept {
   /** Which shot `next` is for: the hole and how many have been hit there. */

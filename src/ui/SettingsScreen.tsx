@@ -101,7 +101,7 @@ const About = () => (
         from published LPGA and PGA Tour averages.
       </p>
       <p className="row prose">
-        Anything marked “Estimate” is a guess until you replace it: missing distances, bounce and roll, part swings and scatter.
+        Anything marked “Estimate” is a guess until you replace it: missing distances, bounce and roll, part swings, scatter and what a poor lie does.
       </p>
     </Group>
     <Credits />
