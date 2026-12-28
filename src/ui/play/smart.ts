@@ -1,5 +1,5 @@
 /** The smart caddie behind the club on the round screen: the ground it judges by, what it is asked, and how long an answer stays up. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Bag, Club, Settings } from '../../bag/model.ts';
 import type { CaddieAnswer, CaddieQuestion } from '../../caddie/caddie.ts';
 import { stillHolds } from '../../caddie/joined.ts';
@@ -61,16 +61,23 @@ export interface SmartNow {
  */
 export function useSmart(p: SmartAsk | null): SmartNow {
   const scene = p?.scene;
+  /** The last answer. It goes with the next question, so that a metre's walk doesn't change the club for one that is no better. */
+  const last = useRef<{ to: CaddieQuestion; answer: CaddieAnswer } | null>(null);
+  const steady = (q: CaddieQuestion): CaddieQuestion => {
+    const { clubId, size } = last.current?.answer.best.option ?? {};
+    return clubId && size && stillHolds(last.current!.to, q) ? { ...q, was: { clubId, size } } : q;
+  };
   const now: CaddieQuestion | null = useMemo(
     () =>
       p && scene
-        ? { ...p.question, scene: scene.key, flag: p.flag, strategy: p.settings.strategy ?? 'normal', strokes: p.settings.strokes ?? null, favouriteM: p.settings.favouriteM ?? null, picked: p.picked }
+        ? steady({ ...p.question, scene: scene.key, flag: p.flag, strategy: p.settings.strategy ?? 'normal', strokes: p.settings.strokes ?? null, favouriteM: p.settings.favouriteM ?? null, picked: p.picked })
         : null,
     [p?.question, scene, p?.flag[0], p?.flag[1], p?.picked, p?.settings.strategy, p?.settings.strokes, p?.settings.favouriteM],
   );
   // One more go, in case the phone had only shut the worker down.
   const [tries, setTries] = useState(0);
   const { reply, asked, failed } = useAsk<'caddie'>(now && p ? { kind: 'caddie', bag: p.bag, clubs: p.clubs, question: now, tries } : null);
+  if (reply && asked && last.current?.answer !== reply) last.current = { to: asked.question, answer: reply };
   useEffect(() => {
     if (failed && tries < 2) setTries(tries + 1);
   }, [failed, tries]);

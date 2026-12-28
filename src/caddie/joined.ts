@@ -9,7 +9,7 @@ const STEPS_M = 12;
 /** And metres the target can be moved from where it was, over and above that. */
 const NUDGE_M = 5;
 
-/** Everything about a question but where the ball and the target are, and what the ground is like in between. */
+/** Everything about a question but where the ball and the target are, what the ground is like in between, and what was said before. */
 const rest = ({ setup: { from: _, target: __, accuracyM: ___, ...setup }, flag, scene, strategy, strokes, favouriteM, picked }: CaddieQuestion): string =>
   JSON.stringify([setup, flag, scene, strategy, strokes, favouriteM, picked ?? false]);
 /**
@@ -40,15 +40,17 @@ export function offLineM(from: LngLat, target: LngLat, aim: LngLat): number {
 
 /**
  * The plain advice with the smart caddie's club in it. How far it is and what it plays like still hold: they are about the
- * target and not the club. `drift` becomes where the smart one aims, with the wind already in it.
+ * target and not the club. `drift` becomes where the smart one aims, with the wind already in it. `asked` is what it was worked
+ * out from, and `goes` is where it would put the ball, when that and not the target it was asked about is what the screen shows.
+ * The clubs are then compared by the middle of where their shots finish, as `goes` is.
  */
-export function withSmart(plain: Extract<ShotAdvice, { kind: 'advice' }>, smart: CaddieAnswer, from: LngLat, target: LngLat): Extract<ShotAdvice, { kind: 'advice' }> {
+export function withSmart(plain: Extract<ShotAdvice, { kind: 'advice' }>, smart: CaddieAnswer, { setup: { from, target } }: CaddieQuestion, goes: LngLat | null): Extract<ShotAdvice, { kind: 'advice' }> {
   const { shorter, longer } = eitherSide(smart);
-  const as = (c: Choice): Option => ({ ...c.option, drift: -offLineM(from, target, c.aim) });
+  const there = goes && distanceM(from, goes);
+  const as = (c: Choice): Option => ({ ...c.option, drift: -offLineM(from, goes ?? target, c.aim), past: there === null ? c.option.past : distanceM(from, c.lands.at) - there });
   const { lands } = smart.best;
   return {
     ...plain,
     answer: { ...plain.answer, best: as(smart.best), shorter: shorter && as(shorter), longer: longer && as(longer), spread: { depth: lands.alongM, side: lands.acrossM } },
-    missing: [...new Set([...plain.missing, ...smart.missing])],
   };
 }

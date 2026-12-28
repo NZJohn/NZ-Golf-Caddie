@@ -171,3 +171,10 @@ p.advice-chance {
 .row.other.strong {
   font-weight: 600;
 }
+/* With the chances on it as well, the board is a line too long for most phones, unless how far and why run on from each other. */
+@media (max-width: 519px) and (max-height: 880px) {
+  .round .sign.advice .sign-plays b,
+  .round .sign.advice .sign-plays span {
+    display: inline;
+  }
+}

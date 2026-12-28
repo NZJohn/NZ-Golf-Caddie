@@ -1,153 +1,98 @@
 /**
  * Whether a shot gets past the trees. Pure, and quick enough to ask for hundreds of shots from one spot.
  *
- * `skyline` looks round from the ball: how high the trees stand in each direction, every couple of metres. A flight is then
- * laid along one direction of it. The heights come from the laser survey, which saw the tops from above. It can't see the gap
- * under the branches, and the trees have grown or been felled since, so nothing here is certain and the words say so.
+ * The heights come from the laser survey, which saw the tops from above. It can't see the gap under the branches, and the trees
+ * have grown or been felled since, so nothing here is certain and the words say so.
  */
 import { localFrame, type LngLat } from '../geo/geo.ts';
+import type { Units } from '../ui/units.ts';
 import type { TreeCheck } from './caddie.ts';
-import type { Scene } from './scene.ts';
+import { cellAt, heightAt, ON, TREE_M, type Scene } from './scene.ts';
 
 const DEG = Math.PI / 180;
-/** Metres between looks along each direction, and degrees between directions. */
+/** Metres between looks along a flight. */
 const STEP = 2;
-const TURN = 0.5;
-/** Lower than this is long grass, a bush to hit over, or the survey's own noise. */
-const TREE_M = 2;
 /** A wire, a pole or a bird is one square wide. A tree has this many tall squares round each of its own. */
 const CROWD = 3;
 /** Estimates: a tree this tall has a gap under its branches this high. Anything shorter is taken to be solid to the ground. */
 const TALL_M = 6;
 export const BRANCHES_M = 2;
-/** How far under branches anyone would try to thread a ball. */
-const UNDER_FAR = 20;
 /** Growth since the survey, and leaves the laser went through. A ball this near the top might not make it. */
 const GROWN_M = 1;
-/** With no laser, a mapped wood is at least this tall, and could be this tall. Its real height isn't known. */
-const WOOD_M = { least: 5, most: 20 };
+/** With no laser, what is mapped as trees or scrub is at least this tall, and could be this tall. Its real height isn't known. */
+const WOOD_M = { least: 3, most: 20 };
 /** A position a few metres out can put the ball inside a tree that is really beside it. */
 const OWN_TREE = 10;
 
-/** One direction from the ball. Heights are above the ground at each step. */
-interface Row {
-  tree: Float32Array;
-  /** The ground there, above (+) or below (−) the ball. */
-  ground: Float32Array;
-  /** First and last steps with anything standing on them. */
-  first: number;
-  last: number;
+/** How high things stand above the ground in every square. A ball that only clips the outside of a tree can slip between two looks, as it often does. */
+const kept = new WeakMap<Scene, Float32Array>();
+export function treesOf(s: Scene): Float32Array {
+  let out = kept.get(s);
+  if (out) return out;
+  const { canopy, surface, columns, rows } = s;
+  kept.set(s, (out = new Float32Array(columns * rows)));
+  const mapped = s.known.trees === 'map';
+  for (let r = 1; r < rows - 1; r++)
+    for (let i = r * columns + 1; i < (r + 1) * columns - 1; i++) {
+      if (!canopy) {
+        if (mapped && surface[i] === ON.trees) out[i] = WOOD_M.least;
+        continue;
+      }
+      const h = canopy[i]!;
+      if (!(h >= TREE_M)) continue;
+      let round = -1;
+      for (let k = i - columns; k <= i + columns; k += columns) round += +(canopy[k - 1]! >= TREE_M) + +(canopy[k]! >= TREE_M) + +(canopy[k + 1]! >= TREE_M);
+      if (round >= CROWD) out[i] = h;
+    }
+  return out;
 }
+
+/** The view from one ball along one line, to try flights against. */
 export interface Skyline {
+  scene: Scene;
+  trees: Float32Array;
   /** The compass way that 0° is. */
   bearing: number;
-  known: Scene['known']['trees'];
-  /** Year of the survey, where there is one. */
-  year: string | null;
-  /** What stands in one direction, degrees right (+) or left (−) of `bearing`. Null when nothing does. */
-  row: (turnDeg: number) => Row | null;
+  /** The ball, in the scene's metres, and its height above the sea. */
+  x: number;
+  y: number;
+  level: number;
+  /** The player says they are under trees, so the one over the ball is real. */
+  underTrees: boolean;
 }
-
-/** Looks round from the ball. Each direction is only worked out when it is asked for, and then kept. */
 export function skyline(scene: Scene, from: LngLat, bearing: number, { underTrees = false }: { underTrees?: boolean } = {}): Skyline {
-  const { stepM, columns, rows: height, west, south, canopy, ground, surface } = scene;
-  const [bx, by] = localFrame(scene.origin).toXY(from);
-  const cell = (x: number, y: number): number => {
-    const col = Math.floor((x - west) / stepM);
-    const row = Math.floor((y - south) / stepM);
-    return col < 0 || row < 0 || col >= columns || row >= height ? -1 : row * columns + col;
-  };
-  const mapped = scene.known.trees === 'map';
-  const tall = (i: number): boolean => {
-    let n = 0;
-    for (let dy = -columns; dy <= columns; dy += columns) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && canopy![i + dx + dy]! >= TREE_M) n++;
-    return n >= CROWD;
-  };
-  const treeAt = (i: number): number => {
-    if (canopy) return canopy[i]! >= TREE_M && tall(i) ? canopy[i]! : 0;
-    return mapped && surface[i] === TREES ? WOOD_M.least : 0;
-  };
-  const here = cell(bx, by);
-  const level = ground && here >= 0 && !Number.isNaN(ground[here]!) ? ground[here]! : 0;
-  const steps = Math.ceil(Math.hypot(columns, height) * stepM / STEP);
-
-  const look = (deg: number): Row | null => {
-    const [ux, uy] = [Math.sin(deg * DEG), Math.cos(deg * DEG)];
-    let tree: Float32Array | null = null;
-    const floor = new Float32Array(steps);
-    let [first, last] = [-1, -1];
-    let own = !underTrees;
-    let was = 0;
-    for (let i = 0; i < steps; i++) {
-      const r = i * STEP;
-      const i0 = cell(bx + ux * r, by + uy * r);
-      if (i0 < 0) break;
-      if (ground && !Number.isNaN(ground[i0]!)) was = ground[i0]! - level;
-      floor[i] = was;
-      // Wide enough that nothing stands between this direction and the next.
-      const wide = Math.max(0.75, r * Math.tan((TURN / 2) * DEG));
-      const n = Math.ceil(wide);
-      let top = 0;
-      for (let k = -n; k <= n; k++) {
-        const s = (k * wide) / n;
-        for (let a = r - STEP / 4; a < r + STEP / 2; a += STEP / 2) {
-          const j = cell(bx + ux * a + uy * s, by + uy * a - ux * s);
-          if (j >= 0) top = Math.max(top, treeAt(j));
-        }
-      }
-      if (own && (top === 0 || r > OWN_TREE)) own = false;
-      if (!top || own) continue;
-      tree ??= new Float32Array(steps);
-      tree[i] = top;
-      if (first < 0) first = i;
-      last = i;
-    }
-    return tree && { tree, ground: floor, first, last };
-  };
-  const kept = new Map<number, Row | null>();
-  return {
-    bearing,
-    known: scene.known.trees,
-    year: scene.known.treesFrom,
-    row: (turnDeg) => {
-      const k = Math.round(turnDeg / TURN);
-      let r = kept.get(k);
-      if (r === undefined) kept.set(k, (r = look(bearing + k * TURN)));
-      return r;
-    },
-  };
+  const [x, y] = localFrame(scene.origin).toXY(from);
+  return { scene, trees: treesOf(scene), bearing, x, y, level: heightAt(scene, x, y), underTrees };
 }
-const TREES = 6; // SURFACES.indexOf('trees'), kept as a number because this runs in the inner loop
 
-/** A flight as heights and sideways turn at even steps along the ground, to lay against a skyline over and over. */
+/** A flight as heights and sideways drift at even steps, to lay down over and over. */
 export interface Track {
   /** Metres above the ball. */
   z: Float32Array;
-  /** Degrees right of the way it was aimed. */
-  turn: Float32Array;
+  /** Metres right of the way it was aimed. */
+  side: Float32Array;
 }
 /** From `Flight.path`: x, y, z triples. */
 export function trackOf(path: readonly number[]): Track {
-  const far = path.length ? Math.hypot(path.at(-3)!, path.at(-2)!) : 0;
-  const n = Math.floor(far / STEP) + 1;
-  const [z, turn] = [new Float32Array(n), new Float32Array(n)];
+  const n = Math.max(1, Math.floor((path.at(-3) ?? 0) / STEP) + 1);
+  const [z, side] = [new Float32Array(n), new Float32Array(n)];
   let k = 3;
   for (let i = 1; i < n; i++) {
-    const r = i * STEP;
-    while (k + 5 < path.length && Math.hypot(path[k]!, path[k + 1]!) < r) k += 3;
-    const [a, b] = [Math.hypot(path[k - 3]!, path[k - 2]!), Math.hypot(path[k]!, path[k + 1]!)];
-    const f = b > a ? Math.min(1, (r - a) / (b - a)) : 1;
+    const x = i * STEP;
+    while (k + 5 < path.length && path[k]! < x) k += 3;
+    const [a, b] = [path[k - 3]!, path[k]!];
+    const f = b > a ? Math.min(1, (x - a) / (b - a)) : 1;
     z[i] = path[k - 1]! + (path[k + 2]! - path[k - 1]!) * f;
-    turn[i] = Math.atan2(path[k - 2]! + (path[k + 1]! - path[k - 2]!) * f, path[k - 3]! + (path[k]! - path[k - 3]!) * f) / DEG;
+    side[i] = path[k - 2]! + (path[k + 1]! - path[k - 2]!) * f;
   }
-  return { z, turn };
+  return { z, side };
 }
 /** The same from an `Option`'s path of distance and height, which doesn't say which way it curved. */
 export const trackAlong = (path: readonly (readonly [number, number])[]): Track => trackOf(path.flatMap(([x, z]) => [x, 0, z]));
 
 /** One shot of many: the middle of them, turned and stretched. */
 export interface Strike {
-  /** Degrees right of the skyline's bearing that it sets off, or finishes, wide of. */
+  /** Degrees right (+) or left (−) of the skyline's bearing that it finishes, before any curve of its own. */
   turnDeg: number;
   /** Where it lands, as a share of the middle shot's carry. A short one is a mishit, and flies lower too. */
   reach?: number;
@@ -155,32 +100,54 @@ export interface Strike {
   shiftM?: number;
 }
 type Met = 'top' | 'maybe' | 'under';
-function meets(sky: Skyline, { z, turn }: Track, { turnDeg, reach = 1, shiftM = 0 }: Strike, met: (i: number, how: Met, row: Row, ball: number) => boolean): void {
+/** Follows one shot and says each time it meets a tree, or passes `within` metres over one. `met` returns true to stop there. */
+function meets(sky: Skyline, { z, side }: Track, { turnDeg, reach = 1, shiftM = 0 }: Strike, met: (alongM: number, how: Met, tree: number, ball: number, cell: number) => boolean, within?: number): void {
+  const { trees, level, scene } = sky;
+  const { ground } = scene;
   const low = reach < 1 ? reach * reach : 1;
-  const n = Math.min(Math.floor((z.length - 1) * reach), 10_000);
-  const spare = sky.known === 'laser' ? GROWN_M : WOOD_M.most - WOOD_M.least;
+  const spare = within ?? (scene.known.trees === 'map' ? WOOD_M.most - WOOD_M.least : GROWN_M);
+  const [ux, uy] = [Math.sin((sky.bearing + turnDeg) * DEG), Math.cos((sky.bearing + turnDeg) * DEG)];
+  const n = Math.floor((z.length - 1) * reach);
+  let own = !sky.underTrees;
   for (let i = 1; i <= n; i++) {
     const at = i / reach;
     const j = Math.floor(at);
-    const f = at - j;
-    const row = sky.row(turnDeg + turn[j]! + (shiftM ? Math.atan2(shiftM, i * STEP) / DEG : 0));
-    if (!row || i > row.last || i >= row.tree.length) continue;
-    const tree = row.tree[i]!;
-    if (!tree) continue;
-    const ball = (z[j]! * (1 - f) + (z[j + 1] ?? z[j]!) * f) * low - row.ground[i]!;
+    const f = j + 1 < z.length ? at - j : 0;
+    const k = f ? j + 1 : j;
+    const y = (side[j]! * (1 - f) + side[k]! * f) * reach + shiftM;
+    const x = i * STEP;
+    const cell = cellAt(scene, sky.x + ux * x + uy * y, sky.y + uy * x - ux * y);
+    if (cell < 0) return;
+    const tree = trees[cell]!;
+    if (!tree) {
+      own = false;
+      continue;
+    }
+    if (own && x <= OWN_TREE) continue;
+    const ball = (z[j]! * (1 - f) + z[k]! * f) * low - (ground ? ground[cell]! - level : 0);
     if (ball >= tree + spare) continue;
-    if (met(i, ball >= tree ? 'maybe' : tree >= TALL_M && ball < BRANCHES_M ? 'under' : 'top', row, ball)) return;
+    if (met(x, ball >= tree ? 'maybe' : tree >= TALL_M && ball < BRANCHES_M ? 'under' : 'top', tree, ball, cell)) return;
   }
 }
 
 /** Where one shot hits a tree, metres from the ball. Null if it gets past, over the top or under the branches. For judging hundreds of shots. */
 export function hitsTree(sky: Skyline, track: Track, strike: Strike): number | null {
   let hit: number | null = null;
-  meets(sky, track, strike, (i, how) => {
-    if (how === 'top') hit = i * STEP;
+  meets(sky, track, strike, (alongM, how) => {
+    if (how === 'top') hit = alongM;
     return how === 'top';
   });
   return hit;
+}
+
+/** How far along the last branches are that this flight has to stay under. Null if it hits one, or if there are none to go under. */
+export function underTo(sky: Skyline, track: Track, turnDeg: number): number | null {
+  let to: number | null = null;
+  meets(sky, track, { turnDeg }, (alongM, how) => {
+    to = how === 'under' ? alongM : null;
+    return how !== 'under';
+  });
+  return to;
 }
 
 export interface TreeLook extends TreeCheck {
@@ -190,72 +157,108 @@ export interface TreeLook extends TreeCheck {
   under: boolean;
   /** Where the trouble is when the middle shot misses it: off to one side. */
   side: 'left' | 'right' | null;
-  /** The heights aren't known: a wood on the map, with no laser. `at.heightM` is then only a stand-in and must not be shown. */
+  /** What `at` is. The laser sees roofs as well. */
+  what: 'trees' | 'building';
+  /** The heights aren't known: trees on the map, with no laser. `at.heightM` is then only a stand-in and must not be shown. */
   guessed: boolean;
 }
-/** How much shots from here vary: the share of the carry they come up short or long, and degrees wide. About two in three are inside both. */
+/** How much shots from here vary: the share of the carry they come up short or long, and degrees wide. About two in three are inside each. */
 export interface Vary {
   reach: number;
   sideDeg: number;
   /** How far out the ball's position could be. */
-  accuracyM?: number;
+  accuracyM?: number | null;
 }
 
 /** Five shots across, three deep and three places the ball might really be, each counting for about as many as finish near it. */
 const ACROSS: [sd: number, weight: number][] = [[-1.4, 0.16], [-0.6, 0.22], [0, 0.24], [0.6, 0.22], [1.4, 0.16]];
 const THREE: [sd: number, weight: number][] = [[-1.2, 0.25], [0, 0.5], [1.2, 0.25]];
+const ALONE: [sd: number, weight: number][] = [[0, 1]];
 /** What a shot counts for that would only just clear, or would go under the branches. */
-const HALF: Record<Met, number> = { top: 1, maybe: 0.5, under: 0.35 };
-/** In the way of the middle shot and of this many of the rest is blocked. So is this many whatever the middle does. */
-const BLOCKED = { middle: 0.35, any: 0.6 };
+const COUNTS: Record<Met, number> = { top: 1, maybe: 0.5, under: 0.35 };
+/** Blocked is the middle shot hitting something and this many of the rest with it, or this many whatever the middle does. */
+const BLOCKED = { middle: 0.35, any: 0.8 };
 const RISKY = 0.12;
 
+type Thing = NonNullable<TreeCheck['at']> & { cell: number };
 /** The usual shot, and what the ones around it would do. `aimDeg` is right (+) or left (−) of the skyline's bearing. */
 export function checkTrees(sky: Skyline, track: Track, aimDeg: number, vary: Vary): TreeLook {
   let share = 0;
-  let middle: Met | null = null;
+  let middle = null as Met | null;
+  let beside = null as Thing | null;
   const sides = { left: 0, right: 0 };
-  let beside: { i: number; tree: number; ball: number } | null = null;
   for (const [sd, w] of ACROSS)
     for (const [far, wf] of THREE)
       for (const [off, wo] of vary.accuracyM ? THREE : ALONE) {
+        const wide = sd * vary.sideDeg;
         let worst = 0;
-        meets(sky, track, { turnDeg: aimDeg + sd * vary.sideDeg, reach: Math.max(0.3, 1 + far * vary.reach), shiftM: off * (vary.accuracyM ?? 0) }, (i, how, row, ball) => {
-          if (HALF[how] > worst) {
-            worst = HALF[how];
-            if (!sd && !far && !off) middle = how;
-            if (!beside || row.tree[i]! - ball > beside.tree - beside.ball) beside = { i, tree: row.tree[i]!, ball };
-          }
+        meets(sky, track, { turnDeg: aimDeg + wide, reach: Math.max(0.3, 1 + far * vary.reach), shiftM: off * (vary.accuracyM ?? 0) }, (alongM, how, heightM, ballM, cell) => {
+          if (COUNTS[how] <= worst) return false;
+          worst = COUNTS[how];
+          if (!sd && !far && !off) middle = how;
+          if (!beside || heightM - ballM > beside.heightM - beside.ballM) beside = { alongM, heightM, ballM, cell };
           return worst === 1;
         });
-        share += w * wf * wo * worst;
-        const way = sd * vary.sideDeg + off;
-        if (worst && way) sides[way < 0 ? 'left' : 'right'] += worst * w * wf * wo;
+        const n = w * wf * wo * worst;
+        share += n;
+        if (wide + off) sides[wide + off < 0 ? 'left' : 'right'] += n;
       }
-  const how = middle as Met | null;
-  const verdict = (how === 'top' && share >= BLOCKED.middle) || share >= BLOCKED.any ? 'blocked' : how || share >= RISKY ? 'risky' : 'clear';
-  const b = beside as { i: number; tree: number; ball: number } | null;
-  const near = closest(sky, track, aimDeg) ?? (verdict === 'clear' || !b ? null : { alongM: b.i * STEP, heightM: b.tree, ballM: b.ball });
+  const verdict = (middle === 'top' && share >= BLOCKED.middle) || share >= BLOCKED.any ? 'blocked' : middle || share >= RISKY ? 'risky' : 'clear';
+  const { left, right } = sides;
+  const it = middle || verdict === 'clear' ? closest(sky, track, aimDeg) : beside;
   return {
     verdict,
-    at: near,
+    at: it && { alongM: it.alongM, heightM: it.heightM, ballM: it.ballM },
     share,
-    under: how === 'under',
-    side: how || verdict === 'clear' || sides.left === sides.right ? null : sides.left > sides.right * 1.5 ? 'left' : sides.right > sides.left * 1.5 ? 'right' : null,
-    guessed: sky.known === 'map',
+    under: middle === 'under',
+    side: middle || verdict === 'clear' ? null : left > 1.5 * right ? 'left' : right > 1.5 * left ? 'right' : null,
+    what: it && sky.scene.surface[it.cell] === ON.building ? 'building' : 'trees',
+    guessed: sky.scene.known.trees === 'map',
   };
 }
-const ALONE: [number, number][] = [[0, 1]];
 
 /** The thing under the middle of the flight that it clears by least, or that is most in its way. Null when it crosses nothing. */
-function closest(sky: Skyline, { z, turn }: Track, aimDeg: number): TreeCheck['at'] {
-  let best: TreeCheck['at'] = null;
-  for (let i = 1; i < z.length; i++) {
-    const row = sky.row(aimDeg + turn[i]!);
-    const tree = row?.tree[i];
-    if (!tree) continue;
-    const ball = z[i]! - row!.ground[i]!;
-    if (!best || ball - tree < best.ballM - best.heightM) best = { alongM: i * STEP, heightM: tree, ballM: ball };
-  }
+function closest(sky: Skyline, track: Track, aimDeg: number): Thing | null {
+  let best: Thing | null = null;
+  meets(
+    sky,
+    track,
+    { turnDeg: aimDeg },
+    (alongM, _, heightM, ballM, cell) => {
+      if (!best || ballM - heightM < best.ballM - best.heightM) best = { alongM, heightM, ballM, cell };
+      return false;
+    },
+    Infinity,
+  );
   return best;
+}
+
+/** "About 1 in 5." Never surer than the survey is. */
+const oneIn = (share: number): string => {
+  if (share >= 0.45) return share > 0.7 ? 'Most' : 'About half';
+  const n = Math.round(1 / share);
+  return `About 1 in ${n}`;
+};
+/** How a shot gets on with the trees, as a sentence. Null when there is nothing over there to speak of. */
+export function treeWords(l: TreeLook, u: Units): string | null {
+  const { at, verdict } = l;
+  if (!at) return null;
+  const them = l.what === 'building' ? 'the building' : 'the trees';
+  const away = `${u.say(at.alongM)} away`;
+  const thing = l.what === 'building' ? 'A building' : 'Trees';
+  if (verdict === 'clear') return l.guessed ? `Goes high over ${them} ${away}. Their height isn’t known.` : `Clears ${them} ${away} by about ${u.say(at.ballM - at.heightM)}.`;
+  const catches = `${oneIn(l.share)} of these shots could catch ${l.what === 'building' ? 'it' : 'them'}.`;
+  if (l.guessed) return `${thing} on the map ${away}${l.side ? `, on the ${l.side}` : ''}. How tall isn’t known, so check they’re not in your way.`;
+  if (verdict === 'risky') {
+    if (l.under) return `Goes under the branches ${away}, if there’s a gap. The survey can’t see one.`;
+    if (l.side) return `${thing} on the ${l.side}, ${away}. ${catches}`;
+    return at.ballM > at.heightM ? `Only just clears ${them} ${away}. ${catches}` : `${thing} close to the line, ${away}. ${catches}`;
+  }
+  const high = at.ballM < 1 ? 'hardly off the ground' : `only about ${u.say(at.ballM)} up`;
+  return at.ballM < at.heightM ? `${thing} in the way ${away}, about ${u.say(at.heightM)} tall. The ball is ${high} there.` : `${thing} on both sides, ${away}. ${catches}`;
+}
+/** Where the trees come from, and how far to trust that. */
+export function treeSource({ trees, treesFrom }: Scene['known']): string {
+  if (trees === 'laser') return `Trees are from a laser survey${treesFrom ? ` in ${treesFrom}` : ''}. They grow, and some get felled.`;
+  return trees === 'map' ? 'Trees are from the map, which doesn’t say how tall they are.' : 'Trees aren’t mapped here.';
 }

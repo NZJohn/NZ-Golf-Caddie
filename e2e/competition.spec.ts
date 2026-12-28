@@ -29,7 +29,7 @@ const BANNED: RegExp[] = [
   /\d ?% ?(?:slope|–|to)|\bslope drops|near flat|steep/i,
   /\bfront to back, .{0,40}(?:fall|lean|tilt|drop)/i,
   /\btight lie|\bsuggest|\brecommend/i,
-  /\b(?:about|under|over) \d+%/i, // "About 60% finish on the green"
+  /\b(?:about|under|over) \d+%/i, // "About 60% hit the green"
   /\bconfidence\b|\bin play\b|\bleaves about\b/i,
 ];
 /** The words that name what is off are allowed, and so is the example in an empty note. */
@@ -95,7 +95,7 @@ const words = (page: Page): Promise<string> =>
     return out.filter(Boolean).join('\n');
   });
 const spied = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { spiedOn: string[] }).spiedOn.splice(0));
-const BAD_WORK = /worker: (?:answer|shot|scene|caddie|plan)|said: (?:answer|advice|problem|short)|heights|slope/;
+const BAD_WORK = /worker: (?:answer|shot|scene|caddie|plan|trees)|said: (?:answer|advice|problem|short)|heights|slope/;
 
 /** What is wrong with the screen as it is now. */
 async function look(page: Page, where: string): Promise<string[]> {
