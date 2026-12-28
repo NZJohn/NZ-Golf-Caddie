@@ -1,2 +1,2 @@
 e2e/update.spec.ts
---max-failures=4
+--max-failures=6

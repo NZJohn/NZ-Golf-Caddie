@@ -120,15 +120,21 @@ async function look(page: Page, s: Steps): Promise<Seen> {
   await s.openTab(page, 'My bag');
   const pick = page.getByRole('combobox', { name: 'Bag in use' });
   const inUse = await pick.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]!.text);
-  const mine = await s.readBag(page);
+  /** The list changes a moment after the name in the box does, so read it until it has settled on something new. */
+  const readAfter = async (switching: () => Promise<void>, not?: nextSteps.Row[]): Promise<nextSteps.Row[]> => {
+    await switching();
+    let rows = await s.readBag(page);
+    await expect.poll(async () => {
+      const last = JSON.stringify(rows);
+      rows = await s.readBag(page);
+      return JSON.stringify(rows) === last && last !== JSON.stringify(not);
+    }).toBe(true);
+    return rows;
+  };
+  const mine = await readAfter(async () => undefined);
   const bags: Seen['bags'] = { [inUse]: mine };
-  // The list changes a moment after the name in the box does.
-  for (const name of (await pick.getByRole('option').allTextContents()).filter((n) => n !== inUse)) {
-    await s.useBag(page, name);
-    await expect.poll(async () => (bags[name] = await s.readBag(page))).not.toEqual(mine);
-  }
-  await s.useBag(page, inUse);
-  await expect.poll(() => s.readBag(page)).toEqual(mine);
+  for (const name of (await pick.getByRole('option').allTextContents()).filter((n) => n !== inUse)) bags[name] = await readAfter(() => s.useBag(page, name), mine);
+  expect(await readAfter(() => s.useBag(page, inUse), Object.values(bags).at(-1))).toEqual(mine);
   const clubs: Seen['clubs'] = {};
   for (const { name } of mine) {
     await s.editClub(page, name);
@@ -332,9 +338,10 @@ async function kill(page: Page): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('ServiceWorker.enable');
   await cdp.send('ServiceWorker.stopAllWorkers');
-  const gone = page.waitForEvent('crash');
-  void cdp.send('Page.crash').catch(() => undefined);
-  await gone;
+  let gone = false;
+  page.on('crash', () => (gone = true));
+  // Asked in the middle of a reload, the browser can miss it, so keep asking.
+  await expect.poll(() => (void cdp.send('Page.crash').catch(() => undefined), gone), { intervals: [100] }).toBe(true);
   await page.close();
 }
 async function openAgain(page: Page): Promise<Page> {
@@ -450,6 +457,7 @@ test('a phone that loses signal and shuts the app halfway through the download s
   site.stick(null);
   await again.close();
   again = await openAgain(again);
+  await comeBack(again);
   await expect(ready(again)).toBeVisible(SLOW);
   await versions.live.steps.button(again, 'Update').tap();
   await expect.poll(() => running(again).catch(() => ''), SLOW).toBe(appFile(versions.next));
@@ -567,4 +575,15 @@ test('a backup saved by this version is taken by the live one, or turned away wi
     await expect(live.steps.clubRow(page, 'Wānaka special')).toBeVisible();
     expect((await kept(page)).tables['golf-caddie/clubs']).toEqual(phone.kept.tables['golf-caddie/clubs']);
   }
+});
+
+test('TEMPORARY how long until an opened app finds a new version by itself', async ({ page, site, versions, phone }) => {
+  test.setTimeout(200_000);
+  await hasLiveVersion(page, versions, phone);
+  await page.close();
+  site.publish(versions.next);
+  const again = await openAgain(page);
+  const from = Date.now();
+  await expect(ready(again)).toBeVisible({ timeout: 150_000 }).catch(() => undefined);
+  console.log(`MEASURED banner after ${Date.now() - from} ms, shown: ${await ready(again).isVisible()}`);
 });
