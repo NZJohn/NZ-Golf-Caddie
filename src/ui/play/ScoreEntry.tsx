@@ -121,7 +121,7 @@ function OnePlayer({ state, hole, player, offered, onChange }: OneProps) {
     <section className={offered ? 'score offered' : 'score'} aria-labelledby={id}>
       <header>
         <h3 id={id}>{name}</h3>
-        <p>{offered ? `${offered.shots} marked, ${offered.score.putts} putts${offered.puttsGuessed ? ' guessed' : ''}` : sayResult(state, player.id, hole)}</p>
+        <p>{offered ? `${offered.shots} marked, ${offered.score.putts} ${offered.score.putts === 1 ? 'putt' : 'putts'}${offered.puttsGuessed ? ' guessed' : ''}` : sayResult(state, player.id, hole)}</p>
         {!extras && (
           <button className="score-more" onClick={() => setExtras(true)} aria-label={`Putts and penalties for ${name}`}>
             Putts

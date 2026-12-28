@@ -302,6 +302,8 @@ test.describe('every size', () => {
       await expect(row(page, 1)).toBeVisible();
       await check('card', some);
       await row(page, 17).tap();
+      // On some screens the 5 comes up right where the row was, and sooner than this it's the same tap bouncing.
+      await page.waitForTimeout(600);
       // With a score in, everything on the sheet can be tapped.
       await pick(page, 'You', 5);
       await expect(page.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: '2', exact: true })).toBeEnabled();
