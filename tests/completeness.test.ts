@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bigGaps, completeness, coursePar, mainHoles, sayHoles } from '../src/course/completeness.ts';
-import type { Course, Scorecard } from '../src/course/mine.ts';
+import { buildCourse } from '../src/course/edits.ts';
+import { editId, type Change, type Course, type CourseEdit, type Scorecard } from '../src/course/mine.ts';
 import { shippedCourses } from '../src/course/shipped.ts';
 import type { CoursePack } from '../src/course/types.ts';
 
@@ -149,6 +150,22 @@ describe('what the player adds', () => {
     expect(one.gaps.find((g) => g.id === 'tees')?.detail).toBe('Holes 2 to 9');
     expect(one.score).toBeGreaterThan(before.score);
     expect(completeness({ ...k, teeSpots: Object.fromEntries([first!, ...rest].map((h) => [h.id, [spot]])) }).gaps.some((g) => g.id === 'tees')).toBe(false);
+  });
+  const edited = (id: string, changes: Change[]): Course =>
+    buildCourse(read(id), changes.map((c): CourseEdit => ({ ...c, id: editId(id, c), courseId: id, updatedAt: 1 })), []);
+  it('numbering the four holes at Te Anau makes it ready for a round', () => {
+    const none = read('te-anau-golf-club').holes.filter((h) => h.number === null);
+    const c = completeness(edited('te-anau-golf-club', none.map((h, i) => ({ field: 'number', target: h.id, value: 9 + i }))));
+    expect(c).toMatchObject({ playable: true, holes: 18, mapped: 18 });
+    expect(c.gaps.some((g) => g.id === 'numbers')).toBe(false);
+  });
+  it('adding nine holes to an outline makes it ready for a round, with the rest still to do', () => {
+    const { centre } = read('castle-hill-golf-course-9-hole-rustic');
+    const at = (i: number): [number, number] => [centre[0] + i * 0.001, centre[1]];
+    const changes = Array.from({ length: 9 }, (_, i): Change => ({ field: 'hole', target: `user:${i}`, value: { number: i + 1, line: [at(i), [at(i)[0], centre[1] + 0.003]] } }));
+    const c = completeness(edited('castle-hill-golf-course-9-hole-rustic', changes));
+    expect(c).toMatchObject({ playable: true, holes: 9, mapped: 9, score: 45 });
+    expect(c.gaps.map((g) => g.id)).toEqual(['par', 'greens', 'strokeIndex', 'tees', 'card', 'bunkers']);
   });
   it('taking a hole away is noticed', () => {
     const pack = structuredClone(base.pack);

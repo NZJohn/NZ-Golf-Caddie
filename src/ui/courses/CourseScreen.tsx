@@ -74,7 +74,7 @@ export function CourseScreen({ courseId, wide, units, resting }: CourseProps & {
               <Group>
                 <LinkRow href={link('map')} icon="map" colour="#2c7be5" label="Map" />
                 <LinkRow href={link('cards')} icon="card" colour="#b0561c" label="Scorecards" value={course.cards.length ? String(course.cards.length) : 'None yet'} />
-                <LinkRow href={link('edit')} icon="edit" colour="#5a5a60" label="Fix the map" value={course.edits.length ? (course.edits.length === 1 ? '1 change' : `${course.edits.length} changes`) : ''} />
+                <LinkRow href={link('edit')} icon="edit" colour="#5a5a60" label="Fix the map" value={changes(course)} />
               </Group>
               <Missing c={c} link={link} />
               <Holes course={course} units={units} link={link} />
@@ -88,6 +88,9 @@ export function CourseScreen({ courseId, wide, units, resting }: CourseProps & {
   );
 }
 
+/** Changes to something that has since gone from the map need the player to decide. */
+const changes = ({ edits, orphans }: Course): string =>
+  orphans.length ? `${orphans.length} to check` : edits.length ? (edits.length === 1 ? '1 change' : `${edits.length} changes`) : '';
 const holeCount = (n: number): string => (n === 1 ? '1 hole' : `${n} holes`);
 
 function Lead({ about, course, units: u, at }: { about: CourseSummary; course: Course | null | undefined; units: Units; at: React.Ref<HTMLDivElement> }) {
