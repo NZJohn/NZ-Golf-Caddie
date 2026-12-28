@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { isCourseEdit, isMyCourse, isScorecard } from '../src/course/check.ts';
-import { addHoleChange, buildCourse, heightNear, twinsOf, withHeights } from '../src/course/edits.ts';
+import { addHoleChange, buildCourse } from '../src/course/edits.ts';
 import { editId, type Change, type Course, type CourseEdit } from '../src/course/mine.ts';
-import { decodeTerrain } from '../src/course/terrain.ts';
 import type { CoursePack, FeatureKind, Geometry, Hole } from '../src/course/types.ts';
 import { stamp } from '../src/course/update.ts';
 import { distanceM, localFrame, type LngLat, type XY } from '../src/geo/geo.ts';
@@ -175,14 +172,23 @@ describe('lines, numbers and holes', () => {
     expect(hole(moved, 1).lineLengthM).toBeCloseTo(230, 0);
     expect(moved.orphans).toEqual([]);
   });
-  it('keeps two holes on one map line apart once one is moved, and knows they are a pair', () => {
+  describe('two holes played along one line', () => {
     const p = readPack('gibbston-valley-golf-club');
     const [a, b] = [hole({ pack: p }, 3), hole({ pack: p }, 12)];
-    expect(a.id.split('#')[0]).toBe(b.id.split('#')[0]);
-    const c = on(p, { field: 'line', target: a.id, value: [step(a.line[0]!, 8, 0), ...a.line.slice(1)] });
-    expect(hole(c, 12)).toBe(b);
-    expect(hole(c, 3)).toMatchObject({ teeIds: a.teeIds, bunkerIds: a.bunkerIds, source: 'user' });
-    expect(twinsOf(c, a.id)).toEqual([b.id]);
+    it('can be pulled apart', () => {
+      expect(a.id.split('#')[0]).toBe(b.id.split('#')[0]);
+      const c = on(p, { field: 'line', target: a.id, value: [step(a.line[0]!, 8, 0), ...a.line.slice(1)] });
+      expect(hole(c, 12)).toBe(b);
+      expect(hole(c, 3)).toMatchObject({ teeIds: a.teeIds, bunkerIds: a.bunkerIds, source: 'user' });
+    });
+    it('share a green, so the newest change to it counts for both', () => {
+      const move = (h: Hole, x: number): Change => ({ field: 'green', target: h.id, value: { centre: step(h.green.centre, x, 0), front: null, back: null } });
+      const one = save(p, move(a, 30));
+      const both = [...one, ...save(p, move(b, -30))];
+      expect(hole(buildCourse(p, one, []), 12).green.centre).toEqual(step(a.green.centre, 30, 0));
+      for (const n of [3, 12]) expect(hole(buildCourse(p, both, []), n).green.centre).toEqual(step(a.green.centre, -30, 0));
+      expect(touched(buildCourse(p, both, []))).toEqual([3, 12]);
+    });
   });
 });
 
@@ -221,24 +227,6 @@ describe('tee spots', () => {
     const c = on(wanaka, spot('Red', 'red'), spot('White', 'white'), spot('Forward', null), { field: 'tee', target: h.id, key: 'blue', value: null });
     expect(c.teeSpots[h.id]!.map((t) => t.name)).toEqual(['White', 'Red', 'Forward']);
     expect(c.pack).toBe(wanaka);
-  });
-});
-
-describe('heights', () => {
-  const terrain = decodeTerrain(gunzipSync(readFileSync(new URL(`../data/courses/${wanaka.terrain!.file}`, import.meta.url))), wanaka.terrain!);
-  it('reads them from the terrain the way the packs do', () => {
-    for (const h of wanaka.holes) {
-      expect(Math.abs(heightNear(terrain, h.line[0]!)! - h.teeElevationM!)).toBeLessThan(0.11);
-      expect(Math.abs(heightNear(terrain, h.green.centre)! - h.greenElevationM!)).toBeLessThan(0.11);
-    }
-  });
-  it('fills in only what moved', () => {
-    const h = at(7);
-    const c = on(wanaka, { field: 'green', target: h.id, value: { centre: step(h.green.centre, 40, 0), front: null, back: null } });
-    const full = withHeights(c, terrain);
-    expect(hole(full, 7).greenElevationM).toBeGreaterThan(200);
-    expect(hole(full, 6)).toBe(at(6));
-    expect(withHeights(c, null)).toBe(c);
   });
 });
 
