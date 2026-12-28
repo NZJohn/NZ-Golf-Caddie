@@ -17,8 +17,9 @@
 .advice .sign-swing .est {
   vertical-align: 2px;
 }
-.advice .sign-plays span:empty {
-  display: none;
+/* Nothing under it moves the buttons, which are at the bottom of the screen, so it needn't keep room for more. */
+.round .sign.advice .sign-plays span {
+  min-height: 0;
 }
 .advice-why {
   margin-top: 2px;
@@ -28,19 +29,18 @@
 .advice-near {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 12px;
-  margin-top: 6px;
+  gap: 0 10px;
+  margin-top: 5px;
   padding: 5px 0;
   border-top: var(--hair) solid var(--board-line);
   line-height: 1.2;
 }
 .advice-near b {
-  display: block;
-  font-size: 19px;
   font-variant-numeric: tabular-nums;
 }
 .advice-near li {
-  font-size: 16px;
+  font-size: 18px;
+  white-space: nowrap;
 }
 .advice-missing {
   display: flex;
@@ -65,7 +65,7 @@
 }
 .advice-lies button {
   min-height: 46px;
-  padding: 2px 4px;
+  padding: 2px 0;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.14);
   font-size: 15px;
@@ -86,6 +86,11 @@
   border-color: var(--letter);
 }
 
+@container (max-width: 290px) {
+  .advice-lies button {
+    font-size: 14px;
+  }
+}
 @media (max-width: 519px) and (max-height: 700px) {
   .round .sign.advice .sign-club {
     font-size: min(38px, calc((100cqw - 58px) / (var(--chars, 6) * 0.58)));
@@ -94,10 +99,7 @@
     width: 46px;
     height: 46px;
   }
-  .advice-near b {
-    font-size: 17px;
-  }
   .advice-near li {
-    font-size: 15px;
+    font-size: 16px;
   }
 }
