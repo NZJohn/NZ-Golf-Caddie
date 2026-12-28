@@ -440,7 +440,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const edges = useEdges(area, panel, side, 1);
 
   // The credits are up beside Back here, so the hole can start just over the board.
-  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: round.practice ? edges.top : 68, bottom: edges.panel + 26 }), [edges, side]);
+  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: round.practice ? edges.top + 22 : 68, bottom: edges.panel + 26 }), [edges, side]);
 
   // The map shows what is left of the hole. It only moves when that has changed a good deal, which also saves the battery.
   const stage = useRef({ key: '', d: 0, n: 0 });
