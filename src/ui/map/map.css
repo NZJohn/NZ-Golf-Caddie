@@ -8,7 +8,8 @@
   isolation: isolate;
   background: #3a3e3a;
 }
-.map-gl {
+/* Named twice, because the map library's own styles come later and would make it no height at all. */
+.map > .map-gl {
   position: absolute;
   inset: 0;
   font: inherit;
@@ -331,6 +332,23 @@
 }
 .reading:has(.btn) dl {
   padding-right: 88px;
+}
+.slope-box {
+  margin: 2px 0 0;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--cell);
+  color: var(--ink);
+}
+[data-theme='outdoor'] .slope-box {
+  border: 2px solid #000;
+}
+/* On a small phone the colours take the place of the distances, or the green would be out of sight. */
+@media (max-width: 519px) and (max-height: 700px) {
+  [data-sloping]:not([data-measuring]) .reading,
+  [data-measuring] .slope-box {
+    display: none;
+  }
 }
 .hole-nav {
   flex: none;
