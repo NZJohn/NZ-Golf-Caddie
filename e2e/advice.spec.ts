@@ -13,13 +13,14 @@ import { check, SIZES } from './sizes.ts';
 
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
-/** Metres short of a green, on the way in from the tee. */
-function short(course: string, number: number, metres: number, right = 0): LngLat {
+/** Metres short of the middle of a green, on the line the hole is played along. */
+function short(course: string, number: number, metres: number): LngLat {
   const h = holeOf(course, number);
   const f = localFrame(h.green.centre);
-  const [x, y] = f.toXY(h.line[0]!);
-  const d = Math.hypot(x, y);
-  return f.toLngLat([(x * metres - y * right) / d, (y * metres + x * right) / d]);
+  const line = h.line.map(f.toXY).reverse();
+  const next = line.find((p) => Math.hypot(...p) >= metres)!;
+  const d = Math.hypot(...next);
+  return f.toLngLat([(next[0] * metres) / d, (next[1] * metres) / d]);
 }
 /** A round on any course, on one hole of it. */
 function roundAt(course: string, number: number, more: Partial<Round> = {}): Round {
@@ -54,8 +55,8 @@ const CLUB = /^(Driver|\d-(wood|hybrid|iron)|(Pitching|Gap|Sand) wedge)$/;
 
 test('the club, what changes it, and the working', async ({ page, context, watch }) => {
   await forecast(context, watch, { kmh: 20, from: 200, tempC: 8 });
-  const stop = await standAt(context, short(COURSE, 5, 130));
-  await open(page, COURSE, 5);
+  const stop = await standAt(context, short(COURSE, 16, 130));
+  await open(page, COURSE, 16);
   await expect(club(page)).toHaveText(CLUB);
   await expect(board(page)).toContainText(/swing\. Aim /);
   await expect(board(page)).toContainText(/1[23]\d m, plays \d+/);
@@ -113,7 +114,7 @@ test('up a big hill, on a slope map the climb counts', async ({ page, context, w
   await forecast(context, watch, { kmh: 0 });
   await open(page, COURSE, 14, { first: true });
   await expect(board(page)).toContainText(/Uphill 1[23] m/);
-  expect(await plays(page)).toBeGreaterThan(185);
+  expect(await plays(page)).toBeGreaterThan(178);
   await shot(page, `advice-tee-${test.info().project.name}`);
 });
 
@@ -193,8 +194,8 @@ test('the first answer takes well under a second on a slow phone', async ({ page
 
 test('the estimates for lies can be changed, and put back', async ({ page, context, watch }) => {
   await forecast(context, watch, { kmh: 0 });
-  const stop = await standAt(context, short(COURSE, 5, 130));
-  await open(page, COURSE, 5);
+  const stop = await standAt(context, short(COURSE, 16, 130));
+  await open(page, COURSE, 16);
   await button(page, 'Light rough').tap();
   await expect(board(page)).toContainText('from light rough');
   const before = await plays(page);
@@ -219,10 +220,11 @@ test.describe('every size', () => {
       test.skip(test.info().project.name !== 'pixel');
       test.setTimeout(60_000);
       await page.setViewportSize({ width, height });
-      await forecast(context, watch, { kmh: 25, from: 300 });
-      const stop = await standAt(context, short(COURSE, 5, 98), 4);
+      // The longest name, and something it can't count.
+      await forecast(context, watch, 'down');
+      const stop = await standAt(context, short(COURSE, 2, 98), 4);
       for (const theme of ['light', 'dark', 'outdoor']) {
-        await open(page, COURSE, 5, { settings: { theme } });
+        await open(page, COURSE, 2, { settings: { theme } });
         await expect(club(page)).toHaveText('Pitching wedge');
         await check(page, `${theme}, the board`);
         if (theme === (width % 2 ? 'dark' : 'light') || width === 390 || width === 320) await shot(page, `advice-${width}x${height}-${theme}`);

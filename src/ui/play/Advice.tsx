@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Bag, Club, Settings } from '../../bag/model.ts';
 import type { Option } from '../../caddie/calculator.ts';
 import type { SwingSize } from '../../caddie/calibrate.ts';
@@ -119,9 +120,13 @@ export function Advice(p: AdviceProps) {
       </div>
       {advice && <Body {...p} advice={advice} s={s} forecast={wind} />}
       {!competition && advice && lie !== 'tee' && <Lies {...p} />}
-      <Sheet open={open} onClose={() => setOpen(false)} title={competition ? 'This shot' : `This shot, ${LIE_NAMES[lie].toLowerCase()}`}>
-        <ShotSheet {...p} advice={advice} asked={s} windNow={wind} />
-      </Sheet>
+      {/* Out of the board, or its white letters would come along. */}
+      {createPortal(
+        <Sheet open={open} onClose={() => setOpen(false)} title="This shot">
+          <ShotSheet {...p} advice={advice} asked={s} windNow={wind} />
+        </Sheet>,
+        document.body,
+      )}
     </section>
   );
 }
