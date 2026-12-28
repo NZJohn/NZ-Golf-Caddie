@@ -14,7 +14,7 @@ import type { Firmness } from '../flight/roll.ts';
 import type { LngLat, XY } from '../geo/geo.ts';
 import { fromNZTM, toNZTM } from '../geo/nztm.ts';
 import type { Lie } from '../round/types.ts';
-import { GREEN, greenside, heightAt, letRoll, MOWN, PLAIN, ROUGH, SAND, treeAt, WET, whatIsAt, type Greenside, type On, type Rest } from './greenside.ts';
+import { GREEN, greenside, heightAt, letRoll, MOWN, PLAIN, riseAt, ROUGH, SAND, treeAt, WET, whatIsAt, type Greenside, type On, type Rest } from './greenside.ts';
 import { effectOf, type LieChanges } from './lies.ts';
 
 export const SHORT_KINDS = ['chip', 'pitch', 'bump', 'sand', 'putt'] as const;
@@ -141,7 +141,8 @@ function hit({ g, from, base }: Shot, s: Stroke, line: number, carry: number, ru
   const rise = carry * s.up - up;
   if (rise < 0.1 * carry) return null;
   const speed = Math.sqrt((G * carry * carry) / (2 * rise));
-  const falls = s.up - (2 * up) / carry;
+  // Against the ground it meets, which is flatter where that falls away.
+  const falls = s.up - (2 * up) / carry + riseAt(g, ...land, ue, un);
   // Coming down flatter than it went up it skips on, and steeper it stops.
   const on = whatIsAt(g, ...land);
   // The first bounce on a green is much the same every time. Anywhere else it is a gamble.
@@ -192,7 +193,7 @@ const LUCK: [long: number, wide: number, run: number][] = (() => {
     return r;
   };
   const bell = (p: number): number => 4.91 * (p ** 0.14 - (1 - p) ** 0.14); // close to the inverse of the normal curve
-  return Array.from({ length: 20 }, (_, i) => [bell(even(i + 1, 2)), bell(even(i + 1, 3)), bell(even(i + 1, 5))]);
+  return Array.from({ length: 32 }, (_, i) => [bell(even(i + 1, 2)), bell(even(i + 1, 3)), bell(even(i + 1, 5))]);
 })();
 
 interface Errors {
@@ -252,12 +253,15 @@ function settle(a: Aim, s: Stroke, carry: number): { line: number; rest: Rest; l
 const MOST_TURN = 0.22;
 
 /** Strokes for landing it somewhere else than on the green. Short grass is nearly as good, and nobody means to land it in the rough. */
-const OFF_GREEN: Record<On, number> = [0.4, 0.17, 0.07, 0, 9, 9];
+const OFF_GREEN: Record<On, number> = [0.4, 0.2, 0.1, 0, 9, 9];
 
 /** Where leaving it past the flag is hardly any better, go at the flag. Strokes for each metre. */
-const NEAR_IT = 0.012;
+const NEAR_IT = 0.03;
 
-function price(a: Aim, s: Stroke, carry: number, e: Errors): Tried | null {
+/** For skimming one over sand or water that a higher shot would clear. */
+const LOW_OVER = 0.15;
+
+function price(a: Aim, s: Stroke, carry: number, e: Errors, over: boolean): Tried | null {
   const mid = settle(a, s, carry);
   // It has to finish on the green, or on the short grass beside it. Leaving it short of trouble is for the longer clubs.
   if (!mid || (mid.rest.on !== GREEN && (mid.rest.on !== MOWN || wayOff(a.flag, mid.rest) > 12))) return null;
@@ -272,12 +276,12 @@ function price(a: Aim, s: Stroke, carry: number, e: Errors): Tried | null {
   const fat = from(hit(a, s, mid.line, Math.max(1, carry * 0.4), 0.5));
   const thin = from(hit(a, s, mid.line, Math.min(carry * 1.3, carry + 12), 1.8));
   const lip = stopped(a, s, mid.line, carry);
-  const cost = (1 - e.mis) * (sum / LUCK.length) + (e.mis * (fat + thin)) / 2 + s.dislike + (lip > 0.1 ? 0.6 + 0.5 * Math.min(2, lip) : 0) + OFF_GREEN[lands] + NEAR_IT * wayOff(a.flag, mid.rest);
+  const cost = (1 - e.mis) * (sum / LUCK.length) + (e.mis * (fat + thin)) / 2 + s.dislike + (over && s.way === 'run' ? LOW_OVER : 0) + (lip > 0.1 ? 0.6 + 0.5 * Math.min(2, lip) : 0) + OFF_GREEN[lands] + NEAR_IT * wayOff(a.flag, mid.rest);
   return { s, carry, line: mid.line, land: mid.land, rest: mid.rest, early: lands !== GREEN, cost };
 }
 
 /** A new club has to be this much better than the last one, or a step to one side would change it back and forth. */
-const STICK = 0.05;
+const STICK = 0.08;
 /** And another way of playing it is worth a mention if it is within this. */
 const ALSO = 0.25;
 
@@ -304,7 +308,7 @@ export function shortGame(course: Course, terrain: Terrain | null, hole: Hole, q
   for (const s of strokesFor(q.clubs, q.lie, far)) {
     const e = errorsOf(s.way, s.club.loft, q.lie, q.handicap, q.lies);
     for (let carry = s.least; carry <= Math.min(s.most, far * 1.1); carry += step) {
-      const t = price(a, s, carry, e);
+      const t = price(a, s, carry, e, ground.sand || ground.wet);
       if (t) tried.push(t);
     }
   }

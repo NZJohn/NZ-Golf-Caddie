@@ -190,6 +190,14 @@ function look(g: Greenside, i: number): void {
   g.north[i] = share && dn * share;
 }
 
+/** How steeply the ground climbs along `ue`, `un`. 0 where it isn't known. */
+export function riseAt(g: Greenside, e: number, n: number, ue: number, un: number): number {
+  const i = cell(g, e, n);
+  if (i < 0) return 0;
+  if (Number.isNaN(g.east[i]!)) look(g, i);
+  return g.east[i]! * ue + g.north[i]! * un;
+}
+
 const PULL = 9.81;
 /** A rolling ball gets this much of the pull down a slope. */
 const ROLLING = (5 / 7) * PULL;
