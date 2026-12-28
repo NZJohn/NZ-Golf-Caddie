@@ -345,6 +345,26 @@ test.describe('side by side', () => {
   });
 });
 
+test('a course sliding in doesn’t widen the page or move the tabs', async ({ page }) => {
+  await startWithBag(page, 'courses');
+  await courseLinks(page).first().waitFor();
+  const seen = page.evaluate(async () => {
+    const out = { wide: 0, tabs: new Set<number>() };
+    const end = performance.now() + 900;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      out.wide = Math.max(out.wide, document.documentElement.scrollWidth - innerWidth);
+      out.tabs.add(Math.round(document.querySelector('nav')!.getBoundingClientRect().bottom));
+    }
+    return { wide: out.wide, tabs: [...out.tabs] };
+  });
+  await page.evaluate(() => void (location.hash = 'courses/wanaka-golf-club'));
+  const { wide, tabs } = await seen;
+  await expect(heading(page, 'Wanaka Golf Club')).toBeVisible();
+  expect(wide).toBeLessThanOrEqual(0);
+  expect(tabs).toHaveLength(1);
+});
+
 test('the four tabs stay on one line with their words inside them, zoomed in too', async ({ page }) => {
   await startWithBag(page, 'courses');
   // 260 is a 390 screen at 150%.

@@ -237,6 +237,10 @@ h1:focus {
   padding-top: calc(env(safe-area-inset-top) + 10px);
   gap: 14px;
 }
+/* Or a screen sliding in would make the page wider for a moment, and phones would shift the tabs. */
+#root {
+  overflow-x: clip;
+}
 .pushed {
   animation: push 0.36s var(--ease);
 }
