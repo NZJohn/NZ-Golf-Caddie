@@ -15,6 +15,7 @@ import { bare, listWords, locate, measure, resized, twinHole, twinShape } from '
 
 const APP = 'nz-golf-caddie';
 const VERSION = 1;
+/** Check a file's size against this before reading it. */
 export const MAX_FILE_BYTES = 10_000_000;
 const MAX_FEATURES = 20_000;
 const MAX_CHANGES = 5000;
@@ -149,7 +150,7 @@ export const exportName = (course: Course, what: 'course' | 'mine' = 'course'): 
 // ---- Reading one ----
 
 export interface Shared {
-  /** 'other' was made by, or changed in, another tool. */
+  /** 'other' was made by another tool, or changed in one after the app made it. */
   from: 'course' | 'mine' | 'other';
   /** For `saveEdits` and `saveCard`. None of these replace anything the player did. */
   changes: Change[];
@@ -195,7 +196,7 @@ export function readShared(text: string, course: Course): Shared {
     const ids = new Set(data.features.map((x) => (isObject(x) ? x.id : null)));
     const off = changes.filter((c) => c.value === null && (c.field === 'hole' || c.field === 'shape') && !ids.has(c.target)).map(copyChange);
     const missing = own.what === 'course' && own.mapDate === course.original.osmTimestamp ? course.original.features.filter((x) => !ids.has(x.id) && !off.some((c) => c.target === x.id)).length : 0;
-    const notes = ['The shapes were changed in another tool, so they were read as they are now.', ...(missing ? [`${count(missing, 'shape is', 'shapes are')} missing from the file. ${missing === 1 ? 'It stays' : 'They stay'} on this phone.`] : [])];
+    const notes = missing ? [`${count(missing, 'shape is', 'shapes are')} missing from the file. ${missing === 1 ? 'It stays' : 'They stay'} on this phone.`] : [];
     return compare(course, 'other', { changes: [...off, ...plain.changes], ignored: [...notes, ...plain.ignored] }, cards);
   }
   return compare(course, own.what === 'mine' ? 'mine' : 'course', { changes: changes.map(copyChange), ignored: [] }, cards);
