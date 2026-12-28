@@ -132,6 +132,6 @@ export function whereWords(c: Chances, known: Scene['known']): [label: string, s
 
 export const STRATEGY_WORDS: Record<Strategy, { name: string; what: string }> = {
   safe: { name: 'Safe', what: 'Keeps away from water, sand and trees, even if the next shot is longer.' },
-  normal: { name: 'Normal', what: 'Takes the fewest strokes on average, good shots and bad ones together.' },
+  normal: { name: 'Normal', what: 'Takes the fewest strokes in the long run, good shots and bad ones together.' },
   aggressive: { name: 'Aggressive', what: 'Goes for the flag, and puts up with more trouble when it misses.' },
 };

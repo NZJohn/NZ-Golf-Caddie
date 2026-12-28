@@ -670,8 +670,8 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
   }
   function riskOf(x: Tried): string | null {
     const w = worst(x);
-    if (w?.kind === 'trees' && w.way === 'short') return x.counts[ON.trees]! > 0.25 * x.n ? 'Trees are in the way' : 'Trees in front could catch it';
-    return w && `${upper(troubleWords(w.kind, w.way, forFlag(x), scene.known.outOfBounds))} in play`;
+    if (w?.kind === 'trees' && w.way === 'short' && x.counts[ON.trees]! > 0.25 * x.n) return 'Trees in the way';
+    return w && `${upper(briefly(w.kind, w.way, forFlag(x), scene.known.outOfBounds))} in play`;
   }
   /** One reason, with no numbers in it: the screen has those. */
   function why(best: Tried, looked: Tried[]): string {
@@ -768,6 +768,12 @@ function troubleWords(kind: Surface, way: 'left' | 'right' | 'short' | 'long', a
   if (kind === 'bunker' && atGreen) return `${{ left: 'left', right: 'right', short: 'front', long: 'back' }[way]} bunker`;
   const what = { bunker: 'bunker', water: 'water', trees: 'trees', out: marked ? 'out of bounds' : 'the edge of the course', building: 'buildings' }[kind as 'bunker'];
   return `${what} ${way === 'short' ? 'in front' : way === 'long' ? (atGreen ? 'behind the green' : 'further on') : `on the ${way}`}`;
+}
+
+/** The same in as few words as a golfer would use, for the narrow rows: "water left", "trees ahead". */
+function briefly(kind: Surface, way: 'left' | 'right' | 'short' | 'long', atGreen: boolean, marked: boolean): string {
+  if (kind === 'bunker' && atGreen) return troubleWords(kind, way, atGreen, marked);
+  return `${kind === 'out' ? (marked ? 'out of bounds' : 'course edge') : kind === 'building' ? 'buildings' : kind} ${way === 'short' && (kind === 'trees' || !atGreen) ? 'ahead' : way === 'long' && !atGreen ? 'further on' : way}`;
 }
 
 function missing({ setup: s }: CaddieQuestion, { known, ground }: Scene): string[] {
