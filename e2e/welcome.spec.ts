@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { startWithBag } from './course-steps.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, fillSetup, firstScreen, heading, KNOWN, loadBackup, openSettings, openTab, pastFirst, saveBackup, settled, setUp, test, turn } from './golfer.ts';
+import { button, choose, expect, fillSetup, firstScreen, heading, KNOWN, loadBackup, openSettings, openTab, pastFirst, saveBackup, settled, setUp, test, turn, USUAL } from './golfer.ts';
 import { putCourse } from './on-course.ts';
 import { COURSE, courseBag, putRounds, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
@@ -39,7 +39,7 @@ test('someone new: what it does, the bag, their course, and off to a practice ro
   await link(page, /^Wanaka Golf Club/).tap();
   await expect(heading(page, 'You’re ready')).toBeVisible();
   await expect(page.getByText('On your phone, and one of your favourites')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('9 distances we guessed')).toBeVisible();
+  await expect(page.getByText(`${USUAL.length - 1 - Object.keys(KNOWN).length} distances we guessed`)).toBeVisible();
   await expect(page.getByText('Put it on your home screen')).toHaveCount(iphone() ? 0 : 1);
   await picture(page, 'welcome-ready');
   await button(page, 'Try a practice round From your chair, nothing counts').tap();
@@ -107,7 +107,7 @@ test('someone who looks at the courses first is not asked for one again', async 
   await openTab(page, 'Shot').catch(() => undefined);
   await fillSetup1(page);
   await expect(heading(page, 'You’re ready')).toBeVisible();
-  await expect(page.getByText('Wanaka Golf Club')).toBeVisible();
+  await expect(page.getByText('Wanaka Golf Club', { exact: true })).toBeVisible();
 });
 
 test('a backup skips the rest: that is someone who knows the app', async ({ page }) => {
@@ -151,6 +151,19 @@ test('someone with things on the phone but no bag is asked for their clubs and n
   expect(await kept(page)).toBeNull();
 });
 
+test('someone who had to start clean is not new, and is shown the way back to what they had', async ({ page }) => {
+  await page.goto('./');
+  await expect(firstScreen(page)).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('golf-caddie-aside', JSON.stringify([{ name: 'golf-caddie-old', at: Date.now(), words: {} }])));
+  await openAgain(page);
+  await expect(heading(page, 'What’s in your bag?')).toBeVisible();
+  await expect(firstScreen(page)).toHaveCount(0);
+  await link(page, 'Bring back what you put aside').tap();
+  await expect(heading(page, 'Backup')).toBeVisible();
+  await expect(button(page, 'Bring it back')).toBeVisible();
+  expect(await kept(page)).toBeNull();
+});
+
 test('opened from an iPhone’s Home Screen, it goes straight to the clubs', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   await page.goto('./');
@@ -164,7 +177,7 @@ test('Android’s own Install button is used where there is one', async ({ page 
   await page.goto('./');
   await fillSetup1(page);
   await next(page).tap();
-  await expect(page.getByText('at the top right')).toBeVisible();
+  await expect(page.getByText('at the top or bottom right')).toBeVisible();
   await page.evaluate(() => {
     const e = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => void document.body.setAttribute('data-asked', 'yes') });
     window.dispatchEvent(e);
@@ -203,13 +216,17 @@ test('help is found by a word or two, and opens at an answer', async ({ page }) 
   await box.fill('what leaves');
   await expect(questions).toHaveCount(1);
   await expect(page.getByText('no tracking')).toBeVisible(); // the only one is open already
+  // The answer is under its question and as wide.
+  const [q, a] = await page.getByRole('main').last().locator('details').evaluate((d) => [d.querySelector('summary')!, d.querySelector('.says')!].map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  expect(a!.top).toBeGreaterThanOrEqual(q!.bottom - 1);
+  expect(a!.width).toBeCloseTo(q!.width, 0);
   await picture(page, 'help-found');
   await box.fill('zebra');
   await expect(page.getByText('Nothing on “zebra”')).toBeVisible();
   await button(page, 'Clear the search').tap();
   await expect(box).toHaveValue('');
   await page.goto('./#settings/help/install');
-  await expect(page.getByText(iphone() ? 'the box with an arrow' : 'at the top right')).toBeInViewport();
+  await expect(page.getByText(iphone() ? 'the box with an arrow' : 'at the top or bottom right')).toBeInViewport();
   await button(page, 'Settings').tap();
   await expect(heading(page, 'Settings')).toBeVisible();
 });
@@ -264,14 +281,17 @@ test('someone new gets one hint a hole on their first few tees, each of them onc
   await expect(button(page, 'Got it')).toHaveCount(0);
 
   await toHole(2);
-  await expect(strip).toContainText('Tap any spot on the map');
+  await expect(strip).toContainText('Tap ? and then anything');
   // The club is all there to read, with the hint up.
   await expect(page.locator('.sign.advice .sign-club')).toBeInViewport({ ratio: 1 });
   await picture(page, 'hint');
   await page.reload();
-  await expect(strip).toContainText('Tap any spot on the map'); // not read yet, and the same one
+  await expect(strip).toContainText('Tap ? and then anything'); // not read yet, and the same one
   await button(page, 'Got it').tap();
   await expect(button(page, 'Got it')).toHaveCount(0);
+
+  await toHole(3);
+  await expect(strip).toContainText('Tap any spot on the map');
 
   await toHole(4);
   await expect(strip).toContainText('Why this club?');
@@ -306,7 +326,7 @@ for (const [width, height, what] of [...SIZES, [412, 839, 'an ordinary Android p
         // There is no bag yet, so the theme can only have been set in Settings.
         if (theme === 'outdoor') {
           await page.goto('./#settings');
-          await page.getByRole('main').first().getByText('Bright sun').tap();
+          await choose(page, 'Screen', 'Bright sun');
           await page.goto('./#shot');
         } else await page.goto('./');
         await expect(firstScreen(page)).toBeVisible();

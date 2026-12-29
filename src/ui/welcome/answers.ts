@@ -35,6 +35,21 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         also: 'target line lay up measure distance bunker map',
       },
       {
+        id: 'map',
+        question: 'Can I make the map bigger?',
+        says: [
+          'Yes. Tap *Bigger map* beside it, or drag the green panel down. The panel shrinks to the main figures and the map takes the rest.',
+          'Tap *Smaller map*, or drag the panel up, to bring it all back. It stays the way you leave it.',
+        ],
+        also: 'larger big full screen small panel board size zoom hide shrink normal',
+      },
+      {
+        id: 'explain',
+        question: 'What does this number or button mean?',
+        says: ['On the hole you’re playing, tap *?*, then tap whatever you want to know about, on the panel or the map. Nothing you tap changes your round until you tap *Done*.'],
+        also: 'question mark explain explained meaning symbol icon sign screen what mean',
+      },
+      {
         id: 'undo',
         question: 'I tapped the wrong thing',
         says: ['Tap *Undo*. It takes back the last thing you did, and you can tap it again for the one before. *Put back* brings it back.'],
@@ -89,7 +104,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         question: 'Location is turned off',
         says: [
           '*iPhone:* open the phone’s Settings, Privacy & Security, Location Services, Safari Websites, and choose While Using the App. Close this app fully and open it again.',
-          '*Android:* hold your finger on the app’s icon, tap App info, Permissions, Location, and allow it.',
+          '*Android:* hold your finger on the app’s icon, tap App info, Permissions, Location, and allow it. In a browser, tap the sign to the left of the address instead, then Permissions.',
         ],
         also: 'gps permission allow denied blocked not working',
       },
@@ -189,8 +204,9 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         says: [
           'Your clubs and rounds are only on this phone. After a round, go to *Settings*, *Backup*, *Save a backup*, and keep the file somewhere else, such as in an email to yourself.',
           'On a new phone, open the app and tap *Load a backup*. Nothing you already have is lost.',
+          'Had to start clean? What you had is put aside under *Settings*, *Backup*, and you can bring it back.',
         ],
-        also: 'back up restore lost new phone copy move transfer save export',
+        also: 'back up restore lost gone new phone copy move transfer save export start clean aside',
       },
       {
         id: 'leaves',
@@ -198,6 +214,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         says: [
           'Nothing you put in, unless you share it or save a file. There’s no sign-in and no tracking.',
           'The app and its courses come from its website. For the wind, it asks Open-Meteo about the course’s place, to about a kilometre, and never about yours. If you add your own LINZ key, LINZ sends the photos for the part of the map you look at. As with any website, those three can see your phone’s internet address.',
+          'The voice is one that’s on your phone. If you pick one that uses the internet, its maker is sent the words it says.',
         ],
         also: 'privacy private data send tracking account leave internet share',
       },
@@ -218,6 +235,12 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         question: 'I can’t read it in the sun',
         says: ['Turn your phone’s brightness right up. Then go to *Settings*, *Screen* and pick *Bright sun*.'],
         also: 'bright dark theme colours glare screen see outdoor',
+      },
+      {
+        id: 'voice',
+        question: 'Can it talk to me?',
+        says: ['Yes. Turn on *Voice* in *Settings*, *Voice and vibration*, and a *Say it* button shows on the hole you’re playing. *Speak without a tap* has it speak by itself once you’ve stopped at your ball.'],
+        also: 'voice speak speech say aloud sound vibrate vibration buzz headphones hear quiet',
       },
       {
         id: 'practise',
@@ -247,7 +270,7 @@ const SMALL = new Set(['a', 'an', 'the', 'i', 'it', 'its', 'is', 'my', 'me', 'do
 
 /** The answers that hold every word typed, each of them perhaps only begun. Those with them in the question come first. */
 export function findAnswers(text: string): Answer[] {
-  const all = bare(text);
+  const all = bare(text.trim() === '?' ? 'question mark' : text);
   const words = all.filter((w) => !SMALL.has(w));
   const wanted = words.length ? words : all;
   if (!wanted.length) return [];

@@ -35,6 +35,7 @@ describe('help', () => {
     ['mark', 'mark'], ['marking shots', 'mark'], ['move the flag', 'flag'], ['pin', 'flag'], ['competition', 'competition'], ['offline', 'signal'], ['no signal', 'signal'],
     ['gps', 'gps'], ['backup', 'backup'], ['new phone', 'backup'], ['estimate', 'estimate'], ['what leaves', 'leaves'], ['privacy', 'leaves'], ['lost ball', 'lost'], ['wrong hole', 'hole'],
     ['battery', 'battery'], ['install', 'install'], ['left handed', 'left'], ['how do i undo', 'undo'], ['wānaka', ''], ['the', 'flag'],
+    ['bigger map', 'map'], ['full screen', 'map'], ['?', 'explain'], ['question mark', 'explain'], ['what does this mean', 'explain'], ['voice', 'voice'], ['vibrate', 'voice'],
   ])('“%s”', (text, id) => expect(findAnswers(text)[0]?.id ?? '').toBe(id));
   it('says nothing for nothing', () => expect(findAnswers(' … ')).toEqual([]));
   it('each answer has its own name, and says something', () => {
@@ -50,14 +51,14 @@ describe('hints', () => {
   const p = (hints: Record<string, string> = {}) => ({ over: true, hints });
   it('are for nobody who had the app before', () => expect(hintFor(null, 'r/2')).toBeNull());
   it('come one to a hole, and stay with it until put away', () => {
-    expect(hintFor(p(), 'r/2')).toBe('measure');
-    expect(hintFor(p({ measure: 'r/2' }), 'r/2')).toBe('measure');
-    expect(hintFor(p({ measure: 'r/2' }), 'r/3')).toBe('why');
-    expect(hintFor(p({ measure: 'r/2 done' }), 'r/2')).toBeNull();
-    expect(hintFor(p({ measure: 'r/2 done' }), 'r/3')).toBe('why');
+    expect(hintFor(p(), 'r/2')).toBe('what');
+    expect(hintFor(p({ what: 'r/2' }), 'r/2')).toBe('what');
+    expect(hintFor(p({ what: 'r/2' }), 'r/3')).toBe('measure');
+    expect(hintFor(p({ what: 'r/2 done' }), 'r/2')).toBeNull();
+    expect(hintFor(p({ what: 'r/2 done' }), 'r/3')).toBe('measure');
   });
   it('leave out what isn’t there, and come to an end', () => {
-    expect(hintFor(p({ measure: 'r/2' }), 'r/3', ['why', 'change'])).toBe('more');
-    expect(hintFor(p({ measure: 'a', why: 'b', change: 'c', more: 'd' }), 'r/9')).toBeNull();
+    expect(hintFor(p({ what: 'r/1', measure: 'r/2' }), 'r/3', ['why', 'change'])).toBe('more');
+    expect(hintFor(p({ what: 'e', measure: 'a', why: 'b', change: 'c', more: 'd' }), 'r/9')).toBeNull();
   });
 });

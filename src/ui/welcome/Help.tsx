@@ -67,7 +67,7 @@ function One({ answer: { id, question, says }, open }: { answer: Answer; open: b
     if (location.hash.endsWith(`/${id}`)) ref.current!.scrollIntoView({ block: 'center' });
   }, [open]);
   return (
-    <details ref={ref} className="ask">
+    <details ref={ref} className="qa">
       <summary className="row">
         <span className="row-text">{question}</span>
         <Icon name="next" />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { estimateCarry, startingPartSwings, type KnownClub } from '../bag/estimate.ts';
 import { CATALOGUE, MAX_CLUBS, newClub, type Bag, type CatalogueClub } from '../bag/model.ts';
 import { tooFar } from '../caddie/calibrate.ts';
+import { putAside } from '../store/aside.ts';
 import { db, newBag, newId, saveClubs, saveSettings } from '../store/db.ts';
 import { askToKeep } from '../store/keep.ts';
 import { Icon, NumberInput } from './controls.tsx';
@@ -11,7 +12,7 @@ import { LoadBackup } from './LoadBackup.tsx';
 import { isInstalled, isIPhone } from './phone.ts';
 import { go } from './route.ts';
 import type { Units } from './units.ts';
-import { forget, useProgress } from './welcome/progress.ts';
+import { useProgress } from './welcome/progress.ts';
 
 const NEEDED = 2;
 
@@ -119,7 +120,12 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
           </div>
           {first && (
             <Group title="Used this app before?">
-              <LoadBackup onLoaded={forget} />
+              <LoadBackup />
+              {putAside().length > 0 && (
+                <a className="row action" href="#settings/backup">
+                  Bring back what you put aside
+                </a>
+              )}
             </Group>
           )}
           {first && !onWay && (

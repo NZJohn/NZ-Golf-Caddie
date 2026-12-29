@@ -19,10 +19,11 @@ export function browserOf(agent: string, iPhone: boolean): Browser {
 export const INSTALL_STEPS: Record<Browser, string[]> = {
   safari: ['Tap *Share*, the box with an arrow. It may be under *•••*.', 'Tap *Add to Home Screen*. You may have to scroll down.', 'Tap *Add*. If you see *Open as Web App*, leave it on.', 'Open the app from its new icon.'],
   'iphone-elsewhere': ['Open *Safari* and go to {address}', 'Tap *Share*, the box with an arrow. It may be under *•••*.', 'Tap *Add to Home Screen*, then *Add*.', 'Open the app from its new icon.'],
-  chrome: ['Tap *⋮* at the top right.', 'Tap *Add to Home screen* or *Install app*.', 'Tap *Install*, then open the app from its new icon.'],
+  // Brave says that it is Chrome, and has its menu at the bottom. Chrome's goes there too for anyone who moved the address bar.
+  chrome: ['Tap *⋮* at the top or bottom right.', 'Tap *Add to Home screen* or *Install app*.', 'Tap *Install*, then open the app from its new icon.'],
   samsung: ['Tap *☰* at the bottom right.', 'Tap *Add page to*, then *Home screen*.', 'Open the app from its new icon.'],
   android: ['Open your browser’s menu.', 'Look for *Install* or *Add to Home screen*, and tap it.', 'Open the app from its new icon. If you can’t find it, open {address} in *Chrome*.'],
-  'android-elsewhere': ['Open *Chrome* and go to {address}', 'Tap *⋮* at the top right.', 'Tap *Add to Home screen* or *Install app*.', 'Tap *Install*, then open the app from its new icon.'],
+  'android-elsewhere': ['Open *Chrome* and go to {address}', 'Tap *⋮* at the top or bottom right.', 'Tap *Add to Home screen* or *Install app*.', 'Tap *Install*, then open the app from its new icon.'],
   computer: ['On your phone, open {address}', 'Use *Safari* on an iPhone, or *Chrome* on Android.', 'The first screen there shows how to add it.'],
 };
 /** These can't do it where they are, so the address is worth copying. */
