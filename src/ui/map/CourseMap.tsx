@@ -87,6 +87,8 @@ export default function CourseMap(props: CourseMapProps) {
   const show = (m: MapLibre, ms: number) => {
     moved.current = false;
     const to = target();
+    // One of the app's own, for what is drawn on the map to know that the player isn't looking elsewhere any more.
+    m.fire('fitted' as 'move', { zoom: to.zoom } as never);
     if (ms) return void m.easeTo({ ...to, duration: ms });
     turningTo.current = to.bearing;
     m.jumpTo(to);

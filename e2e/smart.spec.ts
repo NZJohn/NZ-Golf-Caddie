@@ -58,9 +58,9 @@ test('the club it picks is the one on the board, on the button, on the map and i
   await open(page, COURSE, 16);
   await expect(club(page)).toHaveText('6-iron');
   await expect(board(page)).toContainText('Full swing. Aim 6 m left.');
-  await expect(board(page)).toContainText(/1[23]\d m, plays \d+/);
+  await expect(board(page)).toContainText(/1[23]\d\sm, plays \d+/);
   await expect(chance(page)).toHaveText('About 60% hit the green. Front bunker in play. Medium confidence in the club.');
-  await expect(board(page).locator('.advice-near li')).toHaveText([/7-iron.*12 m short$/, /6-iron.*2 m short/, /5-iron.*9 m past/]);
+  await expect(board(page).locator('.advice-near li')).toHaveText([/7-iron.*12\sm short$/, /6-iron.*2\sm short/, /5-iron.*9\sm past/]);
   await expect(mark(page)).toContainText('6-iron');
   await page.waitForTimeout(500);
   await shot(page, name('approach'));
@@ -124,7 +124,7 @@ test('the club doesn’t flicker as the player walks', async ({ page, context, w
   let stop = await standAt(context, short(COURSE, 16, 131), 4);
   await open(page, COURSE, 16);
   // From where they stand, and not from where they last hit, which is what there is until the GPS has found them.
-  await expect(board(page)).toContainText(/13\d m, plays/);
+  await expect(board(page)).toContainText(/13\d\sm, plays/);
   await expect(chance(page)).toBeVisible();
   await expect(club(page)).toHaveText('6-iron');
   await page.evaluate(() => {
@@ -141,7 +141,7 @@ test('the club doesn’t flicker as the player walks', async ({ page, context, w
     stop = await standAt(context, short(COURSE, 16, m), 4);
     await page.waitForTimeout(700);
   }
-  await expect(board(page)).toContainText(/11[789] m, plays/);
+  await expect(board(page)).toContainText(/11[789]\sm, plays/);
   expect((await askedSmart(page)).length).toBeGreaterThan(asked + 2);
   expect(await page.evaluate(() => (window as unknown as { clubs: string[] }).clubs)).toEqual(['6-iron']);
   await stop();
@@ -155,8 +155,8 @@ test('real answers: an approach, a tee shot out of reach, and a target of their 
   await expect(chance(page)).toHaveText(/^About \d+% hit the green\. .*(High|Medium|Low) confidence in the club\.$/);
   await expect(club(page)).toHaveText(CLUB);
   await expect(board(page).locator('.advice-near li')).toHaveCount(3);
-  await expect(board(page).locator('.advice-near li').first()).toContainText(/\d+ m short/);
-  await expect(board(page).locator('.advice-near li').last()).toContainText(/\d+ m past/);
+  await expect(board(page).locator('.advice-near li').first()).toContainText(/\d+\sm short/);
+  await expect(board(page).locator('.advice-near li').last()).toContainText(/\d+\sm past/);
   await shot(page, name('real-approach'));
   await chance(page).tap();
   await settled(page);
@@ -170,7 +170,7 @@ test('real answers: an approach, a tee shot out of reach, and a target of their 
   stop = await standAt(context, holeOf(COURSE, 9).line[0]!, 4);
   await open(page, COURSE, 9, { first: true });
   await expect(chance(page)).toHaveText(/hit the fairway\. /);
-  await expect(board(page)).toContainText(/\d+ m, plays \d+ ?To the ring\. (Leaves|Short of trouble, leaves) about \d+ m\./);
+  await expect(board(page)).toContainText(/\d+\sm, plays \d+ ?To the ring\. (Leaves|Short of trouble, leaves) about \d+\sm\./);
   await expect(board(page).locator('.advice-near .on')).toContainText('right on it');
   await page.waitForTimeout(1500);
   await shot(page, name('real-tee'));
@@ -179,8 +179,8 @@ test('real answers: an approach, a tee shot out of reach, and a target of their 
   await map.press('Enter');
   await button(page, 'Aim here').tap();
   await expect(chance(page)).toBeVisible();
-  const far = Number(/(\d+) m, plays/.exec(await board(page).innerText())![1]);
-  expect(Math.abs(far - Number(/Leaves about (\d+) m/.exec(await board(page).innerText())?.[1] ?? 0))).toBeGreaterThan(0);
+  const far = Number(/(\d+)\sm, plays/.exec(await board(page).innerText())![1]);
+  expect(Math.abs(far - Number(/Leaves about (\d+)\sm/.exec(await board(page).innerText())?.[1] ?? 0))).toBeGreaterThan(0);
   await expect(board(page).locator('.advice-near .on')).toContainText(/right on it|\b\d{1,2} m (short|past)/);
   await page.waitForTimeout(1000);
   await shot(page, name('real-own'));

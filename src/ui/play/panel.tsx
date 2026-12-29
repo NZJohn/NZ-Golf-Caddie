@@ -28,7 +28,7 @@ const still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matc
 /** A finger that has gone this far is dragging, and not tapping. A glove rocks a good few pixels in a tap. */
 const DRAG_PX = 9;
 /** Pixels a millisecond. Faster than this when it lets go, the way it was going counts and not how far it got. */
-const FLICK = 0.45;
+const FLICK = 0.35;
 const SLIDE_MS = 240;
 /** About how tall the small panel is, until it has been seen. */
 const SMALL_PX = 190;
@@ -141,8 +141,9 @@ export function usePanel(area: Ref, panel: Ref, side: boolean) {
     if (!d.going) return;
     dragged.current = e.timeStamp;
     if (e.type === 'pointercancel') return settle(d.small, d.small);
-    const first = d.trail[0]!;
-    const speed = (e.clientY - first.y) / Math.max(1, e.timeStamp - first.t);
+    const [first, last] = [d.trail[0]!, d.trail.at(-1)!];
+    // One that stopped before it let go wasn't a flick.
+    const speed = e.timeStamp - last.t > 90 ? 0 : (last.y - first.y) / Math.max(1, last.t - first.t);
     settle(Math.abs(speed) > FLICK ? speed > 0 : small, d.small);
   };
   /** The end of a drag on a button in the header is no tap on it. */
@@ -163,41 +164,60 @@ export const SizeTool = ({ small, onTap }: { small: boolean; onTap: () => void }
 
 /** Room for the word that says there is more. */
 const SIGN_PX = 22;
+/** What a golfer needs most. The word gives up its place for these, and then only the bar at the side says so. */
+const NEEDED = '.sign-club, .sign-swing, .sign-plays b, .short-run b, .advice-lies, .reading dd';
 
 /**
- * No line of the board is ever cut across its letters. One that doesn't fit is left out whole, and a word in its place says that
- * there is more. While it scrolls, everything shows.
+ * No line of the board is ever cut across its letters. One that doesn't fit is left out whole. A word in its place says that
+ * there is more, and so does a bar at the side, like the ones phones only show while something scrolls.
  */
 export function WholeLines({ scroller, moving, turns }: { scroller: RefObject<HTMLElement | null>; moving: RefObject<boolean>; turns: number }) {
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = scroller.current!;
     let scrolling = 0;
     const look = () => {
       if (moving.current || scrolling) return;
-      top.current!.hidden = bottom.current!.hidden = true;
+      top.current!.hidden = bottom.current!.hidden = bar.current!.hidden = true;
       if (el.scrollHeight <= el.clientHeight + 1) return;
       const box = el.getBoundingClientRect();
       const lies = el.querySelector('.advice-lies');
-      // On a short phone the lies stay at the bottom, over the end of the words.
-      const stuck = lies && getComputedStyle(lies).position === 'sticky' ? lies.getBoundingClientRect() : null;
-      const foot = stuck && stuck.bottom > box.bottom - 2 ? stuck.top : box.bottom;
-      const lines = linesOf(el, stuck && lies);
-      const end = lines.some((r) => r.bottom > foot + 1) ? whole(lines, foot - SIGN_PX, 'top') : foot;
+      const at = lies?.getBoundingClientRect();
+      // On a short phone the lies stay at the bottom, over the end of the words. Their own edge is a soft one, a few pixels deep.
+      const held = !!at && getComputedStyle(lies!).position === 'sticky' && at.bottom > box.bottom - 2;
+      const foot = held ? at.top + 4 : box.bottom;
+      const lines = linesOf(el, held ? lies! : null);
+      const more = lines.some((r) => r.bottom > foot + 1);
+      let end = more ? whole(lines, foot, 'top') : foot;
+      if (foot - end < SIGN_PX && more) {
+        const room = whole(lines, foot - SIGN_PX, 'top');
+        const lost = [...el.querySelectorAll(NEEDED)].some((x) => {
+          const { bottom } = x.getClientRects()[0] ?? box;
+          return x.getClientRects().length > 0 && bottom > room + 1 && bottom <= end + 1;
+        });
+        if (!lost) end = room;
+      }
       const start = el.scrollTop > 1 ? whole(lines, box.top, 'bottom') : box.top;
       const { left, width } = el.firstElementChild!.getBoundingClientRect();
       const all = el.parentElement!;
       const panel = all.getBoundingClientRect();
-      const put = (cover: HTMLElement, from: number, to: number) => {
-        cover.hidden = to - from < 1;
-        Object.assign(cover.style, { top: `${from - panel.top - all.clientTop}px`, height: `${to - from}px`, left: `${left - panel.left - all.clientLeft}px`, width: `${width}px` });
+      const put = (it: HTMLElement, from: number, to: number, x = left, wide = width) => {
+        it.hidden = to - from < 1;
+        Object.assign(it.style, { top: `${from - panel.top - all.clientTop}px`, height: `${to - from}px`, left: `${x - panel.left - all.clientLeft}px`, width: `${wide}px` });
       };
       put(bottom.current!, Math.max(box.top, end), foot);
+      bottom.current!.toggleAttribute('data-word', foot - end >= SIGN_PX - 2);
       put(top.current!, box.top, start);
+      if (!more && el.scrollTop <= 1) return;
+      // Clear of the round corner at the top.
+      const long = box.height - 30;
+      const from = box.top + 24 + (long * el.scrollTop) / el.scrollHeight;
+      put(bar.current!, from, from + (long * el.clientHeight) / el.scrollHeight, left + width + 2, 4);
     };
     const scrolled = () => {
-      top.current!.hidden = bottom.current!.hidden = true;
+      top.current!.hidden = bottom.current!.hidden = bar.current!.hidden = true;
       window.clearTimeout(scrolling);
       scrolling = window.setTimeout(() => ((scrolling = 0), look()), 140);
     };
@@ -219,8 +239,9 @@ export function WholeLines({ scroller, moving, turns }: { scroller: RefObject<HT
     <>
       <div className="line-cover" ref={top} hidden aria-hidden />
       <div className="line-cover more-below" ref={bottom} hidden aria-hidden onClick={() => scroller.current!.scrollBy({ top: scroller.current!.clientHeight * 0.7, behavior: still() ? 'instant' : 'smooth' })}>
-        More
+        <span>More</span>
       </div>
+      <div className="more-bar" ref={bar} hidden aria-hidden />
     </>
   );
 }

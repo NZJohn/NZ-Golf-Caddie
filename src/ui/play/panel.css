@@ -59,8 +59,18 @@
   color: var(--board-text);
 }
 .line-cover[hidden],
-[data-moving] > .line-cover {
+.more-bar[hidden],
+[data-moving] > .line-cover,
+[data-moving] > .more-bar,
+.more-below:not([data-word]) > span {
   display: none;
+}
+.more-bar {
+  position: absolute;
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0.8;
+  pointer-events: none;
 }
 .more-below {
   display: flex;
@@ -71,7 +81,7 @@
   font-weight: 600;
   line-height: 22px;
 }
-.more-below::after {
+.more-below[data-word]::after {
   content: '';
   width: 8px;
   height: 8px;
@@ -221,6 +231,7 @@
 }
 .round[data-small] .sign.advice .sign-plays b,
 .round[data-small] .short-run b {
+  display: block; /* or the line would grow by the difference between its letters and these */
   font-size: calc(22px + var(--more));
   line-height: calc(24 * var(--px));
 }
@@ -228,6 +239,9 @@
   order: 1;
   font-size: calc(17 * var(--px));
   line-height: calc(23 * var(--px));
+}
+.round[data-small] .sign-swing .est {
+  text-indent: 0;
 }
 /* Nobody is sure of this one, and that mustn't take a tap to find out. */
 .round[data-small] .not-sure {
@@ -290,6 +304,10 @@
 /* Side by side: a card in the corner of the half that has the board, and the map over both. Nothing to tap is near the fold, and
    the hole stays in the other half, clear of it. */
 @media (min-width: 700px), (min-width: 520px) and (orientation: landscape) {
+  /* The board ends on the page's own colour here, and the bar is inside it. */
+  .more-bar {
+    margin-left: -8px;
+  }
   .round[data-small] .map-area {
     right: 0;
   }

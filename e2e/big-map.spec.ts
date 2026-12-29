@@ -7,8 +7,9 @@ import { forecast } from './forecast.ts';
 import { button, expect, settled, test } from './golfer.ts';
 import { CLUBS, courseOf, Golfer, nineInTheMorning } from './golf-round.ts';
 import { Outing } from './gps/outing.ts';
+import { standAt } from './gps/stand.ts';
 import { smartSays } from './made-up.ts';
-import { drawn, packOf, putCourse } from './on-course.ts';
+import { drawn, holeOf, packOf, putCourse } from './on-course.ts';
 import { COURSE, eventsOf, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, cutLines, SIZES } from './sizes.ts';
@@ -236,7 +237,7 @@ test('dragging the words scrolls them, and dragging the map moves the map', asyn
   const flag = page.locator('.flag-pin');
   const at = await box(flag);
   await drag(page, [150, 300], [210, 330], 400);
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(1600); // it glides on for a while
   const moved = await box(flag);
   expect(Math.hypot(moved.x - at.x, moved.y - at.y)).toBeGreaterThan(40);
   await small(page);
@@ -320,7 +321,7 @@ test('small lasts through a reload, the next hole and folding the phone', async 
   await small(page);
   await ready(page);
   await mark(page).tap();
-  await expect(page.locator('.practice-bar')).toContainText(/went \d+ m/);
+  await expect(page.locator('.practice-bar')).toContainText(/went \d+\sm/);
   const says = await page.locator('.practice-bar p').innerText();
 
   await page.setViewportSize(OPEN);
@@ -409,7 +410,7 @@ test('in a competition small says nothing that normal doesn’t', async ({ page,
   await page.setViewportSize(LOW);
   await forecast(context, watch, { kmh: 25, from: 120 });
   await open(page, 1, { competition: true });
-  await expect(page.locator('.sign-club')).toHaveText(/^\d+ m$/);
+  await expect(page.locator('.sign-club')).toHaveText(/^\d+\sm$/);
   const words = async () => (await panel(page).innerText()).split(/\n/).map((w) => w.trim()).filter(Boolean);
   const all = await words();
   await shrink(page);
@@ -427,6 +428,7 @@ test('measuring, the flag and the ball with the big map', async ({ page, context
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize(LOW);
   await forecast(context, watch, { kmh: 0 });
+  const stop = await standAt(context, holeOf(COURSE, 1).line[0]!, 5);
   await open(page, 1);
   await ready(page);
   await shrink(page);
@@ -460,6 +462,7 @@ test('measuring, the flag and the ball with the big map', async ({ page, context
   await expect.poll(async () => (await eventsOf(page)).at(-1)!.kind).toBe('shot');
   await expect(page.locator('.round-strip')).toContainText('saved');
   await small(page);
+  await stop();
 });
 
 test('with a keyboard', async ({ page, context, watch }) => {

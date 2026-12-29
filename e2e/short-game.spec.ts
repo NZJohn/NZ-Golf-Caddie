@@ -56,8 +56,8 @@ test('a chip or a pitch: the club, where to land it, how far it runs, and why', 
   const stop = await standAt(context, near(COURSE, 16, 27), 3);
   await open(page, COURSE, 16);
   await expect(club(page)).toHaveText(/^(\d-iron|(Pitching|Gap|Sand) wedge)$/);
-  await expect(board(page)).toContainText(/(Chip|Pitch|Bump and run)\. Land it \d+ m onto the green/);
-  await expect(board(page)).toContainText(/2\d m, about \d+ in the air and \d+ along the ground\. \w/);
+  await expect(board(page)).toContainText(/(Chip|Pitch|Bump and run)\. Land it \d+\sm onto the green/);
+  await expect(board(page)).toContainText(/2\d\sm, about \d+ in the air and \d+ along the ground\. \w/);
   await expect(board(page).locator('.est')).toHaveText('est.');
   await expect(board(page)).not.toContainText(/plays|swing/);
   await expect(spot(page)).toBeVisible();
@@ -104,7 +104,7 @@ test('a long putt up a steep green: how far, and not how much it climbs, on the 
   const map = (await page.locator('.map-gl').boundingBox())!;
   await page.touchscreen.tap(map.x + map.width / 2 - 20, map.y + 170);
   await expect(page.getByText('On to the flag')).toBeVisible();
-  await expect(page.locator('.hole-board')).not.toContainText(/\d (m|yd) (up|down)|level/);
+  await expect(page.locator('.hole-board')).not.toContainText(/\d\s(m|yd) (up|down)|level/);
   await shot(page, `short-putt-${test.info().project.name}`);
   await stop();
 });
@@ -113,7 +113,7 @@ test('in a competition there is no club, no landing spot and no slope', async ({
   await forecast(context, watch);
   const stop = await standAt(context, near(COURSE, 16, 27), 3);
   await open(page, COURSE, 16, { competition: true });
-  await expect(club(page)).toHaveText(/^2\d m$/);
+  await expect(club(page)).toHaveText(/^2\d\sm$/);
   await expect(page.getByRole('main')).not.toContainText(/Land it|along the ground|Chip|Pitch|wedge|hill/);
   await expect(spot(page)).toHaveCount(0);
   await stop();
@@ -134,7 +134,7 @@ test('walking in from a full swing to a chip, the club never flashes to nothing'
   await forecast(context, watch, { kmh: 0 });
   let stop = await standAt(context, near(COURSE, 16, 70), 3);
   await open(page, COURSE, 16);
-  await expect(board(page)).toContainText(/\d+ m, plays \d+/);
+  await expect(board(page)).toContainText(/\d+\sm, plays \d+/);
   await page.evaluate(() => {
     const seen: string[] = [];
     Object.assign(window, { seen });

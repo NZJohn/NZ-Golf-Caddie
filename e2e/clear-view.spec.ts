@@ -92,7 +92,7 @@ test.describe('every size', () => {
       await page.waitForTimeout(600);
       await page.locator('.round-do .mark').tap();
       await expect(card).toHaveCount(0);
-      await expect(page.locator('.practice-bar')).toContainText(/went \d+ m/);
+      await expect(page.locator('.practice-bar')).toContainText(/went \d+\sm/);
       // Where the ball goes is up to chance. This is about the longest thing there is to say about it.
       await page.locator('.practice-bar p span').evaluate((el) => (el.textContent = 'Pitching wedge went 102 m, 12 m right, off a tree, into water. 1 penalty stroke'));
       expect.soft(await over(page, PARTS), 'with the most to say').toEqual([]);

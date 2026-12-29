@@ -218,7 +218,7 @@ test('none of the smart caddie: no plan, no chances, nowhere to land it, and not
       await page.waitForTimeout(3500);
       if (competition) {
         await expect(smart, where).toHaveCount(0);
-        await expect(page.locator('.sign.advice .sign-club'), where).toHaveText(/^\d+ m$/);
+        await expect(page.locator('.sign.advice .sign-club'), where).toHaveText(/^\d+\sm$/);
         await shot(page, `comp-${where}-${test.info().project.name}`);
       } else if (await smart.count()) found[kind]!.push(where);
       await page.getByRole('button', { name: 'More', exact: true }).tap();
@@ -313,7 +313,7 @@ test('the range stays shut until the round is over, with nothing of it in My bag
   for (const place of ['bag/range', 'bag/range/now', 'bag/range/old']) {
     await page.goto(`./#${place}`);
     await expect(page.getByText('The range is off while you play your competition round.')).toBeVisible();
-    await expect(page.getByRole('main')).not.toContainText(/ball|\d+ m\b/);
+    await expect(page.getByRole('main')).not.toContainText(/ball|\d+\sm\b/);
   }
   await shot(page, `comp-range-${test.info().project.name}`);
   await page.goto('./#bag');

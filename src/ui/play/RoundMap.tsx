@@ -82,7 +82,6 @@ function QuietHoles() {
   useLayoutEffect(() => {
     let byHand = false;
     let fitted = map.getZoom();
-    let last = fitted;
     let shown: boolean | null = null;
     const look = () => {
       const show = byHand && map.getZoom() < fitted - LOOK_ROUND;
@@ -94,24 +93,19 @@ function QuietHoles() {
     const start = (e: { originalEvent?: unknown }) => {
       if (e.originalEvent) byHand = true;
     };
-    const end = (e: { originalEvent?: unknown }) => {
-      const zoom = map.getZoom();
-      // The app has fitted the hole again. A change in the size of the page alone leaves the zoom as it was.
-      if (!e.originalEvent && Math.abs(zoom - last) > 0.01) {
-        byHand = false;
-        fitted = zoom;
-      }
-      last = zoom;
+    const fit = (e: { zoom?: number }) => {
+      byHand = false;
+      fitted = e.zoom ?? fitted;
       look();
     };
     look();
     map.on('movestart', start);
     map.on('zoom', look);
-    map.on('moveend', end);
+    map.on('fitted' as 'move', fit as () => void);
     return () => {
       map.off('movestart', start);
       map.off('zoom', look);
-      map.off('moveend', end);
+      map.off('fitted' as 'move', fit as () => void);
     };
   }, [map]);
   return null;
