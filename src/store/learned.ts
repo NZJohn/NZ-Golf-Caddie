@@ -47,7 +47,7 @@ function keep(k: Kept): void {
 }
 
 function forget(): void {
-  if (!now()) return;
+  if (localStorage.getItem(NAME) === null) return;
   kept = null;
   localStorage.removeItem(NAME);
   for (const f of listeners) f();

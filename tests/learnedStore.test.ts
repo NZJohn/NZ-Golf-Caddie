@@ -70,8 +70,20 @@ describe('what has been learned, kept on the phone', () => {
   it('something odd in its place is thrown out', async () => {
     store.setItem('learned', '{"key":"x","learned":7}');
     const { learnAgain } = await open();
+    await play(1);
     await learnAgain('b');
-    expect(kept()!.learned).toEqual({ bagId: 'b', records: [], suggestions: [], spreads: [] });
+    expect(kept()!.learned).toMatchObject({ bagId: 'b', suggestions: [] });
+  });
+  it('with no shots to go by there is none, and none stays behind', async () => {
+    const { learnAgain } = await open();
+    await learnAgain('b');
+    expect(kept()).toBeNull();
+    await play(4);
+    await learnAgain('b');
+    expect(kept()).not.toBeNull();
+    await db.rounds.clear();
+    await learnAgain('b');
+    expect(kept()).toBeNull();
   });
 });
 
