@@ -508,10 +508,11 @@ test('Update keeps every club, bag, setting and the last shot, to the last field
 
   // What this version makes of a round that was played in the last one.
   if (seen.round) {
-    const [played] = before.tables['golf-caddie/rounds'] as { id: string }[];
+    const { tables: { 'golf-caddie/roundFacts': _, ...tables }, words } = await kept(page); // looking at a course has been noted since
+    const [played] = tables['golf-caddie/rounds'] as { id: string }[];
     await page.goto('./#play/stats');
     await expect.poll(async () => (await kept(page)).tables['golf-caddie/roundFacts'], SLOW).toEqual([expect.objectContaining({ id: played!.id, facts: expect.objectContaining({ courseId: COURSE.id }) as unknown })]);
-    await expectAllKept(page, { ...before, words: (await kept(page)).words });
+    await expectAllKept(page, { tables, words });
   }
 });
 
