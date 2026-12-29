@@ -75,6 +75,7 @@ html:has(.range-hit) {
   border-top: var(--hair) solid var(--board-line);
 }
 .range-keys {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(30, minmax(0, 1fr));
   gap: 7px;
@@ -100,12 +101,12 @@ html:has(.range-hit) {
   border-radius: 23px;
   background: var(--fill);
   box-shadow: none;
-  font-size: calc(19 * var(--px));
+  font-size: min(calc(19 * var(--px)), calc((20cqw - 14px) / 1.9)); /* three digits always fit */
 }
-.range-keys .tool {
+.range-keys .side-key {
   background: var(--fill);
   box-shadow: none;
-  font-size: calc(17 * var(--px));
+  font-size: min(calc(17 * var(--px)), calc((33cqw - 14px) / 2.7));
 }
 .range-keys .near[aria-pressed='true'] {
   background: var(--solid);
@@ -126,7 +127,7 @@ html:has(.range-hit) {
   border-radius: 24px;
   background: var(--solid);
   color: var(--on-solid);
-  font-size: calc(20px + var(--more));
+  font-size: min(calc(20px + var(--more)), calc((33cqw - 14px) / 4.4)); /* "Straight" fits */
   font-weight: 700;
 }
 .range-side .icon {
@@ -140,7 +141,7 @@ html:has(.range-hit) {
   min-height: 52px;
   background: var(--fill);
   color: var(--ink);
-  font-size: calc(17 * var(--px));
+  font-size: min(calc(17 * var(--px)), calc((33cqw - 14px) / 4.4));
   font-weight: 600;
 }
 .range-side button:disabled,
@@ -187,22 +188,22 @@ html:has(.range-hit) {
     min-height: 46px;
   }
 }
-/* The words are enough where the arrows don't fit beside them. */
-@container (max-width: 330px) {
+/* The words are enough where the arrows don't fit beside them. An em is a letter of the ordinary text, so large text counts too. */
+@container (max-width: 19.4em) {
   .range-side button {
-    font-size: calc(18 * var(--px));
+    font-size: min(calc(18 * var(--px)), calc((33cqw - 14px) / 4.4));
   }
   .range-side button:not(.plain) .icon {
     display: none;
   }
   .range-side .plain {
     gap: 2px;
-    font-size: calc(16 * var(--px));
+    font-size: min(calc(16 * var(--px)), calc((33cqw - 14px) / 4.4));
   }
 }
-@container (max-width: 270px) {
+@container (max-width: 15.9em) {
   .range-side .plain {
-    font-size: calc(15 * var(--px));
+    font-size: min(calc(15 * var(--px)), calc((33cqw - 14px) / 4.4));
     letter-spacing: -0.01em;
   }
 }
@@ -322,11 +323,11 @@ html:has(.range-hit) {
   stroke-width: 2.5;
 }
 .range-gaps .gap-row {
-  grid-template-columns: 50px minmax(0, 1fr) 40px;
+  grid-template-columns: calc(50 * var(--px)) minmax(0, 1fr) calc(40 * var(--px));
   height: 46px;
 }
 .range-gaps .gap-note {
-  margin-left: 62px;
+  margin-left: calc(50 * var(--px) + 12px);
 }
 .range-gaps .gaps + .row {
   border-top: var(--hair) solid var(--line);

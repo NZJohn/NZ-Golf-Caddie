@@ -199,7 +199,7 @@ export function Choice<T extends string>({ label, value, options, onChange, hide
   return (
     <fieldset className="choice">
       <legend className={hideLabel ? 'sr' : 'label'}>{label}</legend>
-      <div className="segments" style={{ '--n': options.length, '--at': at } as React.CSSProperties}>
+      <div className="segments" style={{ '--n': options.length, '--at': at, '--chars': Math.max(...options.flatMap(([, text]) => text.split(/[ -]/).map((w) => w.length))) } as React.CSSProperties}>
         <i aria-hidden />
         {options.map(([v, text]) => (
           <label key={v} className={v === value ? 'on' : ''}>

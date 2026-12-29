@@ -272,10 +272,13 @@ export const cut = (page: Page): Promise<string[]> =>
       range.selectNodeContents(n);
       const name = `"${text.replace(/\s+/g, ' ').slice(0, 40)}"`;
       const rects = [...range.getClientRects()].filter((r) => r.width > 1);
+      const scrollers: DOMRect[] = [];
+      for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) if (/auto|scroll/.test(getComputedStyle(box).overflowY)) scrollers.push(box.getBoundingClientRect());
       for (const r of rects) {
         const size = parseFloat(getComputedStyle(el).fontSize);
         const mid = (r.top + r.bottom) / 2;
-        words.push({ text: name, el, r: new DOMRect(r.left, mid - size * 0.36, r.width, size * 0.72), stuck: stuck(el) });
+        // Scrolled out of its box, it lies over nothing.
+        if (!scrollers.some((b) => mid - size * 0.36 < b.top || mid + size * 0.36 > b.bottom)) words.push({ text: name, el, r: new DOMRect(r.left, mid - size * 0.36, r.width, size * 0.72), stuck: stuck(el) });
       }
       for (let box: Element | null = el; box && box !== document.body && !(el instanceof SVGElement); box = box.parentElement) {
         const s = getComputedStyle(box);

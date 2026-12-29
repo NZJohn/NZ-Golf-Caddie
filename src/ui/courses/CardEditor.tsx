@@ -533,10 +533,10 @@ function Pad({ card, at, digits, last, onDigit, onPick, onRub, onNext }: PadProp
           const i = d === 0 ? 10 : d;
           return key(String(d), d === 0 ? spot([4, 3, 2], [1, 11, 1]) : spot([Math.ceil(d / 3), ((d - 1) % 3) * 2 + 1, 2], [1, i > 5 ? i + 1 : i, 1]), () => onDigit(String(d)));
         })}
-      <button type="button" className="tool" style={spot([4, 1, 2], index ? [2, 5, 1] : [2, 1, 5])} aria-label="Delete" onMouseDown={(e) => e.preventDefault()} onClick={onRub}>
+      <button type="button" className="side-key" style={spot([4, 1, 2], index ? [2, 5, 1] : [2, 1, 5])} aria-label="Delete" onMouseDown={(e) => e.preventDefault()} onClick={onRub}>
         <Icon name="rub" />
       </button>
-      {key(last ? 'Finish' : optional ? 'Skip' : 'Next', spot(index ? [4, 3, 4] : [4, 5, 2], index ? [2, 11, 1] : [2, 7, 5]), onNext, { className: 'tool' })}
+      {key(last ? 'Finish' : optional ? 'Skip' : 'Next', spot(index ? [4, 3, 4] : [4, 5, 2], index ? [2, 11, 1] : [2, 7, 5]), onNext, { className: 'side-key' })}
     </section>
   );
 }

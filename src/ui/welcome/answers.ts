@@ -103,7 +103,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         id: 'gps',
         question: 'The GPS is poor, or in the wrong place',
         says: [
-          'The figure after *From you*, such as ±5 m, is how far out it could be. Trees, banks and buildings make it worse. Stand still in the open for a few seconds.',
+          'The figure after *From you*, such as ±5\u00a0m, is how far out it could be. Trees, banks and buildings make it worse. Stand still in the open for a few seconds.',
           'Still wrong? Tap *•••*, then *Put my ball on the map*. You can play a whole round that way.',
         ],
         also: 'location accuracy jumping wrong position rough bad poor finding',

@@ -81,7 +81,8 @@ export async function walk(page: Page, places: string[], tapping: boolean, look:
       await see(`${place} > a tap on the map`);
       if (await tap(page, 'Aim here')) await see(`${place} > a tap on the map > Aim here`);
     }
-    if (!tapping) continue;
+    // Every tap on the list of clubs puts one more in the bag, and the rest of the walk would have two of each.
+    if (!tapping || place === 'bag/new') continue;
     const screen = place.split('/').filter((_, i) => i !== 1).join('/');
     for (const first of await taps(page)) {
       if (done.has(`${screen} ${sort(first.name)}`)) continue;

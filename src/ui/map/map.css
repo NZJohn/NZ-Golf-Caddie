@@ -112,7 +112,7 @@
   height: 58px;
   border-radius: 18px;
   color: var(--ink);
-  font-size: calc(13 * var(--px));
+  font-size: min(calc(13 * var(--px)), 16px); /* "Centre" fits */
   font-weight: 600;
   line-height: 1.1;
 }
@@ -552,7 +552,7 @@
     height: 48px;
     gap: 0;
     border-radius: 16px;
-    font-size: calc(12 * var(--px));
+    font-size: min(calc(12 * var(--px)), 15px);
   }
   .tool .icon {
     width: 22px;

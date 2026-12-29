@@ -189,13 +189,13 @@ export function HittingScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
                   {k}
                 </button>
               ))}
-              <button className="digit tool" disabled={!now.typed} onClick={() => type('')}>
+              <button className="digit side-key" disabled={!now.typed} onClick={() => type('')}>
                 Clear
               </button>
               <button className="digit" onClick={() => key('0')}>
                 0
               </button>
-              <button className="digit tool" aria-label="Delete the last digit" disabled={!now.typed} onClick={() => type(now.typed.slice(0, -1))}>
+              <button className="digit side-key" aria-label="Delete the last digit" disabled={!now.typed} onClick={() => type(now.typed.slice(0, -1))}>
                 <Icon name="rub" />
               </button>
             </div>

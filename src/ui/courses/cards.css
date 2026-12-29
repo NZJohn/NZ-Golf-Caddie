@@ -55,7 +55,8 @@
 /* Starting one */
 .tees {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three, or fewer when the phone's text is large. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(30%, calc(82 * var(--px)))), 1fr));
   gap: 8px;
 }
 .tees button {
@@ -380,12 +381,12 @@
 .pad [aria-pressed='true'] {
   box-shadow: inset 0 0 0 3px var(--tint);
 }
-.pad .tool,
-.pad.strokeIndex .tool {
+.pad .side-key,
+.pad.strokeIndex .side-key {
   background: var(--fill);
   font-size: calc(19 * var(--px));
 }
-.pad .tool:last-child {
+.pad .side-key:last-child {
   background: var(--solid);
   color: var(--on-solid);
 }

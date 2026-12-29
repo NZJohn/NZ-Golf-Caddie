@@ -650,9 +650,11 @@ details[open] > summary .icon {
   padding: 0 0 7px;
 }
 .segments {
+  --size: calc(17 * var(--px));
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--n), 1fr);
+  container-type: inline-size;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   padding: 3px;
   border-radius: 26px;
   background: var(--fill);
@@ -674,6 +676,8 @@ details[open] > summary .icon {
   text-align: center;
   min-height: 46px;
   padding: 2px 5px;
+  /* The longest word always fits its place, whatever size the phone's text is. */
+  font-size: min(var(--size), calc((100cqw / var(--n) - 10px) / (var(--chars) * 0.52)));
   font-weight: 500;
   line-height: 1.1;
   border-radius: 23px;
@@ -1052,7 +1056,8 @@ input[aria-invalid] {
 }
 .chips.tall {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three, or fewer when the phone's text is large. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(30%, calc(88 * var(--px)))), 1fr));
 }
 .chips.tall button {
   display: flex;
@@ -1263,7 +1268,7 @@ input[aria-invalid] {
 .gap-row,
 .gap-axis {
   display: grid;
-  grid-template-columns: 34px 1fr 40px;
+  grid-template-columns: calc(34 * var(--px)) minmax(0, 1fr) calc(40 * var(--px));
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -1333,7 +1338,7 @@ i.est-dot {
   border: 3.5px solid var(--mark);
 }
 .gap-note {
-  margin-left: 46px;
+  margin-left: calc(34 * var(--px) + 12px);
   font-size: calc(15 * var(--px));
   color: var(--soft);
   padding: 2px 0 2px 10px;
@@ -1545,11 +1550,11 @@ a.row {
     width: 112px;
     height: 112px;
   }
-  .segments label {
-    font-size: calc(15 * var(--px));
+  .segments {
+    --size: calc(15 * var(--px));
   }
   .chips.tall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(45%, calc(88 * var(--px)))), 1fr));
   }
 }
 /*
