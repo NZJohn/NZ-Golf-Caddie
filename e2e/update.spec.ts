@@ -413,11 +413,11 @@ async function hasLiveVersion(page: Page, { live }: Versions, phone: Phone): Pro
   expect(await running(page)).toBe(appFile(live));
   expect(await kept(page)).toEqual(phone.kept);
 }
-/** Every record and every field, exactly as it was. A new version may add tables, but not touch these. */
+/** Every record and every field, exactly as it was. A new version may add tables and notes of its own, but not touch these. */
 async function expectAllKept(page: Page, before: Kept): Promise<void> {
   const now = await kept(page);
   for (const [name, records] of Object.entries(before.tables)) expect(now.tables[name], name).toEqual(records);
-  expect(now.words).toEqual(before.words);
+  for (const [name, text] of Object.entries(before.words)) expect(now.words[name], name).toEqual(text);
 }
 async function expectRunning(page: Page, v: Versions, which: 'live' | 'next'): Promise<void> {
   await expect(v[which].steps.playsLine(page)).toBeVisible(SLOW);

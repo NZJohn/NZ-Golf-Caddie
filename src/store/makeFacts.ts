@@ -111,9 +111,10 @@ export async function makeFacts(list: Source[], said: (kept: string[], noRoom: K
     if (!round) continue;
     if (on?.id !== courseId) on = await openCourse(courseId);
     const from = on.broken ? madeFrom + NO_HEIGHTS : madeFrom;
+    const events = await eventsOf(id);
     let facts: KeptFacts['facts'] = null;
     try {
-      facts = factsOf(replay(round, await eventsOf(id)), on.course, on.terrain);
+      facts = factsOf(replay(round, events), on.course, on.terrain);
     } catch (why) {
       console.error(why); // one odd round mustn't cost the others
     }

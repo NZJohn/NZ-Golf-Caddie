@@ -1,3 +1,0 @@
-facts.spec.ts
-lost.spec.ts
-stats.spec.ts

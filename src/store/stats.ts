@@ -76,7 +76,7 @@ function inWorker(list: Source[]): Promise<boolean> {
     let quiet = wait();
     w.onmessage = ({ data }: MessageEvent<Word>) => {
       clearTimeout(quiet);
-      if ('done' in data) return done(true);
+      if ('done' in data) return done(data.done);
       quiet = wait();
       hear(data.noRoom);
     };

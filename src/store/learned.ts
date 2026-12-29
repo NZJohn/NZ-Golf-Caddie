@@ -46,6 +46,13 @@ function keep(k: Kept): void {
   for (const f of listeners) f();
 }
 
+function forget(): void {
+  if (!now()) return;
+  kept = null;
+  localStorage.removeItem(NAME);
+  for (const f of listeners) f();
+}
+
 /** The parts of a club that change what its shots say. Not its place in the list. */
 const mattersOf = (clubs: Club[]) => clubs.map(partsOf).sort((a, b) => (a[0]! < b[0]! ? -1 : 1));
 const partsOf = ({ id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor }: Club) => [id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor];
@@ -65,6 +72,7 @@ async function bringUpToDate(bagId: string): Promise<void> {
   const [bag, clubs, settings, stock, sessions] = await Promise.all([db.bags.get(bagId), bagClubs(bagId), getSettings(), takeStock(), db.ranges.toArray()]);
   if (!bag) return;
   const range = sessions.filter((s) => s.finishedAt !== null && s.shots.length > 0);
+  if (!stock.rounds.length && !range.length) return forget(); // nothing to go by, so no worker is started for it
   const more: LearnAsk[4] = { lies: settings.lies, windGrowsWithHeight: settings.windGrowsWithHeight, no: settings.noChange };
   const key = hash(JSON.stringify([
     VERSION, bag.id, bag.handicap, bag.measuredTempC, bag.measuredAltitudeM, mattersOf(clubs), more,
