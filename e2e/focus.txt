@@ -1,2 +1,0 @@
-share.spec.ts
-competition.spec.ts

@@ -20,6 +20,7 @@ const SOON = { timeout: 15_000 };
 
 test('worked out when a round is finished, right to the last figure, and gone with the round', async ({ page, context, watch }) => {
   await forecast(context, watch);
+  watch.expected.push(/GPU stall due to ReadPixels/); // the map of its shots
   const s = season(3, 'facts', { competitions: 0.5 });
   const last = s.rounds[2]!;
   // The last one has yet to be finished.
@@ -39,6 +40,7 @@ test('worked out when a round is finished, right to the last figure, and gone wi
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).tap();
   await expect.poll(async () => Object.keys(await kept(page)).sort()).toEqual([s.rounds[0]!.id, s.rounds[1]!.id].sort());
   await button(page, 'Undo').tap();
+  await expect.poll(async () => (await rows(page, 'rounds')).length).toBe(3);
   await openAt(page, 'play/stats');
   await expect(page.locator('.which')).toContainText('3 rounds', SOON);
   expect(bare((await kept(page))[last.id]!.facts)).toEqual(bare({ ...s.facts[2]!, competition: false }));
