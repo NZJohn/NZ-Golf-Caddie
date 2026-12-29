@@ -13,6 +13,7 @@ import CourseMap, { type CourseMapProps } from '../map/CourseMap.tsx';
 import { Pin, Shapes } from '../map/overlays.tsx';
 import { WhereAmI } from '../map/WhereAmI.tsx';
 import type { Units } from '../units.ts';
+import { MapEar } from './explain/MapEar.tsx';
 import { PlanOnMap } from './PlanOnMap.tsx';
 import type { Practice } from './Practice.tsx';
 import { LandingSpot } from './ShortMark.tsx';
@@ -49,6 +50,7 @@ export default function RoundMap({ state, shots, placing, from, aim, flag, smart
   const left = aim && flag ? distanceM(aim.at, flag) : 0;
   return (
     <CourseMap {...map} brief onTap={onTap}>
+      <MapEar />
       <Trail state={state} shots={shots} skip={placing?.what === 'shot' ? placing.id : undefined} />
       {smart && from && aim && !placing && <Finishes {...smart.lands} />}
       {plan && !placing && <PlanOnMap plan={plan} units={units} />}

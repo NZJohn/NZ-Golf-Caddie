@@ -46,6 +46,7 @@ import { clock, sayEvent, sayShot, sayStrokes, whose } from './say.ts';
 import './round.css';
 import { useScene } from './smart.ts';
 import { useWakeLock } from './wakelock.ts';
+import { Explain } from './explain/Explain.tsx';
 import { useHint } from '../welcome/hints.ts';
 
 /** Browsers remember a file that didn't arrive and won't ask for it again, so only opening the app again helps. The round is all saved. */
@@ -761,6 +762,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
           {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
           {course && <Tool icon="here" text="Centre" label="Show what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
         </div>
+        <Explain />
       </div>
 
       <section className="hole-panel" ref={panel} aria-label="Hole" data-full={(!strict && !placing && !state.paused && !!hole) || undefined}>
