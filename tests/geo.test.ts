@@ -1,3 +1,4 @@
+import proj4 from 'proj4';
 import { describe, expect, it } from 'vitest';
 import { clipRing } from '../src/geo/clip.ts';
 import {
@@ -33,6 +34,18 @@ describe('NZTM', () => {
     const p = fromNZTM(toNZTM([169.125, -44.698]));
     expect(p[0]).toBeCloseTo(169.125, 8);
     expect(p[1]).toBeCloseTo(-44.698, 8);
+  });
+  it('agrees with the proj4 library to a tenth of a millimetre, there and back, all over New Zealand', () => {
+    const lib = proj4('WGS84', '+proj=tmerc +lat_0=0 +lon_0=173 +k=0.9996 +x_0=1600000 +y_0=10000000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
+    for (let lng = 166; lng <= 179; lng += 0.37) {
+      for (let lat = -47.5; lat <= -34; lat += 0.41) {
+        const [e, n] = toNZTM([lng, lat]);
+        const [x, y] = lib.forward([lng, lat]) as XY;
+        expect(Math.hypot(e - x, n - y)).toBeLessThan(0.0001);
+        const [a, b] = fromNZTM([e, n]);
+        expect(Math.hypot((a - lng) * 80_000, (b - lat) * 111_000)).toBeLessThan(0.0001);
+      }
+    }
   });
   it('finds the right Topo50 sheet', () => {
     expect(sheetAt(1564001, 6197999)?.name).toBe('AT24');

@@ -3,6 +3,7 @@ import { estimateCarry, startingPartSwings, type KnownClub } from '../bag/estima
 import { CATALOGUE, MAX_CLUBS, newClub, type Bag, type CatalogueClub } from '../bag/model.ts';
 import { tooFar } from '../caddie/calibrate.ts';
 import { db, newBag, newId, saveClubs, saveSettings } from '../store/db.ts';
+import { askToKeep } from '../store/keep.ts';
 import { Icon, NumberInput } from './controls.tsx';
 import { NumberRow } from './ClubEditor.tsx';
 import { BackButton, Group, Screen } from './layout.tsx';
@@ -52,7 +53,7 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
       );
       await saveSettings({ activeBagId: target.id });
     });
-    void navigator.storage?.persist?.(); // ask the phone not to clear the clubs when it runs short of space
+    void askToKeep(); // ask the phone not to clear the clubs when it runs short of space
     // They may have got a course already, by looking at those first.
     const [course] = onWay ? await db.downloads.limit(1).primaryKeys() : [];
     go(!onWay ? 'bag' : course ? `welcome/ready/${encodeURIComponent(course)}` : 'welcome/course');

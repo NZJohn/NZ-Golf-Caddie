@@ -69,8 +69,17 @@ export function unpack(row: KeptFacts): RoundFacts | null {
   return { ...facts, holes };
 }
 
+/** Another one after "Start clean" on the crash screen: see `src/rescue.ts`. A worker can't look that up, so whoever starts one names it after the database. */
+export const DATABASE: string = (() => {
+  if (typeof document === 'undefined') return (globalThis as { name?: string }).name || 'golf-caddie';
+  try {
+    return localStorage.getItem('golf-caddie-database') || 'golf-caddie';
+  } catch {
+    return 'golf-caddie';
+  }
+})();
 // 'strict' waits until the phone has really written it down, so a flat battery loses nothing that was shown as saved.
-export const db = new Dexie('golf-caddie', { chromeTransactionDurability: 'strict' }) as Dexie & {
+export const db = new Dexie(DATABASE, { chromeTransactionDurability: 'strict' }) as Dexie & {
   bags: EntityTable<Bag, 'id'>;
   clubs: EntityTable<Club, 'id'>;
   settings: EntityTable<Settings, 'id'>;

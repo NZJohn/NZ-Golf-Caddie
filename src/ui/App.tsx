@@ -5,6 +5,7 @@ import type { Club } from '../bag/model.ts';
 import { useCompetition, useCompetitionKnown } from '../store/competition.ts';
 import { bagClubs, db, getSettings, unfinished } from '../store/db.ts';
 import { useRangeWaiting } from '../store/heldRange.ts';
+import { askQuietly } from '../store/keep.ts';
 import { useLearned, useWithScatter } from '../store/learned.ts';
 import { saveHeldRange } from '../store/ranges.ts';
 import { saveHeld, useWaiting } from '../store/rounds.ts';
@@ -16,6 +17,7 @@ import { Announcer } from './announce.tsx';
 import { LockedScreen } from './play/Competition.tsx';
 import { PlayArea } from './play/PlayArea.tsx';
 import { Panes, useWide } from './layout.tsx';
+import { isInstalled } from './phone.ts';
 import { QuickSetup } from './QuickSetup.tsx';
 import { swap, useRoute } from './route.ts';
 import { SettingsPage, SettingsScreen } from './SettingsScreen.tsx';
@@ -108,7 +110,13 @@ export function App() {
     arrived.current = !!data;
   }, [tab, sub, id, !data]);
 
-  if (!data || !known || !opened) return null;
+  const ready = !!data && known && opened;
+  useEffect(() => {
+    if (!ready) return;
+    window.rescue.up();
+    if (isInstalled()) askQuietly();
+  }, [ready]);
+  if (!ready) return null;
   const { settings, bag, bags, clubs } = data;
   const units = UNITS[settings.units];
 

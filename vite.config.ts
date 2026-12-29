@@ -1,8 +1,8 @@
 import react from '@vitejs/plugin-react';
-import { cpSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Connect, type Plugin } from 'vite';
+import { defineConfig, minify, transformWithOxc, type Connect, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const DATA = fileURLToPath(new URL('./data', import.meta.url));
@@ -43,14 +43,43 @@ function courseFiles(): Plugin {
   };
 }
 
+/** Writes the crash screen into the page itself, so that it is there when nothing else is. In plain words that older browsers know too. */
+function rescue(): Plugin {
+  const file = fileURLToPath(new URL('./src/rescue.ts', import.meta.url));
+  return {
+    name: 'rescue',
+    transformIndexHtml: async (html) => {
+      const { code } = await transformWithOxc(readFileSync(file, 'utf8'), file, { target: 'es2018', sourcemap: false });
+      const small = await minify('rescue.js', code, { compress: { target: 'es2018' }, mangle: true });
+      if (!html.includes('/* rescue */') || /<\/script/i.test(small.code)) throw new Error('The crash screen has nowhere to go in index.html.');
+      return html.replace('/* rescue */', () => small.code);
+    },
+  };
+}
+
 export default defineConfig({
   // Relative, so the same build works on GitHub Pages, Cloudflare Pages or any folder.
   base: './',
   worker: { format: 'es' },
   define: { __BUILT__: JSON.stringify(new Date().toISOString()) },
-  build: { target: 'es2022' },
+  build: {
+    target: 'es2022',
+    rolldownOptions: {
+      output: {
+        // Libraries change far less often than the app. In files of their own, an update doesn't fetch them again.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'database', test: /node_modules[\\/]dexie/ },
+            { name: 'map-library', test: /node_modules[\\/]maplibre-gl[\\/].*\.m?js$/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
+    rescue(),
     courseFiles(),
     VitePWA({
       // Never swap the app out from under someone mid-round. They are asked first.

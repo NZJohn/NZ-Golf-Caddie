@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings } from '../../bag/model.ts';
 import { stamp } from '../../round/competition.ts';
 import { plural } from '../../round/scoreWords.ts';
-import type { RoundEvent, RoundState } from '../../round/types.ts';
+import type { Round, RoundEvent, RoundState } from '../../round/types.ts';
 import { holesCsv, shotsCsv } from '../../stats/csv.ts';
 import type { RoundFacts } from '../../stats/types.ts';
 import { useCompetition, useCompetitionKnown } from '../../store/competition.ts';
@@ -16,7 +16,7 @@ import { isOf } from '../../store/makeFacts.ts';
 import { useFacts } from '../../store/stats.ts';
 import { Icon, Switch } from '../controls.tsx';
 import { Group, Sheet } from '../layout.tsx';
-import { canShare, download, give, saveRounds, share, sharesToSave } from '../saveFile.ts';
+import { canShare, download, give, roundsFile, share, sharesToSave, useReady } from '../saveFile.ts';
 import { fileName } from './fileName.ts';
 import { inWords, ownName, pictureOf, type Names } from './card.ts';
 import { makePicture } from './paint.ts';
@@ -56,7 +56,7 @@ export function ShareAll() {
           rounds={rounds}
           name={(what) => fileName(`golf-${what}`, 'csv')}
           wait={working ? `Working out ${plural(working, 'more round')}` : rounds.length ? null : 'No finished rounds yet'}
-          app={{ label: 'Every round, for this app', hint: 'Loads like a backup, on this phone or another. Everyone’s names are in it.', save: () => saveRounds() }}
+          app={{ label: 'Every round, for this app', hint: 'Loads like a backup, on this phone or another. Everyone’s names are in it.', round: undefined }}
           note={`The tables have ${plural(rounds.length, 'finished round')} in them. Practice rounds are left out.`}
         />
       </Sheet>
@@ -165,7 +165,7 @@ function RoundFiles({ state }: { state: RoundState }) {
       rounds={round.practice ? null : mine}
       name={(what) => fileName(`golf-${what}`, 'csv', round)}
       wait={wait}
-      app={{ label: 'The round, for this app', hint: `Loads like a backup, on this phone or another.${round.players.length > 1 ? ' Everyone’s names are in it.' : ''}`, save: () => saveRounds(round) }}
+      app={{ label: 'The round, for this app', hint: `Loads like a backup, on this phone or another.${round.players.length > 1 ? ' Everyone’s names are in it.' : ''}`, round }}
       note={round.practice ? 'Practice rounds don’t go in tables.' : mine[0]?.missing.join(' ')}
     />
   );
@@ -177,13 +177,15 @@ interface FilesProps {
   name: (what: 'holes' | 'shots') => string;
   /** Why the tables can't be had yet. */
   wait: string | null;
-  app: { label: string; hint: string; save: () => Promise<boolean> };
+  /** `round` is undefined for all of them. */
+  app: { label: string; hint: string; round: Round | undefined };
   note?: string | undefined;
 }
 function Files({ rounds, name, wait, app, note }: FilesProps) {
   const [said, setSaid] = useState<{ id: string; text: string; bad?: boolean } | null>(null);
   // Read before the tap, not after: an iPhone opens its share sheet only straight after one.
   const clubs = useLiveQuery(() => db.clubs.toArray(), []);
+  const forApp = useReady(() => roundsFile(app.round), app.round?.id ?? 'all');
   const none = !!rounds?.every((r) => r.holes.every((h) => !h.shots.length));
   const csv = (text: string, file: string) => give(new File([text], file, { type: 'text/csv' }));
   const row = (id: string, label: string, hint: string, save: () => Promise<boolean>, off = false) => {
@@ -210,7 +212,7 @@ function Files({ rounds, name, wait, app, note }: FilesProps) {
     <Group title="Files" note={note || undefined}>
       {rounds && row('holes', 'Holes, for a spreadsheet', wait ?? 'Scores, putts, fairways and greens. One row to a hole', () => csv(holesCsv(rounds), name('holes')), !!wait)}
       {rounds && row('shots', 'Shots, for a spreadsheet', wait ?? (none ? 'No shots were marked' : 'Clubs, distances, lies and wind. One row to a shot'), () => csv(shotsCsv(rounds, clubs), name('shots')), !!wait || none || !clubs)}
-      {row('app', app.label, app.hint, app.save)}
+      {row('app', app.label, app.hint, async () => give(await forApp()))}
       <p className="sr" role="status">
         {said?.text}
       </p>
