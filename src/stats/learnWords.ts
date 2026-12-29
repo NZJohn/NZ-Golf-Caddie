@@ -24,7 +24,10 @@ export const shotsWords = (n: number, unsureM: number, u: Units): string => `Fro
 /** "Of 31 shots, 8 went left, 6 straight and 17 right." Null when nobody knows where any was aimed. */
 export function sidesWords({ tally: t }: ClubRecord): string | null {
   if (!t.sides) return null;
-  return `Of ${t.sides} with a target, ${t.left} finished left, ${t.sides - t.left - t.right} straight and ${t.right} right.`;
+  const straight = t.sides - t.left - t.right;
+  return t.green
+    ? `Of ${t.sides + t.green} with a target, ${t.green} finished on the green, and of the others ${t.left} went left, ${straight} straight and ${t.right} right.`
+    : `Of ${t.sides} with a target, ${t.left} finished left, ${straight} straight and ${t.right} right.`;
 }
 /** The same for short and long, for targets the club can just reach. */
 export function lengthWords({ tally: t }: ClubRecord): string | null {
@@ -32,6 +35,11 @@ export function lengthWords({ tally: t }: ClubRecord): string | null {
   return `Of ${t.reachable} at a target about that far off, ${t.short} came up short and ${t.long} went long.`;
 }
 /** Why there are fewer than they hit. */
-export function leftOutWords(n: number): string {
-  return n ? ` ${n} ${n === 1 ? 'was' : 'were'} left out: caught badly, stopped by trees, hit at something near, or with too rough a position.` : '';
+export function leftOutWords({ leftOut, unknown }: Pick<ClubRecord, 'leftOut' | 'unknown'>): string {
+  const other = leftOut - unknown;
+  const parts = [
+    other > 0 && `${other} ${other === 1 ? 'was' : 'were'} left out: caught badly, stopped by trees, hit at something near, or with too rough a position.`,
+    unknown > 0 && `${unknown} more may have reached the green, but with no putts on the card nobody can tell, so this club can look shorter than it is.`,
+  ];
+  return parts.filter(Boolean).map((x) => ` ${x}`).join('');
 }

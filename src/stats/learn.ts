@@ -10,7 +10,7 @@ import { goodShare, MISS_SHIFT, patternOf } from '../caddie/spread.ts';
 import type { RangeSession, RangeShot } from '../range/types.ts';
 import type { Lie } from '../round/types.ts';
 import { level, levelRange, swung, WIND_SHARE, type Levelled, type Swung } from './level.ts';
-import { against, middleOf, type Middle, type Seen } from './middle.ts';
+import { against, between, middleOf, type Middle, type Seen } from './middle.ts';
 import type { RoundFacts, ShotFact } from './types.ts';
 
 /** One full story of a club, for one lie or for all of them. Distances are as if on level ground on a still day, in the air the bag was measured in. */
@@ -22,6 +22,8 @@ export interface ClubRecord {
   /** Shots that could be used, and those left out as mishits, part swings or too unsure. */
   shots: number;
   leftOut: number;
+  /** Of those left out, ones that may well have reached the green. With no putts on the card and no mark after them, nobody can tell. */
+  unknown: number;
   /** How many of `shots` were hit at a range. */
   range: number;
   /** Middle one of the good shots. Total is where the ball stopped, carry is worked back from it. */
@@ -36,8 +38,11 @@ export interface ClubRecord {
   rightM: number;
   /** In words: "Usually short and right". Null when there is no pattern. */
   miss: string | null;
-  /** How they finished against the target. A shot within 2 m of the line is neither side, and only targets the club can reach count for short and long. */
-  tally: { left: number; right: number; sides: number; short: number; long: number; reachable: number };
+  /**
+   * How they finished against the target. `left` and `right` are out of `sides`, and one within 2 m of the line is neither. `green` finished on the green, nobody marked where.
+   * `short` and `long` are out of `reachable`, targets about as far off as the club goes.
+   */
+  tally: { left: number; right: number; sides: number; green: number; short: number; long: number; reachable: number };
   /** The good ones, to draw: metres past the middle of them and to the right of the line. Only for every lie together. */
   points: [longM: number, rightM: number][];
   /** Good shots still needed before a change could be suggested, when it looks as if there might be one. Null when it doesn't. */
@@ -99,10 +104,10 @@ const TOO_UNSURE_M = 15;
 const [MATTERS_M, MATTERS] = [4, 0.03];
 /** good shots, from different days, since a day's wind is wrong for all of its shots, */
 const [ENOUGH, DAYS] = [15, 5];
-/** a middle known this well, in metres or as a share of the carry, */
-const [KNOWN_TO_M, KNOWN_TO] = [1.8, 0.011];
-/** and shots that speak this strongly against the number in the bag: see `against`. About one time in five thousand by chance. */
-const CERTAIN = 3.75;
+/** a middle known this well, in metres, as a share of the carry or of the change, */
+const [KNOWN_TO_M, KNOWN_TO, KNOWN_TO_CHANGE] = [2.2, 0.0135, 0.15];
+/** and shots that speak this strongly against the number in the bag: see `against`. About one time in two thousand by chance. */
+const CERTAIN = 3.5;
 /** What no number of shots gets rid of, as a share of the carry: how soft or firm the ground was, and the flight worked back. */
 const NEVER_SURE = 0.01;
 /** Less than this against the bag's number and there is no saying whether there is a change at all. */
@@ -116,15 +121,23 @@ const [KNOWN_SIDE, KNOWN_WAY] = [6, 8];
 /** Fewer than this and there is no scatter of its own to show. */
 export const FEW = 6;
 
+/** A flag this much further than the carry can still be reached. */
+const IN_REACH = 1.2;
+/** With more than this share of them unknown, the ones that are known are mostly the ones that missed, and a club looks short that isn't. */
+const TOO_FEW_KNOWN = 0.12;
+
 interface One extends Levelled {
   at: number;
   day: string;
   lie: Lie | null;
   range: boolean;
-  /** Of the target, as a share of the distance, and how unsure that is. Null with no target. Infinity for a ball that was lost. */
-  wide: { share: number; unsure: number; m: number } | null;
-  /** The target, as if on level ground, and how far past it the ball finished. */
-  target: { carryM: number; longM: number } | null;
+  /**
+   * Of the target, as a share of the distance, and how unsure that is. Null with no target. Infinity for a ball that was lost. With `to`,
+   * it was somewhere from `share` to there, on the green.
+   */
+  wide: { share: number; to?: number; unsure: number; m: number | null } | null;
+  /** The target, as if on level ground, and how far past it the ball finished. Null for somewhere on the green. */
+  target: { carryM: number; longM: number | null } | null;
   /** Nothing but the ground stopped it, so it says how far this club goes from that lie. */
   clear: boolean;
   /** And the lie is one that the club's usual distance can be told from. */
@@ -136,6 +149,7 @@ interface Group {
   swing: Swung;
   all: One[];
   leftOut: number;
+  unknown: number;
 }
 
 export function learn(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: RangeSession[], more: LearnMore = {}): Learned {
@@ -173,8 +187,8 @@ export function learn(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: Rang
       const from = g.all.filter((x) => x.lie === lie && x.clear && !x.range);
       if (lie === null || !from.length) continue;
       const wild = effectOf(lie, more.lies).spread;
-      const here = fit(from.map((x) => ({ ...x, carryM: x.fromLieM })), { ...guess, scatterM: middle.scatterM * wild }, 1);
-      if (here) out.records.push(recordOf({ ...g, leftOut: 0 }, from, here, sidesOf(g.all.filter((x) => x.lie === lie), sides.side * wild), lie, null));
+      const here = fit(from.map((x) => ({ ...x, carryM: x.fromLieM, ...(x.span && { span: [x.span[0] * (x.fromLieM / x.carryM), x.span[1] * (x.fromLieM / x.carryM)] as [number, number] }) })), { ...guess, scatterM: middle.scatterM * wild }, 1);
+      if (here) out.records.push(recordOf({ ...g, leftOut: 0, unknown: 0 }, from, here, sidesOf(g.all.filter((x) => x.lie === lie), sides.side * wild), lie, null));
     }
     if (g.size === 'full' && played) out.spreads.push(spreadOf(g, played, sides));
   }
@@ -192,7 +206,7 @@ function gather(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: RangeSessi
     const club = have.get(clubId);
     if (!g && club) {
       const swing = swung(club, size, bag, usualM);
-      if (swing) groups.set(key, (g = { club, size, swing, all: [], leftOut: 0 }));
+      if (swing) groups.set(key, (g = { club, size, swing, all: [], leftOut: 0, unknown: 0 }));
     }
     return g ?? null;
   };
@@ -209,8 +223,9 @@ function gather(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: RangeSessi
         if (!g || full(g)) return;
         // From beside trees it may have been held back, or have hit one.
         const one = shotOf(s, r, g, more, !!before?.byTrees);
-        if (one) g.all.push(one);
-        else g.leftOut++;
+        if (one) return void g.all.push(one);
+        g.leftOut++;
+        if (s.lengthM === null && s.after === null && s.leftM !== null && s.leftM < IN_REACH * g.swing.carryM) g.unknown++;
       });
   for (const session of [...range].sort((a, b) => b.startedAt - a.startedAt)) {
     const hits = new Map<string, RangeShot[]>();
@@ -238,18 +253,26 @@ function shotOf(s: ShotFact, r: RoundFacts, g: Group, more: LearnMore, fromTrees
   if (s.penalties || s.after === 'water' || (s.unsureM ?? 0) > TOO_UNSURE_M) return null;
   const got = level(s, g.swing, more);
   if (!got) return null;
+  if (got.span) {
+    const far = (s.green!.frontM + s.green!.backM) / 2;
+    const wide = { share: s.green!.leftM / far, to: s.green!.rightM / far, unsure: acrossDoubt(s, 3 / far), m: null };
+    return { ...base, ...got, wide, target: { carryM: got.carryM, longM: null }, clear: !fromTrees, counts: !fromTrees && FAIR.has(s.lie) };
+  }
   // Trees stop a ball short. It still says which way it went.
   const clear = !fromTrees && s.after !== 'trees' && !(s.byTrees && s.after !== 'green');
   const { target } = s;
   const along = target && target.distanceM + target.longM;
   const wide = target && along! > 0.5 * g.swing.carryM && target.distanceM > 1
-    ? { share: target.rightM / along!, unsure: Math.hypot((s.unsureM ?? 5) / along!, 0.35 * WIND_SHARE * Math.abs(s.wind?.acrossKmh ?? 0)), m: target.rightM }
+    ? { share: target.rightM / along!, unsure: acrossDoubt(s, (s.unsureM ?? 5) / along!), m: target.rightM }
     : null;
   return { ...base, ...got, wide, target: target && { carryM: (target.distanceM * got.carryM) / s.lengthM!, longM: target.longM },
     clear,
     counts: clear && FAIR.has(s.lie),
   };
 }
+
+/** How far out the side it finished could be, as a share of the length: the position, and what the wind did that they didn't aim off for. */
+const acrossDoubt = (s: ShotFact, position: number): number => Math.hypot(position, 0.35 * WIND_SHARE * Math.abs(s.wind?.acrossKmh ?? 0));
 
 /** The ones a club's distance can be told from: not hit at something near, once it is known about how far the club goes. */
 function keep(g: Group, usual: Usual): One[] {
@@ -276,7 +299,7 @@ function usualFor({ club, size, swing }: Group, bag: Bag): Usual {
   return { scatterM: p.depthM * goodShare(p.bad), bad: p.bad, side: p.sideM / swing.carryM };
 }
 const asSeen = (shots: One[], wild = 0): Seen[] =>
-  shots.filter((x) => (wild ? x.clear : x.counts)).map((x) => ({ m: x.carryM, wild: wild || (x.lie ? effectOf(x.lie).spread : 1), unsureM: x.unsureM }));
+  shots.filter((x) => (wild ? x.clear : x.counts)).map((x) => ({ m: x.span?.[0] ?? x.carryM, ...(x.span && { to: x.span[1] }), wild: wild || (x.lie ? effectOf(x.lie).spread : 1), unsureM: x.unsureM }));
 const fit = (shots: One[], u: Usual, wild = 0): Middle | null => middleOf(asSeen(shots, wild), u);
 /** One figure for how this player does against what is usual, over every club. Each comes with some of what is usual in it, which is taken out first. */
 function overall(clubs: [shots: number, times: number][]): number {
@@ -300,19 +323,21 @@ function sidesOf(all: One[], usual: number): Sides {
   let [right, side] = [0, usual];
   let known = 0;
   for (let i = 0; i < 25; i++) {
-    let [top, under, gap] = [0, 0, KNOWN_SIDE * usual * usual];
+    let [top, under, sure, gap] = [0, 0, 0, KNOWN_SIDE * usual * usual];
     for (const s of found) {
       const own = (side * s.wild) ** 2;
       const v = own + s.unsure ** 2;
-      const z = (s.share - right) / Math.sqrt(v);
+      const { mean, vary } = between(right, Math.sqrt(v), s.share, s.to);
+      const z = (mean - right) / Math.sqrt(v);
       const w = Math.min(1, CLIP / Math.abs(z || 1)) / v;
-      top += w * s.share;
+      top += w * mean;
       under += w;
-      gap += ((own / v) ** 2 * Math.min(z * z, CLIP * CLIP) * v + own * (1 - own / v)) / s.wild ** 2;
+      sure += w * (1 - vary / v);
+      gap += ((own / v) ** 2 * (Math.min(z * z, CLIP * CLIP) * v + vary) + own * (1 - own / v)) / s.wild ** 2;
     }
     gap += (seen.length - found.length) * LOST2 * side * side;
     if (under) right = top / under;
-    known = under;
+    known = sure;
     side = Math.sqrt(gap / (seen.length + KNOWN_SIDE));
   }
   return { shots: seen.length, right, unsure: known ? 1 / Math.sqrt(known) : Infinity, side };
@@ -333,10 +358,11 @@ function suggest(g: Group, known: One[], m: Middle | null, shift: number, usual:
   const change = Math.abs(toM - fromM);
   if (change < Math.max(MATTERS_M, MATTERS * fromM)) return null;
   const good = known.filter((_, i) => m.good[i]);
+  if (g.unknown > TOO_FEW_KNOWN * (good.length + g.unknown)) return null;
   const days = new Set(good.map((x) => x.day)).size;
   const least = NEVER_SURE * toM;
   const sure = against(asSeen(known), usual, m, m.m - Math.sign(toM - fromM) * (change - least));
-  const knownTo = Math.max(KNOWN_TO_M, KNOWN_TO * toM);
+  const knownTo = Math.max(KNOWN_TO_M, KNOWN_TO * toM, KNOWN_TO_CHANGE * change);
   if (good.length >= ENOUGH && days >= DAYS && m.unsureM <= knownTo && sure > CERTAIN)
     return { clubId: g.club.id, size: g.size, fromM, toM, shots: good.length, unsureM: Math.hypot(m.unsureM, least) };
   if (sure < HINT) return null;
@@ -356,15 +382,15 @@ const REACH = 0.05;
 function recordOf(g: Group, known: One[], m: Middle, s: Sides, lie: Lie | null, more: number | null): ClubRecord {
   const good = known.filter((_, i) => m.good[i]);
   const from = lie === null ? g.all.filter((x) => !x.range) : known;
-  const wides = from.flatMap((x) => (x.wide && x.wide.share !== Infinity ? [x.wide.m] : []));
-  const ends = from.flatMap((x) => (x.target && Math.abs(x.target.carryM / m.m - 1) < REACH ? [x.target.longM] : []));
+  const wides = from.flatMap((x) => (x.wide?.m != null && x.wide.share !== Infinity ? [x.wide.m] : []));
+  const ends = from.flatMap((x) => (x.target && Math.abs(x.target.carryM / m.m - 1) < REACH ? [x.target.longM ?? 0] : []));
   const count = (v: number[], ok: (x: number) => boolean) => v.filter(ok).length;
-  const tally = { left: count(wides, (x) => x < -STRAIGHT_M), right: count(wides, (x) => x > STRAIGHT_M), sides: wides.length, short: count(ends, (x) => x < -THERE_M), long: count(ends, (x) => x > THERE_M), reachable: ends.length };
+  const tally = { left: count(wides, (x) => x < -STRAIGHT_M), right: count(wides, (x) => x > STRAIGHT_M), sides: wides.length, green: from.filter((x) => x.span).length, short: count(ends, (x) => x < -THERE_M), long: count(ends, (x) => x > THERE_M), reachable: ends.length };
   return {
-    clubId: g.club.id, size: g.size, lie, shots: good.length, leftOut: g.leftOut + from.length + (lie === null ? g.all.filter((x) => x.range).length : 0) - good.length, range: good.filter((x) => x.range).length,
+    clubId: g.club.id, size: g.size, lie, shots: good.length, leftOut: g.leftOut + from.length + (lie === null ? g.all.filter((x) => x.range).length : 0) - good.length, unknown: g.unknown, range: good.filter((x) => x.range).length,
     totalM: m.m * (1 + g.swing.run), carryM: m.m, unsureM: Math.hypot(m.unsureM, NEVER_SURE * m.m),
     depthM: m.scatterM / goodShare(m.bad), sideM: s.side * m.m, rightM: s.shots ? s.right * m.m : 0,
-    miss: missWords(tally, s), tally, points: lie === null ? good.flatMap((x) => (x.wide ? [[tenth(x.carryM - m.m), tenth(x.wide.share * m.m)] as [number, number]] : [])) : [], more,
+    miss: missWords(tally, s), tally, points: lie === null ? good.flatMap((x) => (x.wide && !x.span ? [[tenth(x.carryM - m.m), tenth(x.wide.share * m.m)] as [number, number]] : [])) : [], more,
   };
 }
 /** More than chance would do about one time in a thousand, because it is asked of every club. */

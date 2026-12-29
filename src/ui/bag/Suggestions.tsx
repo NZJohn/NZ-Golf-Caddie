@@ -16,13 +16,9 @@ interface Props {
   learned: Learned | null;
   units: Units;
 }
-/** The ones that still fit the bag as it is this moment. A change in the bag takes a second to be worked through. */
+/** The ones that still fit the bag as it is this moment, in its order. A change in the bag takes a second to be worked through. */
 function standing({ clubs, learned }: Props): { club: Club; s: Suggestion }[] {
-  return (learned?.suggestions ?? []).flatMap((s) => {
-    const club = clubs.find((c) => c.id === s.clubId);
-    const now = club && inBag(club, s.size);
-    return club && now && Math.abs(now.metres - s.fromM) < 1 ? [{ club, s }] : [];
-  });
+  return clubs.flatMap((club) => (learned?.suggestions ?? []).filter((s) => s.clubId === club.id && Math.abs((inBag(club, s.size)?.metres ?? 0) - s.fromM) < 1).map((s) => ({ club, s })));
 }
 
 export function SuggestionsRow(props: Props) {
