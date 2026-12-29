@@ -287,7 +287,7 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
         <button
           className="btn"
           aria-label={practice ? 'Start practising' : 'Start round'}
-          aria-describedby="to-check"
+          aria-describedby={toCheck > 0 && !practice ? 'to-check' : undefined}
           disabled={practice && s.run.unmapped.length === s.run.holes.length}
           onClick={() => (going.length ? setAsking(true) : void start())}
         >

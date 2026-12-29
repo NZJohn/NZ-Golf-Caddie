@@ -59,10 +59,10 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   await open(page, COURSE, 16);
   await expect(club(page)).toHaveText(CLUB);
   await expect(board(page)).toContainText(/swing\. Aim /);
-  await expect(board(page)).toContainText(/1[23]\d m, plays \d+/);
+  await expect(board(page)).toContainText(/1[23]\d\sm, plays \d+/);
   await expect(board(page).locator('.advice-near li')).toHaveCount(3);
-  await expect(board(page).locator('.advice-near li').first()).toContainText(/\d+ m short/);
-  await expect(board(page).locator('.advice-near li').last()).toContainText(/\d+ m past/);
+  await expect(board(page).locator('.advice-near li').first()).toContainText(/\d+\sm short/);
+  await expect(board(page).locator('.advice-near li').last()).toContainText(/\d+\sm past/);
   await expect(page.getByRole('button', { name: /^Mark shot/ })).toContainText((await club(page).innerText()).trim());
   await shot(page, `advice-approach-${test.info().project.name}`);
 
@@ -104,7 +104,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   await expect.poll(async () => (await eventsOf(page)).filter((e) => e.kind === 'wind')).toHaveLength(1);
   expect((await eventsOf(page)).at(-1)).toMatchObject({ kind: 'wind', wind: { kmh: 40, source: 'player' } });
   sheet = await openSheet(page);
-  await sheet.getByRole('button', { name: /^Use the forecast, 20 km\/h from the south/ }).tap();
+  await sheet.getByRole('button', { name: /^Use the forecast, 20\skm\/h from the south/ }).tap();
   // And another club than the one suggested.
   await button(page, '5-iron').tap();
   await button(page, 'Done').tap();
@@ -116,7 +116,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
 test('up a big hill, on a slope map the climb counts', async ({ page, context, watch }) => {
   await forecast(context, watch, { kmh: 0 });
   await open(page, COURSE, 14, { first: true });
-  await expect(board(page)).toContainText(/Uphill 1[23] m/);
+  await expect(board(page)).toContainText(/Uphill 1[23]\sm/);
   expect(await plays(page)).toBeGreaterThan(178);
   await shot(page, `advice-tee-${test.info().project.name}`);
 });
@@ -193,12 +193,12 @@ test('when the phone shuts the calculator down without a word, the club still fo
   });
   let stop = await standAt(context, short(COURSE, 16, 130));
   await open(page, COURSE, 16);
-  await expect(board(page)).toContainText(/1[23]\d m, plays/);
+  await expect(board(page)).toContainText(/1[23]\d\sm, plays/);
   await page.evaluate(() => (window as unknown as { hush(): void }).hush());
   await stop();
   stop = await standAt(context, short(COURSE, 16, 90));
   // Until it is found out, the old club is up with the old distance beside it.
-  await expect(board(page)).toContainText(/(8|9)\d m, plays/, { timeout: 25_000 });
+  await expect(board(page)).toContainText(/(8|9)\d\sm, plays/, { timeout: 25_000 });
   await stop();
 });
 
@@ -215,7 +215,7 @@ test('in a competition: how far, the forecast, and a club to write down', async 
   await forecast(context, watch, { kmh: 24, from: 225 });
   const stop = await standAt(context, short(COURSE, 5, 130));
   await open(page, COURSE, 5, { competition: true });
-  await expect(club(page)).toHaveText(/^1[23]\d m$/);
+  await expect(club(page)).toHaveText(/^1[23]\d\sm$/);
   await expect(board(page)).toContainText('Forecast wind 24 km/h from the south-west, just now.');
   await expect(board(page)).not.toContainText(/plays|Aim|hill|swing/i);
   await expect(button(page, 'Heavy rough')).toHaveCount(0);

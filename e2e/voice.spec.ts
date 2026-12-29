@@ -135,7 +135,7 @@ test('nothing while they walk, nor where the last shot was marked, and then the 
   await stop();
   await walk(context, a, b, 24);
   expect(await words(page), 'on the way').toHaveLength(1);
-  await expect(board(page)).toContainText(/1[12]\d m/);
+  await expect(board(page)).toContainText(/1[12]\d\sm/);
   stop = await standAt(context, b, 4);
   await expect.poll(() => words(page), { timeout: 25_000 }).toHaveLength(2);
   const plays = /plays (\d+)/.exec(await board(page).innerText())![1];
@@ -319,7 +319,7 @@ test('practice speaks as well, for each new ball', async ({ page }) => {
   await expect.poll(() => words(page), { timeout: 15_000 }).toHaveLength(1);
   await page.waitForTimeout(600);
   await mark(page).tap();
-  await expect(page.locator('.practice-bar')).toContainText(/went \d+ m/);
+  await expect(page.locator('.practice-bar')).toContainText(/went \d+\sm/);
   const again = await page.locator('.round-do .mark').innerText();
   if (/^Hit it/.test(again) && !/green/.test(again)) await expect.poll(() => words(page), { timeout: 15_000 }).toHaveLength(2);
 });

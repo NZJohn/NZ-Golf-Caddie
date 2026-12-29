@@ -194,7 +194,7 @@ test('a finished round: totals, best and worst, shots on the map, carry on, dele
   await shot(page, `shots-all-${test.info().project.name}`);
   await shots.getByRole('button', { name: 'Next hole' }).tap();
   await expect(shots.getByRole('listitem')).toHaveCount(3);
-  await expect(shots.getByRole('listitem').first()).toHaveText(/1Driver.*Tee\d+ m/i);
+  await expect(shots.getByRole('listitem').first()).toHaveText(/1Driver.*Tee\d+\sm/i);
   await page.waitForTimeout(900);
   await shot(page, `shots-hole-${test.info().project.name}`);
 
@@ -282,7 +282,7 @@ const faults = (page: Page) =>
       if (r.width <= 1) continue;
       if (/auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1) out.push(`${name(el)} scrolls sideways`);
       if (r.right > innerWidth + 1 || r.left < -1) out.push(`${name(el)} runs off the side`);
-      if (el.matches('button, a, h1, h2, h3, p, b, small, i, span:not(.card-name)') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') out.push(`${name(el)} is cut off`);
+      if (el.matches('button, a, h1, h2, h3, p, b, small, i, span:not(.card-name, .sr)') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') out.push(`${name(el)} is cut off`);
       if (el.matches('.card-score') && el.previousElementSibling && r.left < el.previousElementSibling.getBoundingClientRect().right - 1) out.push(`${name(el)} overlaps`);
     }
     for (const el of root.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], select, input')) {

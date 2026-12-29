@@ -21,8 +21,8 @@ test('Gaps shows every club at its own carry, and picking one updates the figure
   await expect(gapRow(page, 'D')).toHaveAttribute('aria-pressed', 'true');
   await expect(gapRow(page, '7i')).toHaveAttribute('aria-pressed', 'false');
   await expect(fact(page, 'Carry')).toHaveText('200 m');
-  await expect(fact(page, 'Total')).toHaveText(/^2[01]\d m$/);
-  await expect(fact(page, 'High point')).toHaveText(/^\d+ m$/);
+  await expect(fact(page, 'Total')).toHaveText(/^2[01]\d\sm$/);
+  await expect(fact(page, 'High point')).toHaveText(/^\d+\sm$/);
   await expect(fact(page, 'Comes down at')).toHaveText(/^\d+°$/);
   await expect(pickedName(page)).toHaveText('Edit Driver');
 });
@@ -82,7 +82,7 @@ for (const unit of ['metres', 'yards'] as const) {
     for (const [i, club] of bag.entries()) {
       const at = shown.indexOf(SHORT[i]!);
       const nextAt = i + 1 < bag.length ? shown.indexOf(SHORT[i + 1]!) : -1;
-      const note = nextAt < 0 ? null : /(\d+) (?:m|yd)\s*(?:gap|apart)/.exec(shown.slice(at, nextAt).join(' '));
+      const note = nextAt < 0 ? null : /(\d+)\s(?:m|yd)\s*(?:gap|apart)/.exec(shown.slice(at, nextAt).join(' '));
       if (!note) continue;
       checked++;
       expect(Number(note[1]), `${club.name} to ${bag[i + 1]!.name}`).toBe(club.carry! - bag[i + 1]!.carry!);

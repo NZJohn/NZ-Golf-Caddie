@@ -127,6 +127,7 @@ for (const [area, places] of Object.entries(PLACES)) {
     await wellUsed(page);
     const found = new Map<string, string>();
     await textSize(page, 2);
+    await expect(page.locator('body')).toHaveCSS('font-size', '34px');
     await walk(page, places, false, async (where) => [...(await cut(page)), ...(await faults(page))].forEach((f) => found.has(f) || found.set(f, where)));
     log(`large ${area}`, found);
   });

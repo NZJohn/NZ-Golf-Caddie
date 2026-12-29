@@ -202,7 +202,7 @@ test('marks a tee by standing on it', async ({ page, context }) => {
   await tile(page, 'Tees').tap();
   await button(page, 'Red').tap();
   await button(page, 'I’m standing on it').tap();
-  await expect(page.getByText(/^Within about \d+ m so far$/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/^Within about \d+\sm so far$/)).toBeVisible({ timeout: 10_000 });
   await shot(page, 'ed-standing');
   await expect(button(page, 'Save this spot')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(500);
@@ -220,7 +220,7 @@ test('marks a tee by standing on it', async ({ page, context }) => {
   const stopRough = await standAt(context, tee, 25);
   await button(page, 'Move the red tee').tap();
   await button(page, 'I’m standing on it').tap();
-  await expect(page.getByRole('alert')).toContainText(/\d+ m out/, { timeout: 25_000 });
+  await expect(page.getByRole('alert')).toContainText(/\d+\sm out/, { timeout: 25_000 });
   await shot(page, 'ed-stood-rough');
   await stopRough();
 });

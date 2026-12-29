@@ -156,7 +156,7 @@ test('leaving the editor changes nothing, and offers back what was typed', async
 test('a carry that does not fit the other clubs is questioned', async ({ page }) => {
   await editClub(page, '7-iron');
   await editorCarry(page).fill('190');
-  await expect(page.getByText(/Your other clubs suggest about 1[23]\d m/)).toBeVisible();
+  await expect(page.getByText(/Your other clubs suggest about 1[23]\d\sm/)).toBeVisible();
   await editorCarry(page).fill('134');
   await expect(page.getByText('Your other clubs suggest')).toHaveCount(0);
 });

@@ -21,7 +21,7 @@ test('yards change every distance, and metres bring back exactly the same number
   const look = async () => {
     await openTab(page, 'Shot');
     const club = await bestClub(page).innerText();
-    const past = Number(/(\d+) (?:m|yd) (?:past|short)$/.exec(await optionRow(page, '4-hybrid').or(optionRow(page, '5-iron')).first().innerText())?.[1] ?? 0);
+    const past = Number(/(\d+)\s(?:m|yd) (?:past|short)$/.exec(await optionRow(page, '4-hybrid').or(optionRow(page, '5-iron')).first().innerText())?.[1] ?? 0);
     const shot = { distance: Number(await distanceBox(page).inputValue()), plays: await plays(page), height: Number((await readout(page, 'Height').innerText()).match(/\d+/)![0]), past };
     await openWorking(page);
     const working: Record<string, number> = {};
@@ -54,7 +54,7 @@ test('yards change every distance, and metres bring back exactly the same number
 
   // No metres left on any screen.
   await openTab(page, 'Shot');
-  await expect(playsLine(page)).toContainText(/^140 yd, plays \d+\s*Uphill 7 yd and into the wind\.$/);
+  await expect(playsLine(page)).toContainText(/^140\syd, plays \d+\s*Uphill 7\syd and into the wind\.$/);
   expect(new Set(await unitsOnScreen(page))).toEqual(new Set(['yd']));
   await openTab(page, 'My bag');
   expect(new Set(await unitsOnScreen(page))).toEqual(new Set(['yd']));

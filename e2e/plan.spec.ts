@@ -59,7 +59,7 @@ test('on the tee: the plan starts with the club on the board, and goes as soon a
   await settled(page);
   const sheet = page.getByRole('dialog');
   await expect(sheet.locator('.plan-shot').first()).toContainText(first);
-  await expect(sheet.locator('.plan-shot').first()).toContainText(/leaves \d+ m/i);
+  await expect(sheet.locator('.plan-shot').first()).toContainText(/leaves \d+\sm/i);
   await expect(sheet.locator('.plan-shot').last()).toContainText('To the flag');
   await expect(sheet).toContainText(/\d\.\d strokes/);
   await expect(sheet.getByText('Off the tee')).toBeVisible();

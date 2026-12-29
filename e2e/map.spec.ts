@@ -48,7 +48,7 @@ test('a hole: what it is, how far to the green, and on to the next', async ({ pa
   await expect(title(page)).toContainText('Hole 7');
   await expect(page.locator('.hole-facts')).toContainText('Par 4');
   await expect(page.locator('.hole-facts')).toContainText(`${Math.round(h.lineLengthM)} m From map`);
-  await expect(reading(page)).toContainText(/From the tee, green \d+ m down/);
+  await expect(reading(page)).toContainText(/From the tee, green \d+\sm down/);
   expect(await figure(page, 'Middle')).toBe(Math.round(distanceM(h.line[0]!, h.green.centre)));
   expect(await figure(page, 'Front')).toBeLessThan(await figure(page, 'Middle'));
   expect(await figure(page, 'Back')).toBeGreaterThan(await figure(page, 'Middle'));
@@ -126,7 +126,7 @@ test('a tap measures to that spot and on to the green, in the right place', asyn
   expect(Math.abs((await figure(page, 'From the tee')) - distanceM(tee, corner))).toBeLessThan(4);
   expect(Math.abs((await figure(page, 'On to the green')) - distanceM(corner, green))).toBeLessThan(4);
   await expect(reading(page)).toContainText(/(up|down|level)/);
-  await expect(page.getByRole('status').filter({ hasText: /from the tee\. Then \d+ m to the middle of the green/ })).toBeAttached();
+  await expect(page.getByRole('status').filter({ hasText: /from the tee\. Then \d+\sm to the middle of the green/ })).toBeAttached();
   await page.waitForTimeout(400);
   await shot(page, 'measured-light');
   await button(page, 'Clear').tap();
@@ -175,7 +175,7 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   await stop();
   const stopAgain = await standAt(context, AUCKLAND_AIRPORT, 5);
   await button(page, 'Show where I am').tap();
-  await expect(page.locator('.map-hint')).toContainText(/You’re \d+ km from the course/, { timeout: 15_000 });
+  await expect(page.locator('.map-hint')).toContainText(/You’re \d+\skm from the course/, { timeout: 15_000 });
   await expect(reading(page)).toContainText('From the tee');
   await stopAgain();
 });

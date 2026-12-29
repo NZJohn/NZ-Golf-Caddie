@@ -3,6 +3,7 @@ import { markOf, shared, worth } from '../../round/onCard.ts';
 import { headline, holeLabel, plural, sayHow, sayStrokes, standings } from '../../round/scoreWords.ts';
 import { halves, type PlayerScore, type RoundScore, type Sum } from '../../round/scoring.ts';
 import type { RoundHole, RoundState } from '../../round/types.ts';
+import { Said } from '../controls.tsx';
 import './score.css';
 
 /** Who stands where, on the green board. */
@@ -48,7 +49,7 @@ export function RoundCard({ state, score, onHole }: CardProps) {
       ...score.players.map((p) => {
         const r = p.holes[hole.key]!;
         if (!r.score) return !skipped && `${p.name} no score`;
-        return `${p.name} ${[r.gross, sayHow(score.format, r), score.match || score.skins ? worth(score, p, hole) : ''].filter(Boolean).join(', ')}`;
+        return `${p.name} ${[r.gross, sayHow(score.format, r), score.format === 'stableford' && !score.match && !score.skins ? '' : worth(score, p, hole)].filter(Boolean).join(', ')}`;
       }),
       score.match?.holes[hole.key] === null && 'halved',
     ].filter(Boolean).join('. ');
@@ -58,16 +59,18 @@ export function RoundCard({ state, score, onHole }: CardProps) {
     return (
       <div className="card-line sum">
         <b>{label}</b>
-        <span className="card-par" aria-label={`Par ${pars}`}>
-          {pars}
+        <span className="card-par">
+          <Said full={`Par ${pars}`}>{pars}</Said>
         </span>
         {score.players.map((p) => {
           const s = pick(p);
           const under = score.format === 'stableford' ? (s.points === null ? '' : `${s.points} pt`) : s.net !== null && p.handicap ? `net ${Math.round(s.net * 100) / 100}` : '';
           return (
-            <span key={p.player.id} className={s.whole ? 'card-score' : 'card-score part'} aria-label={`${p.name} ${s.gross ?? 'no score'}${under && `, ${under}`}${s.whole || !s.played ? '' : `, ${plural(s.played, 'hole')}`}`}>
-              <b>{s.gross ?? '–'}</b>
-              {under && <small>{under}</small>}
+            <span key={p.player.id} className={s.whole ? 'card-score' : 'card-score part'}>
+              <Said full={`${p.name} ${s.gross ?? 'no score'}${under && `, ${under}`}${s.whole || !s.played ? '' : `, ${plural(s.played, 'hole')}`}`}>
+                <b>{s.gross ?? '–'}</b>
+                {under && <small>{under}</small>}
+              </Said>
             </span>
           );
         })}
@@ -87,7 +90,11 @@ export function RoundCard({ state, score, onHole }: CardProps) {
             {score.players.map((p) => (
               <span key={p.player.id} className="card-name">
                 {p.name}
-                {round.net && <small aria-label={sayStrokes(p.handicap)}>{p.handicap === null ? '–' : `(${sayHandicap(p.handicap)})`}</small>}
+                {round.net && (
+                  <small>
+                    <Said full={sayStrokes(p.handicap)}>{p.handicap === null ? '–' : `(${sayHandicap(p.handicap)})`}</Said>
+                  </small>
+                )}
               </span>
             ))}
           </div>

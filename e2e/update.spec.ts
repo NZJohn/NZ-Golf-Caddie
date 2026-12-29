@@ -133,7 +133,7 @@ const NEW = /^- switch "I play left-handed[^\]]*"$/;
 const answer = async (page: Page, s: Steps): Promise<string[]> => [
   await s.bestClub(page).innerText(),
   ...(await Promise.all([s.swingLine(page), s.playsLine(page)].map((l) => l.innerText()))).map((words) => words.replace(/\d+/g, '#')),
-  ...(await page.getByRole('main').first().getByRole('listitem').allInnerTexts()).map((row) => row.replace(/\d+ (m|yd) (past|short)|right on it/, '# past or short')), // the clubs either side
+  ...(await page.getByRole('main').first().getByRole('listitem').allInnerTexts()).map((row) => row.replace(/\d+\s(m|yd) (past|short)|right on it/, '# past or short')), // the clubs either side
   ...(await values(page.getByRole('main').first())),
 ];
 

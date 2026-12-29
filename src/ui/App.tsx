@@ -180,7 +180,7 @@ export function App() {
       <Toaster />
       <Announcer />
       {!full && (
-        <nav className="tabs">
+        <nav className="tabs" aria-label="Main">
           {TABS.map(([path, text, icon]) => (
             <a
               key={path}

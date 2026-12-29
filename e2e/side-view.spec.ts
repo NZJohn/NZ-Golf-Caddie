@@ -57,13 +57,13 @@ test('trees in the way: drawn, in words, with the year and the ways past', async
   await open(page, QUEENSTOWN, 5);
   await look(page);
   await expect(picture(page).locator('.side-tree')).toHaveCount(1);
-  await expect(picture(page)).toHaveAttribute('aria-label', /^(Driver|[\w-]+( wedge)?) from the side\. It climbs to \d+ m, \d+ m away, and lands \d+ m away at \d\d degrees\..*trees/i);
-  await expect(why(page).locator('.side-trees')).toContainText(/trees .*\d+ m away/i);
+  await expect(picture(page)).toHaveAttribute('aria-label', /^(Driver|[\w-]+( wedge)?) from the side\. It climbs to \d+\sm, \d+\sm away, and lands \d+\sm away at \d\d degrees\..*trees/i);
+  await expect(why(page).locator('.side-trees')).toContainText(/trees .*\d+\sm away/i);
   await expect(why(page)).toContainText(/Trees are from a laser survey in 20\d\d.*\. They grow, and some get felled\./);
   await expect(why(page)).toContainText(/Drawn to scale\.|Heights are drawn twice as tall/);
-  await expect(why(page).locator('.row.fact', { hasText: 'Comes down' })).toContainText(/\d+ m away, at \d\d°/);
+  await expect(why(page).locator('.row.fact', { hasText: 'Comes down' })).toContainText(/\d+\sm away, at \d\d°/);
   await expect(why(page).getByRole('heading', { name: 'Past the trees' })).toBeVisible();
-  await expect(why(page)).toContainText(/Over\. [\w -]+ clears them, and stops about \d+ m short\./);
+  await expect(why(page)).toContainText(/Over\. [\w -]+ clears them, and stops about \d+\sm short\./);
   await expect(why(page).getByRole('heading', { name: 'Your stance' })).toBeVisible();
   await expect(why(page)).toContainText(/side slope, about \d+%\. The ball is above your feet if you’re right-handed, and tends to go left\./i);
   await shot(page, name('trees'));
@@ -78,8 +78,8 @@ test('the flight on the drawing is the one in the words', async ({ page, context
   await open(page, QUEENSTOWN, 5, { units: 'yards' });
   await look(page);
   const words = await why(page).innerText();
-  expect(words).toMatch(/Highest point\s*\d+ yd up/);
-  expect(words).not.toMatch(/\d m\b/);
+  expect(words).toMatch(/Highest point\s*\d+\syd up/);
+  expect(words).not.toMatch(/\d\sm\b/);
   // The ball starts on the ground, comes down on it, and the picture stays inside its box.
   const off = await picture(page).evaluate((svg) => {
     const box = svg.getBoundingClientRect();

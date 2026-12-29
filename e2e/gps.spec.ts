@@ -228,7 +228,7 @@ test.describe('with a pretend phone', () => {
   test('marking warns about a poor signal, notices walking and can be stopped', async ({ page }) => {
     await button(page, 'Mark').tap();
     await stand(page, 11, { accuracy: 14 });
-    expect(await marked(page).innerText()).toMatch(/could be 1\d m out. Wait for a better signal, or place it on the photo/);
+    expect(await marked(page).innerText()).toMatch(/could be 1\d\sm out. Wait for a better signal, or place it on the photo/);
     await button(page, 'Mark').tap();
     for (let i = 0; i < 11; i++) await stand(page, 1, { lat: north(1.4 * i), speed: 1.4 });
     await expect(marked(page)).toHaveText('Error: You were moving. Stand still on the spot and try again.');
@@ -272,7 +272,7 @@ test.describe('with the browser’s own location service', () => {
     await expect.poll(async () => (await gps(page)).fix?.accuracyM).toBe(7);
     const walkOff = await standAt(context, [169.1, -44.7001], 9);
     await button(page, 'Mark').tap();
-    await expect(marked(page)).toHaveText(/"accuracyM":(8|9).*could be (8|9) m out/, { timeout: 15_000 });
+    await expect(marked(page)).toHaveText(/"accuracyM":(8|9).*could be (8|9)\sm out/, { timeout: 15_000 });
     await walkOff();
   });
 

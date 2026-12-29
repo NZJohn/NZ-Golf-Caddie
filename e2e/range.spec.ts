@@ -29,7 +29,7 @@ test('from My bag to a distance in the bag: pick a club, hit eight, finish, use 
     await hit(page, m, i % 3 === 0 ? 'Right' : i % 3 === 1 ? 'Straight' : 'Left');
     if (i === 2) await expect(page.getByText('3 good balls, 110 to 115 m. 2 more to show the middle one.').first()).toBeVisible();
   }
-  await expect(page.locator('.range-story')).toHaveText(/^Middle 112 m from 8 good balls\. Two in three within \d m\.$/);
+  await expect(page.locator('.range-story')).toHaveText(/^Middle 112\sm from 8 good balls\. Two in three within \d\sm\.$/);
   await expect(page.locator('.range-last')).toHaveText('Last ball 112 m, straight.');
   expect(Math.abs((await five()) - at), 'the keys moved').toBeLessThan(1);
   await pickClub(page, 'Sand wedge ¾');
@@ -78,7 +78,7 @@ test('undo gives the number back, and any ball can be put right or taken out', a
   await expect(typed(page)).toContainText('201');
   // The next digit starts a new number, and so it does after a round one.
   await key(page, '9').tap();
-  await expect(typed(page)).toHaveText(/^9 m$/);
+  await expect(typed(page)).toHaveText(/^9\sm$/);
   await key(page, 'Clear').tap();
   await page.locator('.near').first().tap();
   await type(page, 201);
@@ -91,7 +91,7 @@ test('undo gives the number back, and any ball can be put right or taken out', a
   await page.getByRole('button', { name: /^Every ball/ }).tap();
   const sheet = page.getByRole('dialog');
   await page.waitForTimeout(600);
-  await sheet.getByRole('button', { name: /^40\s*196 m/ }).tap();
+  await sheet.getByRole('button', { name: /^40\s*196\sm/ }).tap();
   await sheet.getByRole('textbox', { name: 'Landed at' }).fill('169');
   await choose(page, 'Which side', 'Right');
   await sheet.getByRole('textbox', { name: 'How far right' }).fill('12');
@@ -106,7 +106,7 @@ test('undo gives the number back, and any ball can be put right or taken out', a
   await page.getByRole('button', { name: /^7-iron\. The middle one/ }).tap();
   await page.waitForTimeout(600);
   await shot(page, `range-club-${on()}`);
-  await sheet.getByRole('button', { name: /Mishit, 60 m/ }).tap();
+  await sheet.getByRole('button', { name: /Mishit, 60\sm/ }).tap();
   await sheet.getByRole('button', { name: 'Take this ball out' }).tap();
   await expect.poll(async () => (await kept(page))[0]!.shots.length).toBe(40);
   await button(page, 'Undo').last().tap();
@@ -262,7 +262,7 @@ test.describe('sizes', () => {
         await page.getByRole('button', { name: /^7-iron\. / }).tap();
         await check(page, 'one club');
         await page.waitForTimeout(600);
-        await page.getByRole('dialog').getByRole('button', { name: /Mishit, 60 m/ }).tap();
+        await page.getByRole('dialog').getByRole('button', { name: /Mishit, 60\sm/ }).tap();
         await expect(page.getByRole('dialog', { name: 'Ball 32' })).toBeVisible();
         await check(page, 'one ball');
         await button(page, 'Cancel').tap();

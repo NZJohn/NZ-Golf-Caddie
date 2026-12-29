@@ -244,6 +244,16 @@ export const Select = <T extends string>({ label, value, options, onChange }: Se
   </span>
 );
 
+/** Short on the screen, and said in full by a screen reader. */
+export const Said = ({ full, children }: { full: string; children: ReactNode }) => (
+  <>
+    <span className="sr">{full}</span>
+    <span className="shown" aria-hidden>
+      {children}
+    </span>
+  </>
+);
+
 export const Estimate = ({ children = 'Estimate' }: { children?: ReactNode }) => <span className="est">{children}</span>;
 
 /** Drawn to sit with Apple's symbols: round ends, even weight. */

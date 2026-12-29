@@ -57,7 +57,7 @@ test('nine holes from a chair, by tapping the big button', async ({ page, contex
   await expect(bar(page)).toContainText('On the tee');
 
   await big(page).tap();
-  await expect(bar(page)).toContainText(/went \d+ m/);
+  await expect(bar(page)).toContainText(/went \d+\sm/);
   const lies = await said(page).innerText();
   await shot(page, `practice-hit-${phone}`);
   // The ball is still where it finished after a reload.
@@ -111,7 +111,7 @@ test('a tap on the map moves the player, and the ball stays where it is', async 
   await expect(middle).not.toHaveText(before.replace(/\n/g, ' '));
   await expect(page.locator('.hole-board')).toContainText('From you');
   await expect(page.getByRole('img', { name: 'Your ball' })).toBeVisible();
-  await expect(said(page)).toHaveText(/^Practice Your ball is \d+ m away$/);
+  await expect(said(page)).toHaveText(/^Practice Your ball is \d+\sm away$/);
   await shot(page, `practice-moved-${test.info().project.name}`);
   await button(page, 'To my ball').tap();
   await expect(page.getByRole('img', { name: 'Your ball' })).toHaveCount(0);

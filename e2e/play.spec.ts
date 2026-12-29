@@ -80,7 +80,7 @@ test('on the tee: how far, which club, then a shot marked, measured and taken ba
   await expect(strip(page)).toContainText('from your last shot', { timeout: 20_000 });
   await shot(page, `round-walked-${test.info().project.name}`);
   await markButton(page).tap();
-  await expect(strip(page)).toContainText(/Shot 2 saved.*The one before went \d+ m/);
+  await expect(strip(page)).toContainText(/Shot 2 saved.*The one before went \d+\sm/);
 
   // Changed after the event, then taken back, then put back.
   await strip(page).getByRole('button', { name: 'Change' }).tap();
@@ -391,7 +391,7 @@ test('the way to the tee, and distances that outlive the map', async ({ page, co
   const stop = await standAt(context, HOLE.green.centre);
   await putRounds(page, [roundOf('now')], [{ id: 'g', roundId: 'now', n: 1, at: Date.now(), kind: 'goto', hole: holeOf(COURSE, 2).id, why: 'player' }]);
   await openRound(page);
-  await expect(strip(page)).toContainText(/The tee is \d+ m/, { timeout: 15_000 });
+  await expect(strip(page)).toContainText(/The tee is \d+\sm/, { timeout: 15_000 });
   await expect(page.getByText('From the tee')).toBeVisible();
   await shot(page, `round-to-tee-${test.info().project.name}`);
 
@@ -465,7 +465,7 @@ test('putting the record right: a forgotten shot goes in its place, and one can 
   const rows = page.locator('dialog[open] .group').first().locator('.row');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(1)).toContainText('5-iron');
-  await expect(rows.nth(1)).toContainText(/\d+ m/);
+  await expect(rows.nth(1)).toContainText(/\d+\sm/);
   await rows.nth(1).tap();
   await page.getByRole('dialog').getByRole('button', { name: 'Move it on the map' }).tap();
   await page.waitForTimeout(900);

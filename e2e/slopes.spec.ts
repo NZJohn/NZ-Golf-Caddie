@@ -193,7 +193,7 @@ test('one green up close, with its slopes in words', async ({ page }) => {
   const { g, facing } = slopes(QUEENSTOWN, 14);
   for (const line of slopeWords(summary(g, facing), (m) => `${m.toFixed(1)} m`)) await expect(c).toContainText(line);
   await expect(c).toContainText('Falls 1.8 m from back to front.');
-  await expect(c).toContainText(/\d+ m front to back, \d+ m across\./);
+  await expect(c).toContainText(/\d+\sm front to back, \d+\sm across\./);
   await expect(c).toContainText('not the break of a putt. From a laser survey in 2021.');
   await shot(page, 'closeup-14-light');
 });
@@ -202,7 +202,7 @@ test('in yards, small heights are in feet', async ({ page }) => {
   await openMap(page, QUEENSTOWN, 14, { records: look('dark', 'drawn', 'yards') });
   const c = await openCloseUp(page);
   await expect(c).toContainText(/Falls 5\.\d ft from back to front\./);
-  await expect(c).toContainText(/\d+ yd front to back, \d+ yd across\./);
+  await expect(c).toContainText(/\d+\syd front to back, \d+\syd across\./);
   await shot(page, 'closeup-14-dark-yards');
 });
 
