@@ -53,7 +53,8 @@ export function numbersFor(balls: RangeShot[]): ClubNumbers {
   return {
     clubId: last.clubId, clubName: last.clubName, size: last.size, balls, good: good.length, mishits: balls.length - good.length,
     shortestM: far[0] ?? null, longestM: far.at(-1) ?? null, middleM, scatterM,
-    unsureM: scatterM === null ? null : (2 * 1.25 * scatterM) / Math.sqrt(far.length),
+    // Eight balls all typed in as 110 still aren't known to the metre.
+    unsureM: scatterM === null ? null : Math.max(1, (2 * 1.25 * scatterM) / Math.sqrt(far.length)),
     sides: { left: count('left'), straight: count('straight'), right: count('right') },
   };
 }
