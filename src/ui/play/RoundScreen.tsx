@@ -36,6 +36,7 @@ import { Advice, type Shown } from './Advice.tsx';
 import { LockedScreen } from './Competition.tsx';
 import { HolePlanCard, usePlan, type HoleGlance } from './HolePlan.tsx';
 import { PracticeBar, usePractice } from './Practice.tsx';
+import { strideOf, useCalm } from './calm.ts';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
 import type { RoundProps } from './props.ts';
@@ -230,6 +231,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const tee = useMemo(() => course && hole && teeAt(course, round, hole), [course, hole, round]);
   const lastShot = shots.findLast((s) => !s.dead && !s.provisional) ?? null;
   const spare = shots.some((s) => s.provisional && !s.dead);
+  const room = useCalm(on && !round.practice, course, state, shots, tee, clubs, false);
 
   // Walking off lets go of a ball put on the map by hand.
   useEffect(() => {
@@ -411,8 +413,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     wind, tempC: forecast.now?.tempC ?? null, provisional: next.provisional,
   });
   /** The same, as it was when the finger went down on Mark shot. A new club can come up before it lifts, and that isn't the one they tapped. */
-  const pressed = useRef<{ on: string; at: number; shotAt: typeof shotAt } | null>(null);
-  const press = () => void (pressed.current = clubName && !waiting ? { on: shotKey, at: Date.now(), shotAt } : null);
+  const pressed = useRef<{ on: string; at: number; from: LngLat | null; shotAt: typeof shotAt } | null>(null);
+  const press = () => void (pressed.current = clubName && !waiting ? { on: shotKey, at: Date.now(), from: from?.at ?? null, shotAt } : null);
   const saveShot = async (shot: Shot) => {
     tapped.current = Date.now();
     setPlacing(null);
@@ -425,7 +427,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   };
   /** Where a tap on Mark shot would put it. Null when the GPS has to catch up first, or only the player can say. */
   const lost = !on || !!gps.problem || (!!place && !here);
-  const caughtUp = here && !gps.old && (round.practice || (here.time > back.current - 5000 && (here.accuracyM <= GOOD_M || Date.now() - back.current > SETTLE_MS)));
+  const caughtUp = here && !gps.old && !gps.catching && (round.practice || (here.time > back.current - 5000 && (here.accuracyM <= GOOD_M || Date.now() - back.current > SETTLE_MS)));
   const ball = next.ball ? { at: next.ball, accuracyM: null } : caughtUp ? { at: here.at, accuracyM: here.accuracyM } : lost && !here && !shots.length && tee ? { at: tee, accuracyM: null } : null;
   const byHand = () => {
     setWaiting(false);
@@ -436,9 +438,11 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     const down = pressed.current;
     pressed.current = null;
     if (Date.now() - tapped.current < (round.practice ? 300 : AGAIN_MS)) return;
+    // The GPS was having a rest, and a second later it knows. The club is still the one that was up when they tapped.
+    if (!ball && gps.catching) return void (setWaiting(true), (pressed.current = down));
     if (!ball) return lost || waiting ? byHand() : setWaiting(true);
     setWaiting(false);
-    const same = down?.on === shotKey && Date.now() - down.at < PRESS_MS;
+    const same = down?.on === shotKey && Date.now() - down.at < PRESS_MS && (!down.from || distanceM(down.from, ball.at) < SAME_BALL_M);
     void markOrAsk((same ? down.shotAt : shotAt)(ball.at, ball.accuracyM));
   };
   /**
@@ -801,6 +805,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                   units={units}
                   from={from.at}
                   accuracyM={from.accuracyM}
+                  strideM={here ? strideOf(gps.still, room(here.at)) : 0}
                   target={aim.at}
                   onTheWay={aim.onTheWay}
                   lie={lie ?? 'fairway'}
@@ -887,7 +892,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             ) : (
               <button className="mark" disabled={(!course && !ball) || (round.practice && (!practice || !!practice.walking))} onPointerDown={press} onClick={(e) => (round.practice || !bounced(e)) && void mark()}>
                 {waiting ? 'Finding you…' : round.practice ? 'Hit it' : next.provisional ? 'Mark provisional' : 'Mark shot'}
-                <small>{waiting ? 'Tap again to use the map' : [shots.length + 1, clubName, lie && lie !== 'tee' && LIE_NAMES[lie].toLowerCase()].filter(Boolean).map(unbroken).join(', ')}</small>
+                <small>{waiting ? (gps.catching ? 'One moment' : 'Tap again to use the map') : [shots.length + 1, clubName, lie && lie !== 'tee' && LIE_NAMES[lie].toLowerCase()].filter(Boolean).map(unbroken).join(', ')}</small>
               </button>
             )}
             <button className="side-btn" onClick={() => setOpen('score')}>
