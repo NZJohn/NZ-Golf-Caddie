@@ -1,5 +1,5 @@
 /** One finished round, worked out into facts about shots and holes. Pure. */
-import { guessLie, type LieGuess } from '../caddie/lies.ts';
+import { guessLie } from '../caddie/lies.ts';
 import { RING } from '../caddie/spread.ts';
 import { relativeWind, windParts } from '../caddie/wind.ts';
 import { climb, goodHeights } from '../course/measure.ts';
@@ -11,6 +11,7 @@ import { bearing, distanceM, localFrame, nearestOnLine, pointInPolygon, type Lng
 import { toNZTM } from '../geo/nztm.ts';
 import { flagAt } from '../round/aim.ts';
 import { finishOf, mapHoleOf, myId, shotsOn, tally } from '../round/holes.ts';
+import { onEdge } from '../round/marks.ts';
 import { cardOf, playerHole, strokesOn } from '../round/scoring.ts';
 import type { HoleScore, Lie, Round, RoundHole, RoundState, Shot } from '../round/types.ts';
 import { FACTS_VERSION, type After, type HoleFact, type Part, type RoundFacts, type ShotFact } from './types.ts';
@@ -22,6 +23,8 @@ const SAND_M = 60;
 const DRIVE_M = 230;
 /** A place put on the map by hand is about this good. An estimate. */
 const BY_HAND_M = 4;
+/** And the flag, going by how it was said. Estimates too. */
+const FLAG_M = { placed: 4, part: 8, guess: 14 };
 /** Off the middle of the hole by less than this, a miss is short or long of the fairway and not to one side. */
 const SIDE_M = 8;
 
@@ -74,32 +77,40 @@ function layoutOf(round: Round, onCard: number | null, course: Course | null): s
 interface Marks {
   /** Balls that count, in order. */
   shots: Shot[];
-  /** Marks on the edge of the green that the score says were chips. */
-  chips: Set<string>;
-  /** Strokes on the card that nobody marked, leaving out putts. Under 0 with more marks than strokes. Null when it can't be told. */
+  /** Marks on the edge of the green that the score says were on the other side of it. */
+  really: Map<string, 'green' | 'fairway'>;
+  /** See `HoleFact.unmarked`. */
   unmarked: number | null;
   /** Putts on the card that nobody marked. */
   puttsLeft: number | null;
-  /** A score, and each penalty on it is one that was marked. */
+  /** There is a score, and every penalty on it belongs to a shot that was marked. */
   agrees: boolean;
 }
-function marksOn(state: RoundState, key: string, score: HoleScore | null): Marks {
-  const all = shotsOn(state, key);
+function marksOn(state: RoundState, h: RoundHole, score: HoleScore | null, course: Course | null): Marks {
+  const all = shotsOn(state, h.key);
   const shots = all.filter((x) => !x.provisional);
-  const { penalties, undecided } = tally(state, key);
-  const green = shots.filter((x) => x.lie === 'green');
-  const edge = green.filter((x) => x.edge);
-  const swings = shots.length - green.length;
-  if (score?.strokes == null) return { shots, chips: new Set(), unmarked: null, puttsLeft: null, agrees: false };
-  const agrees = !undecided && score.penalties === penalties;
+  const really: Marks['really'] = new Map();
+  if (score?.strokes == null) return { shots, really, unmarked: null, puttsLeft: null, agrees: false };
+  const ids = new Set(shots.map((x) => x.id));
+  const known = state.penalties.filter((p) => p.hole === h.key && p.after && ids.has(p.after)).reduce((n, p) => n + p.strokes, 0);
+  const agrees = !tally(state, h.key).undecided && score.penalties === known;
   if (score.putts === null) {
     const left = score.strokes - score.penalties - shots.length;
-    return { shots, chips: new Set(), unmarked: left === 0 ? 0 : null, puttsLeft: left === 0 ? 0 : null, agrees };
+    return { shots, really, unmarked: left === 0 ? 0 : null, puttsLeft: left === 0 ? 0 : null, agrees };
   }
+  const green = shots.filter((x) => x.lie === 'green');
+  const swings = shots.filter((x) => x.lie !== 'green');
   const played = score.strokes - score.putts - score.penalties;
   // The phone can't tell a putt from a chip on the very edge. The score can.
-  const n = Math.max(0, Math.min(edge.length, Math.max(played - swings, green.length - score.putts)));
-  return { shots, chips: new Set(edge.slice(0, n).map((x) => x.id)), unmarked: played - swings - n, puttsLeft: score.putts - (green.length - n), agrees };
+  const chips = green.filter((x) => x.edge).slice(0, Math.max(0, played - swings.length, green.length - score.putts));
+  for (const x of chips) really.set(x.id, 'fairway');
+  for (let i = swings.length - 1; i >= 0 && swings.length - really.size > played && green.length + really.size < score.putts; i--) {
+    const x = swings[i]!;
+    if (!course || x.accuracyM === null || !mapHoleOf(course, h)?.green.featureId || !onEdge(course, h, x.from, x.accuracyM)) break;
+    really.set(x.id, 'green');
+  }
+  const extra = chips.length ? chips.length : -really.size;
+  return { shots, really, unmarked: played - swings.length - extra, puttsLeft: score.putts - green.length + extra, agrees };
 }
 
 function holeFact(state: RoundState, me: string, h: RoundHole, course: Course | null, terrain: Terrain | null): HoleFact {
@@ -111,19 +122,20 @@ function holeFact(state: RoundState, me: string, h: RoundHole, course: Course | 
   const lengthM = said.lengthM ?? map?.lengthM.value ?? null;
   const score = state.scores[me]?.[h.key] ?? null;
   const pickedUp = score?.pickedUp ?? false;
-  const marks = marksOn(state, h.key, pickedUp ? null : score);
   const strokes = pickedUp ? null : (score?.strokes ?? null);
   const putts = pickedUp ? null : (score?.putts ?? null);
-  const toGreen = marks.agrees && marks.unmarked === 0 && marks.puttsLeft !== null && marks.puttsLeft >= 0;
+  const marks = marksOn(state, h, pickedUp ? null : score, course);
+  const toGreen = marks.agrees && marks.unmarked === 0 && marks.puttsLeft !== null && marks.puttsLeft >= 0 && marks.shots.length > 0;
   const whole = toGreen && marks.puttsLeft === 0;
-  const shots = shotFacts(state, h, { course, hole, terrain, par, lengthM, marks, whole, toGreen });
-  /** Strokes from this shot to the bottom of the hole, that one included. */
-  const from = (i: number): number | null =>
-    i < 0 || !toGreen || strokes === null ? null : strokes - shots.slice(0, i).reduce((n, s) => n + 1 + s.penalties, 0);
+  const pin = state.pins[h.key];
+  const flag = !hole || !pin ? 'guess' : pin.where === 'placed' ? 'placed' : 'part';
+  const shots = shotFacts(state, h, { course, hole, terrain, par, lengthM, marks, whole, toGreen, flag });
   const gir = greenHit(par, strokes, putts, pickedUp, shots, whole);
-  const saved = (i: number): boolean | null => {
-    const n = from(i);
-    return n === null ? null : n <= 2;
+  /** Whether the ball was in the hole within two of this shot. */
+  const inTwo = (i: number): boolean | null => {
+    if (i < 0) return null;
+    if (toGreen && strokes !== null) return strokes - count(shots.slice(0, i)) <= 2;
+    return pickedUp && count(shots.slice(i)) >= 2 ? false : null;
   };
   return {
     key: h.key,
@@ -138,28 +150,28 @@ function holeFact(state: RoundState, me: string, h: RoundHole, course: Course | 
     penalties: score?.penalties ?? tally(state, h.key).penalties,
     gets: strokesOn(state, me, h),
     gir,
-    fairway: fairwayHit(par, shots, marks, whole || toGreen, course, hole, terrain),
-    upAndDown: gir === true ? null : saved(shots.findIndex((s) => s.part === 'short')),
-    sandSave: saved(shots.findIndex((s) => s.lie === 'greensideBunker')),
+    fairway: fairwayHit(par, shots, marks.shots[1], toGreen, course, hole, terrain),
+    upAndDown: gir === true ? null : inTwo(shots.findIndex((s) => s.part === 'short')),
+    sandSave: inTwo(shots.findIndex((s) => s.lie === 'greensideBunker')),
     whole,
     toGreen,
     unmarked: marks.unmarked,
-    flag: !hole ? 'guess' : state.pins[h.key]?.where === 'placed' ? 'placed' : state.pins[h.key] ? 'part' : 'guess',
+    flag,
     shots,
   };
 }
+/** Strokes these took, penalties and all. */
+const count = (shots: ShotFact[]): number => shots.reduce((n, s) => n + 1 + s.penalties, 0);
 
 function greenHit(par: number | null, strokes: number | null, putts: number | null, pickedUp: boolean, shots: ShotFact[], whole: boolean): boolean | null {
   if (par === null) return null;
   if (strokes !== null && putts !== null) return strokes - putts <= par - 2;
   // Without the putts, the marks say when the ball was first on the green.
-  let hit = 0;
-  for (const s of shots) {
-    if (s.lie === 'green') return whole ? hit <= par - 2 : null;
-    hit += 1 + s.penalties;
-    if (pickedUp && hit > par - 2 && s.after !== 'green') return false;
-  }
-  return whole ? hit <= par - 2 : null;
+  const first = shots.findIndex((s) => s.lie === 'green');
+  const before = count(first < 0 ? shots : shots.slice(0, first));
+  if (whole) return before <= par - 2;
+  // Picking up says how it ended. That many shots on the way there is a miss, marked in full or not.
+  return pickedUp && before > par - 2 ? false : null;
 }
 
 const outlines = (course: Course, ids: string[]): LngLat[][][] =>
@@ -168,24 +180,25 @@ const outlines = (course: Course, ids: string[]): LngLat[][][] =>
     return g?.type === 'Polygon' ? [g.coordinates] : [];
   });
 
-function fairwayHit(par: number | null, shots: ShotFact[], marks: Marks, all: boolean, course: Course | null, hole: Hole | null, terrain: Terrain | null): HoleFact['fairway'] {
+/**
+ * The tee shot's own fairway, by the map. Off it, the app takes any place near the middle of a hole for fairway, so on a hole
+ * with none drawn nobody knows, and the few times the player put it right would make a lopsided count.
+ */
+function fairwayHit(par: number | null, shots: ShotFact[], next: Shot | undefined, all: boolean, course: Course | null, hole: Hole | null, terrain: Terrain | null): HoleFact['fairway'] {
   const tee = shots[0];
   if (par === null || par < 4 || !tee || (tee.lie !== 'tee' && !all)) return null;
   if (tee.after === 'holed' || tee.after === 'green') return 'hit';
-  if (tee.penalties > 0) return 'missed';
-  const next = marks.shots[1];
-  if (!next || !course || !hole) return null;
+  if (tee.after === 'lost' || tee.after === 'outOfBounds' || tee.after === 'water') return 'missed';
+  if (!next || !course || !hole || tee.after === null) return null;
   const f = localFrame(next.from);
   const own = outlines(course, hole.fairwayIds).map((p) => p.map((r) => r.map(f.toXY)));
-  const guess = guessLie(course, hole.id, next.from, terrain, false);
-  // The lie saved with a shot is the app's guess unless the player changed it, and nothing says which. Different means they did.
-  const theirs = next.lie !== null && next.lie !== guess.lie;
-  if (!theirs && !own.length) return null;
-  if (theirs ? next.lie === 'fairway' : own.some((p) => pointInPolygon([0, 0], p))) return 'hit';
+  if (!own.length) return null;
+  // The lie saved with a shot is the app's guess unless the player changed it. The guess depends on whether the heights had opened yet.
+  const guesses = [terrain, null].map((t) => guessLie(course, hole.id, next.from, t, false).lie);
+  const theirs = next.lie !== null && next.accuracyM !== null && !guesses.includes(next.lie);
+  if (theirs ? next.lie === 'fairway' : guesses[1] === 'fairway' && own.some((p) => pointInPolygon([0, 0], p))) return 'hit';
   const line = hole.line.map(f.toXY);
-  const near = nearestOnLine([0, 0], line);
-  if (near.distance < SIDE_M) return 'missed';
-  return sideOf(line) === 'left' ? 'left' : 'right';
+  return nearestOnLine([0, 0], line).distance < SIDE_M ? 'missed' : sideOf(line);
 }
 /** Which side of the line the origin is, for someone walking along it. */
 function sideOf(line: XY[]): 'left' | 'right' {
@@ -212,6 +225,7 @@ interface On {
   marks: Marks;
   whole: boolean;
   toGreen: boolean;
+  flag: NonNullable<HoleFact['flag']>;
 }
 
 function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
@@ -220,10 +234,11 @@ function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
   const flag = course && hole ? flagAt(course, hole, state.pins[h.key]) : null;
   const left = shots.map((s) => flag && distanceM(s.from, flag));
   const lies = shots.map((s, i): Lie | null => {
-    if (marks.chips.has(s.id)) return 'fairway'; // the fringe
-    if (s.lie || !course || !hole) return s.lie;
-    const guess: LieGuess = guessLie(course, hole.id, s.from, terrain, i === 0);
-    return guess.sure ? guess.lie : null;
+    const lie = marks.really.get(s.id) ?? s.lie; // the fringe counts as fairway
+    if (lie || !course || !hole) return lie;
+    // In a competition the app doesn't guess at one.
+    const guess = guessLie(course, hole.id, s.from, terrain, i === 0);
+    return guess.sure || hole.fairwayIds.length ? guess.lie : null;
   });
   return shots.map((s, i): ShotFact => {
     const next = shots[i + 1];
@@ -264,7 +279,7 @@ function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
       leftM: left[i] == null ? null : tenth(left[i]!),
       nextM: holed ? 0 : left[i + 1] == null ? null : tenth(left[i + 1]!),
       lengthM: end && tenth(distanceM(s.from, end)),
-      unsureM: end && unsure(s.accuracyM, holed ? null : s.end ? null : (next?.accuracyM ?? null)),
+      unsureM: end && unsure(s.accuracyM, s.end || holed ? null : (next?.accuracyM ?? null), holed ? FLAG_M[on.flag] : BY_HAND_M),
       target: s.target && end && against(f.toXY(s.target), f.toXY(end)),
       climbM: rise === null ? null : tenth(rise),
       wind: w && { helpKmh: tenth(w.along * 3.6), acrossKmh: tenth(w.across * 3.6), source: s.wind!.source },
@@ -278,8 +293,8 @@ function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
 }
 
 /** Two times in three the length is no further out than this. A phone's accuracy is a ring, and only the way along the shot counts. */
-function unsure(a: number | null, b: number | null): number | null {
-  return a === null && b === null ? null : tenth(Math.hypot(a ?? BY_HAND_M, b ?? BY_HAND_M) / RING);
+function unsure(a: number | null, b: number | null, byHand: number): number | null {
+  return a === null && b === null ? null : tenth(Math.hypot(a ?? BY_HAND_M, b ?? byHand) / RING);
 }
 /** Where a ball finished against the target, both from where it was hit. */
 function against(target: XY, end: XY): ShotFact['target'] {
@@ -299,19 +314,23 @@ function partOf(s: Shot, lie: Lie | null, leftM: number | null, { par, lengthM }
 
 // ---- What can't be told ----
 
-const some = (n: number, all: number): string => (n === all ? 'any hole' : n === 1 ? '1 hole' : `${n} holes`);
+const holesOf = (n: number, all: number): string => (n === all ? 'any hole' : n === 1 ? '1 hole' : `${n} holes`);
 function whatIsMissing(holes: HoleFact[], course: Course | null, terrain: Terrain | null): string[] {
   const out: string[] = [];
-  const count = (test: (h: HoleFact) => boolean): number => holes.filter(test).length;
-  const say = (n: number, words: (where: string) => string): void => void (n > 0 && out.push(words(some(n, holes.length))));
-  if (!course) out.push('The course isn’t on this phone, so distances to the flag, fairways and heights are missing.');
+  const say = (test: (h: HoleFact) => boolean, words: (where: string, n: number) => string): void => {
+    const n = holes.filter(test).length;
+    if (n) out.push(words(holesOf(n, holes.length), n));
+  };
+  if (!course) out.push('The course isn’t on this phone, so distances to the flag, fairways and climbs are missing.');
   else if (!goodHeights(course.pack)) out.push('There is no laser survey of this course, so climbs are missing.');
   else if (!terrain) out.push('The heights of this course couldn’t be read, so climbs are missing.');
-  say(count((h) => h.strokes === null && !h.pickedUp), (w) => (w === 'any hole' ? 'There is no score.' : `There is no score on ${w}, so there is no total.`));
-  say(count((h) => h.pickedUp), (w) => `You picked up on ${w}, so there is no total.`);
-  say(count((h) => h.par === null), (w) => `There is no par for ${w}.`);
-  say(count((h) => h.strokes !== null && h.putts === null), (w) => `The putts weren’t noted on ${w}.`);
-  say(count((h) => !h.shots.length), (w) => `No shots were marked on ${w}.`);
-  if (course) say(count((h) => (h.par ?? 0) > 3 && h.fairway === null && h.shots.length > 1), (w) => `Whether you hit the fairway isn’t known on ${w}.`);
+  const open = (h: HoleFact) => h.strokes === null && !h.pickedUp;
+  say(open, (w) => `There is no score on ${w}, so there is no total.`);
+  say((h) => h.pickedUp, (_, n) => `You picked up on ${n === 1 ? '1 hole' : `${n} holes`}, so there is no total.`);
+  say((h) => h.par === null, (w) => `There is no par for ${w}.`);
+  say((h) => h.strokes !== null && h.putts === null, (w) => `Putts weren’t noted on ${w}.`);
+  say((h) => !h.shots.length && !open(h), (w) => `No shots were marked on ${w}.`);
+  const drawn = (h: HoleFact) => !!course?.pack.holes.find((x) => x.id === h.holeId)?.fairwayIds.length;
+  if (course) say((h) => (h.par ?? 0) > 3 && !drawn(h), (_, n) => `The map has no fairway on ${n === 1 ? '1 hole' : `${n} holes`}, so fairways hit aren’t counted there. You can draw it under Courses.`);
   return out;
 }
