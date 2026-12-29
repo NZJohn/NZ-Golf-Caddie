@@ -1,2 +1,8 @@
 stats.spec.ts
 competition.spec.ts
+range.spec.ts
+bag.spec.ts
+backup.spec.ts
+update.spec.ts
+facts.spec.ts
+share.spec.ts
