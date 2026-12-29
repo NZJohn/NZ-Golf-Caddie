@@ -440,11 +440,13 @@ test.describe('every size', () => {
         await atBall(page, { voice: ON }, more);
         if (lie) await button(page, lie).tap();
         if (!more.competition && metres > 60) await sure(page);
-        await button(page, 'Bigger map').or(button(page, 'Smaller map')).first().waitFor();
-        if (await button(page, 'Bigger map').count()) await button(page, 'Bigger map').tap();
+        await button(page, 'Bigger map').tap();
         await page.waitForTimeout(500);
         await fits(page, name);
         await shot(page, `voice-beside-${width}-${name}`);
+        // It stays small for the next round as well, and the lies are only up with the whole board.
+        await button(page, 'Smaller map').tap();
+        await expect(button(page, 'Bigger map')).toBeVisible();
         await stop();
       };
       // Something it went without, and a guess.
