@@ -43,8 +43,8 @@ export function SaveBattery({ settings }: { settings: Settings }) {
   const b = usePhoneBattery();
   const saving = useSaving(settings);
   const how = settings.saveBattery ?? 'auto';
-  const note = `The GPS rests now and then while you walk between shots, the map dims until you touch the screen, and the numbers change less often on the way. Near your ball, a green or a tee it all works as usual. ${
-    b === null ? `This browser doesn’t say how full the battery is, so Auto can’t tell when to start. Choose On to save it.` : `Auto starts it when the battery is down to ${LOW}%.`
+  const note = `The map dims until you touch the screen. Between shots the GPS also rests now and then, and the numbers change less often. Near your ball, a green or a tee they keep up as usual. ${
+    b === null ? 'This browser doesn’t say how full the battery is, so Auto can’t start it. Choose On.' : `Auto starts it when the battery is down to ${LOW}%.`
   }`;
   return (
     <Group note={note}>

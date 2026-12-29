@@ -108,7 +108,7 @@ test('a phone that says how full it is: the round keeps it, and the summary says
   await drain(page, 84);
   await expect.poll(levels).toEqual([90, 84]);
   // Undo is for what the player did.
-  await expect(button(page, 'Undo')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Undo shot 1/ })).toBeVisible();
   await page.goto('./#play/now/summary');
   await drain(page, 83);
   await expect.poll(levels).toEqual([90, 84, 83]);
@@ -141,7 +141,7 @@ test('a browser that doesn’t say: the player types it in at the start and the 
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet.getByText(/^90% at /)).toBeVisible();
   // Four hours later.
-  await putRounds(page, [roundOf('now', { startedAt: Date.now() - 4 * HOUR })], [teeShot(), { id: 'e2', roundId: 'now', n: 2, at: Date.now() - 4 * HOUR, kind: 'battery', percent: 90, by: 'player' }]);
+  await putRounds(page, [roundOf('now', { startedAt: Date.now() - 4 * HOUR })], [teeShot(), { id: 'e2', roundId: 'now', n: 9, at: Date.now() - 4 * HOUR, kind: 'battery', percent: 90, by: 'player' }]);
   await page.goto('./#play/now/summary');
   await page.reload();
   await button(page, 'Finish the round').click();
