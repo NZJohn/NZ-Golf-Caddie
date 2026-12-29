@@ -39,6 +39,8 @@ The address is **https://nzjohn.github.io/NZ-Golf-Caddie/**
 2. Open the menu and tap Install app. Some phones say Add to Home screen.
 3. Open it from the new icon.
 
+The app shows these steps too, for the browser it's open in. The first time, it also asks for your clubs and your home course, and offers a practice round. You can skip any of it, and none of it comes back. **Settings, Help** has short answers to the usual questions. In a round, it's under **•••**.
+
 Open it once with a signal and it should then work without one. Courses need downloading first. To check, go to Settings, Phone check. That page also tests location, keeping the screen on and whether your phone will keep your clubs.
 
 When there's a new version, the app shows an Update button. Save a backup before you tap it.
