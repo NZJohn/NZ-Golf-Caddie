@@ -47,18 +47,18 @@ describe('words', () => {
   const c = { distance: 128, height: 6, windKmh: 15, windFromDeg: 0 } as Conditions;
   const a = { playsLike: { total: 141, elevation: 6, wind: 7, air: 0 } } as Answer;
   it('explains the number', () => {
-    expect(reasonWords(a, c, m)).toBe('Uphill 6 m and into the wind.');
+    expect(reasonWords(a, c, m)).toBe('Uphill 6\u00a0m and into the wind.');
     expect(reasonWords(a, { ...c, height: 0, windKmh: 0 }, m)).toBe('Level, with no wind.');
-    expect(reasonWords(a, { ...c, height: -4, windKmh: 0 }, m)).toBe('Downhill 4 m.');
+    expect(reasonWords(a, { ...c, height: -4, windKmh: 0 }, m)).toBe('Downhill 4\u00a0m.');
   });
   it('aims against the drift', () => {
-    expect(aimWords(4.2, m)).toBe('Aim 4 m left');
-    expect(aimWords(-4.2, m)).toBe('Aim 4 m right');
+    expect(aimWords(4.2, m)).toBe('Aim 4\u00a0m left');
+    expect(aimWords(-4.2, m)).toBe('Aim 4\u00a0m right');
     expect(aimWords(0.3, m)).toBe('Aim straight at it');
   });
   it('says where it finishes', () => {
-    expect(finishWords(-9, m)).toBe('9 m short');
-    expect(finishWords(100, UNITS.yards)).toBe('109 yd past');
+    expect(finishWords(-9, m)).toBe('9\u00a0m short');
+    expect(finishWords(100, UNITS.yards)).toBe('109\u00a0yd past');
     expect(finishWords(0.2, m)).toBe('right on it');
   });
 });

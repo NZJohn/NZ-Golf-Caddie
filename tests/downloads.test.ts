@@ -176,7 +176,7 @@ describe('when a download goes wrong', () => {
 
   it('says how much room is needed when there isn’t enough, before fetching anything', async () => {
     vi.stubGlobal('navigator', { onLine: true, storage: { estimate: async () => ({ quota: 5e6, usage: 4.8e6 }) } });
-    await expect(downloadCourse(WANAKA)).rejects.toMatchObject({ problem: 'space', message: expect.stringMatching(/^Not enough room on this phone\. This needs \d\.\d MB and there is 200 KB free\.$/) });
+    await expect(downloadCourse(WANAKA)).rejects.toMatchObject({ problem: 'space', message: expect.stringMatching(/^Not enough room on this phone\. This needs \d\.\d\u00a0MB and there is 200\u00a0KB free\.$/) });
     expect(asked).toEqual([]);
   });
   it('says so when the phone runs out of room while saving, and the old copy stays', async () => {

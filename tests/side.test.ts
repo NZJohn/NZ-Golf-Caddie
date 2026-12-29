@@ -66,7 +66,7 @@ describe('the shot from the side', () => {
   });
   it('is in words as well', () => {
     expect(sideWords(seen(made({ ground: (_, on) => (on > 135 ? 4 : 0) })), '7-iron', UNITS.metres)).toBe(
-      '7-iron from the side. It climbs to 23 m, 80 m away, and lands 129 m away at 44 degrees. The flag is 140 m away, 4 m above you.',
+      '7-iron from the side. It climbs to 23\u00a0m, 80\u00a0m away, and lands 129\u00a0m away at 44 degrees. The flag is 140\u00a0m away, 4\u00a0m above you.',
     );
   });
   it('still has a picture right on the edge of the hole’s ground, with nothing known behind the ball', () => {

@@ -15,7 +15,7 @@ describe('numbers in words', () => {
   it('gives averages for 18 holes, or what there is of them', () => {
     expect(sayCount('putts', { sum: 66, of: 36 })).toEqual({ big: '33', small: 'a round' });
     expect(sayCount('putts', { sum: 11, of: 5 })).toEqual({ big: '11', small: 'on 5 holes' });
-    expect(sayCount('score', { sum: 15, of: 18 })).toEqual({ big: '15 over par', small: null });
+    expect(sayCount('score', { sum: 15, of: 18 })).toEqual({ big: '15 over par', small: 'on average' });
     expect(sayCount('score', { sum: 1, of: 1 })).toEqual({ big: '1 over par', small: 'on 1 hole' });
     expect(sayCount('par3', { sum: 10, of: 16 })).toEqual({ big: '3.6', small: '16 holes' });
     expect(sayOver(-1.26)).toBe('1.3 under par');
@@ -33,7 +33,7 @@ describe('numbers in words', () => {
   it('says how far to believe a change', () => {
     const [now, before] = [{ sum: 90, of: 90, rounds: 5 }, { sum: 180, of: 90, rounds: 5 }];
     expect(sayChange('score', null, 7)).toBe('3 more rounds and this can say whether it’s changing.');
-    expect(sayChange('score', { last: 5, now, before, verdict: 'better' }, 10)).toBe('Getting better: 18 over par in your last 5 rounds, and 36 over par before that.');
+    expect(sayChange('score', { last: 5, now, before, verdict: 'better' }, 10)).toBe('Getting better: 18 over par on average in your last 5 rounds, and 36 over par before that.');
     expect(sayChange('score', { last: 5, now, before, verdict: 'same' }, 10)).toMatch(/within your usual ups and downs\.$/);
     expect(sayChange('greens', { last: 5, now: { sum: 10, of: 90, rounds: 5 }, before: { sum: 40, of: 90, rounds: 5 }, verdict: 'worse' }, 10)).toBe('Not going as well: 10 of 90 (11%) in your last 5 rounds, and 40 of 90 (44%) before that.');
   });

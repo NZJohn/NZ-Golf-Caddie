@@ -116,7 +116,7 @@ describe('chances in words', () => {
     expect(unmappedWords({ ...KNOWN, fairways: false, water: false, trees: 'none' })).toBe('Not mapped here: fairway, water and trees');
   });
   it('says what the clubs either side would do', () => {
-    expect(besideWords(-9, 'Front bunker in play.', UNITS.metres)).toBe('9 m short, front bunker in play');
+    expect(besideWords(-9, 'Front bunker in play.', UNITS.metres)).toBe('9\u00a0m short, front bunker in play');
     expect(besideWords(0, null, UNITS.metres)).toBe('right on it');
   });
 });

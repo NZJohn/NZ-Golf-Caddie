@@ -33,7 +33,7 @@ export function sayCount(measure: Measure, c: Pick<Count, 'sum' | 'of'>): { big:
   if (per === 'share') return { big: `${c.sum} of ${c.of}`, small: percent(c) };
   const v = valueOf(measure, c);
   if (per === 'hole') return { big: (Number(measure.slice(3)) + v!).toFixed(1), small: plural(c.of, 'hole') };
-  if (measure === 'score') return v === null ? { big: sayOver(c.sum), small: `on ${plural(c.of, 'hole')}` } : { big: sayOver(v), small: null };
+  if (measure === 'score') return v === null ? { big: sayOver(c.sum), small: `on ${plural(c.of, 'hole')}` } : { big: sayOver(v), small: 'on average' };
   return v === null ? { big: String(c.sum), small: `on ${plural(c.of, 'hole')}` } : { big: fixed(v), small: 'a round' };
 }
 /** The same in one go, for a sentence. */
@@ -57,7 +57,8 @@ export function sayChange(measure: Measure, change: Change | null, rounds: numbe
     const more = ROUNDS_TO_COMPARE - rounds;
     return more > 0 ? `${plural(more, 'more round')} and this can say whether it’s changing.` : '';
   }
-  const [now, before] = [sayFigure(measure, change.now), sayFigure(measure, change.before)];
+  // Once is enough to say it is an average.
+  const [now, before] = [sayFigure(measure, change.now), sayFigure(measure, change.before).replace(' on average', '')];
   const last = `your last ${change.last} rounds`;
   if (change.verdict === 'better') return `Getting better: ${now} in ${last}, and ${before} before that.`;
   if (change.verdict === 'worse') return `Not going as well: ${now} in ${last}, and ${before} before that.`;

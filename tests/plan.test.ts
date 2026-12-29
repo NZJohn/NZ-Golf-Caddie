@@ -63,7 +63,7 @@ describe('a plan on a made-up hole', () => {
     expect(plan!.shots.map((s) => s.clubName)[0]).toBe('Driver');
     expect(plan!.shots).toHaveLength(2);
     expect(plan!.warnings).toEqual([]);
-    expect(plan!.shots[0]!.note).toBe(`Leaves ${Math.round(plan!.shots[1]!.distanceM)} m`);
+    expect(plan!.shots[0]!.note).toBe(`Leaves ${Math.round(plan!.shots[1]!.distanceM)}\u00a0m`);
     expect(plan!.shots[1]!.to).toEqual(at([340, 0]));
     expect(plan!.strokes).toBeGreaterThan(3.5);
     expect(plan!.strokes).toBeLessThan(6);
@@ -74,14 +74,14 @@ describe('a plan on a made-up hole', () => {
     const last = plan!.shots.at(-1)!;
     expect(last.clubName).toBe('3-wood');
     expect(last.distanceM).toBeGreaterThan(195);
-    expect(last.note).toMatch(/^To the flag, usually about 1\d m short$/);
+    expect(last.note).toMatch(/^To the flag, usually about 1\d\u00a0m short$/);
     expect(onMade(340, []).plan!.shots.at(-1)!.note).toBeNull();
   });
   it('water where the driver finishes: less club, short of it, and it says why', () => {
     const { plan } = onMade(400, [area('w', 'water', box(192, 260, -70, 70))]);
     expect(plan!.shots[0]!.clubName).not.toBe('Driver');
     expect(upTo(plan, 0)).toBeLessThan(180);
-    expect(plan!.shots[0]!.note).toMatch(/^Short of the water, leaves \d+ m$/);
+    expect(plan!.shots[0]!.note).toMatch(/^Short of the water, leaves \d+\u00a0m$/);
     expect(plan!.warnings).toEqual([expect.stringMatching(/^Driver brings water (in front|further on) into play$/)]);
   });
   it('water in front of the green on a long hole: the second stops short of it, and not in it', () => {
@@ -116,7 +116,7 @@ describe('a plan on a made-up hole', () => {
   it('notes are in the player’s units', () => {
     const metres = onMade(340, []).plan!.shots;
     const yards = onMade(340, [], USUAL, { units: 'yards' }).plan!.shots;
-    expect(yards[0]!.note).toBe(`Leaves ${Math.round(metres[1]!.distanceM / 0.9144)} yd`);
+    expect(yards[0]!.note).toBe(`Leaves ${Math.round(metres[1]!.distanceM / 0.9144)}\u00a0yd`);
   });
   it('gives nothing in a competition, on the green, or without a club for it', () => {
     expect(onMade(340, [], USUAL, { setup: { competition: true } }).plan).toBeNull();

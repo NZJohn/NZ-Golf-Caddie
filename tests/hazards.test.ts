@@ -61,9 +61,9 @@ describe('in words', () => {
   const say = (features: CourseFeature[]) => hazardWords(look(features), UNITS.metres);
   it('reads plainly', () => {
     expect(say([area('bunker', box(100, 112, -5, 6)), area('water', box(60, 90, -29, -12)), creek([[130, -40], [130, 40]])]).rows).toEqual([
-      ['Water left', '61 to 95 m'],
-      ['Bunker across', '100 to 112 m'],
-      ['Water across', '130 m'],
+      ['Water left', '61 to 95\u00a0m'],
+      ['Bunker across', '100 to 112\u00a0m'],
+      ['Water across', '130\u00a0m'],
     ]);
   });
   it('never says there are none', () => {

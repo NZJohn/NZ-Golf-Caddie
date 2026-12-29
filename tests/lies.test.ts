@@ -133,10 +133,10 @@ describe('why a shot plays as it does', () => {
   const say = (s: Partial<Parameters<typeof shotReason>[1]>, air = 0) =>
     shotReason({ playsLike: { total: 0, lie: 0, elevation: 0, wind: 0, air } }, { climbM: 0, windKmh: 0, windFromDeg: 0, lie: 'fairway', ...s }, UNITS.metres);
   it('is one short sentence of what matters', () => {
-    expect(say({ climbM: 6, windKmh: 20 })).toBe('Uphill 6 m and into the wind.');
-    expect(say({ climbM: -8.4, windKmh: 12, windFromDeg: 180, lie: 'heavyRough' }, 2)).toBe('Downhill 8 m, downwind, from heavy rough and in heavy, cold air.');
-    expect(say({ climbM: 6, slope: 'off a side slope' })).toBe('Uphill 6 m and off a side slope.');
-    expect(say({ climbM: 6, windKmh: 20, slope: 'off a side slope' }, -2)).toBe('Uphill 6 m, into the wind and off a side slope.');
+    expect(say({ climbM: 6, windKmh: 20 })).toBe('Uphill 6\u00a0m and into the wind.');
+    expect(say({ climbM: -8.4, windKmh: 12, windFromDeg: 180, lie: 'heavyRough' }, 2)).toBe('Downhill 8\u00a0m, downwind, from heavy rough and in heavy, cold air.');
+    expect(say({ climbM: 6, slope: 'off a side slope' })).toBe('Uphill 6\u00a0m and off a side slope.');
+    expect(say({ climbM: 6, windKmh: 20, slope: 'off a side slope' }, -2)).toBe('Uphill 6\u00a0m, into the wind and off a side slope.');
     expect(say({})).toBe('Level.');
     expect(say({ climbM: null })).toBe('');
     expect(say({ climbM: null, lie: 'fairwayBunker' })).toBe('Out of sand.');
@@ -144,12 +144,12 @@ describe('why a shot plays as it does', () => {
   it('brings the air in only where nothing else counts for more', () => {
     const with_ = (elevation: number, wind: number, air: number) =>
       shotReason({ playsLike: { total: 0, lie: 0, elevation, wind, air } }, { climbM: elevation, windKmh: Math.abs(wind) * 2, windFromDeg: 0, lie: 'fairway' }, UNITS.metres);
-    expect(with_(5, 0, -2)).toBe('Uphill 5 m.');
-    expect(with_(3, 14, -2)).toBe('Uphill 3 m and into the wind.');
-    // "130 m, plays 129. Uphill 1 m." would look like a mistake.
-    expect(with_(1, 0, -2)).toBe('Uphill 1 m and in warm or thin air.');
+    expect(with_(5, 0, -2)).toBe('Uphill 5\u00a0m.');
+    expect(with_(3, 14, -2)).toBe('Uphill 3\u00a0m and into the wind.');
+    // "130\u00a0m, plays 129. Uphill 1\u00a0m." would look like a mistake.
+    expect(with_(1, 0, -2)).toBe('Uphill 1\u00a0m and in warm or thin air.');
     // And so would this: 5 up and 4 down with the wind, and the air takes 3 more off.
-    expect(with_(5, -4, -3)).toMatch(/^Uphill 5 m, .* and in warm or thin air\.$/);
+    expect(with_(5, -4, -3)).toMatch(/^Uphill 5\u00a0m, .* and in warm or thin air\.$/);
     expect(with_(0, 0, -2)).toBe('In warm or thin air.');
     expect(with_(0, 0, -1)).toBe('Level.');
   });

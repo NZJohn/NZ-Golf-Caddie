@@ -132,9 +132,9 @@ describe('where courses are', () => {
     const none = ALL.filter(isUnnamed);
     const where = none.map((c) => whereabouts(c, ALL));
     expect(new Set(where).size).toBe(none.length);
-    for (const w of where) expect(w).toMatch(/^(Under 1|[\d.]+) km (north|south|east|west)(-(east|west))? of .+/);
+    for (const w of where) expect(w).toMatch(/^(Under 1|[\d.]+)\u00a0km (north|south|east|west)(-(east|west))? of .+/);
     // North of its neighbour means a bigger latitude.
-    expect(whereabouts({ ...at('wanaka-golf-club'), id: 'unnamed-x', centre: [169.1408, -44.66] }, ALL)).toMatch(/^4\.\d km north of Wanaka Golf Club$/);
+    expect(whereabouts({ ...at('wanaka-golf-club'), id: 'unnamed-x', centre: [169.1408, -44.66] }, ALL)).toMatch(/^4\.\d\u00a0km north of Wanaka Golf Club$/);
   });
   it('puts names in order, with no-names last', () => {
     const list = aToZ(ALL).map((c) => c.name);
@@ -143,6 +143,6 @@ describe('where courses are', () => {
     expect(list.indexOf('Ōwaka Golf Club')).toBe(list.indexOf('Otematata Golf Club') + 1);
   });
   it('says distances in kilometres', () => {
-    expect([400, 1000, 1240, 9960, 153_400].map(sayKm)).toEqual(['Under 1 km', '1 km', '1.2 km', '10 km', '153 km']);
+    expect([400, 1000, 1240, 9960, 153_400].map(sayKm)).toEqual(['Under 1\u00a0km', '1\u00a0km', '1.2\u00a0km', '10\u00a0km', '153\u00a0km']);
   });
 });

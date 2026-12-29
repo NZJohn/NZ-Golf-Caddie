@@ -218,7 +218,7 @@ describe('a change to suggest', () => {
     for (const carry of [118, 118.5, 119, 119.5, 120, 120.5, 121, 121.5]) {
       const [s] = ask(rounds(some(60, carry))).suggestions;
       const after = withDistance(club('7i'), 'full', Math.round(s!.toM)); // as `takeSuggestions` does
-      expect(suggestionWords(club('7i'), asPutIn(s!), yards), `${s!.toM} m`).toContain(`averaging ${yards.show(after.carry!.metres)},`);
+      expect(suggestionWords(club('7i'), asPutIn(s!), yards), `${s!.toM}\u00a0m`).toContain(`averaging ${yards.show(after.carry!.metres)},`);
     }
   });
   it('not when the change is too small to matter, however many shots', () => {
@@ -388,7 +388,7 @@ describe('in words', () => {
     expect(suggestionWords(club('7i'), s, u)).toBe('Your 7-iron is averaging 127, not 135.');
     expect(suggestionWords({ ...club('7i'), carry: { metres: 135, estimate: true } }, s, u)).toBe('Your 7-iron is averaging 127. The estimate was 135.');
     expect(suggestionWords(club('pw'), { ...s, size: 'half' }, UNITS.yards)).toBe('Your half pitching wedge is averaging 139, not 148.');
-    expect(shotsWords(34, 1.8, u)).toBe('From 34 good shots. Give or take 2 m.');
+    expect(shotsWords(34, 1.8, u)).toBe('From 34 good shots. Give or take 2\u00a0m.');
   });
   it('names stay names', () => {
     expect(clubWords('PXG 7', 'full')).toBe('PXG 7');

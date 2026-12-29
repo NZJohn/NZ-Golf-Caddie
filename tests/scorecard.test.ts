@@ -306,10 +306,10 @@ describe('things worth checking', () => {
     expect(cardIssues(k).every((i) => i.missing)).toBe(true);
   });
   it('asks about lengths that don’t suit the par or the map', () => {
-    expect(texts(setHole(card(), 4, 'lengthM', 138), c)).toEqual(['Hole 4: 138 m is short for a par 4.']);
-    expect(texts(setHole(card(), 3, 'lengthM', 348), c)).toEqual(['Hole 3: 348 m is long for a par 3.']);
-    expect(texts(setHole(card(), 1, 'lengthM', 253), c)).toEqual(['Hole 1: the map measures about 352 m, not 253 m. It may be a different tee.']);
-    expect(texts(setUnit(setHole(card(), 4, 'lengthM', 138), 'yards'))).toEqual(['Hole 4: 138 yd is short for a par 4.']);
+    expect(texts(setHole(card(), 4, 'lengthM', 138), c)).toEqual(['Hole 4: 138\u00a0m is short for a par 4.']);
+    expect(texts(setHole(card(), 3, 'lengthM', 348), c)).toEqual(['Hole 3: 348\u00a0m is long for a par 3.']);
+    expect(texts(setHole(card(), 1, 'lengthM', 253), c)).toEqual(['Hole 1: the map measures about 352\u00a0m, not 253\u00a0m. It may be a different tee.']);
+    expect(texts(setUnit(setHole(card(), 4, 'lengthM', 138), 'yards'))).toEqual(['Hole 4: 138\u00a0yd is short for a par 4.']);
   });
   it('says it once when most lengths are wrong', () => {
     const shifted = card({ holes: card().holes.map((h, i) => ({ ...h, par: null, lengthM: METRES[(i + 1) % 18]! })) });

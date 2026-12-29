@@ -109,8 +109,8 @@ function Course({ course: c, all, units }: { course: CourseRecords; all: RoundFa
         </Group>
       ))}
       <Group title="On this course" note={judged ? undefined : `After ${TIMES_TO_JUDGE} times round, this names your best hole and your hardest.`}>
-        {judged && <Fact label="Your best hole" value={`Hole ${judged.best.number}, ${sayOver(judged.best.over!)}`} />}
-        {judged && <Fact label="Your hardest" value={`Hole ${judged.hardest.number}, ${sayOver(judged.hardest.over!)}`} />}
+        {judged && <Judged label="Your best hole" hole={judged.best} />}
+        {judged && <Judged label="Your hardest" hole={judged.hardest} />}
         <Fact label="Birdies or better" value={String(c.birdies)} />
         {c.drive && <FigureRow href={to(c.drive.round.id)} label={<>Longest drive <Estimate>About</Estimate></>} hint={`Hole ${c.drive.hole}, ${day(c.drive.round.at)}`} big={units.say(c.drive.metres)} />}
         {each !== null && c.rounds > 1 && <Fact label="Best score on every hole, added up" value={String(each)} />}
@@ -124,6 +124,17 @@ function Course({ course: c, all, units }: { course: CourseRecords; all: RoundFa
     </Screen>
   );
 }
+
+/** Nobody can be 0.1 over par on a hole, so it says that this is an average. */
+const Judged = ({ label, hole }: { label: string; hole: HoleRecord }) => (
+  <div className="row fact">
+    <span className="row-text">
+      {label}
+      <small>{sayOver(hole.over!)} on average</small>
+    </span>
+    <b>Hole {hole.number}</b>
+  </div>
+);
 
 /** Every hole, with a bar for how far over par it usually goes. */
 function Holes({ holes, onHole }: { holes: HoleRecord[]; onHole: (h: HoleRecord) => void }) {

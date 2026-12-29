@@ -113,13 +113,13 @@ describe('one shot against the trees', () => {
 
 describe('in words', () => {
   it.each<[string, Scene, string, string]>([
-    ['clear', made({ trees: block(10, [55, 65]) }), '7i', 'Clears the trees 56 m away by about 9 m.'],
-    ['blocked', made({ trees: block(24, [55, 65]) }), '7i', 'Trees in the way 56 m away, about 24 m tall. The ball is only about 19 m up there.'],
+    ['clear', made({ trees: block(10, [55, 65]) }), '7i', 'Clears the trees 56\u00a0m away by about 9\u00a0m.'],
+    ['blocked', made({ trees: block(24, [55, 65]) }), '7i', 'Trees in the way 56\u00a0m away, about 24\u00a0m tall. The ball is only about 19\u00a0m up there.'],
   ])('%s', (_, s, club, words) => expect(treeWords(look(s, club), m)).toBe(words));
   it('speaks of the trees under the flight before the ones beside it', () => {
     const both = (x: number, on: number) => block(12, [40, 50])(x, on) || block(25, [100, 118], [3, 30])(x, on);
-    expect(treeWords(look(made({ trees: both }), '7i'), m)).toMatch(/^Clears the trees 4\d m away by about \d m\. Trees on the right, 1\d\d m away\. One that strays right could catch them\.$/);
-    expect(treeWords(look(made({ trees: block(25, [60, 100], [4, 30]) }), '7i'), m)).toMatch(/^Trees on the right, \d+ m away\. One that strays right/);
+    expect(treeWords(look(made({ trees: both }), '7i'), m)).toMatch(/^Clears the trees 4\d\u00a0m away by about \d\u00a0m\. Trees on the right, 1\d\d\u00a0m away\. One that strays right could catch them\.$/);
+    expect(treeWords(look(made({ trees: block(25, [60, 100], [4, 30]) }), '7i'), m)).toMatch(/^Trees on the right, \d+\u00a0m away\. One that strays right/);
   });
   it('says the year, and that trees change', () => {
     expect(treeSource(made().known)).toBe('Trees are from a laser survey in 2021. They grow, and some get felled.');
@@ -143,7 +143,7 @@ describe('ways past them', () => {
     const over = w.find((x) => x.kind === 'over')!;
     expect(clubs.find((c) => c.id === over.clubId)!.loft).toBeGreaterThan(clubs.find((c) => c.id === straight.clubId)!.loft);
     expect(look(s, over.clubId).verdict).toBe('clear');
-    expect(wayWords(over, m)[1]).toMatch(/clears them, and stops about \d+ m short/);
+    expect(wayWords(over, m)[1]).toMatch(/clears them, and stops about \d+\u00a0m short/);
   });
   it('round: whichever side is nearer', () => {
     const { ways: w } = ways(made({ trees: block(30, [40, 60], [-20, 5]) }), 140);

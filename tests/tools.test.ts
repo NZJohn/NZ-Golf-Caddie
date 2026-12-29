@@ -80,7 +80,7 @@ describe('fixing a hole', () => {
     expect(bunker).toMatchObject({ kind: 'bunker', source: 'user' });
     expect(ownEdits(course, now)).toHaveLength(1);
     expect(aboutHole(course, now, m).find((a) => a.part === 'bunker')).toMatchObject({ state: 'ok', text: '1 mapped', mine: true });
-    expect(placeWords(now, middle, m)).toBe('100 m from the tee, right');
+    expect(placeWords(now, middle, m)).toBe('100\u00a0m from the tee, right');
   });
   it('draws an outline, tidies it, and refuses one that crosses itself', () => {
     const good = [on(h, 100, 10), on(h, 110, 10), on(h, 120, 10.1), on(h, 120, 20), on(h, 100, 20)];

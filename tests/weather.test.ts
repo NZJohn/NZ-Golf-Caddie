@@ -97,7 +97,7 @@ describe('the forecast for a moment', () => {
 
 describe('words', () => {
   it('says how old it is', () => {
-    expect([0, 119_000, 12 * 60_000, 59 * 60_000, 3 * H, 50 * H].map(sayAge)).toEqual(['just now', 'just now', '12 min old', '59 min old', '3 h old', '2 days old']);
+    expect([0, 119_000, 12 * 60_000, 59 * 60_000, 3 * H, 50 * H].map(sayAge)).toEqual(['just now', 'just now', '12\u00a0min old', '59\u00a0min old', '3\u00a0h old', '2 days old']);
   });
   it('names the point it comes from', () => {
     expect([0, 22, 23, 200, 315, 359, -10, 360].map(compassPoint)).toEqual(['north', 'north', 'north-east', 'south', 'north-west', 'north', 'north', 'north']);

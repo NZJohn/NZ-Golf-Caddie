@@ -24,19 +24,19 @@ describe('off the tee', () => {
   it('says what to carry, what starts too far off to carry, and what is beside the line', () => {
     const pond = area('water', box(120, 160, -40, 40));
     const lake = area('water', box(210, 300, -40, 40));
-    expect(look([pond]).words).toEqual(['Carry the water 160 m']);
-    expect(look([lake]).words).toEqual(['Water across, starts at 210 m']);
-    expect(look([area('bunker', box(190, 205, 6, 16))]).words).toEqual(['Bunker right 190 to 206 m']);
-    expect(look([area('bunker', box(150, 160, -5, 5)), area('bunker', box(163, 170, -5, 5))]).words).toEqual(['Carry the bunkers 170 m']);
+    expect(look([pond]).words).toEqual(['Carry the water 160\u00a0m']);
+    expect(look([lake]).words).toEqual(['Water across, starts at 210\u00a0m']);
+    expect(look([area('bunker', box(190, 205, 6, 16))]).words).toEqual(['Bunker right 190 to 206\u00a0m']);
+    expect(look([area('bunker', box(150, 160, -5, 5)), area('bunker', box(163, 170, -5, 5))]).words).toEqual(['Carry the bunkers 170\u00a0m']);
   });
   it('leaves out what is flown over on the way, too wide, or a club too far', () => {
     expect(look([area('bunker', box(40, 50, 6, 12)), area('bunker', box(200, 210, 22, 28)), area('water', box(290, 300, -40, 40))]).words).toEqual([]);
     // Behind the green of a short hole isn't for the tee shot, but just past it is.
-    expect(look([area('bunker', box(160, 166, -6, 6)), area('bunker', box(195, 205, -6, 6))], 220, 150, 150).words).toEqual(['Carry the bunker 166 m']);
+    expect(look([area('bunker', box(160, 166, -6, 6)), area('bunker', box(195, 205, -6, 6))], 220, 150, 150).words).toEqual(['Carry the bunker 166\u00a0m']);
   });
   it('knows where the fairway runs out, and into what', () => {
-    expect(look([area('fairway', box(129.5, 230.5, -15, 15))]).words).toEqual(['Fairway runs out 230 m']);
-    expect(look([area('fairway', box(129.5, 230.5, -15, 15)), area('water', box(238, 260, -40, 40))]).words).toEqual(['Water across, starts at 238 m', 'Fairway runs out, then water 230 m']);
+    expect(look([area('fairway', box(129.5, 230.5, -15, 15))]).words).toEqual(['Fairway runs out 230\u00a0m']);
+    expect(look([area('fairway', box(129.5, 230.5, -15, 15)), area('water', box(238, 260, -40, 40))]).words).toEqual(['Water across, starts at 238\u00a0m', 'Fairway runs out, then water 230\u00a0m']);
     expect(look([area('fairway', box(129.5, 230.5, -15, 15))]).facts.fairway).toMatchObject({ fromM: 130, toM: 230, goesOn: false, then: null });
   });
   it('a creek or a path across it isn’t the end, and nor is the green', () => {

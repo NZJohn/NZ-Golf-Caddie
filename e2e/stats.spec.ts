@@ -94,7 +94,7 @@ test('the drawing: by round and by month, and a tap reads one', async ({ page })
   await choose(page, 'A dot for each', 'By month');
   await expect(page.getByRole('img', { name: /^Score, \d months, / })).toBeVisible();
   await page.getByRole('img', { name: /^Score, \d months, / }).tap({ position: { x: 30, y: 90 } });
-  await expect(page.locator('.picked')).toContainText(/over par in \w+ \d{4}, over \d rounds?/);
+  await expect(page.locator('.picked')).toContainText(/over par on average in \w+ \d{4}, over \d rounds?/);
 });
 
 test('rounds of nine holes: a dot says what was on the card, not twice that', async ({ page }) => {
@@ -179,6 +179,9 @@ test('records: the best anywhere, a course, its tees and nines, and one hole eve
   const best = course.tees[0]!.layouts[0]!.best!;
   await expect(board(page)).toContainText(`${best.strokes}, ${sayOver(best.strokes - best.par!)}`);
   await expect(row(page, 'Best front nine')).toContainText(String(course.tees[0]!.nines[0]!.strokes));
+  // The average of a few scores, so it has to say so: nobody plays a hole in 0.1 over par.
+  await expect(page.locator('.row.fact', { hasText: 'Your best hole' })).toContainText(/(level par|[\d.]+ (over|under) par) on averageHole \d+$/);
+  await expect(page.locator('.row.fact', { hasText: 'Your hardest' })).toContainText(/(level par|[\d.]+ (over|under) par) on averageHole \d+$/);
   const third = course.holes[2]!;
   const line = page.getByRole('button', { name: /^Hole 3, par \d\. Average/ });
   await expect(line).toHaveAccessibleName(`Hole 3, par ${third.par}. Average ${third.average.toFixed(1)}, best ${third.best}, played 8 times`);

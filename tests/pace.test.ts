@@ -39,7 +39,7 @@ describe('pace of play', () => {
     expect(pace(r.state(), at + 10 * MINUTE)).toMatchObject({ hole: 10 });
     expect(pace(r.state(), at + 10 * MINUTE).behind).toBeCloseTo(0, 5);
     expect(pace(r.state(), at + 25 * MINUTE).behind).toBeCloseTo(25 - EACH, 5);
-    expect(sayPace(pace(r.state(), at + 25 * MINUTE))).toBe('12 min behind');
+    expect(sayPace(pace(r.state(), at + 25 * MINUTE))).toBe('12\u00a0min behind');
   });
   it("trusts this round's own pace more as it goes on", () => {
     const slow = EACH * 1.5;
@@ -93,7 +93,7 @@ describe('pace of play', () => {
     expect(pace(replay(aRound(), []), START).usualRound).toBeCloseTo(165, 5);
   });
   it('speaks plainly', () => {
-    expect([0, 45, 60, 125].map(sayMinutes)).toEqual(['0 min', '45 min', '1 h', '2 h 5 min']);
-    expect(sayPace({ behind: -8.4 })).toBe('8 min ahead');
+    expect([0, 45, 60, 125].map(sayMinutes)).toEqual(['0\u00a0min', '45\u00a0min', '1\u00a0h', '2\u00a0h 5\u00a0min']);
+    expect(sayPace({ behind: -8.4 })).toBe('8\u00a0min ahead');
   });
 });
