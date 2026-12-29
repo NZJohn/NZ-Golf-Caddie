@@ -8,7 +8,7 @@ test('look', async ({ page }) => {
     y: scrollY, vv: [visualViewport!.offsetTop, visualViewport!.pageTop, visualViewport!.scale, visualViewport!.height], inner: innerHeight, doc: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth,
     side: [...document.querySelectorAll('.range-side button')].map((b) => Math.round(b.getBoundingClientRect().bottom)), five: document.querySelector('.k5')?.getBoundingClientRect().y, board: document.querySelector('.range-board')?.getBoundingClientRect().height, top: document.querySelector('.range-hit')?.getBoundingClientRect().y,
     keyh: document.querySelector('.k5')?.getBoundingClientRect().height, on: document.activeElement?.outerHTML.slice(0, 60),
-  })))));
+  }))));
   await page.getByRole('link', { name: 'At the range' }).tap();
   await button(page, 'Start a session').tap();
   await page.locator('.range-hit').waitFor();
