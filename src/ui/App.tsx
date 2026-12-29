@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useCompetition, useCompetitionKnown } from '../store/competition.ts';
 import { bagClubs, db, getSettings, unfinished } from '../store/db.ts';
+import { useRangeWaiting } from '../store/heldRange.ts';
+import { saveHeldRange } from '../store/ranges.ts';
 import { saveHeld, useWaiting } from '../store/rounds.ts';
 import { activeBag, BagScreen, ChartsScreen } from './BagScreen.tsx';
 import { AddClub, ClubEditor } from './ClubEditor.tsx';
@@ -18,6 +20,8 @@ import { SettingsPage, SettingsScreen } from './SettingsScreen.tsx';
 import { ShotScreen } from './ShotScreen.tsx';
 import { Toaster } from './toast.tsx';
 import { UNITS } from './units.ts';
+
+const RangeArea = lazy(() => import('./range/RangeArea.tsx'));
 
 const TABS = [
   ['play', 'Play', 'play'],
@@ -42,6 +46,8 @@ export function App() {
   useEffect(() => {
     // First whatever was tapped as the app was last closed. Whatever happens here, the app has to open.
     void saveHeld()
+      .catch(() => undefined)
+      .then(saveHeldRange)
       .catch(() => undefined)
       .then(openOnRound)
       .catch(() => undefined)
@@ -106,6 +112,15 @@ export function App() {
     const page = (name: string) => <SettingsPage key={name} page={name} settings={settings} bag={bag} bags={bags} units={units} />;
     const right = sub ?? (wide ? 'bag' : null);
     screen = <Panes wide={wide} left={wide || !sub ? root : null} right={right && page(right)} />;
+  } else if (tab === 'bag' && sub === 'range') {
+    screen = competition ? (
+      <LockedScreen title="Range" what="The range" />
+    ) : (
+      <Suspense fallback={null}>
+        <RangeArea id={id} bag={bag} bags={bags} units={units} />
+      </Suspense>
+    );
+    full = !!id && !competition;
   } else if (tab === 'bag') {
     const club = sub === 'club' ? clubs.find((c) => c.id === id) : undefined;
     const list = <BagScreen bag={bag} bags={bags} clubs={clubs} units={units} wide={wide} current={club?.id} />;
@@ -154,16 +169,16 @@ export function App() {
 
 /** The database has no room for what was just tapped. It is safe for now, and goes in as soon as there is some. */
 function Waiting() {
-  const waiting = useWaiting() > 0;
+  const waiting = useWaiting() + useRangeWaiting() > 0;
   useEffect(() => {
     if (!waiting) return;
-    const again = window.setInterval(() => void saveHeld(), 15_000);
+    const again = window.setInterval(() => void saveHeld().finally(saveHeldRange), 15_000);
     return () => window.clearInterval(again);
   }, [waiting]);
   if (!waiting) return null;
   return (
     <div className="update" role="status">
-      <span>This phone looks full. Your round is safe so far, but it needs some space soon.</span>
+      <span>This phone looks full. What you tapped is safe so far, but it needs some space soon.</span>
       <a className="btn small" href="#settings/courses">
         Free some
       </a>

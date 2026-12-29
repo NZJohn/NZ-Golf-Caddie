@@ -53,7 +53,7 @@ describe('a session on the phone', () => {
     await addBall(id, ball(120));
     const [saved] = (await the(id)).shots;
     const put = (tap: RangeTap) => store.setItem(`golf-caddie-range-tap-${tap.id}`, JSON.stringify(tap));
-    put({ id: 'one', sessionId: id, at: saved!.at, seq: 1, change: { add: saved } });
+    put({ id: 'one', sessionId: id, at: saved!.at, seq: 1, change: { add: saved! } });
     put({ id: 'three', sessionId: id, at: saved!.at + 9000, seq: 2, change: { add: { ...ball(133), id: 'new', at: saved!.at + 9000 } } });
     store.setItem('golf-caddie-range-tap-cut', '{"id":"cut","sess');
     expect(await far(id), 'on the screen before it is put away').toEqual([120, 133]);

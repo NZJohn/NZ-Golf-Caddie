@@ -64,6 +64,25 @@ export async function changeRange(sessionId: string, change: Change): Promise<vo
 }
 export const addBall = (sessionId: string, ball: Omit<RangeShot, 'id' | 'at'>): Promise<void> => changeRange(sessionId, { add: { ...ball, id: newId(), at: Date.now() } });
 
+/** Takes out the last ball and gives it back, or null if there was none. */
+export async function takeLast(sessionId: string): Promise<RangeShot | null> {
+  const s = await db.ranges.get(sessionId);
+  const last = s && withHeld(s).shots.at(-1);
+  if (!last) return null;
+  await changeRange(sessionId, { remove: last.id });
+  return last;
+}
+/** Puts one ball right. Gives back how to undo it. */
+export async function changeBall(sessionId: string, was: RangeShot, change: Partial<RangeShot>): Promise<() => Promise<void>> {
+  const next = { ...was, ...change, id: newId(), at: was.at };
+  await changeRange(sessionId, { swap: was.id, for: next });
+  return () => changeRange(sessionId, { swap: next.id, for: { ...was, id: newId() } });
+}
+export async function takeOut(sessionId: string, ball: RangeShot): Promise<() => Promise<void>> {
+  await changeRange(sessionId, { remove: ball.id });
+  return () => changeRange(sessionId, { add: { ...ball, id: newId() } });
+}
+
 /** Puts away what was tapped just before the app was closed, or while the phone was full. Run when the app opens. */
 export async function saveHeldRange(): Promise<void> {
   for (const id of new Set(heldRange().map((t) => t.sessionId))) {

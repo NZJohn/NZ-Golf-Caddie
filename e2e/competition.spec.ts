@@ -14,6 +14,7 @@ import { standAt } from './gps/stand.ts';
 import { holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf, rows, theRound } from './play-steps.ts';
 import { shot } from './shots.ts';
+import { session } from './range-steps.ts';
 import { check, SIZES } from './sizes.ts';
 
 // ---- What mustn't be there ----
@@ -113,7 +114,7 @@ const PLACES = {
   play: ['play', 'play/new', `play/new/${COURSE}`, 'play/practice', `play/practice/${COURSE}`, 'play/now', 'play/now/card', `play/now/card/${enc(holeOf(COURSE, 1).id)}`, 'play/now/summary'],
   before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary', 'play/chair'],
   courses: ['courses', `courses/${COURSE}`, `courses/${COURSE}/map`, `courses/${COURSE}/map/${enc(map)}`, `courses/${COURSE}/cards`, `courses/${COURSE}/cards/new`, `courses/${COURSE}/edit`, `courses/${COURSE}/edit/${enc(map)}`],
-  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about'],
+  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'bag/range', 'bag/range/now', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about'],
 };
 /** These end the round, take something away, leave the app, or start something slow. What they lead to is on another address. */
 const LEAVE = /^(finish|delete|remove|start|save|load|download|update|cancel download|end|undo|redo|put back|share|install|check this phone|get |course website|clear|abandon|yes|resume|back$)/i;
@@ -215,7 +216,7 @@ const old = (id: string): RoundEvent[] => [
 async function onCourse(page: Page, competition: boolean, chair = false): Promise<void> {
   const context = page.context();
   await standAt(context, from(1));
-  await putRounds(page, [roundOf('old', { startedAt: 1, finishedAt: 7, updatedAt: 7 }), ...(chair ? [roundOf('chair', { startedAt: 2, practice: true })] : []), roundOf('now', { competition })], old('old'));
+  await putRounds(page, [roundOf('old', { startedAt: 1, finishedAt: 7, updatedAt: 7 }), ...(chair ? [roundOf('chair', { startedAt: 2, practice: true })] : []), roundOf('now', { competition })], old('old'), { ranges: [session('now', { finishedAt: null }), session('old', { startedAt: 5 })] });
   await spy(page);
   await page.goto('./#play/now');
   await page.reload();
@@ -377,6 +378,25 @@ for (const competition of [true, false]) {
     await expect(page.getByRole('region', { name: 'Your shots' })).toBeVisible();
   });
 }
+
+test('the range stays shut until the round is over, with nothing of it in My bag', async ({ page }) => {
+  await onCourse(page, true);
+  for (const place of ['bag/range', 'bag/range/now', 'bag/range/old']) {
+    await page.goto(`./#${place}`);
+    await expect(page.getByText('The range is off while you play your competition round.')).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText(/ball|\d+ m\b/);
+  }
+  await shot(page, `comp-range-${test.info().project.name}`);
+  await page.goto('./#bag');
+  await expect(page.getByRole('link', { name: /^7-iron/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'At the range' })).toHaveCount(0);
+  await page.goto('./#play');
+  await button(page, 'Finish this round').tap();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Finish' }).tap();
+  await page.goto('./#bag');
+  await page.getByRole('link', { name: 'At the range' }).tap();
+  await expect(page.getByRole('link', { name: 'Carry on' })).toBeVisible();
+});
 
 test('practising stays shut until the round is over, even a practice round begun before it', async ({ page, context }) => {
   await standAt(context, from(1));
