@@ -1,0 +1,97 @@
+import { changeIn, count, eachRound, scoreKinds, KINDS, summarise, type Measure, HOW } from '../../stats/summary.ts';
+import { AVERAGES, NAMES, sayChange, sayCount, sayOver } from '../../stats/statWords.ts';
+import { BackButton, Group, LinkRow, Screen } from '../layout.tsx';
+import { FigureRow, Share, Strip } from './charts.tsx';
+import type { StatsProps } from './props.ts';
+import { NoneFit, Which } from './Which.tsx';
+import './stats.css';
+
+/** "Your game": the one thing worth saying first, then the usual numbers. Each opens how it has gone over time and the rounds behind it. */
+export function GameScreen(p: StatsProps) {
+  const { all, rounds, working } = p;
+  if (!all.length) {
+    return (
+      <Screen title="Your game" pushed left={<BackButton to="play" />}>
+        <p className="lead">{working ? 'Working out your rounds…' : 'This fills up as you finish rounds: fairways, greens, putts, your records, and where you lose shots. Practice rounds don’t count.'}</p>
+      </Screen>
+    );
+  }
+  return (
+    <Screen title="Your game" pushed split left={<BackButton to="play" />}>
+      {rounds.length > 0 ? <First {...p} /> : <NoneFit {...p} />}
+      <Which {...p} />
+      {rounds.length > 0 && <Scoring rounds={rounds} />}
+      <div className="far">
+        {rounds.length > 0 && <Rest rounds={rounds} />}
+        <Group>
+          <LinkRow href="#play/stats/lost" icon="slope" colour="#b3261e" label="Where you lose shots" />
+          <LinkRow href="#play/stats/caddie" icon="bag" colour="#14763b" label="The caddie’s club or yours" />
+          <LinkRow href="#play/stats/records" icon="star" colour="#8a5a00" label="Records" />
+        </Group>
+        {/* "share" puts its own row here, below the others: share or save every round. */}
+      </div>
+    </Screen>
+  );
+}
+
+const where = (m: Measure): string => `#play/stats/trends/${m}`;
+
+function First({ rounds }: StatsProps) {
+  const { overPar } = summarise(rounds);
+  const points = eachRound('score', rounds);
+  const only = rounds.length === 1 ? rounds[0]! : null;
+  return (
+    <section className="sign first" aria-label="Your game in short">
+      <h2 className="sign-title">{only ? 'One round so far' : overPar === null ? `${rounds.length} rounds` : `${sayOver(overPar)} on average`}</h2>
+      <p>
+        {only
+          ? `${only.strokes === null ? 'It' : `${only.strokes} at ${only.courseName}. It`} takes about five rounds before the numbers here say much about your game.`
+          : overPar === null
+            ? 'The cards you played from have no par, so your scores can’t be compared with it. You can add par on the course’s own page.'
+            : `For 18 holes. ${sayChange('score', changeIn('score', points), points.length)}`}
+      </p>
+    </section>
+  );
+}
+
+function Figure({ measure: m, rounds, hint }: { measure: Measure; rounds: StatsProps['rounds']; hint?: string }) {
+  const c = count(m, rounds);
+  const { big, small } = sayCount(m, c);
+  return (
+    <FigureRow href={where(m)} label={NAMES[m].row} hint={c.of ? hint : `Needs ${NAMES[m].needs}`} big={big} small={small}>
+      {HOW[m].per === 'share' && c.of > 0 && <Share made={c.sum} of={c.of} />}
+    </FigureRow>
+  );
+}
+
+function Scoring({ rounds }: { rounds: StatsProps['rounds'] }) {
+  const kinds = scoreKinds(rounds);
+  const pars = (['par3', 'par4', 'par5'] as const).filter((m) => count(m, rounds).of);
+  const { pickedUp } = summarise(rounds);
+  const par = kinds.some((n) => n);
+  return (
+    <Group title="Scoring" note={[par && pickedUp > 0 && `Not counting ${pickedUp === 1 ? 'a hole' : `${pickedUp} holes`} you picked up on.`, AVERAGES].filter(Boolean).join(' ')}>
+      <Figure measure="score" rounds={rounds} />
+      {par && <Strip title="Holes by score" parts={KINDS.map((name, i) => ({ name, n: kinds[i]! }))} />}
+      {pars.map((m) => (
+        <Figure key={m} measure={m} rounds={rounds} />
+      ))}
+    </Group>
+  );
+}
+
+const Rest = ({ rounds }: { rounds: StatsProps['rounds'] }) => (
+  <>
+    <Group title="Tee to green">
+      <Figure measure="fairways" rounds={rounds} />
+      <Figure measure="greens" rounds={rounds} hint="With two putts left for par" />
+      <Figure measure="penalties" rounds={rounds} />
+    </Group>
+    <Group title="On and round the green">
+      <Figure measure="putts" rounds={rounds} />
+      <Figure measure="threePutts" rounds={rounds} />
+      <Figure measure="upAndDowns" rounds={rounds} hint="Missed the green, then down in two" />
+      <Figure measure="sandSaves" rounds={rounds} hint="From a bunker beside the green" />
+    </Group>
+  </>
+);

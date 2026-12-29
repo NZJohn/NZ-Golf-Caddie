@@ -6,14 +6,22 @@ import type { PlayProps } from './props.ts';
 const RoundScreen = lazy(() => import('./RoundScreen.tsx'));
 const CardScreen = lazy(() => import('./CardScreen.tsx'));
 const SummaryScreen = lazy(() => import('./SummaryScreen.tsx'));
+const StatsArea = lazy(() => import('../stats/StatsArea.tsx'));
 
 /**
  * Everything under #play. `play` is the list, `play/new/<course>` sets one up, `play/practice/<course>` a practice one, `play/<round>` is the hole being played,
- * `play/<round>/card/<hole>` its scorecard and `play/<round>/summary` the end of it.
+ * `play/<round>/card/<hole>` its scorecard and `play/<round>/summary` the end of it. `play/stats` is "Your game", in ../stats.
  */
 export function PlayArea({ route: [, id, screen, sub], ...area }: PlayProps & { route: string[] }) {
   if (!id) return <HomeScreen {...area} />;
   if (id === 'new' || id === 'practice') return <NewRound {...area} courseId={screen} practice={id === 'practice'} />;
+  if (id === 'stats') {
+    return (
+      <Suspense fallback={null}>
+        <StatsArea {...area} page={screen} sub={sub} />
+      </Suspense>
+    );
+  }
   const props = { ...area, roundId: id, sub };
   return (
     <Suspense fallback={null}>

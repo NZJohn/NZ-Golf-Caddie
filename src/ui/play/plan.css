@@ -33,6 +33,12 @@
   color: var(--letter);
   font-size: 17px;
 }
+.plan-past {
+  color: rgba(255, 255, 255, 0.86);
+}
+[data-theme='outdoor'] .plan-past {
+  color: #fff;
+}
 /* The short names, where the whole ones wouldn't fit on a line. */
 .plan-open b > span + span {
   display: none;
@@ -108,7 +114,7 @@
   min-height: 44px;
   padding-block: 0;
 }
-.practice-bar + .plan-card .plan-open b + span {
+.practice-bar + .plan-card .plan-open b ~ span {
   display: none;
 }
 /* On a short screen the Flag and Centre buttons come up as high as the plan. They keep the right-hand side to themselves. */
@@ -129,7 +135,7 @@
     min-height: 44px;
     padding-block: 0;
   }
-  .plan-open b + span,
+  .plan-open b ~ span,
   .plan-later {
     display: none;
   }
