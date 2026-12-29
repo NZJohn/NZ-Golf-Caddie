@@ -4,7 +4,9 @@ import type { Round, RoundEvent } from '../src/round/types.ts';
 import type { RoundFacts } from '../src/stats/types.ts';
 import { forecast } from './forecast.ts';
 import { button, choose, expect, heading, test } from './golfer.ts';
-import { rows } from './play-steps.ts';
+import { standAt } from './gps/stand.ts';
+import { holeOf } from './on-course.ts';
+import { COURSE, roundOf, rows } from './play-steps.ts';
 import { openAt, putSeason, season, type Season } from './season.ts';
 
 interface Kept {
@@ -112,4 +114,42 @@ test('two hundred rounds with every shot marked: made without freezing the scree
   await choose(page, 'When', 'All rounds');
   await button(page, 'Done').tap();
   await expect(page.locator('.which')).toContainText('200 rounds');
+});
+
+test('three hundred rounds on this course hold up neither the club nor the screen when a round is opened', async ({ page, context, watch }) => {
+  test.setTimeout(150_000);
+  await forecast(context, watch);
+  watch.expected.push(/GPU stall due to ReadPixels/);
+  const stop = await standAt(context, holeOf(COURSE, 1).line[0]!);
+  const many = copies(season(10, 'club', { courses: [COURSE] }), 300);
+  const now = roundOf('now', { startedAt: Date.now() - 60_000, updatedAt: Date.now() });
+  const cdp = await context.newCDPSession(page);
+  /** On a phone four times slower. How long until each is there, and how much longer than a frame or two the screen stood still in the ten seconds after. */
+  const open = async () => {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const from = Date.now();
+    await page.reload();
+    await expect(page.locator('.sign.advice .sign-club')).toHaveText(/\w/, { timeout: 20_000 });
+    const club = Date.now() - from;
+    await expect(page.locator('button.advice-chance')).toBeVisible({ timeout: 20_000 });
+    const smart = Date.now() - from;
+    await page.waitForTimeout(10_000);
+    const stuck = await page.evaluate(() => (window as unknown as { stuck: number[] }).stuck);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    return { club, smart, stuck: Math.round(stuck.reduce((a, b) => a + b, 0)), worst: Math.round(Math.max(0, ...stuck)) };
+  };
+  await page.addInitScript(() => {
+    const stuck: number[] = ((window as unknown as { stuck: number[] }).stuck = []);
+    new PerformanceObserver((list) => stuck.push(...list.getEntries().map((e) => e.duration - 50))).observe({ type: 'longtask', buffered: true });
+  });
+  await putSeason(page, { rounds: [now], events: [], courses: [COURSE] });
+  await page.goto('./#play/now');
+  await open();
+  const alone = await open();
+  await putSeason(page, { ...many, courses: [COURSE] });
+  await page.goto('./#play/now');
+  const first = await open();
+  const again = await open();
+  console.log(`A round opened with no others: ${JSON.stringify(alone)}. With 300, none worked out yet: ${JSON.stringify(first)}. With 300: ${JSON.stringify(again)}`);
+  await stop();
 });
