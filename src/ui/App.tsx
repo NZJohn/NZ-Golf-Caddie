@@ -73,7 +73,7 @@ export function App() {
   const known = useCompetitionKnown();
   const arrived = useRef(false);
   const clubsNow = data?.clubs ?? NO_CLUBS;
-  const learned = useLearned(data?.bag, clubsNow, data?.settings, { quiet: tab === 'play' && !!sub, at: `${tab}/${sub ?? ''}` });
+  const learned = useLearned(data?.bag, clubsNow, data?.settings, { quiet: !opened || (tab === 'play' && !!sub), at: `${tab}/${sub ?? ''}` });
   /** For everything that recommends. Never for a screen that saves clubs. */
   const played = useWithScatter(clubsNow, learned);
 
