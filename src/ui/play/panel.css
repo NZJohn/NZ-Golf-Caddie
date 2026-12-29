@@ -201,14 +201,6 @@
   line-height: var(--top-row);
   white-space: nowrap;
 }
-.round[data-small] .sign.advice .advice-top:has(.say-it) .sign-club {
-  font-size: min(38px, calc((100cqw - var(--top-row) - 168px) / (var(--chars, 6) * 0.57)));
-}
-.round[data-small] .advice-top .say-it {
-  width: 46px;
-  height: 46px;
-  margin: 0;
-}
 .round[data-small] .sign.advice .sign-plays {
   min-height: 0;
   margin: 0;

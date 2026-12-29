@@ -378,10 +378,27 @@ test('the phone shakes when a shot is marked, unless they turned that off', asyn
   await stop();
 });
 
+/** The button is all there without a scroll, big enough, clear of the club, and its own words fit in it. */
+async function fits(page: Page, when: string): Promise<void> {
+  const it = page.locator('.say-it');
+  await expect.soft(it, when).toBeInViewport({ ratio: 1 });
+  await check(page, `${when}, the board`);
+  const m = await page.evaluate(() => {
+    const r = document.createRange();
+    r.selectNodeContents(document.querySelector('.advice .sign-club')!);
+    const club = r.getBoundingClientRect();
+    const [say, words] = ['.say-it', '.say-it span'].map((s) => document.querySelector(s)!.getBoundingClientRect()) as [DOMRect, DOMRect];
+    return { beside: say.left - club.right, under: say.top - club.bottom, wide: Math.min(say.width, say.height), inside: Math.min(words.left - say.left, say.right - words.right, say.bottom - words.bottom) };
+  });
+  expect.soft(m.beside >= 2 || m.under >= 0, `${when}: the club runs under the button (${m.beside}, ${m.under})`).toBe(true);
+  expect.soft(m.wide, `${when}: a thumb needs 44`).toBeGreaterThanOrEqual(44);
+  expect.soft(m.inside, `${when}: “Say it” is out of its button`).toBeGreaterThanOrEqual(3);
+}
+
 test.describe('every size', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
   for (const [width, height, what] of [...SIZES, [412, 839, 'an ordinary Android phone'] as const]) {
-    test(`${width}x${height}, ${what}: the button fits beside the longest club, and so do the settings`, async ({ page, context }) => {
+    test(`${width}x${height}, ${what}: the button fits beside the longest club, with the map small or big, and so do the settings`, async ({ page, context }) => {
       test.skip(test.info().project.name !== 'pixel', 'The size is set here');
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height });
@@ -391,25 +408,20 @@ test.describe('every size', () => {
       for (const theme of ['light', 'dark', 'outdoor'] as const) {
         await atBall(page, { voice: ON, theme });
         await sure(page);
-        await expect(sayIt(page).or(button(page, 'Stop'))).toBeVisible();
-        await check(page, `${theme}, the board`);
-        const club = await page.locator('.advice .sign-club').evaluate((el) => {
-          const r = document.createRange();
-          r.selectNodeContents(el);
-          return { gap: document.querySelector('.say-it')!.getBoundingClientRect().left - r.getBoundingClientRect().right, high: r.getBoundingClientRect().height };
-        });
-        expect.soft(club.gap, `${theme}: the club runs under the button`).toBeGreaterThanOrEqual(2);
-        const words = await page.locator('.say-it span').evaluate((el) => {
-          const [a, b] = [el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()];
-          return Math.min(a.left - b.left, b.right - a.right, b.bottom - a.bottom);
-        });
-        expect.soft(words, `${theme}: “Say it” is out of its button`).toBeGreaterThanOrEqual(3);
-        if (theme === (width % 2 ? 'dark' : 'light') || width === 390 || width === 320) await shot(page, `voice-${width}x${height}-${theme}`);
+        await fits(page, theme);
+        await button(page, 'Bigger map').tap();
+        await expect(page.locator('.map-screen.round')).toHaveAttribute('data-small', 'true');
+        await page.waitForTimeout(400);
+        await fits(page, `${theme}, bigger map`);
+        if (theme === (width % 2 ? 'dark' : 'light') || width === 320) await shot(page, `voice-small-${width}x${height}-${theme}`);
+        await button(page, 'Smaller map').tap();
+        await expect(page.locator('.map-screen.round')).not.toHaveAttribute('data-small');
+        if (theme === (width % 2 ? 'dark' : 'light') && [393, 320, 640, 951].includes(width)) await shot(page, `voice-${width}x${height}-${theme}`);
         await page.goto('./#settings/voice');
         await expect(page.getByRole('heading', { name: 'Voice and vibration', level: 1 })).toBeVisible();
         await expect(page.getByRole('button', { name: /^Google UK/ })).toBeVisible();
         await check(page, `${theme}, settings`);
-        if (width === 390 || (width === 320 && theme === 'outdoor')) await shot(page, `voice-page-${width}x${height}-${theme}`);
+        if (width === 390 && theme !== 'light') await shot(page, `voice-page-${width}x${height}-${theme}`);
       }
       await stop();
     });
