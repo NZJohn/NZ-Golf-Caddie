@@ -13,12 +13,14 @@ interface Kept {
   facts: RoundFacts;
 }
 const kept = async (page: Page): Promise<Record<string, Kept>> => Object.fromEntries((await rows<Kept>(page, 'roundFacts')).map((r) => [r.id, r]));
-const bare = (f: RoundFacts) => ({ ...f, madeFrom: '', bagId: '' });
+/** Without what the test itself changes: the bag, and all the times. */
+const bare = (f: RoundFacts) => ({ ...f, madeFrom: '', bagId: '', holes: f.holes.map((h) => ({ ...h, shots: h.shots.map((s) => ({ ...s, at: 0 })) })) });
 /** Nobody asked for these. They are made a moment after a round ends. */
 const SOON = { timeout: 15_000 };
 
 test('worked out when a round is finished, right to the last figure, and gone with the round', async ({ page, context, watch }) => {
   await forecast(context, watch);
+  watch.expected.push(/GPU stall due to ReadPixels/); // the map of its shots
   const s = season(3, 'facts', { competitions: 0.5 });
   const last = s.rounds[2]!;
   // The last one has yet to be finished.
@@ -38,6 +40,7 @@ test('worked out when a round is finished, right to the last figure, and gone wi
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).tap();
   await expect.poll(async () => Object.keys(await kept(page)).sort()).toEqual([s.rounds[0]!.id, s.rounds[1]!.id].sort());
   await button(page, 'Undo').tap();
+  await expect.poll(async () => (await rows(page, 'rounds')).length).toBe(3);
   await openAt(page, 'play/stats');
   await expect(page.locator('.which')).toContainText('3 rounds', SOON);
   expect(bare((await kept(page))[last.id]!.facts)).toEqual(bare({ ...s.facts[2]!, competition: false }));
@@ -69,9 +72,19 @@ test('two hundred rounds with every shot marked: made without freezing the scree
     requestAnimationFrame(look);
   });
   const from = Date.now();
-  await expect.poll(async () => Object.keys(await kept(page)).length, { timeout: 90_000, intervals: [2000] }).toBe(200);
+  // Only counted, because reading them all here would hold the page up.
+  const count = () =>
+    page.evaluate(() => new Promise<number>((ok) => {
+      const open = indexedDB.open('golf-caddie');
+      open.onsuccess = () => {
+        const ask = open.result.transaction('roundFacts').objectStore('roundFacts').count();
+        ask.onsuccess = () => (open.result.close(), ok(ask.result));
+      };
+    }));
+  await expect.poll(count, { timeout: 90_000, intervals: [250] }).toBe(200);
   const gaps = await page.evaluate(() => (window as unknown as { gaps: number[] }).gaps.sort((a, b) => b - a));
   console.log(`200 rounds worked out in ${Date.now() - from} ms or less. Longest waits for a frame: ${gaps.slice(0, 5).map(Math.round).join(', ')} ms`);
+  expect(gaps[0], 'milliseconds the screen stood still').toBeLessThan(300);
 
   // Every one of them, and not this season alone. The choice holds until the app is closed.
   const cdp = await page.context().newCDPSession(page);

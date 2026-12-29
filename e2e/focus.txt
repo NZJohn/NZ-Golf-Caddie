@@ -1,2 +1,0 @@
-facts.spec.ts
-update.spec.ts
