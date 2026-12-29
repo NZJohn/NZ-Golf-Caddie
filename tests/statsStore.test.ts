@@ -184,6 +184,29 @@ describe('facts kept on the phone', () => {
       db.roundFacts.hook('updating').unsubscribe(full);
     }
   });
+  it('are left alone at an undo in the middle of a round, and made when it ends', async () => {
+    let workers = 0;
+    vi.stubGlobal('Worker', class {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      constructor() {
+        workers++;
+      }
+      postMessage() {
+        this.onmessage?.({ data: { done: false } });
+      }
+      terminate() {}
+    });
+    const soon = () => new Promise((ok) => setTimeout(ok, 1700));
+    const id = `t${n}-now`;
+    await startRound({ ...rounds[0]!.round, id, finishedAt: null, startedAt: 9e12, updatedAt: 9e12 });
+    const e = await record(id, { kind: 'pause' });
+    await record(id, { kind: 'undo', event: e.id });
+    await soon();
+    expect(workers).toBe(0);
+    await record(id, { kind: 'finish' });
+    await soon();
+    expect(workers).toBeGreaterThan(0);
+  });
   it('are neither made nor given while a competition is being played, and it counts once it is over', async () => {
     const id = `t${n}-comp`;
     await startRound({ ...rounds[0]!.round, id, competition: true, finishedAt: null, startedAt: 9e12, updatedAt: 9e12 });

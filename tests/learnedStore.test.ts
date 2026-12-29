@@ -87,6 +87,62 @@ describe('what has been learned, kept on the phone', () => {
   });
 });
 
+describe('when the phone gets in the way', () => {
+  it('shots that are gone are forgotten, even if there was no room to keep what they said', async () => {
+    await play(4);
+    store.full = true;
+    const { learnAgain, showing } = await open();
+    await learnAgain('b');
+    expect(showing()).not.toBeNull();
+    await db.rounds.clear();
+    await learnAgain('b');
+    expect(showing()).toBeNull();
+  });
+  it('rounds it couldn’t work out are counted once it can', async () => {
+    await play(6);
+    const all = await db.roundFacts.toArray();
+    await db.roundFacts.bulkDelete(all.slice(0, 4).map((f) => f.id));
+    // The phone shuts down whatever makes them, time and again.
+    vi.stubGlobal('Worker', class {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      onerror: ((e: { message: string }) => void) | null = null;
+      constructor(readonly url: URL) {}
+      postMessage(ask: never) {
+        if (/stats/.test(this.url.href)) setTimeout(() => this.onerror?.({ message: 'gone' }));
+        else void import('../src/store/learnFrom.ts').then((m) => m.learnFrom(...(ask as Parameters<typeof m.learnFrom>))).then((data) => this.onmessage?.({ data }));
+      }
+      terminate() {}
+    });
+    const first = await open();
+    await first.learnAgain('b');
+    const few = kept()!;
+    expect(few.learned.records.length).toBeGreaterThan(0);
+    // Later on they are made after all.
+    await db.roundFacts.bulkPut(all);
+    const later = await open();
+    await later.learnAgain('b');
+    const shots = (l: Learned) => l.records.reduce((n, r) => n + r.shots, 0);
+    expect(shots(kept()!.learned)).toBeGreaterThan(shots(few.learned));
+  });
+  it('the worker gets no shots sent to it, because taking hundreds of rounds apart would hold up the screen', async () => {
+    await play(4);
+    let sent = '';
+    vi.stubGlobal('Worker', class {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      postMessage(ask: never) {
+        sent = JSON.stringify(ask);
+        void import('../src/store/learnFrom.ts').then((m) => m.learnFrom(...(ask as Parameters<typeof m.learnFrom>))).then((data) => this.onmessage?.({ data }));
+      }
+      terminate() {}
+    });
+    const { learnAgain } = await open();
+    await learnAgain('b');
+    expect(kept()!.learned.records.length).toBeGreaterThan(3);
+    expect(sent).toContain(made[0]!.round.id);
+    expect(sent).not.toContain('lengthM');
+  });
+});
+
 describe('their answer', () => {
   const s = { clubId: '3w', size: 'full' as const, fromM: 180, toM: 150.4, shots: 30, unsureM: 2 };
   const wood = async () => (await db.clubs.get('3w'))!;

@@ -7,12 +7,13 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { Bag, Club, Settings } from '../bag/model.ts';
 import type { SwingSize } from '../caddie/calibrate.ts';
 import { withDistance } from '../range/numbers.ts';
-import { FEW, learn, swingKey, type Learned, type Suggestion } from '../stats/learn.ts';
+import { FEW, swingKey, type Learned, type Suggestion } from '../stats/learn.ts';
 import type { LearnAsk } from '../worker/learn.worker.ts';
 import { isLocked, useCompetition } from './competition.ts';
 import { bagClubs, db, getSettings, saveClubs, saveSettings } from './db.ts';
+import { learnFrom } from './learnFrom.ts';
 import { takeStock } from './makeFacts.ts';
-import { loadFacts } from './stats.ts';
+import { makeAll, onlyHere } from './stats.ts';
 
 /** Goes up when the same shots would give a different answer. */
 const VERSION = 1;
@@ -25,7 +26,8 @@ interface Kept {
 }
 let kept: Kept | null | undefined;
 const listeners = new Set<() => void>();
-function now(): Learned | null {
+/** The last answer. */
+export function showing(): Learned | null {
   if (kept === undefined) {
     try {
       const got = JSON.parse(localStorage.getItem(NAME) ?? 'null') as Kept | null;
@@ -47,7 +49,7 @@ function keep(k: Kept): void {
 }
 
 function forget(): void {
-  if (localStorage.getItem(NAME) === null) return;
+  if (!showing()) return;
   kept = null;
   localStorage.removeItem(NAME);
   for (const f of listeners) f();
@@ -69,25 +71,29 @@ function hash(text: string): string {
 /** Looks whether anything has changed, and works it out again if so. */
 async function bringUpToDate(bagId: string): Promise<void> {
   if (await isLocked()) return;
-  const [bag, clubs, settings, stock, sessions] = await Promise.all([db.bags.get(bagId), bagClubs(bagId), getSettings(), takeStock(), db.ranges.toArray()]);
+  const [bag, clubs, settings, sessions] = await Promise.all([db.bags.get(bagId), bagClubs(bagId), getSettings(), db.ranges.toArray()]);
   if (!bag) return;
   const range = sessions.filter((s) => s.finishedAt !== null && s.shots.length > 0);
+  let stock = await takeStock();
   if (!stock.rounds.length && !range.length) return forget(); // nothing to go by, so no worker is started for it
-  const more: LearnAsk[4] = { lies: settings.lies, windGrowsWithHeight: settings.windGrowsWithHeight, no: settings.noChange };
-  const key = hash(JSON.stringify([
+  const more: LearnAsk[5] = { lies: settings.lies, windGrowsWithHeight: settings.windGrowsWithHeight, no: settings.noChange };
+  // By what is kept of each round as well as what should be, so that one that couldn't be made this time counts once it is.
+  const keyNow = (): string => hash(JSON.stringify([
     VERSION, bag.id, bag.handicap, bag.measuredTempC, bag.measuredAltitudeM, mattersOf(clubs), more,
-    stock.rounds.map((r) => [r.id, r.madeFrom]), range.map((s) => [s.id, s.updatedAt, s.shots.length]),
+    stock.rounds.map((r) => [r.id, r.madeFrom, stock.have.get(r.id)]), range.map((s) => [s.id, s.updatedAt, s.shots.length]),
   ]));
-  now();
-  if (kept?.key === key) return;
-  const rounds = await loadFacts();
+  showing();
+  if (kept?.key === keyNow()) return;
+  await makeAll();
+  stock = await takeStock();
   if (await isLocked()) return;
-  keep({ key, learned: await inWorker([bag, clubs, rounds, range, more]) });
+  const ids = stock.rounds.map((r) => r.id);
+  keep({ key: keyNow(), learned: await inWorker([bag, clubs, ids, onlyHere(ids), range, more]) });
 }
 /** A phone can shut a worker down without a word. */
 const QUIET_MS = 60_000;
 function inWorker(ask: LearnAsk): Promise<Learned> {
-  if (typeof Worker === 'undefined') return Promise.resolve(learn(...ask));
+  if (typeof Worker === 'undefined') return learnFrom(...ask);
   const w = new Worker(new URL('../worker/learn.worker.ts', import.meta.url), { type: 'module' });
   return new Promise<Learned>((done, fail) => {
     setTimeout(() => fail(new Error('Learning took too long.')), QUIET_MS);
@@ -122,7 +128,7 @@ const listen = (f: () => void) => {
  */
 export function useLearned(bag: Bag | undefined, clubs: Club[], settings: Settings | undefined, { quiet, at }: { quiet: boolean; at: string }): Learned | null {
   const locked = useCompetition();
-  const learned = useSyncExternalStore(listen, now);
+  const learned = useSyncExternalStore(listen, showing);
   const about = JSON.stringify([mattersOf(clubs), bag, settings?.lies, settings?.noChange, settings?.windGrowsWithHeight]);
   useEffect(() => {
     if (!bag || quiet || locked) return;
