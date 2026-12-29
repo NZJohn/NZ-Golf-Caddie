@@ -261,7 +261,7 @@ Newest last. Each one can be changed. Say so if you disagree.
 169. **Each shot is worked back to a calm day on level ground before it counts,** in the air your bag was measured in, with the same flight engine. Shots from heavy rough, sand or trees don't count towards how far a club goes, and nor do chips, shots with a penalty, and shots hit at something much nearer than the club goes.
 170. **Poor strikes are weighed, not cut off at a line.** Each shot counts by how likely it is to have been a good one. The start is what is usual for your handicap, and that matters less with every shot. Only the newest 80 shots with a club are used, and the newest 80 from the range.
 171. **A change to your bag is suggested only when all of these hold:** 15 good shots or more, from five different rounds or range sessions, a change of over 4 m and over 3%, a middle known to about 2 m (a little less exactly for a long club or a big change), and shots that speak strongly against the number you have. It was tried on hundreds of made-up seasons, not on a real one.
-172. **Nothing in the bag changes without your yes.** A yes marks the distance as confirmed, and Undo puts the old one back. After a no it stays quiet until shots hit since then say the same by themselves.
+172. **Nothing in the bag changes without your yes.** A yes marks the distance as confirmed, and Undo puts the old one back. After a no it stays quiet until shots hit since then say so by themselves.
 173. **The caddie mixes your own scatter with the guess from your handicap.** Your shots start to count from six good ones with a club, and count for more with each one. The guess is still marked "Estimate" until there are ten. Balls hit at the range don't count for scatter, because a mat and one ball after another flatter it.
 
 ### Where you lose shots
@@ -289,3 +289,6 @@ Newest last. Each one can be changed. Say so if you disagree.
 ### Found in the review
 
 187. **A round of nine holes is said as it was.** In the drawings its dot stands for 18 holes, so that it can sit beside the others, and tapping it says both.
+188. **A distance you type in or confirm isn't argued with by shots from before it.** The club may be a new one, or the swing may have changed.
+189. **A change is suggested only if it would still be worth making whichever way the day could have been out:** half the forecast's wind or half as much again, no forecast or no height survey, soft or firm ground. Those are wrong the same way for every shot on a home course, so more shots wouldn't show it.
+190. **"Where you lose shots" says nothing when the holes that count went much better or worse than the rest.** Someone who never marks a chip would otherwise be judged on the holes that needed none.
