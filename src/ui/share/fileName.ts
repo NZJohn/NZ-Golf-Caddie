@@ -1,5 +1,6 @@
 /** What files from the app are called. Pure. */
-const day = (t: Date | number): string => new Date(t).toLocaleDateString('en-CA'); // 2026-12-28
+/** "2026-12-28" by the phone's clock. By hand: no language can be relied on to write it this way, and a slash can't be in a file's name. */
+const day = (t: Date | number): string => ((d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'))(new Date(t));
 
 /** "golf-card-2026-12-28-wanaka-golf-club.png": plain letters, so that Windows, a mail and a zip file all take it. */
 export function fileName(what: string, ending: string, round?: { courseId: string; startedAt: number }, now = new Date()): string {
