@@ -137,8 +137,11 @@ const answer = async (page: Page, s: Steps): Promise<string[]> => [
   ...(await values(page.getByRole('main').first())),
 ];
 
+/** Since Phase 6 a number stays on the line with its unit, which takes another kind of space. The words are the same. */
+const oneSpace = <T>(seen: T): T => JSON.parse(JSON.stringify(seen).replaceAll('\u00a0', ' ')) as T;
 /** Opens every screen that shows something the player put in. */
-async function look(page: Page, s: Steps): Promise<Seen> {
+const look = async (page: Page, s: Steps): Promise<Seen> => oneSpace(await lookAt(page, s));
+async function lookAt(page: Page, s: Steps): Promise<Seen> {
   await s.openTab(page, 'Shot');
   await expect(s.playsLine(page)).toBeVisible();
   const lastShot = await answer(page, s);
@@ -192,6 +195,7 @@ async function look(page: Page, s: Steps): Promise<Seen> {
     await page.goto(`./#play/${played[0]!.id}/summary`);
     await expect(s.heading(page, 'Round finished')).toBeVisible();
     round = await page.getByRole('main').getByRole('button', { name: /^Hole [12]\b/ }).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label') ?? (b as HTMLElement).innerText));
+    round = round.map((hole) => hole.replace(/, net \d+$/, '')); // read out since Phase 6
     expect(round.join(), 'the score that was put in').toMatch(/\b5\b/);
   }
   await page.goto('./#settings');
@@ -235,6 +239,8 @@ async function playARound(page: Page): Promise<void> {
   await page.goto(`./#play/new/${COURSE.id}`);
   await page.getByRole('button', { name: /^Start round/ }).tap();
   await expect(page.locator('[data-hole]')).toBeVisible(SLOW);
+  // With no GPS a shot is marked from the tee, and until its club is up the app doesn't know the tee yet: it would ask for the place on the map.
+  await expect(page.locator('.sign-club')).toHaveText(/\w{3}/, SLOW);
   await page.getByRole('button', { name: /^Mark shot/ }).tap();
   const events = async () => ((await kept(page)).tables['golf-caddie/roundEvents'] as { kind: string }[]).map((e) => e.kind);
   await expect.poll(events).toContain('shot');
@@ -642,7 +648,8 @@ test('someone who already has the app sees nothing of the first screens or the h
   await expectRunning(page, versions, 'next');
 
   const asked: string[] = [];
-  page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+  let sentAway = false;
+  page.on('request', (r) => sentAway || asked.push(new URL(r.url()).pathname));
   const none = async (where: string) => {
     const words = await page.evaluate(() => document.body.innerText);
     expect(words, where).not.toMatch(/Set up my bag|Where do you play most|You’re ready|Home Screen first|Got it|What’s in your bag/i);
@@ -650,6 +657,7 @@ test('someone who already has the app sees nothing of the first screens or the h
   // Opened afresh, on every tab, and at the first screens' own addresses.
   for (const at of ['', '#play', '#shot', '#courses', '#bag', '#settings', '#welcome', '#welcome/course', '#welcome/ready', `#welcome/ready/${COURSE.id}`]) {
     await page.goto('about:blank');
+    sentAway = at.startsWith('#welcome'); // nothing leads there, and it takes that file to send them on
     await page.goto(`./${at}`);
     await expect(page.getByRole('navigation')).toBeVisible(SLOW);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
@@ -657,6 +665,8 @@ test('someone who already has the app sees nothing of the first screens or the h
     await page.waitForTimeout(300);
     await none(at || 'opening the app');
   }
+  await page.goto('about:blank');
+  sentAway = false;
   // On the first few tees of a round, where someone new gets a hint.
   await page.goto(`./#play/practice/${COURSE.id}`);
   await versions.next.steps.button(page, 'Start practising').tap();
@@ -679,10 +689,13 @@ test('if the new version has to be withdrawn, going back to the old one keeps ev
   await hasLiveVersion(page, versions, phone);
   const sessions = async () => (await kept(page)).tables['golf-caddie/ranges'];
   let before: unknown[] | undefined;
+  let has = phone.kept;
   for (const [to, from] of [['next', 'live'], ['live', 'next']] as const) {
     if (from === 'next') {
       await put(page, { ranges: [session('s')] });
       before = await sessions();
+      // A live version that knows them too has to keep it like the rest.
+      if (has.tables['golf-caddie/ranges']) has = { ...has, tables: { ...has.tables, 'golf-caddie/ranges': before! } };
     }
     site.publish(versions[to]);
     await comeBack(page);
@@ -690,10 +703,10 @@ test('if the new version has to be withdrawn, going back to the old one keeps ev
     await versions[from].steps.button(page, 'Update').tap();
     await expect.poll(() => running(page).catch(() => ''), SLOW).toBe(appFile(versions[to]));
     await expectRunning(page, versions, to);
-    await expectAllKept(page, phone.kept);
+    await expectAllKept(page, has);
   }
   expect(await look(page, versions.live.steps)).toEqual(phone.seen);
-  // What only the new version knows about waits for it to come back.
+  // What only the new version knows about would wait for it to come back.
   expect(before).toHaveLength(1);
   expect(await sessions()).toEqual(before);
 });

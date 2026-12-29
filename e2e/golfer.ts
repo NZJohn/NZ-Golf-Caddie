@@ -19,6 +19,13 @@ interface Watch {
 }
 
 /**
+ * Chromium won't share a preloaded file between a page and the scripts of an extension. Playwright looks at the page from where
+ * an extension would, so a look at the wrong moment has the file fetched once more. On a phone nobody is looking: in Chromium's
+ * `Resource::CanReuse` this needs a script from outside the page.
+ */
+const TWICE = /A preload for '([^']+)' is found, but is not used because it is a cross-world service worker resource mismatch/;
+
+/**
  * Every test also fails if anything goes wrong behind the scenes: a console error, a page error,
  * a failed or missing file, or a request to any computer but our own.
  */
@@ -40,7 +47,9 @@ export const test = base.extend<{ watch: Watch }>({
       });
       const watch: Watch = { expected: [] };
       await use(watch);
-      expect(problems.filter((p) => !watch.expected.some((e) => e.test(p))), 'problems behind the scenes').toEqual([]);
+      const twice = problems.flatMap((p) => TWICE.exec(p)?.[1] ?? []);
+      const ours = (p: string) => TWICE.test(p) || twice.some((url) => p.startsWith(`console warning: The resource ${url} was preloaded`));
+      expect(problems.filter((p) => !ours(p) && !watch.expected.some((e) => e.test(p))), 'problems behind the scenes').toEqual([]);
     },
     { auto: true },
   ],

@@ -90,7 +90,7 @@ test('a download carries on while the player looks at other screens, and shows u
   await shot(page, 'storage-courses-busy-390-light');
   heights.letGo();
   await expect(remove(page, WANAKA[1])).toBeVisible();
-  await expect(row(page, WANAKA[1])).toContainText(/\d(\.\d)? MB, \d+ \w+ 20\d\d/);
+  await expect(row(page, WANAKA[1])).toContainText(/\d(\.\d)?\sMB, \d+\s\w+\s20\d\d/);
   const kept = await stored(page);
   expect(kept.downloads).toEqual([WANAKA[0]]);
   expect(kept.packFiles).toEqual([`${WANAKA[0]}/photo`, `${WANAKA[0]}/terrain`]);

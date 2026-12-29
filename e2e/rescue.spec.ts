@@ -205,17 +205,25 @@ test('on an iPhone the file is ready before the tap, even with 200 rounds', asyn
   test.skip(test.info().project.name !== 'iphone-size', 'Only an iPhone needs it');
   const many = Array.from({ length: 200 }, (_, i) => roundOf(`r${i}`, { startedAt: at - i * 86_400_000, finishedAt: at - i * 86_400_000 + 9, updatedAt: at }));
   await page.addInitScript(() => {
-    const w = window as unknown as { shared: { name: string; ms: number; rounds: number; active: boolean }[] };
+    const w = window as unknown as { shared: { name: string; ms: number; read: number; rounds: number; active: boolean }[] };
     w.shared = [];
     let tapped = 0;
-    addEventListener('click', () => (tapped = performance.now()), true);
+    let read = 0;
+    addEventListener('click', () => ([tapped, read] = [performance.now(), 0]), true);
+    for (const how of ['getAll', 'openCursor'] as const) {
+      const real = IDBObjectStore.prototype[how] as (...a: unknown[]) => IDBRequest;
+      (IDBObjectStore.prototype as unknown as Record<string, unknown>)[how] = function (this: IDBObjectStore, ...a: unknown[]) {
+        if (/^round/.test(this.name)) read++;
+        return real.apply(this, a);
+      };
+    }
     navigator.canShare = () => true;
     navigator.share = async ({ files }: ShareData) => {
-      const now = { name: files![0]!.name, ms: performance.now() - tapped, active: navigator.userActivation.isActive };
+      const now = { name: files![0]!.name, ms: performance.now() - tapped, read, active: navigator.userActivation.isActive };
       w.shared.push({ ...now, rounds: (JSON.parse(await files![0]!.text()) as { rounds: unknown[] }).rounds.length });
     };
   });
-  const shared = () => page.evaluate(() => (window as unknown as { shared: { name: string; ms: number; rounds: number; active: boolean }[] }).shared);
+  const shared = () => page.evaluate(() => (window as unknown as { shared: { name: string; ms: number; read: number; rounds: number; active: boolean }[] }).shared);
   await putRounds(page, many, many.map((r, i) => ({ kind: 'finish', id: `f${i}`, roundId: r.id, n: 1, at: r.finishedAt! })));
   await page.goto('about:blank');
   await page.goto('./#settings/backup');
@@ -223,11 +231,13 @@ test('on an iPhone the file is ready before the tap, even with 200 rounds', asyn
     await page.waitForTimeout(2500);
     await button(page, name).tap();
     await expect.poll(async () => (await shared()).length).toBe(i + 1);
-    const { ms, rounds, active } = (await shared())[i]!;
+    const { ms, read, rounds, active } = (await shared())[i]!;
+    console.log(`${name}: the file was given ${Math.round(ms)} ms after the tap`);
     expect(rounds).toBe(200);
     expect(active).toBe(true);
-    // No reading of the database between the tap and the share sheet. That took most of a second here before.
-    expect(ms).toBeLessThan(150);
+    // No reading of the rounds between the tap and the share sheet. That took most of a second here before.
+    expect(read, 'times the rounds were read').toBe(0);
+    expect(ms).toBeLessThan(1000);
   }
 });
 

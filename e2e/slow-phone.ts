@@ -7,7 +7,7 @@ import type { CDPSession, Page } from '@playwright/test';
 export interface Times {
   /** Milliseconds from opening the page to the first of each. */
   up: Partial<Record<'title' | 'distances' | 'plain' | 'smart' | 'map' | 'list', number>>;
-  /** Every club the board has shown, in order. */
+  /** Every club the board has shown, in order. The same one twice if there was nothing up in between. */
   clubs: { club: string; smart: boolean; at: number }[];
   /** What the workers were asked, and how long each answer took. */
   asked: { kind: string; at: number; ms: number }[];
@@ -21,14 +21,16 @@ export async function slowPhone(page: Page, rate: number): Promise<CDPSession> {
     const t: Times = ((window as unknown as { times: Times }).times = { up: {}, clubs: [], asked: [], stuck: [] });
     const now = () => Math.round(performance.now());
     const SEEN: Record<string, string> = { title: 'h1', distances: '.hole-board dl', smart: 'button.advice-chance', map: '.map[data-ready]', list: 'a.row.past .row-value b' };
+    let blank = false;
     const look = () => {
       for (const [name, where] of Object.entries(SEEN)) if (t.up[name as 'title'] === undefined && document.querySelector(where)) t.up[name as 'title'] = now();
       const club = document.querySelector('.sign.advice .sign-club')?.textContent ?? '';
-      if (!/[a-z]{3}/i.test(club) || /Finding/.test(club)) return;
+      if (!/[a-z]{3}/i.test(club) || /Finding/.test(club)) return void (blank = true);
       t.up.plain ??= now();
       const smart = !!document.querySelector('button.advice-chance');
       const last = t.clubs.at(-1);
-      if (last?.club !== club || last.smart !== smart) t.clubs.push({ club, smart, at: now() });
+      if (blank || last?.club !== club || last.smart !== smart) t.clubs.push({ club, smart, at: now() });
+      blank = false;
     };
     new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-ready'] });
     new PerformanceObserver((list) => t.stuck.push(...list.getEntries().map((e) => Math.round(e.duration - 50)))).observe({ type: 'longtask', buffered: true });
