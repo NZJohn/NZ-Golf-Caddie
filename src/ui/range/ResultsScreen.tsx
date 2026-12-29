@@ -21,8 +21,11 @@ async function use(bag: Bag, offers: Offer[]): Promise<Club[]> {
   for (const o of [...offers].sort((a, b) => Number(b.numbers.size === 'full') - Number(a.numbers.size === 'full'))) {
     const club = clubs.find((c) => c.id === o.numbers.clubId);
     if (!club || o.toM === null) continue;
+    const next = withDistance(club, o.numbers.size, o.toM);
+    // A tap that bounced finds it done. Undo has to go back to before the first one.
+    if (JSON.stringify(next) === JSON.stringify(club)) continue;
     if (!were.some((c) => c.id === club.id)) were.push(club);
-    clubs = clubs.map((c) => (c === club ? withDistance(club, o.numbers.size, o.toM!) : c));
+    clubs = clubs.map((c) => (c === club ? next : c));
   }
   await saveClubs(bag.id, clubs.filter((c) => were.some((w) => w.id === c.id)));
   return were;
@@ -45,6 +48,7 @@ export function ResultsScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
   const take = async (which: Offer[]) => {
     if (!bag) return;
     const were = await use(bag, which);
+    if (!were.length) return;
     const text = which.length === 1 ? `${swingName(which[0]!.numbers)} is now ${u.say(which[0]!.toM!)} in your bag.` : `${which.length} distances changed in your bag.`;
     toast(text, { label: 'Undo', run: () => void putBack(bag, were).catch(failed) });
   };
