@@ -151,5 +151,9 @@ test('three hundred rounds on this course hold up neither the club nor the scree
   const first = await open();
   const again = await open();
   console.log(`A round opened with no others: ${JSON.stringify(alone)}. With 300, none worked out yet: ${JSON.stringify(first)}. With 300: ${JSON.stringify(again)}`);
+  for (const x of [first, again]) {
+    expect(x.club, 'milliseconds until the club').toBeLessThan(alone.club + 1500);
+    expect(x.worst, 'the longest the screen stood still, milliseconds').toBeLessThan(alone.worst + 400);
+  }
   await stop();
 });
