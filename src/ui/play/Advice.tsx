@@ -73,6 +73,8 @@ export interface AdviceProps {
   hole?: Hole | null;
   /** The player chose the target. */
   picked?: boolean;
+  /** Whether a plain answer will move the target, so that another one is on its way. The first club of a hole waits for that, and doesn't come up twice. */
+  moves?: (advice: ShotAdvice) => boolean;
   /** Told each new plain answer. Null while there isn't one. */
   onAdvice?: (advice: ShotAdvice | null) => void;
   /** Told what is on the board, so that Mark shot can fill in the club and the map can show where it goes. */
@@ -95,6 +97,8 @@ export interface Shown {
   goes: LngLat | null;
 }
 
+/** The target rarely moves more than once, so this many answers in a row that weren't the last word is enough waiting. */
+const MOST_MOVES = 3;
 /** Share of shots into trees from which another way past them is worth a line. */
 const STUCK = 0.25;
 /** A forecast older than this is worth a word. */
@@ -136,8 +140,15 @@ export function Advice(p: AdviceProps) {
     const t = window.setTimeout(() => setTries(tries + 1), 400 * (tries + 1));
     return () => window.clearTimeout(t);
   }, [failed, tries]);
-  const advice: ShotAdvice | null = ask ? reply : competition || !bag ? { kind: 'distance', distanceM: question.distanceM } : null;
-  useEffect(() => p.onAdvice?.(advice), [advice?.kind, reply]);
+  const latest: ShotAdvice | null = ask ? reply : competition || !bag ? { kind: 'distance', distanceM: question.distanceM } : null;
+  useEffect(() => p.onAdvice?.(latest), [latest?.kind, reply]);
+  const passed = useRef(new Set<ShotAdvice>());
+  const settled = useRef(false);
+  if (latest && !settled.current) {
+    settled.current = passed.current.size >= MOST_MOVES || (!p.moves?.(latest) && Math.abs(latest.distanceM - question.distanceM) < 3);
+    if (!settled.current) passed.current.add(latest);
+  }
+  const advice = settled.current ? latest : null;
 
   // Close in, it is where to land it that matters, and the shorter swings have no say.
   const short = useShortGame({ ...p, wind });

@@ -354,10 +354,14 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     return aimAt(hole, from.at, flag, far);
   }, [hole, from, flag, drag, next.target, far]);
 
+  /** Where the target goes once this answer is in. Null when it stays. */
+  const stretched = (a: ShotAdvice | null): Stretch | null => {
+    if (!aim?.far || !from || far === null || a?.kind !== 'advice' || Math.abs(a.distanceM - distanceM(from.at, aim.at)) > 3) return null;
+    const { best, longer } = a.answer;
+    return stretchTo(stretch, stretchOn, from.at, a.distanceM + (longer ?? best).past, far);
+  };
   useEffect(() => {
-    if (!aim?.far || !from || far === null || advice?.kind !== 'advice' || Math.abs(advice.distanceM - distanceM(from.at, aim.at)) > 3) return;
-    const { best, longer } = advice.answer;
-    const further = stretchTo(stretch, stretchOn, from.at, advice.distanceM + (longer ?? best).past, far);
+    const further = stretched(advice);
     if (further) setStretch(further);
   }, [advice]);
 
@@ -368,7 +372,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const suggested = short && !strict ? { id: short.clubId, size: null } : shown && !strict ? { id: shown.best.clubId, size: shown.best.size } : lie === 'green' && !strict ? putter(clubs) : null;
   const club = next.club ?? suggested;
   /** The answer is for where they stand now. It takes a moment to come after a jump. */
-  const answered = strict || !bag || !course || !hole || !from || !aim || (!!advice && (next.laserM !== null || Math.abs(advice.distanceM - distanceM(from.at, aim.at)) < 10));
+  const answered = strict || !bag || !course || !hole || !from || !aim || (!!advice && (advice.kind !== 'advice' || !!shown || !!short) && (next.laserM !== null || Math.abs(advice.distanceM - distanceM(from.at, aim.at)) < 10));
   useEffect(() => {
     if (unsure) (setAdvice(null), setShown(null), setShort(null));
   }, [unsure]);
@@ -821,6 +825,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                   scene={scene}
                   flag={flag}
                   picked={picked}
+                  moves={(a) => !!stretched(a)}
                   onAdvice={setAdvice}
                   onShown={setShown}
                   hole={hole}

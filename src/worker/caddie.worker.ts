@@ -5,6 +5,7 @@ import { chooseShot, type CaddieAnswer, type CaddieQuestion } from '../caddie/ca
 import { planSteps, type HolePlan, type PlanQuestion } from '../caddie/plan.ts';
 import { buildScene, type Scene } from '../caddie/scene.ts';
 import { adviseShot, type ShotAdvice, type ShotQuestion } from '../caddie/shot.ts';
+import { warmUp } from '../caddie/warmup.ts';
 import { treeAdvice, type TreeAdvice } from '../caddie/ways.ts';
 import type { Course } from '../course/mine.ts';
 import type { Terrain } from '../course/terrain.ts';
@@ -12,6 +13,8 @@ import type { Terrain } from '../course/terrain.ts';
 export type Ask =
   | { kind: 'answer'; bag: Bag; clubs: Club[]; conditions: Conditions }
   | { kind: 'flights'; bag: Bag; clubs: Club[] }
+  /** Practise on a made-up hole until the first real one comes, because code that has run is several times faster. */
+  | { kind: 'warm'; bag: Bag; clubs: Club[] }
   /** `tries` only makes a question that failed a new one. */
   | { kind: 'shot'; bag: Bag; clubs: Club[]; question: ShotQuestion; tries?: number }
   /** Asked once for a hole, and kept here. The questions after it name the scene by its key. */
@@ -23,6 +26,7 @@ export type Ask =
 export interface Replies {
   answer: Result;
   flights: ClubFlight[];
+  warm: null;
   shot: ShotAdvice;
   /** Null for a hole with too little on the map to make one. */
   scene: Scene | null;
@@ -45,14 +49,28 @@ function tuned(bag: Bag, clubs: Club[]): TunedBag {
 
 let scene: Scene | null = null;
 
+/** In steps, so that a real question can come in between. There is no more of it once a real hole has. */
+let practice: ReturnType<typeof warmUp> | null | undefined;
+function practise(): void {
+  if (practice?.next().done === false) setTimeout(attempt, 0, 0, practise);
+}
+
 /** A plan takes several times as long as an answer. Whatever comes in while one is being made goes first. */
 type Later = Generator<undefined, HolePlan | null, undefined>;
 function answer(ask: Ask): Replies[Ask['kind']] | Later {
   if (ask.kind === 'scene') {
+    practice = null;
     scene = buildScene(ask.course, ask.terrain, ask.holeId);
     return scene;
   }
   const t = tuned(ask.bag, ask.clubs);
+  if (ask.kind === 'warm') {
+    if (practice === undefined) {
+      practice = warmUp(ask.bag, t);
+      setTimeout(attempt, 0, 0, practise);
+    }
+    return null;
+  }
   if (ask.kind === 'caddie' || ask.kind === 'plan' || ask.kind === 'trees') {
     if (ask.question.setup.competition || scene?.key !== ask.question.scene) return null;
     return { caddie: chooseShot, plan: planSteps, trees: treeAdvice }[ask.kind](ask.question, scene, ask.bag, t);

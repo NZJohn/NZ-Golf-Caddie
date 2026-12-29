@@ -75,7 +75,9 @@ interface Asked<K extends Ask['kind']> {
 
 /** Starts both and has them get to know the bag, so that the first question of the day finds them ready. */
 export function wake(bag: Bag, clubs: Club[]): void {
-  for (const one of [quick, smart]) one({ kind: 'flights', bag, clubs }).catch(() => undefined); // the first real question tries again
+  // The first real question tries again.
+  for (const one of [quick, smart]) one({ kind: 'flights', bag, clubs }).catch(() => undefined);
+  smart({ kind: 'warm', bag, clubs }).catch(() => undefined);
 }
 
 /** The last answer there was, and what it answered. */

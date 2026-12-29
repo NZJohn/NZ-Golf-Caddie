@@ -50,7 +50,7 @@ function madeUp(): { course: Course; terrain: Terrain; hole: Hole } {
   };
 }
 
-/** In steps, so that a real question can come in between. */
+/** A step at a time. */
 export function* warmUp(bag: Bag, tuned: TunedBag): Generator<undefined, void, undefined> {
   if (!tuned.length) return;
   const { course, terrain, hole } = madeUp();

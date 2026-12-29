@@ -90,13 +90,13 @@ it('the plain club never waits behind the smart caddie', async () => {
   expect([quick.stopped, smart.stopped]).toEqual([false, true]);
 });
 
-it('both are started early, and get to know the bag before anything is asked', async () => {
+it('both are started early, get to know the bag before anything is asked, and the smart one has a practice', async () => {
   const { ask, wake } = await import('../src/worker/client.ts');
   wake({} as never, []);
   await vi.advanceTimersByTimeAsync(20);
   void ask(question);
   void ask(scene);
-  expect(Phone.made.map((p) => p.asked)).toEqual([['flights', 'flights'], ['flights', 'scene']]);
+  expect(Phone.made.map((p) => p.asked)).toEqual([['flights', 'flights'], ['flights', 'warm', 'scene']]);
 });
 
 it('a new smart worker is told about the hole before it is asked anything', async () => {
