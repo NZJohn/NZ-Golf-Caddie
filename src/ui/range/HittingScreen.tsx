@@ -195,7 +195,7 @@ export function HittingScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
                 0
               </button>
               <button className="digit tool" aria-label="Delete the last digit" disabled={!now.typed} onClick={() => type(now.typed.slice(0, -1))}>
-                <Icon name="back" />
+                <Icon name="rub" />
               </button>
             </div>
             <div className="range-side">
