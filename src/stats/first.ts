@@ -6,9 +6,12 @@ import { sayChange, sayOver } from './statWords.ts';
 import { changeIn, eachRound, summarise } from './summary.ts';
 import type { RoundFacts } from './types.ts';
 
-/** `lost` is true when it is about where shots go, which has a page of its own. `target` is the handicap that is held against. */
-export function sayFirst(rounds: RoundFacts[], target: number, units: Units): Said & { lost: boolean } {
-  const w = whereLost(rounds, target, units);
+/**
+ * `lost` is true when it is about where shots go, which has a page of its own. `target` is the handicap that is held against, and
+ * `looked` the rounds to go by for that: none, until there has been a moment to look through hundreds of them.
+ */
+export function sayFirst(rounds: RoundFacts[], target: number, units: Units, looked = rounds): Said & { lost: boolean } {
+  const w = whereLost(looked, target, units);
   if (w?.worst.length) return { ...sayWhereLost(w), lost: true };
   const [only] = rounds;
   if (only && rounds.length === 1) {

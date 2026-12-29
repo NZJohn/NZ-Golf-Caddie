@@ -9,7 +9,7 @@
  */
 import { readdirSync } from 'node:fs';
 import { holeSets } from '../src/round/holes.ts';
-import { costOf, playerOff, toldOf, type Kind } from '../src/stats/cost.ts';
+import { partCost, playerOff, toldOf, type Kind } from '../src/stats/cost.ts';
 import { whereLost } from '../src/stats/lost.ts';
 import { PARTS, type RoundFacts } from '../src/stats/types.ts';
 import { madeOn, madePlayer, madeRounds, seasonsOf } from '../tests/madeRounds.ts';
@@ -39,7 +39,7 @@ if (seasons) {
   for (const { hits } of toldOf(played.flat(), against)) for (const h of hits) kinds.set(h.kind, [...(kinds.get(h.kind) ?? []), h.lost + against.ours[h.kind]]);
   for (const [kind, v] of kinds) console.log(kind.padEnd(9), (v.reduce((a, x) => a + x, 0) / v.length).toFixed(3), 'a shot, and', against.ours[kind].toFixed(3), 'in cost.ts');
   for (const p of PARTS) {
-    const each = played.map((rounds) => costOf(toldOf(rounds, against), (h) => h.part === p));
+    const each = played.map((rounds) => partCost(toldOf(rounds, against), p));
     const mean = each.reduce((a, c) => a + c.lost, 0) / each.length;
     const varies = (each.reduce((a, c) => a + (c.lost - mean) ** 2, 0) / (each.length - 1)) - each.reduce((a, c) => a + c.se ** 2, 0) / each.length;
     console.log(p.padEnd(9), mean.toFixed(2), 'a round, and courses differ by', Math.sqrt(Math.max(0, varies)).toFixed(2));

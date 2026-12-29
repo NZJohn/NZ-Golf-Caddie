@@ -6,7 +6,7 @@
  * weakness when it costs more than luck and more than our table could be out by.
  */
 import { UNITS, type Units } from '../ui/units.ts';
-import { costOf, own, playerOff, toldOf, type Hit, type Told } from './cost.ts';
+import { costOf, own, partCost, playerOff, toldOf, type Hit, type Told } from './cost.ts';
 import { practise } from './practise.ts';
 import { PARTS, type Part, type RoundFacts } from './types.ts';
 
@@ -94,7 +94,7 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
   const holesUsed = told.length;
   const share = courseShare(told);
   const holesNeeded = Math.max(0, FEWEST_HOLES - holesUsed);
-  const costs = new Map(PARTS.map((p) => [p, costOf(told, isPart(p))]));
+  const costs = new Map(PARTS.map((p) => [p, partCost(told, p)]));
   /** What a part has to cost for 18 holes to stand out from luck and from the courses played. */
   const enough = (part: Part): number => Math.max(LEAST, SURE * Math.hypot(costs.get(part)!.se, COURSE[part] * share));
   const lately = holesNeeded ? null : againstSelf(mine, told);
@@ -107,7 +107,7 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
   const top = standing[0];
   /** What one part costs over another, hole by hole, so that luck is counted once. */
   const over = (a: Part, b: Part): boolean => {
-    const d = costOf(told.map((t) => ({ ...t, hits: t.hits.map((h) => (h.part === b ? { ...h, lost: -h.lost } : h)) })), (h) => h.part === a || h.part === b);
+    const d = costOf(told, (t) => t.cost[a] - t.cost[b], 0);
     return d.lost > 1.28 * Math.hypot(d.se, COURSE[a] * share, COURSE[b] * share);
   };
   let worst = standing.filter((p) => p === top || !over(top!.part, p.part)).map((p) => p.part);
@@ -129,7 +129,14 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
     needsToBe: { least: Math.min(...PARTS.map(enough)), most: Math.max(...PARTS.map(enough)) },
     self: lately && { lately: lately.lately, before: lately.before },
   };
-  return { ...w, practise: holesNeeded ? [] : practise(w, told, (part) => COURSE[part] * share, units) };
+  let toDo: Practise[] | null = null;
+  return {
+    ...w,
+    // Worked out when it is asked for, because "Your game" only wants to know which part it is.
+    get practise() {
+      return (toDo ??= holesNeeded ? [] : practise(w, told, (part) => COURSE[part] * share, units));
+    },
+  };
 }
 
 /** The newest rounds against the ones before them. Our figures are out by the same for both, so only luck and a change of courses count here. */
@@ -151,7 +158,7 @@ function againstSelf(rounds: RoundFacts[], told: Told[]): { lately: number; befo
     lately: count(now),
     before: count(then),
     parts: new Map(PARTS.map((p) => {
-      const [a, b] = [costOf(now, isPart(p)), costOf(then, isPart(p))];
+      const [a, b] = [partCost(now, p), partCost(then, p)];
       const by = a.lost - b.lost;
       const sure = Math.abs(by) > Math.max(LEAST_CHANGE, SURE_OF_CHANGE * Math.hypot(a.se, b.se, COURSE[p] * share));
       return [p, { by, changed: sure ? (by > 0 ? 'worse' : 'better') : null }];

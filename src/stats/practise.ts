@@ -164,7 +164,19 @@ export function sayShots(n: number): string {
 
 /** `courseOut` is how much the courses alone could move a part, for 18 holes. */
 export function practise(w: Omit<WhereLost, 'practise'>, told: Told[], courseOut: (part: Part) => number, u: Units): Practise[] {
-  const kinds = Object.values(KINDS).map((kind) => ({ kind, ...costOf(told, (h) => kind.is(h, u)) })).filter((k) => k.shots >= FEWEST);
+  const wanted = Object.values(KINDS).filter(({ part }) => w.worst.includes(part) || w.parts.some((p) => p.part === part && p.lost > 0));
+  // Each shot is of one kind at most, so one look at each is enough.
+  const cost = wanted.map(() => new Float64Array(told.length));
+  const shots = wanted.map(() => 0);
+  told.forEach((t, i) => {
+    for (const h of t.hits) {
+      const k = wanted.findIndex((kind) => kind.part === h.part && kind.is(h, u));
+      if (k < 0) continue;
+      cost[k]![i]! += h.lost;
+      shots[k]!++;
+    }
+  });
+  const kinds = wanted.map((kind, k) => ({ kind, ...costOf(told, (_, i) => cost[k]![i]!, shots[k]!) })).filter((k) => k.shots >= FEWEST);
   /** The parts named first on the screen come first here too. */
   const rank = (part: Part) => (w.worst.includes(part) ? w.worst.indexOf(part) : w.worst.length);
   const list = w.parts.flatMap((p) => {
