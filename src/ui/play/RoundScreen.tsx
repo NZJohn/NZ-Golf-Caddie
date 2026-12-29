@@ -25,7 +25,7 @@ import { stretchTo, type Stretch } from '../../round/aim.ts';
 import { announce } from '../announce.tsx';
 import { bounced } from '../bounce.ts';
 import { Estimate, Icon } from '../controls.tsx';
-import { Greens, Reading, sayShort, SIDE, Tool, useEdges, useMedia, useOnline } from '../courses/board.tsx';
+import { Greens, Reading, sayShort, SIDE, Tool, useMedia, useOnline } from '../courses/board.tsx';
 import { onPosition, useGps, useLocationAllowed } from '../gps.ts';
 import { BackButton, Sheet } from '../layout.tsx';
 import { sayClimb } from '../map/HoleDetails.tsx';
@@ -39,11 +39,13 @@ import { PracticeBar, usePractice } from './Practice.tsx';
 import { strideOf, useCalm } from './calm.ts';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
+import { Grab, SizeTool, usePanel, WholeLines } from './panel.tsx';
 import type { RoundProps } from './props.ts';
 import type { Placing } from './RoundMap.tsx';
 import { RoundSheets, type Open, type Place } from './RoundSheets.tsx';
 import { clock, sayEvent, sayShot, sayStrokes, whose } from './say.ts';
 import './round.css';
+import './panel.css';
 import { useScene } from './smart.ts';
 import { useWakeLock } from './wakelock.ts';
 import { useHint } from '../welcome/hints.ts';
@@ -576,10 +578,16 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const area = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const edges = useEdges(area, panel, side, 1);
+  const { small, edges, toggle, turns, moving, on: finger } = usePanel(area, panel, side);
 
-  // The credits are up beside Back here, so the hole can start just over the board.
-  const room = useMemo(() => (side ? { ...edges, bottom: 48 } : { ...edges, top: round.practice ? edges.top + 22 : planUp ? edges.top + 10 : 68, bottom: edges.panel + 26 }), [edges, side, planUp]);
+  // The flag stands up from the green, so it needs more room than the green under whatever is at the top of the map. The credits
+  // are up beside Back, so the hole can start just over the board. Over the small one there has to be room for a word of warning
+  // as well, or the map would move each time there is one.
+  const overIt = round.practice || planUp || kept.searching !== null;
+  const room = useMemo(() => {
+    const top = overIt ? edges.top + 34 : small ? 84 : side ? edges.top : 68;
+    return side ? { ...edges, top, bottom: 48 } : { ...edges, top, left: 78, bottom: small ? edges.board + 86 : edges.panel + 26 };
+  }, [edges, side, small, overIt]);
 
   // The map shows what is left of the hole. It only moves when that has changed a good deal, which also saves the battery.
   const stage = useRef({ key: '', d: 0, n: 0 });
@@ -719,7 +727,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   );
 
   return (
-    <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
+    <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-small={small || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
       <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
         {course && opened !== undefined && showMap && (
           <MapSafety
@@ -757,13 +765,15 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
           {planUp && <HolePlanCard {...glance!} onOpen={() => setOpen('plan')} onHide={() => keep((k) => ({ later: [...k.later, planKey] }))} />}
           {kept.searching !== null && <Search since={kept.searching} onDone={(lost) => (keep(() => ({ searching: null })), spare ? void save({ kind: 'provisional', hole: rh.key, use: lost ? 'keep' : 'leave' }) : lost && setOpen('penalty'))} />}
         </div>
+        <SizeTool small={small} onTap={toggle} />
         <div className="map-tools">
           {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
           {course && <Tool icon="here" text="Centre" label="Show what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
         </div>
       </div>
 
-      <section className="hole-panel" ref={panel} aria-label="Hole" data-full={(!strict && !placing && !state.paused && !!hole) || undefined}>
+      <section className="hole-panel" ref={panel} aria-label="Hole" data-full={(!strict && !placing && !state.paused && !!hole) || undefined} data-glance={(!!hole && !!course && !state.paused) || undefined} {...finger}>
+        {!side && <Grab small={small} onTap={toggle} />}
         <div className="hole-scroll" ref={scroller}>
           <div className="hole-board">
             {facts}
@@ -831,6 +841,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             )}
           </div>
         </div>
+        <WholeLines scroller={scroller} moving={moving} turns={turns} />
 
         {placing ? (
           <div className="round-strip" role="status">
@@ -849,7 +860,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             </button>
           </div>
         ) : (
-            <div className="round-strip" data-warn={note?.warn || undefined} data-quiet={(note ? note.quiet : shots.length || rh !== round.holes[0]) || undefined}>
+            <div className="round-strip" data-warn={note?.warn || undefined} data-idle={!note || note.quiet || undefined} data-quiet={(note ? note.quiet : shots.length || rh !== round.holes[0]) || undefined}>
               <span>{note?.text ?? (shots.length || rh !== round.holes[0] ? sayRoundTime(time) : round.practice ? 'Tap Hit it, and see where the ball goes.' : 'Tap Mark shot at your ball, before you hit it.')}</span>
               {note?.actions?.map(([label, run]) => (
                 <button key={label} className="btn small on-board" onClick={run}>

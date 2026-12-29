@@ -8,19 +8,20 @@
   align-items: center;
   gap: 6px 12px;
   margin-left: 10px;
-  padding: 6px 6px 6px 14px;
+  min-height: 50px;
+  padding: 2px 2px 2px 14px;
   background: #ffd60a;
   color: #000;
-  border-radius: 22px;
+  border-radius: 25px;
 }
 [data-theme='outdoor'] .practice-bar {
   border: 2px solid #000;
 }
 .practice-bar p {
   flex: 1 1 8em;
-  margin: 4px 0;
+  margin: 3px 0;
   font-size: calc(16 * var(--px));
-  line-height: 1.25;
+  line-height: 1.2;
 }
 /* Beside its button, and not on a line of its own above it. The words are short then. */
 .practice-bar:has(.btn) p {
