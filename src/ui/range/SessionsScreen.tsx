@@ -3,7 +3,7 @@ import type { Bag } from '../../bag/model.ts';
 import { shortName } from '../../bag/model.ts';
 import { numbersOf } from '../../range/numbers.ts';
 import type { RangeSession } from '../../range/types.ts';
-import { count, swingName } from '../../range/words.ts';
+import { count, swingInText } from '../../range/words.ts';
 import { startSession } from '../../store/ranges.ts';
 import { Icon } from '../controls.tsx';
 import { BackButton, Group, Screen } from '../layout.tsx';
@@ -34,7 +34,7 @@ export function SessionsScreen({ sessions, bag, bags }: { sessions: RangeSession
         <section className="sign range-going" aria-label="The session you’re on">
           <h2 className="sign-title">{count(going.shots.length, 'ball')} so far</h2>
           <p>
-            Last with your {swingName(last!)}. Started {day(going.startedAt) === 'Today' ? '' : `${day(going.startedAt)}, `}
+            Last with your {swingInText(last!)}. Started {day(going.startedAt) === 'Today' ? '' : `${day(going.startedAt)}, `}
             {time(going.startedAt)}.
           </p>
           <a className="btn on-sign" href={`#bag/range/${going.id}`}>

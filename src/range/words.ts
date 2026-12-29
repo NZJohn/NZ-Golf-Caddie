@@ -10,6 +10,9 @@ import type { RangeSession, RangeShot } from './types.ts';
 export const count = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`;
 /** "Sand wedge, half swing" */
 export const swingName = (x: { clubName: string; size: SwingSize }): string => x.clubName + { full: '', threeQuarter: ', ¾ swing', half: ', half swing' }[x.size];
+/** The same in a sentence. A name of the player's own keeps its capital. */
+export const swingInText = (x: { clubName: string; size: SwingSize }): string =>
+  swingName(CATALOGUE.some((c) => c.name === x.clubName) ? { ...x, clubName: x.clubName.toLowerCase() } : x);
 
 /** "127 m, 4 m left" */
 export function ballWords(b: RangeShot, u: Units): string {
@@ -87,10 +90,9 @@ export function headline(s: RangeSession, offers: Offer[], u: Units): Headline {
   const use = offers.filter((o) => o.say === 'use');
   const off = (o: Offer) => Math.abs(o.toM! - o.bag!.metres) / o.bag!.metres;
   const wrong = use.filter((o) => o.bag?.sure).sort((a, b) => off(b) - off(a))[0];
-  // A name of the player's own keeps its capital.
-  const name = ({ numbers: n }: Offer) => swingName(CATALOGUE.some((c) => c.name === n.clubName) ? { ...n, clubName: n.clubName.toLowerCase() } : n);
+  const name = (o: Offer) => swingInText(o.numbers);
   const from = (o: Offer) => `From ${o.numbers.good} good balls, give or take ${u.say(o.unsureM!)}.`;
-  if (wrong) return { title: `Your ${name(wrong)} carries ${u.show(wrong.toM!)}, not ${u.show(wrong.bag!.metres)}`, text: from(wrong), offer: wrong };
+  if (wrong) return { title: `Your ${name(wrong)} carries ${u.show(wrong.toM!)}, not\u00a0${u.show(wrong.bag!.metres)}`, text: from(wrong), offer: wrong };
   const guess = [...use].sort((a, b) => a.unsureM! / a.toM! - b.unsureM! / b.toM!)[0];
   if (guess) return { title: `Your ${name(guess)} carries about ${u.say(guess.toM!)}`, text: `${from(guess)} Your bag ${guess.bag ? 'only had an estimate' : 'had no distance'}.`, offer: guess };
   const same = offers.filter((o) => o.say === 'same');
