@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { stamp } from '../src/round/competition.ts';
 import type { Format, Player, Round, RoundEvent, RoundState } from '../src/round/types.ts';
 import { inWords, ownName, pictureOf, type Names } from '../src/ui/share/card.ts';
+import { fileName } from '../src/ui/share/fileName.ts';
 import { layOut, WIDTH, type Measure, type Op } from '../src/ui/share/layout.ts';
 import { card, holes, PARS, INDEX, played, player, round, twice } from './roundHelp.ts';
 
@@ -121,5 +122,19 @@ describe('what it admits to', () => {
     expect(pictureOf(all({ practice: true }), null, NAMES).stamp).toBe('Practice round, not played on the course');
     expect(pictureOf(all({}), null, NAMES).foot.join(' ')).toContain('Handicaps, net scores and points here are unofficial.');
     expect(pictureOf(all({ net: false }), null, NAMES).foot.join(' ')).not.toContain('unofficial');
+  });
+});
+
+describe('what the files are called', () => {
+  const at = new Date(2026, 11, 28, 9).getTime();
+  it('has the course and the day it was played, in letters any computer takes', () => {
+    expect(fileName('golf-card', 'png', { courseId: 'wanaka-golf-club', startedAt: at })).toBe('golf-card-2026-12-28-wanaka-golf-club.png');
+    expect(fileName('golf-rounds', 'json', undefined, new Date(2027, 0, 3, 23, 59))).toBe('golf-rounds-2027-01-03.json');
+  });
+  it('drops what Windows won’t have, and never runs too long', () => {
+    for (const courseId of ['Wānaka: “Back” 9/18?', '..\\..\\CON', 'a|b<c>*"', 'x'.repeat(300), 'пример', ''])
+      expect(fileName('golf-holes', 'csv', { courseId, startedAt: at })).toMatch(/^golf-holes-2026-12-28(-[a-z0-9]+)*\.csv$/);
+    expect(fileName('golf-holes', 'csv', { courseId: 'Wānaka: “Back” 9/18?', startedAt: at })).toBe('golf-holes-2026-12-28-wanaka-back-9-18.csv');
+    expect(fileName('golf-holes', 'csv', { courseId: 'x'.repeat(300), startedAt: at }).length).toBeLessThan(100);
   });
 });

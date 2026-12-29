@@ -1,7 +1,8 @@
 import { BackButton, Group, LinkRow, Screen } from '../layout.tsx';
+import { ShareAll } from '../share/ShareSheet.tsx';
 import type { StatsProps } from './props.ts';
 
-export function GameScreen({ all }: StatsProps) {
+export function GameScreen({ all, working }: StatsProps) {
   return (
     <Screen title="Your game" pushed split left={<BackButton to="play" />}>
       {all.length === 0 && <p className="lead">No finished rounds yet.</p>}
@@ -11,7 +12,7 @@ export function GameScreen({ all }: StatsProps) {
           <LinkRow href="#play/stats/caddie" icon="bag" colour="#14763b" label="The caddie’s club or yours" />
           <LinkRow href="#play/stats/records" icon="star" colour="#8a5a00" label="Records" />
         </Group>
-        {/* "share" puts its own row here, below the others: share or save every round. */}
+        <ShareAll rounds={all} working={working} />
       </div>
     </Screen>
   );

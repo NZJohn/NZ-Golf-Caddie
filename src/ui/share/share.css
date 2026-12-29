@@ -1,0 +1,17 @@
+/* The picture of the card, small enough that the buttons under it stay in reach */
+.card-picture {
+  display: grid;
+  place-items: center;
+  height: min(44dvh, 420px);
+}
+.card-picture img {
+  max-width: 100%;
+  max-height: min(44dvh, 420px);
+  border-radius: 14px;
+  outline: var(--hair) solid var(--line);
+}
+.file-row .icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
