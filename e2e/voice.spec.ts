@@ -109,8 +109,11 @@ test('off until it is turned on. Then it says what the board says, once, when th
   await expect.poll(() => words(page)).toEqual([heard]);
   await expect(sayIt(page)).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(600);
+  await voiceDoes(page, 'never ends');
   await sayIt(page).tap();
   await expect.poll(() => words(page)).toEqual([heard, heard]);
+  // Any sooner and it counts as the same tap, from a cold thumb.
+  await page.waitForTimeout(600);
   await button(page, 'Stop').tap();
   await expect(sayIt(page)).toBeVisible();
   expect((await said(page))[1]!.whole).toBe(false);
@@ -135,7 +138,7 @@ test('nothing while they walk, nor where the last shot was marked, and then the 
   await stop();
   await walk(context, a, b, 24);
   expect(await words(page), 'on the way').toHaveLength(1);
-  await expect(board(page)).toContainText(/1[12]\d m/);
+  await expect(board(page)).toContainText(/1[12]\d\sm/);
   stop = await standAt(context, b, 4);
   await expect.poll(() => words(page), { timeout: 25_000 }).toHaveLength(2);
   const plays = /plays (\d+)/.exec(await board(page).innerText())![1];
@@ -220,10 +223,37 @@ test('a voice that never ends is let go of, and the button works again', async (
   await sayIt(page).tap();
   await expect(button(page, 'Stop')).toBeVisible();
   await expect(sayIt(page)).toBeVisible({ timeout: 15_000 });
+  // Two on an iPhone, where the silent one that wakes the voice never ended either.
+  const before = (await words(page)).length;
+  expect(before).toBeLessThanOrEqual(2);
   await voiceDoes(page, 'speaks');
   await sayIt(page).tap();
   await expect.poll(async () => (await said(page)).at(-1)?.whole).toBe(true);
+  expect(await words(page)).toHaveLength(before + 1);
+  await stop();
+});
+
+test('a club that is only up while the smart one is worked out again doesn’t cut it off', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await giveVoice(page);
+  await smartSays(page, { ...SMART, club: '5i', name: '5-iron', afterMs: 1500 });
+  const stop = await standAt(context, short(2, 120), 4);
+  await atBall(page, { voice: ASKED });
+  await sure(page);
+  await sayIt(page).tap();
+  await expect.poll(async () => (await said(page))[0]?.whole).toBe(true);
+  await voiceDoes(page, 'never ends');
+  await page.waitForTimeout(600);
+  await sayIt(page).tap();
+  await expect(button(page, 'Stop')).toBeVisible();
+  const club = board(page).locator('.sign-club');
+  await button(page, 'Light rough').tap();
+  await expect(club).not.toHaveText('5-iron');
+  await expect(club).toHaveText('5-iron');
+  await page.waitForTimeout(300);
+  await expect(button(page, 'Stop')).toBeVisible();
   expect(await words(page)).toHaveLength(2);
+  expect((await said(page))[1]!.over).toBeNull();
   await stop();
 });
 
@@ -319,7 +349,7 @@ test('practice speaks as well, for each new ball', async ({ page }) => {
   await expect.poll(() => words(page), { timeout: 15_000 }).toHaveLength(1);
   await page.waitForTimeout(600);
   await mark(page).tap();
-  await expect(page.locator('.practice-bar')).toContainText(/went \d+ m/);
+  await expect(page.locator('.practice-bar')).toContainText(/went \d+\sm/);
   const again = await page.locator('.round-do .mark').innerText();
   if (/^Hit it/.test(again) && !/green/.test(again)) await expect.poll(() => words(page), { timeout: 15_000 }).toHaveLength(2);
 });
