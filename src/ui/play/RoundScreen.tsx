@@ -231,7 +231,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const tee = useMemo(() => course && hole && teeAt(course, round, hole), [course, hole, round]);
   const lastShot = shots.findLast((s) => !s.dead && !s.provisional) ?? null;
   const spare = shots.some((s) => s.provisional && !s.dead);
-  const room = useCalm(on && !round.practice, course, state, shots, tee, clubs, false);
+  const restRoom = useCalm(on && !round.practice, course, state, shots, tee, clubs, false);
 
   // Walking off lets go of a ball put on the map by hand.
   useEffect(() => {
@@ -805,7 +805,6 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                   units={units}
                   from={from.at}
                   accuracyM={from.accuracyM}
-                  strideM={here ? strideOf(gps.still, room(here.at)) : 0}
                   target={aim.at}
                   onTheWay={aim.onTheWay}
                   lie={lie ?? 'fairway'}
