@@ -40,11 +40,14 @@
 .round[data-small] .sign.advice:has(.say-it) .sign-swing {
   padding-right: 56px;
 }
+/* A line higher than without it, where the words are short. */
 .round[data-small] .sign.advice:has(.say-it) .advice-missing {
+  top: calc(var(--top-row) + 3px);
   right: 54px;
+  bottom: auto;
 }
 .round[data-small] .sign.advice:has(.say-it):has(.advice-missing) .sign-swing {
-  padding-right: 80px;
+  padding-right: 56px;
 }
 @media (max-width: 340px) {
   /* "Three-quarter swing. Aim 14 m right." has to go on one line. */
