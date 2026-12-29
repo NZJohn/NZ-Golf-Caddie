@@ -14,12 +14,6 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
     'Playing a hole',
     [
       {
-        id: 'what',
-        question: 'What does everything on screen mean?',
-        says: ['When you’re playing, tap the *?* beside the map. Then tap anything on the screen, or on the map, and it tells you what it is. Nothing you tap does anything until you tap *Done*. *List* shows all of it at once.'],
-        also: 'explain mean symbols numbers lines colours ring oval button help what is',
-      },
-      {
         id: 'mark',
         question: 'How do I mark a shot?',
         says: [

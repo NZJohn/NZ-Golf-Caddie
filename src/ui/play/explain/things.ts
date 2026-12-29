@@ -371,7 +371,7 @@ const CLUB: Thing[] = [
         says: [
           n && `Out of 100 shots like this, ${{ about: 'about', under: 'fewer than', over: 'more than' }[how!.toLowerCase()]} ${n} would ${what === 'green' ? 'finish on the green' : 'reach the fairway'}.`,
           risk && `“${risk}” is the trouble you’re most likely to find.`,
-          sure && `The last part is how sure the app is of the club, not of the shot.`,
+          sure || !n ? 'The last part is how sure the app is of the club, not of the shot.' : null,
         ].filter((x) => !!x) as string[],
         more: 'why',
       };
