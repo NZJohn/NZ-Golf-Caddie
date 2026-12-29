@@ -40,6 +40,12 @@ export interface ShotFact {
   target: { distanceM: number; longM: number; rightM: number } | null;
   /** From the ball to where it finished, up is +. Null without heights. */
   climbM: number | null;
+  /** How the ground climbs (+) or falls along the shot where it came down, percent. Null without heights. */
+  landPct?: number | null;
+  /** Something tall stands within a few metres of where it stopped, so it may have been what stopped it. Null without a survey. */
+  byTrees?: boolean | null;
+  /** The slope underfoot, as the caddie reads it: see `Stance` in ../caddie/stance.ts. Null when it isn't known, as in sand. */
+  stance?: { upPct: number; rightPct: number } | null;
   /** Along the shot, helping is +, and across it, from the left is +. Null when there was no forecast. */
   wind: { helpKmh: number; acrossKmh: number; source: 'forecast' | 'player' } | null;
   tempC: number | null;

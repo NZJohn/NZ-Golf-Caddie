@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Bag, Club, Settings } from '../bag/model.ts';
 import type { Answer, Conditions, Option, Result } from '../caddie/calculator.ts';
-import { aimWords, finishWords, reasonWords, signed, SWING_WORDS, wholeParts } from '../caddie/words.ts';
+import { aimWords, finishWords, OWN_SCATTER, reasonWords, scatterNote, signed, SWING_WORDS, wholeParts } from '../caddie/words.ts';
 import { windWords } from '../caddie/wind.ts';
 import { useAsk } from '../worker/client.ts';
 import { announce } from './announce.tsx';
@@ -296,14 +296,14 @@ function Working({ a, c, u }: { a: Answer; c: Conditions; u: Units }) {
       </Group>
       <Group
         title={optionName(best)}
-        note="Scatter comes from your handicap for now. Roughly two shots in three finish inside it. Bounce and roll are estimates unless you’ve entered a total for the club."
+        note={`${scatterNote(spread.shots)} Bounce and roll are estimates unless you’ve entered a total for the club.`}
       >
         <Fact label="Lands" value={u.say(best.carry)} />
         <Fact label="Stops" value={u.say(best.finish)} />
         <Fact label="Highest point" value={u.say(best.apex)} />
         <Fact label="Comes down at" value={`${Math.round(best.landingDeg)}°`} />
-        <Fact label="Scatter, long or short" estimate value={`±${u.say(spread.depth)}`} />
-        <Fact label="Scatter, sideways" estimate value={`±${u.say(spread.side)}`} />
+        <Fact label="Scatter, long or short" estimate={(spread.shots ?? 0) < OWN_SCATTER} value={`±${u.say(spread.depth)}`} />
+        <Fact label="Scatter, sideways" estimate={(spread.shots ?? 0) < OWN_SCATTER} value={`±${u.say(spread.side)}`} />
       </Group>
     </>
   );

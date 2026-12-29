@@ -7,6 +7,7 @@ import { useAsk } from '../worker/client.ts';
 import { Choice, Estimate, Icon, Select } from './controls.tsx';
 import { FlightChart } from './FlightChart.tsx';
 import { Group, Screen } from './layout.tsx';
+import { RangeRow } from './range/RangeRow.tsx';
 import type { Units } from './units.ts';
 
 type View = 'clubs' | 'gaps' | 'flights';
@@ -69,6 +70,7 @@ export function BagScreen({ bag, bags, clubs, units: u, wide, current }: Props) 
           <b>{inBag} clubs in the bag.</b> The rules allow {MAX_CLUBS}. Turn off {inBag - MAX_CLUBS} before a competition.
         </p>
       )}
+      {view === 'clubs' && clubs.length > 0 && !moving && <RangeRow />}
       {view === 'clubs' && <ClubList bag={bag} clubs={clubs} current={current} moving={moving} inBag={inBag} estimates={estimates} u={u} />}
       {view !== 'clubs' && flights && <Charts key={view} view={view} bag={bag} clubs={clubs} flights={flights} u={u} />}
     </Screen>

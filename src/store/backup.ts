@@ -3,12 +3,14 @@ import { isCourseEdit, isMyCourse, isObject, isNumber, isScorecard } from '../co
 import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
 import { STRATEGIES, type StrokesTable } from '../caddie/caddie.ts';
 import type { LieChanges } from '../caddie/lies.ts';
+import { isRangeSession } from '../range/check.ts';
+import type { RangeSession } from '../range/types.ts';
 import { isRound, isRoundEvent } from '../round/check.ts';
 import { LIES, type Round, type RoundEvent } from '../round/types.ts';
 
 export const BACKUP_APP = 'nz-golf-caddie';
-/** 1: clubs and settings. 2: scorecards, course changes and stars as well. 3: rounds as well. */
-export const BACKUP_VERSION = 3;
+/** 1: clubs and settings. 2: scorecards, course changes and stars as well. 3: rounds as well. 4: range sessions as well. */
+export const BACKUP_VERSION = 4;
 
 export interface Backup {
   app: typeof BACKUP_APP;
@@ -24,6 +26,8 @@ export interface Backup {
   /** Not in versions 1 and 2. */
   rounds?: Round[];
   roundEvents?: RoundEvent[];
+  /** Not in versions 1 to 3. */
+  ranges?: RangeSession[];
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -118,7 +122,11 @@ export function parseBackup(text: string): Backup {
   const names = new Set(roundEvents.map((e) => e.id));
   const numbers = new Set(roundEvents.map((e) => `${e.n} ${e.roundId}`));
   if (played.size < rounds.length || Math.min(names.size, numbers.size) < roundEvents.length || !roundEvents.every((e) => played.has(e.roundId))) throw damaged;
-  return { ...work, rounds, roundEvents };
+  const withRounds = { ...work, rounds, roundEvents };
+  if (version < 4) return withRounds;
+  const { ranges } = data;
+  if (!every(ranges, isRangeSession) || new Set(ranges.map((r) => r.id)).size < ranges.length) throw damaged;
+  return { ...withRounds, ranges };
 }
 const every = <T>(v: unknown, ok: (x: unknown) => x is T): v is T[] => Array.isArray(v) && v.every(ok);
 

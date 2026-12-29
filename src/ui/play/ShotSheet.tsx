@@ -6,7 +6,7 @@ import { hazardsAhead } from '../../caddie/hazards.ts';
 import { LIE_NAMES } from '../../caddie/lies.ts';
 import { lineOf, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
 import { relativeWind, windWords } from '../../caddie/wind.ts';
-import { hazardWords, signed, SWING_WORDS, wholeParts } from '../../caddie/words.ts';
+import { hazardWords, OWN_SCATTER, scatterNote, signed, SWING_WORDS, wholeParts } from '../../caddie/words.ts';
 import { distanceM, type LngLat } from '../../geo/geo.ts';
 import { LIES, type Wind } from '../../round/types.ts';
 import { compassPoint, sayAge } from '../../round/weather.ts';
@@ -207,13 +207,13 @@ function Working({ advice, asked, units: u }: Props & { advice: Extract<ShotAdvi
           </>
         )}
       </Group>
-      <Group title={best.size === 'full' ? best.name : `${best.name}, ${SWING_WORDS[best.size].toLowerCase()}`} note="Roughly two shots in three finish inside the scatter. It comes from your handicap and the lie for now. Bounce and roll are estimates too.">
+      <Group title={best.size === 'full' ? best.name : `${best.name}, ${SWING_WORDS[best.size].toLowerCase()}`} note={`${scatterNote(spread.shots)} The lie is allowed for. Bounce and roll are estimates.`}>
         <Fact label="Lands" value={u.say(best.carry)} />
         <Fact label="Stops" estimate value={u.say(best.finish)} />
         <Fact label="Highest point" value={u.say(best.apex)} />
         <Fact label="Comes down at" value={`${Math.round(best.landingDeg)}°`} />
-        <Fact label="Scatter, long or short" estimate value={`±${u.say(spread.depth)}`} />
-        <Fact label="Scatter, sideways" estimate value={`±${u.say(spread.side)}`} />
+        <Fact label="Scatter, long or short" estimate={(spread.shots ?? 0) < OWN_SCATTER} value={`±${u.say(spread.depth)}`} />
+        <Fact label="Scatter, sideways" estimate={(spread.shots ?? 0) < OWN_SCATTER} value={`±${u.say(spread.side)}`} />
       </Group>
     </>
   );
