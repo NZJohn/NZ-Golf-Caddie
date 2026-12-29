@@ -81,8 +81,20 @@ export function SayIt({ settings, spoken, accuracyM, moment: { round, shot, read
     for (const e of events) window.addEventListener(e, voice.tapped, true);
     return () => events.forEach((e) => window.removeEventListener(e, voice.tapped, true));
   }, []);
-  // What is being said is about another shot now, or another club, or nothing on the screen.
-  useEffect(() => voice.stop, [shot, spoken?.answer]);
+  // What is being said is about another shot now, or nothing on the screen.
+  useEffect(() => voice.stop, [shot]);
+  // Or another club. Only once that is the last word: while a new forecast is worked in, another can be up for a moment.
+  const saying = useRef<string | null>(null);
+  useEffect(() => {
+    if (spoken?.settled && saying.current !== null && spoken.answer !== saying.current) voice.stop();
+  }, [spoken?.settled, spoken?.answer]);
+  const say = async ({ words, answer }: Spoken) => {
+    saying.current = answer;
+    const out = await voice.say(words, settings);
+    // Stopped for another, which has put its own name here.
+    if (saying.current === answer) saying.current = null;
+    return out;
+  };
 
   const due = settings.itself && ready && (stopped || !walks) && !!spoken?.settled && !needsTap;
   useEffect(() => {
@@ -95,7 +107,7 @@ export function SayIt({ settings, spoken, accuracyM, moment: { round, shot, read
       if (!spoken || !now || !isNews(told.current ?? null, now, accuracyM ?? 0)) return;
       if (voice.get().speaking || document.hidden || document.querySelector('dialog[open]')) return again(AGAIN_MS);
       timer = 0;
-      const out = await voice.say(spoken.words, settings);
+      const out = await say(spoken);
       // Let go of for another shot or another club, which has a turn of its own.
       if (out === 'blocked' || (out === 'stopped' && timer < 0)) return;
       if (out === 'cut' && ++goes < GOES) return timer < 0 ? undefined : again(CUT_MS);
@@ -116,7 +128,7 @@ export function SayIt({ settings, spoken, accuracyM, moment: { round, shot, read
     if (speaking) return voice.stop();
     for (let what = latest.current; what.spoken && what.now; what = latest.current) {
       tell(what.now);
-      const out = await voice.say(what.spoken.words, settings);
+      const out = await say(what.spoken);
       // Another club has come up for the same shot, and that is the one to hear.
       if (out === 'stopped' && !hushed.current && latest.current.now?.shot === shot && latest.current.now.answer !== what.now.answer) continue;
       if (out === 'none') toast('This phone has no English voice of its own.', { label: 'Voices', run: () => go('settings/voice') });

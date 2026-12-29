@@ -69,7 +69,7 @@ export async function choose(page: Page, group: string, option: string): Promise
 }
 export async function turn(page: Page, name: string, on: boolean): Promise<void> {
   const box = page.getByRole('switch', { name });
-  if ((await box.isChecked()) !== on) await tapOn(page, page.getByText(name).first());
+  if ((await box.isChecked()) !== on) await tapOn(page, box.locator('..').getByText(name).first());
   await expect(box).toBeChecked({ checked: on });
 }
 export async function press(target: Locator, times: number): Promise<void> {
