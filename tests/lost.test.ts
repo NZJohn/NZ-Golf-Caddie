@@ -53,6 +53,12 @@ describe('a golfer with no weak part isn’t sent chasing noise', () => {
     expect(w.worst).toEqual([]);
     for (const p of w.parts) expect(Math.abs(p.lost), p.part).toBeLessThan(p.part === 'approach' ? 2.6 : 1.4);
   });
+  it('and nor is a beginner', () => {
+    const rounds = madeRounds(madePlayer(54), 24, 'beginner', { courses: COURSES, marks: 'first' }).map((r) => r.facts);
+    const list = judged(rounds, 60, 12, 54);
+    expect(share(list, (w) => w.worst.length > 0)).toBeLessThan(0.1);
+    for (const p of whereLost(rounds, 54)!.parts) expect(p.lost, p.part).toBeLessThan(1.6);
+  }, 30_000);
   it('held against a better player, every part costs more, and the long game most of all', () => {
     const [own, better] = [18, 0].map((t) => whereLost(pile(null, 18, 40), t)!);
     for (const [i, p] of better!.parts.entries()) expect(p.lost, p.part).toBeGreaterThan(own!.parts[i]!.lost);
