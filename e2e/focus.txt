@@ -1,0 +1,2 @@
+e2e/range.spec.ts
+e2e/stats.spec.ts

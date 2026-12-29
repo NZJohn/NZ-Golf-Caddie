@@ -34,6 +34,7 @@ test('from My bag to a distance in the bag: pick a club, hit eight, finish, use 
   expect(Math.abs((await five()) - at), 'the keys moved').toBeLessThan(1);
   await pickClub(page, 'Sand wedge ¾');
   await hit(page, 48, 'Just save');
+  expect(await page.evaluate(() => scrollY), 'ten balls without scrolling').toBe(0);
   await shot(page, `range-hitting-${on()}`);
   const [s] = await kept(page);
   expect(s!.shots.map((b) => [b.clubName, b.size, b.carryM, b.side, b.mishit])).toEqual([
@@ -228,7 +229,7 @@ test('Finish with nothing hit leaves nothing behind', async ({ page }) => {
 test.describe('sizes', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
   test.beforeEach(() => void test.skip(on() !== 'pixel', 'it sets its own sizes'));
-  for (const [width, height, what] of [...SIZES, [412, 839, 'an ordinary Android phone']] as const) {
+  for (const [width, height, what] of [...SIZES, [390, 664, 'an ordinary iPhone in Safari'], [412, 839, 'an ordinary Android phone']] as const) {
     for (const theme of ['light', 'dark', 'outdoor']) {
       test(`${width}x${height}, ${what}, ${theme}: a ball needs no scrolling, and nothing is cut off, small or covered`, async ({ page }) => {
         test.setTimeout(60_000);
@@ -241,6 +242,7 @@ test.describe('sizes', () => {
         await expect(page.locator('.range-hit')).toBeVisible();
         for (const name of ['1', '0', 'Left', 'Straight', 'Right', 'Mishit', 'Just save', 'Undo']) await expect(key(page, name), name).toBeInViewport({ ratio: 1 });
         await expect(page.locator('.range-last')).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => scrollY), 'it opens at the top').toBe(0);
         const tight = await page.locator('.range-side button').evaluateAll((all) =>
           all.filter((b) => {
             const words = document.createRange();
