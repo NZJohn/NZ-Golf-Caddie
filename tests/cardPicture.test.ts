@@ -64,10 +64,11 @@ describe('the picture of a scorecard', () => {
     const p = pictureOf(played(r, { Ana: MINE }, [{ kind: 'finish' }]), null, { me: 'Ana', others: true });
     expect(p.board).toEqual([{ name: 'Ana', main: '35 points', sub: '88 strokes, +17' }]);
     expect(p.about).toBe('18 holes, Stableford, White tees');
-    expect(p.blocks.map((b) => [b.sum, b.par!.sum, b.lines[0]!.sum.main])).toEqual([['Out', '36', '44'], ['In', '35', '44']]);
+    expect(p.blocks.map((b) => [b.sum, b.par!.sum, b.lines[0]!.sum.main, b.lines[0]!.sum.under])).toEqual([['Out', '36', '44', '18'], ['In', '35', '44', '17']]);
     const one = p.blocks[0]!.lines[0]!.cells[1]!;
-    expect(one).toEqual({ main: '6', mark: 'over two', gets: 1, under: '1 pt', won: false });
-    expect(p.blocks[0]!.lines[0]!.cells.reduce((a, c) => a + parseInt(c.under), 0) + p.blocks[1]!.lines[0]!.cells.reduce((a, c) => a + parseInt(c.under), 0)).toBe(35);
+    expect(one).toEqual({ main: '6', mark: 'over two', gets: 1, under: '1', won: false });
+    expect(p.blocks.flatMap((b) => b.lines[0]!.cells).reduce((a, c) => a + Number(c.under), 0)).toBe(35);
+    expect(p.blocks[0]!.lines[0]).toMatchObject({ handicap: '(16)', small: 'points' });
   });
   it('a nine has one row and a total, and nine twice says which is which by its rows', () => {
     const nine = pictureOf(all({ holes: holes(9, 10) }), null, NAMES);

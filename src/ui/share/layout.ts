@@ -82,14 +82,16 @@ export function layOut(p: Picture, measure: Measure): Drawing {
   }
   if (p.head) y = paragraph(p.head, left, y + 18, inside, 46, 700, LOOK.letter, 2);
   y += 18;
+  // One player has the board to themselves. With more, the card has to stay on one screen of a phone.
+  const [big, least] = p.board.length < 3 ? [76, 116] : [58, 100];
   for (const s of p.board) {
     ops.push({ op: 'box', x: left, y, w: inside, h: 2, r: 0, fill: LOOK.boardLine });
-    const main = fit(s.main, 430, 76, 700);
+    const main = fit(s.main, 430, big, 700);
     const width = inside - main.w - 28;
     const names = wrap(s.name, width, 42, 600, 2);
     const subs = s.sub ? wrap(s.sub, width, 31, 400, 2) : [];
     const tall = names.length * 50 + subs.length * 38;
-    const h = Math.max(116, tall + 28);
+    const h = Math.max(least, tall + 20);
     ops.push({ op: 'text', x: M + FULL - PAD, y: y + h / 2, weight: 700, fill: LOOK.letter, align: 'right', ...main });
     const top = y + (h - tall) / 2;
     names.forEach((n, i) => put(n, left, top + 50 * (i + 0.5), 42, 600, LOOK.onBoard, 'left', width));
@@ -100,8 +102,6 @@ export function layOut(p: Picture, measure: Measure): Drawing {
   board.h = y - M;
 
   // ---- The card ----
-  const dotted = p.blocks.some((b) => b.lines.some((l) => l.cells.some((c) => c.gets !== 0)));
-  const under = p.blocks.some((b) => b.lines.some((l) => l.sum.under || l.cells.some((c) => c.under)));
   const col = (i: number): number => M + NAME + CELL * i;
   const sumX = col(9) + SUM / 2;
   for (const b of p.blocks) {
@@ -121,42 +121,44 @@ export function layOut(p: Picture, measure: Measure): Drawing {
     row(64, 'Hole', b.holes.map(String), b.sum, 34, LOOK.onBoard, 700);
     if (b.par) row(54, 'Par', b.par.each, b.sum && b.par.sum, 32, LOOK.ink, 400);
     if (b.index) row(46, 'Index', b.index, '', 28, LOOK.soft, 400);
+    const dots = b.lines.some((l) => l.cells.some((c) => c.gets !== 0)) ? 16 : 0;
+    const under = b.lines.some((l) => l.handicap || l.small || l.sum.under || l.cells.some((c) => c.under));
     b.lines.forEach((l, n) => {
       if (n || b.par || b.index) ops.push({ op: 'box', x: M, y, w: FULL, h: 2, r: 0, fill: LOOK.line });
       const names = wrap(l.name, NAME - 34, 34, 600, 2);
-      const tall = names.length * 40 + (l.handicap ? 34 : 0);
-      const h = Math.max(under ? 122 : 92, tall + 24);
-      const at = y + (h - tall) / 2;
-      names.forEach((x, i) => put(x, M + 26, at + 40 * (i + 0.5), 34, 600, LOOK.ink, 'left', NAME - 34));
-      put(l.handicap, M + 26, at + names.length * 40 + 17, 28, 400, LOOK.soft, 'left', NAME - 34);
-      // The numbers stand in one line across, whether or not there is something under them.
-      const middle = y + (h - (under ? 34 : 0)) / 2;
+      const two = names.length > 1;
+      // The scores stand in one line across with the name, and what is under them with the handicap.
+      const middle = y + Math.max(46 + dots, two ? (under ? 72 : 52) : 0);
       const below = middle + 48;
+      const h = (under ? below + 29 : middle + (two ? 52 : 46)) - y;
+      names.forEach((x, i) => put(x, M + 26, middle + (two ? (under ? 40 * i - 36 : 40 * i - 20) : 0), 34, 600, LOOK.ink, 'left', NAME - 34));
+      put(l.handicap, M + 26, below, 28, 400, LOOK.soft, 'left', 110);
+      put(l.small, col(0) - 12, below, 28, 400, LOOK.soft, 'right', 96);
       l.cells.forEach((c, i) => cell(c, col(i), middle, below, y, h));
       put(l.sum.main, sumX, middle, 42, l.sum.whole ? 700 : 400, LOOK.ink, 'center', SUM - 14);
-      put(l.sum.under, sumX, below, 28, 400, LOOK.soft, 'center', SUM - 8);
+      put(l.sum.under, sumX, below, l.small ? 32 : 28, 400, LOOK.soft, 'center', SUM - 8);
       y += h;
     });
     back.h = y - top;
     sums.h = y - top;
   }
   function cell(c: Cell, x: number, middle: number, below: number, top: number, h: number): void {
-    if (c.won) ops.push({ op: 'box', x: x + 3, y: top + 6, w: CELL - 6, h: h - 12, r: 16, fill: LOOK.won });
-    // Dots need room beside the number.
-    const cx = x + CELL / 2 - (dotted ? 5 : 0);
+    if (c.won) ops.push({ op: 'box', x: x + 3, y: top + 5, w: CELL - 6, h: h - 9, r: 16, fill: LOOK.won });
+    const cx = x + CELL / 2;
     ring(c.mark, cx, middle);
     const number = /\d/.test(c.main);
-    put(c.main, cx, middle, number ? 40 : 30, number ? 700 : 400, number ? LOOK.ink : LOOK.soft, 'center', c.mark ? 44 : 56);
-    if (c.gets > 0 && c.gets < 5) for (let i = 0; i < c.gets; i++) ops.push({ op: 'dot', x: x + CELL - 6, y: middle + (i - (c.gets - 1) / 2) * 13, r: 4, fill: LOOK.ink });
-    else if (c.gets) put(c.gets > 0 ? String(c.gets) : `−${-c.gets}`, x + CELL, middle - 24, SMALLEST, 700, LOOK.ink, 'right', 26);
-    put(c.under, x + CELL / 2, below, 28, 400, LOOK.soft, 'center', CELL - 4);
+    put(c.main, cx, middle, number ? 40 : 30, number ? 700 : 400, number ? LOOK.ink : LOOK.soft, 'center', c.mark ? 44 : 60);
+    // Above the number. Beside it they could belong to the next hole.
+    if (c.gets > 0 && c.gets < 5) for (let i = 0; i < c.gets; i++) ops.push({ op: 'dot', x: cx + (i - (c.gets - 1) / 2) * 13, y: middle - 42, r: 4, fill: LOOK.ink });
+    else if (c.gets) put(c.gets > 0 ? String(c.gets) : `−${-c.gets}`, cx, middle - 45, SMALLEST, 600, LOOK.ink, 'center', 40);
+    put(c.under, cx, below, c.won ? 28 : 32, 400, LOOK.soft, 'center', CELL - 4);
   }
   function ring(mark: Mark, x: number, at: number): void {
     if (!mark) return;
     const round = mark.startsWith('under');
     const draw = (half: number) => ops.push({ op: 'box', x: x - half, y: at - half, w: half * 2, h: half * 2, r: round ? half : 5, stroke: LOOK.ink, line: 2.5 });
-    draw(25);
-    if (mark.endsWith('two')) draw(31);
+    draw(24);
+    if (mark.endsWith('two')) draw(30);
   }
 
   // ---- What the marks mean, and what is unofficial ----

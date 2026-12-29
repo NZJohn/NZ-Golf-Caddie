@@ -20,13 +20,16 @@ export interface Cell {
   mark: Mark;
   /** Strokes received here. Under 0 for a plus handicap. */
   gets: number;
+  /** Net score or points, or "won". */
   under: string;
   won: boolean;
 }
 export interface Line {
   name: string;
-  /** "(16)", when handicaps count. */
+  /** "(16)", when handicaps count and they have one. */
   handicap: string;
+  /** What the small numbers under the scores are: "net" or "points". */
+  small: string;
   cells: Cell[];
   sum: { main: string; under: string; whole: boolean };
 }
@@ -96,28 +99,37 @@ export function pictureOf(state0: RoundState, stamp: Stamp | null, names: Names)
       index: row('strokeIndex'),
       lines: score.players.map((p): Line => ({
         name: team ? 'Team' : nameOf(p),
-        handicap: round.net ? (p.handicap === null ? '(none)' : `(${sayHandicap(p.handicap)})`) : '',
+        handicap: round.net && p.handicap !== null ? `(${sayHandicap(p.handicap)})` : '',
+        small: smallFor(p),
         cells: holes.map((h) => cellOf(p, h)),
         sum: total(sumOf(p), p),
       })),
     };
   });
+  // Said once beside the name, or the same word would be there nine times over.
+  function smallFor(p: PlayerScore): Line['small'] {
+    return score.match || score.skins ? '' : round.format === 'stableford' ? 'points' : p.handicap && round.net && !team ? 'net' : '';
+  }
   function cellOf(p: PlayerScore, h: RoundHole): Cell {
     const r = p.holes[h.key]!;
-    const under = worth(score, p, h);
+    const won = (score.match || score.skins) && worth(score, p, h) !== '';
+    const skins = score.skins?.holes[h.key]?.worth ?? 1;
     return {
       main: r.gross !== null ? String(r.gross) : r.pickedUp ? 'Up' : '–',
       mark: markOf(r),
       gets: r.strokes ?? 0,
-      // A hole worth several skins: "won 3" fits where "3 skins" doesn't.
-      under: score.skins && under ? `won${score.skins.holes[h.key]!.worth > 1 ? ` ${score.skins.holes[h.key]!.worth}` : ''}` : under,
-      won: under !== '' && !!(score.match || score.skins),
+      under: won ? `won${skins > 1 ? ` ${skins}` : ''}` : smallFor(p) === 'points' ? String(r.points ?? '') : smallFor(p) === 'net' ? String(r.net ?? '') : '',
+      won: !!won,
     };
   }
   function total(s: Sum | null, p: PlayerScore): Line['sum'] {
     if (!s) return { main: '', under: '', whole: true };
-    const net = s.net !== null && p.handicap ? `net ${Math.round(s.net * 100) / 100}` : '';
-    return { main: s.gross === null ? '–' : String(s.gross), under: score.format === 'stableford' ? (s.points === null ? '' : `${s.points} pt`) : net, whole: s.whole };
+    const net = s.net !== null && p.handicap ? String(Math.round(s.net * 100) / 100) : '';
+    return {
+      main: s.gross === null ? '–' : String(s.gross),
+      under: smallFor(p) === 'points' ? String(s.points ?? '') : smallFor(p) || !net ? net : `net ${net}`,
+      whole: s.whole,
+    };
   }
 
   const cells = blocks.flatMap((b) => b.lines.flatMap((l) => l.cells));
