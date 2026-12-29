@@ -6,7 +6,7 @@ import { gunzip } from '../course/unzip.ts';
 import { replay } from '../round/replay.ts';
 import type { Round } from '../round/types.ts';
 import { factsOf } from '../stats/facts.ts';
-import { FACTS_VERSION } from '../stats/types.ts';
+import { FACTS_VERSION, type RoundFacts } from '../stats/types.ts';
 import { db, eventsOf, type KeptFacts } from './db.ts';
 
 /** What a round's facts come from. When it isn't what they were made from, they are made again. */
@@ -17,6 +17,8 @@ export interface Source {
 }
 /** Everything but the course and what the player did to it. */
 const ofRound = (r: Pick<Round, 'updatedAt'>): string => `${FACTS_VERSION}/${r.updatedAt}/`;
+/** Whether these are the facts of the round as it is now. While they are made again, the old ones stay up. */
+export const isOf = (facts: RoundFacts, r: Pick<Round, 'updatedAt'>): boolean => facts.madeFrom.startsWith(ofRound(r));
 /** Added when the heights are on the phone and couldn't be read, so that they are tried again another day. */
 const NO_HEIGHTS = '?';
 
