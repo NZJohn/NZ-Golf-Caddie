@@ -34,7 +34,7 @@ export default function LostScreen(p: StatsProps) {
         <p className="lead">{working ? 'Working out your rounds…' : `This compares your tee shots, shots to the green, short shots and putts, once you have finished a few rounds. ${COUNTS} Practice rounds don’t count.`}</p>
       )}
       {all.length > 0 && <Which {...p} />}
-      {w && !w.holesNeeded && <Parts w={w} />}
+      {w && !w.holesNeeded && <Parts w={w} home={new Set(rounds.map((r) => r.courseId)).size === 1} />}
       {all.length > 0 && <Target target={target} mine={mine} picked={settings.targetHandicap != null} />}
       <div className="far">
         {w && !w.holesNeeded && <ToPractise w={w} />}
@@ -45,7 +45,7 @@ export default function LostScreen(p: StatsProps) {
   );
 }
 
-function Parts({ w }: { w: WhereLost }) {
+function Parts({ w, home }: { w: WhereLost; home: boolean }) {
   const most = Math.max(2, ...w.parts.map((p) => Math.abs(p.lost) + p.luck));
   return (
     <section className="section">
@@ -71,7 +71,7 @@ function Parts({ w }: { w: WhereLost }) {
           </div>
         ))}
       </div>
-      <p className="note">The thin line under each bar shows how far luck could move it. All of this goes by our own estimate of what {sayPlayer(w.target)} takes from each place, so it is approximate.</p>
+      <p className="note">The thin line under each bar shows how far luck could move it. All of this goes by our own estimate of what {sayPlayer(w.target)} takes from each place, so it is approximate.{home && ' These rounds are all on one course, so some of it may be the course and not you.'}</p>
     </section>
   );
 }

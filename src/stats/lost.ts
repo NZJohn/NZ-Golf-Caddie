@@ -66,7 +66,7 @@ const COURSE: Record<Part, number> = { driving: 1.1, approach: 2.6, short: 0.75,
 const LEAST = 0.5;
 /** Normal scores: one time in 20 any of the four parts would be called weak by luck, and the range that holds nine times in ten. */
 const [SURE, NINE_IN_TEN] = [2.24, 1.645];
-/** The same for a change either way in any of the four. */
+/** The same for a change either way in any of the four, and for the caddie’s club against theirs. */
 const SURE_OF_CHANGE = 2.5;
 const LEAST_CHANGE = 0.75;
 /** The newest rounds held against the ones before: ten full ones at most. */
@@ -211,6 +211,6 @@ export function caddieCheck(rounds: RoundFacts[], handicap: number): CaddieCheck
   }
   const saves = weight ? sum / weight : null;
   const needed = Math.max(0, FEWEST_SHOTS - Math.min(with_.length, without.length));
-  const clear = saves !== null && Math.abs(saves) > Math.max(LEAST_SAVED, 2 * (Math.sqrt(variance) / weight));
+  const clear = saves !== null && Math.abs(saves) > Math.max(LEAST_SAVED, SURE_OF_CHANGE * (Math.sqrt(variance) / weight));
   return { parts, followed: with_.length, own: without.length, saves, says: needed || saves === null ? 'few' : !clear ? 'close' : saves > 0 ? 'caddie' : 'own', needed };
 }

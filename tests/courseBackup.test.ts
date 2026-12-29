@@ -40,12 +40,12 @@ describe('reading a backup with course work in it', () => {
   it('gives back exactly what was written', () => expect(read(good)).toEqual(good));
   it('keeps how the player wants the caddie to decide, and drops what makes no sense', () => {
     const strokes = usualStrokes(12);
-    const mine = { strategy: 'safe', strokes, favouriteM: 85 } as const;
+    const mine = { strategy: 'safe', strokes, favouriteM: 85, targetHandicap: 9 } as const;
     expect(read({ ...good, settings: { ...DEFAULT_SETTINGS, ...mine } }).settings).toMatchObject(mine);
     const { green: _, ...short } = strokes;
     for (const bad of [short, { ...strokes, sand: [[10, 'two'], [20, 3]] }, { ...strokes, tee: [] }, 7]) {
-      const got = read({ ...good, settings: { ...DEFAULT_SETTINGS, strategy: 'wild', strokes: bad, favouriteM: -3 } }).settings;
-      expect([got.strategy, got.strokes, got.favouriteM]).toEqual([undefined, undefined, undefined]);
+      const got = read({ ...good, settings: { ...DEFAULT_SETTINGS, strategy: 'wild', strokes: bad, favouriteM: -3, targetHandicap: 90 } }).settings;
+      expect([got.strategy, got.strokes, got.favouriteM, got.targetHandicap]).toEqual([undefined, undefined, undefined, undefined]);
     }
   });
   it('keeps what the player said about lies and the ground, and drops what makes no sense', () => {
