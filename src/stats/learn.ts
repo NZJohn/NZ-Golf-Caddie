@@ -386,8 +386,6 @@ interface Doubt {
   ground?: Firmness;
 }
 const DOUBTS: Doubt[] = [{ wind: 0.5 }, { wind: 1.5 }, { noWind: 15 }, { noWind: -15 }, { noClimb: 6 }, { noClimb: -6 }, { ground: 'soft' }, { ground: 'firm' }];
-/** This much of a change worth making has to be left. */
-const STILL = 0.5;
 function doubted(s: ShotFact, d: Doubt): ShotFact {
   const { wind: w, green } = s;
   if (d.wind && w) return { ...s, wind: { ...w, helpKmh: w.helpKmh * d.wind, acrossKmh: w.acrossKmh * d.wind } };
@@ -395,7 +393,7 @@ function doubted(s: ShotFact, d: Doubt): ShotFact {
   if (d.noClimb && s.climbM === null) return { ...s, climbM: d.noClimb, ...(green && { green: { ...green, climbM: green.climbM ?? d.noClimb } }) };
   return s;
 }
-/** Whether the change is still there, and the same way, whichever of those was so. */
+/** Whether it would still be a change worth making, and the same way, whichever of those was so. */
 function holds(g: Group, known: One[], { fromM, toM }: Suggestion, shift: number, usual: Usual, more: LearnMore): boolean {
   const way = Math.sign(toM - fromM);
   return DOUBTS.every((d) => {
@@ -405,7 +403,7 @@ function holds(g: Group, known: One[], { fromM, toM }: Suggestion, shift: number
       return s && (s !== x.fact || d.ground) ? { ...x, ...level(s, swing, more) } : x;
     });
     if (then.every((x, i) => x === known[i])) return true;
-    return way * ((fit(then, usual)?.m ?? 0) - shift - fromM) > STILL * Math.max(MATTERS_M, MATTERS * fromM);
+    return way * ((fit(then, usual)?.m ?? 0) - shift - fromM) >= Math.max(MATTERS_M, MATTERS * fromM);
   });
 }
 
