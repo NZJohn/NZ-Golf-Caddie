@@ -39,8 +39,10 @@ test('from My bag to a distance in the bag: pick a club, hit eight, finish, use 
     ['Sand wedge', 'threeQuarter', 48, undefined, false],
   ]);
 
+  await page.evaluate(() => window.scrollTo(0, 400));
   await button(page, 'Finish').tap();
   await expect(heading(page, 'Today')).toBeVisible();
+  expect(await page.evaluate(() => scrollY), 'it opens at the top').toBe(0);
   // 112 with a range ball that flies 5% short is 118 with a good one, and the bag says 130.
   await expect(page.getByRole('heading', { name: 'Your 7-iron carries 118, not 130' })).toBeVisible();
   await expect(page.getByText('7 more good balls to set a distance.')).toBeVisible();
