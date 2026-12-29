@@ -27,6 +27,8 @@ export interface Swung {
 export interface Levelled {
   /** What it would carry from a good lie. */
   carryM: number;
+  /** When all that is known is that it finished on the green: the middle of that is `carryM`, and it is anywhere between these. */
+  span?: [from: number, to: number];
   /** And from the lie it was hit from. */
   fromLieM: number;
   /** How far out that could be, two times in three: the position, the wind that day, and what the lie did. */
@@ -61,8 +63,19 @@ export const WIND_SHARE = 0.004;
 /** The slope where it came down is known for about this far round there. Short of that the ground is taken to run straight from the ball. */
 const KNOWN_M = 25;
 
+type How = { lies?: LieChanges | undefined; windGrowsWithHeight?: boolean };
 /** Null when it can't be done: no length, or a hill the club can't get up. */
-export function level(s: ShotFact, k: Swung, { lies, windGrowsWithHeight = false }: { lies?: LieChanges | undefined; windGrowsWithHeight?: boolean } = {}): Levelled | null {
+export function level(s: ShotFact, k: Swung, how: How = {}): Levelled | null {
+  if (s.lengthM !== null || !s.green) return one(s, k, how);
+  // Nobody marked where on the green. Leaving those out would leave only the ones that missed it, and every club would look short.
+  const { frontM, backM, climbM } = s.green;
+  const [a, b] = [frontM, backM].map((lengthM) => one({ ...s, lengthM, climbM, landPct: 0, unsureM: 0 }, k, how));
+  if (!a || !b || b.carryM - a.carryM < 1) return null;
+  return { carryM: (a.carryM + b.carryM) / 2, fromLieM: (a.fromLieM + b.fromLieM) / 2, span: [a.carryM, b.carryM], unsureM: Math.hypot((a.unsureM + b.unsureM) / 2, GREEN_M) };
+}
+/** How far out a green's drawn edge and the place the shot was hit from could be, together. */
+const GREEN_M = 3;
+function one(s: ShotFact, k: Swung, { lies, windGrowsWithHeight = false }: How): Levelled | null {
   const { bag } = k;
   const longM = s.lengthM;
   if (longM === null || longM <= 0) return null;

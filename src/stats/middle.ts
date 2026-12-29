@@ -10,6 +10,8 @@ import { LEAST_LOST, MOST_LOST } from '../caddie/spread.ts';
 
 export interface Seen {
   m: number;
+  /** When all that is known is that it was somewhere from `m` to here. */
+  to?: number;
   /** How many times wider than usual shots like this one scatter, from a poor lie. */
   wild: number;
   /** How far out this figure itself could be, two times in three. */
@@ -35,14 +37,42 @@ export interface Middle {
 
 /** What a badly caught shot keeps of its distance, in steps as likely as each other. The caddie's own figures. */
 const KEEPS = Array.from({ length: 6 }, (_, i) => 1 - (LEAST_LOST + (MOST_LOST - LEAST_LOST) * ((i + 0.5) / 6) ** 2));
+/** A good strike, and then those. */
+const STRIKES = [1, ...KEEPS];
 /** Share that is neither: any distance at all. */
 const ODD = 0.02;
 /** How many shots what is usual counts for, for the scatter and for the share of bad ones. */
 const [KNOWN, KNOWN_BAD] = [4, 12];
 
+/** What it says of itself is a little too sure, because the scatter and the bad ones are guessed at as well. By trying it: see the tests. */
+const WIDER = 1.2;
+
+const ROOT_TAU = Math.sqrt(2 * Math.PI);
+const height = (z: number): number => Math.exp(-(z * z) / 2) / ROOT_TAU;
+/** Share of a bell curve below `z`. Hastings' sum, good to 0.0000001. */
+function below(z: number): number {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const tail = height(z) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z > 0 ? 1 - tail : tail;
+}
+/**
+ * A figure from a bell curve of which only the two ends are known: how likely that is for each metre between them, and what it
+ * then was on average and how much it could vary. With no `to`, it is known.
+ */
+export function between(middle: number, spread: number, from: number, to?: number): { near: number; mean: number; vary: number } {
+  if (to === undefined || to - from < 0.01) return { near: height((from - middle) / spread) / spread, mean: from, vary: 0 };
+  const [a, b] = [(from - middle) / spread, (to - middle) / spread];
+  const share = b < 0 ? below(b) - below(a) : below(-a) - below(-b);
+  // Far out in the tail there is nothing left to divide by, and it was hard up against the nearer end.
+  if (share < 1e-9) return { near: 0, mean: Math.abs(a) < Math.abs(b) ? from : to, vary: 0 };
+  const lean = (height(a) - height(b)) / share;
+  return { near: share / (to - from), mean: middle + spread * lean, vary: spread * spread * Math.max(0, 1 + (a * height(a) - b * height(b)) / share - lean * lean) };
+}
+const about = (s: Seen): number => (s.to === undefined ? s.m : (s.m + s.to) / 2);
+
 export function middleOf(shots: Seen[], usual: Usual): Middle | null {
   if (!shots.length) return null;
-  const sorted = shots.map((s) => s.m).sort((a, b) => a - b);
+  const sorted = shots.map(about).sort((a, b) => a - b);
   // From two places, because a few bad ones in a handful of shots can look like the good ones to it.
   const from = [0.5, 0.75].map((q) => fit(shots, usual, sorted[Math.floor(q * (sorted.length - 1))]!));
   return from[1]!.fits > from[0]!.fits + 1e-6 ? from[1]! : from[0]!;
@@ -65,26 +95,27 @@ function fit(shots: Seen[], usual: Usual, start: number, held = false): Middle {
     shots.forEach((s, i) => {
       const own = spread * s.wild * s.wild;
       const v = own + s.unsureM ** 2;
-      const near = (keeps: number, share: number) => (share * Math.exp(-((s.m - m * keeps) ** 2) / (2 * v))) / Math.sqrt(2 * Math.PI * v);
-      const isGood = near(1, 1 - bad - ODD);
-      const isBad = KEEPS.map((k) => near(k, bad / KEEPS.length));
+      const as = STRIKES.map((k) => between(m * k, Math.sqrt(v), s.m, s.to));
+      const isGood = (1 - bad - ODD) * as[0]!.near;
+      const isBad = KEEPS.map((_, j) => (bad / KEEPS.length) * as[j + 1]!.near);
       const odd = ODD / (2 * m);
       const sum = isBad.reduce((a, b) => a + b, isGood + odd);
       good[i] = isGood / sum;
       fits += Math.log(sum);
       let [pull, pull2] = [0, 0];
-      [1, ...KEEPS].forEach((k, j) => {
+      STRIKES.forEach((k, j) => {
         const w = (j ? isBad[j - 1]! : isGood) / sum;
-        const e = s.m - m * k;
-        top += (w * k * s.m) / v;
+        const { mean, vary } = as[j]!;
+        const e = mean - m * k;
+        top += (w * k * mean) / v;
         under += (w * k * k) / v;
         // The part of the error that is the player's, and not the phone's or the wind's.
         const mine = own / v;
-        gap += (w * ((mine * e) ** 2 + own * (1 - mine))) / (s.wild * s.wild);
+        gap += (w * (mine * mine * (e * e + vary) + own * (1 - mine))) / (s.wild * s.wild);
         sure += w;
         if (j) poor += w;
         pull += (w * k * e) / v;
-        pull2 += w * ((k * e) / v) ** 2;
+        pull2 += (w * k * k * (e * e + vary)) / (v * v);
       });
       all += sure ? 1 : 0;
       known += pull2 - pull * pull;
@@ -98,6 +129,6 @@ function fit(shots: Seen[], usual: Usual, start: number, held = false): Middle {
     if (moved < 0.005) break;
   }
   fits -= KNOWN * (Math.log(spread) / 2 + usual.scatterM ** 2 / (2 * spread)) - KNOWN_BAD * (usual.bad * Math.log(bad) + (1 - usual.bad) * Math.log(1 - bad));
-  const least = good.reduce((a, g, i) => a + (0.4 * g) / (spread * shots[i]!.wild ** 2 + shots[i]!.unsureM ** 2), 1e-9);
-  return { m, scatterM: Math.sqrt(spread), bad, unsureM: 1 / Math.sqrt(Math.max(known, least)), good: Array.from(good, (g) => g > 0.5), fits };
+  const least = good.reduce((a, g, i) => a + ((shots[i]!.to === undefined ? 0.4 : 0.1) * g) / (spread * shots[i]!.wild ** 2 + shots[i]!.unsureM ** 2), 1e-9);
+  return { m, scatterM: Math.sqrt(spread), bad, unsureM: WIDER / Math.sqrt(Math.max(known, least)), good: Array.from(good, (g) => g > 0.5), fits };
 }

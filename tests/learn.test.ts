@@ -10,12 +10,15 @@ import { roll, runOut } from '../src/flight/roll.ts';
 import type { RangeSession } from '../src/range/types.ts';
 import { chance } from '../src/round/simulate.ts';
 import { FEW, learn, swingKey, type Learned } from '../src/stats/learn.ts';
-import { clubWords, shotsWords, sidesWords, suggestionWords } from '../src/stats/learnWords.ts';
+import { clubWords, leftOutWords, shotsWords, sidesWords, suggestionWords } from '../src/stats/learnWords.ts';
 import { level, levelRange, swung } from '../src/stats/level.ts';
 import { middleOf } from '../src/stats/middle.ts';
 import type { RoundFacts, ShotFact } from '../src/stats/types.ts';
 import { withScatter } from '../src/store/learned.ts';
 import { UNITS } from '../src/ui/units.ts';
+import { chooseShot } from '../src/caddie/caddie.ts';
+import { recommend, tuneBag } from '../src/caddie/calculator.ts';
+import { madeUp, mid, question, TEE, type Golfer } from './caddieHelp.ts';
 import { madePlayer, madeRounds, seasonsOf } from './madeRounds.ts';
 
 const me = madePlayer(18);
@@ -141,6 +144,28 @@ describe('which shots count', () => {
   it('a chip, saved with no size of swing, is no swing at all', () => {
     expect(all(ask(rounds(Array.from({ length: 20 }, () => shot('pw', 20, { size: null, part: 'short' })))), 'pw')).toBeUndefined();
   });
+  it('one that finished somewhere on the green counts as that, or only the misses would be left', () => {
+    const next = chance('green');
+    const hits = Array.from({ length: 60 }, () => totalFor('7i', 135 + 8 * bell(next)));
+    const [on, off] = [hits.filter((m) => m > 125 && m < 151), hits.filter((m) => m <= 125 || m >= 151)];
+    const missed = off.map((m) => shot('7i', m, { after: 'lightRough', target: { distanceM: 138, longM: m - 138, rightM: 9 } }));
+    const green = on.map(() => shot('7i', 0, { lengthM: null, unsureM: null, target: null, green: { frontM: 125, backM: 151, leftM: -12, rightM: 12, climbM: 0 } }));
+    const [r, only] = [all(ask(rounds([...missed, ...green])))!, all(ask(rounds(missed)))!];
+    expect(Math.abs(r.carryM - 135)).toBeLessThan(3);
+    expect(Math.abs(only.carryM - 135)).toBeGreaterThan(Math.abs(r.carryM - 135));
+    expect(r.tally).toMatchObject({ green: green.length, sides: missed.length });
+    expect(r.points).toHaveLength(r.shots - green.length);
+    expect(Math.abs(r.rightM)).toBeLessThan(Math.abs(only.rightM));
+  });
+  it('with no putts on the card nobody knows which ones reached the green, so nothing is suggested', () => {
+    const short = some(40, 122);
+    const open = Array.from({ length: 12 }, () => shot('7i', 0, { lengthM: null, unsureM: null, target: null, after: null, leftM: 138 }));
+    expect(ask(rounds(short)).suggestions).toHaveLength(1);
+    const l = ask(rounds([...short, ...open]));
+    expect(l.suggestions).toEqual([]);
+    expect(all(l)).toMatchObject({ unknown: 12, more: null });
+    expect(leftOutWords(all(l)!)).toContain('12 more may have reached the green');
+  });
   it('a stroke nobody marked could be hiding in the one that reached the green', () => {
     const facts = rounds(good).map((r) => ({ ...r, holes: r.holes.map((h) => ({ ...h, unmarked: 1 })) }));
     expect(all(ask(facts))).toBeUndefined();
@@ -253,6 +278,33 @@ describe('the scatter handed to the caddie', () => {
     expect(withScatter(me.clubs, null)).toBe(me.clubs);
     expect(withScatter(me.clubs, ask([]))).toBe(me.clubs);
     expect(spreadOf(after.find((c) => c.id === '7i')!, 135, 18).shots).toBe(l.spreads.find((s) => s.clubId === '7i')!.shots);
+  });
+});
+
+describe('the caddie going by it', () => {
+  const { course, hole, scene } = madeUp(mid.clubs.find((c) => c.id === '7i')!.carry!.metres + 4);
+  const with_ = (own: { depth: number; side: number; right: number }): Golfer => {
+    const clubs = mid.clubs.map((c) => ({ ...c, scatter: { clubId: c.id, bad: 0.17, shots: 40, ...own } }));
+    return { ...mid, clubs, tuned: tuneBag(mid.bag, clubs) };
+  };
+  const says = (who: Golfer) => chooseShot(question(course, null, hole, scene, TEE, { lie: 'tee', who }), scene, who.bag, who.tuned)!.best;
+  const usual = { depth: 0.076, side: 0.081, right: 0 };
+  it('aims further left for someone who leaks right', () => {
+    const [straight, leaks] = [says(with_(usual)), says(with_({ ...usual, right: 0.07 }))];
+    expect(leaks.aimDeg).toBeLessThan(straight.aimDeg - 2);
+    expect(leaks.aimDeg).toBeGreaterThan(straight.aimDeg - 6);
+  });
+  it('gives someone who scatters less a better chance of the green', () => {
+    const [wide, tidy] = [says(with_(usual)), says(with_({ depth: 0.04, side: 0.04, right: 0 }))];
+    expect(tidy.chances.green).toBeGreaterThan(wide.chances.green + 0.2);
+  });
+  it('and the calculator shows whose scatter it is', () => {
+    const c = { distance: 132, height: 0, windKmh: 0, windFromDeg: 0, tempC: 15, altitudeM: 0, firmness: 'normal' as const, from: 'ground' as const, aimFor: 'land' as const, windGrowsWithHeight: false };
+    const [own, guess] = [with_({ ...usual, side: 0.05 }), mid].map((g) => recommend(g.bag, g.tuned, c));
+    if (own!.problem !== null || guess!.problem !== null) throw new Error('no answer');
+    expect(own!.spread).toMatchObject({ shots: 40 });
+    expect(own!.spread.side).toBeCloseTo(0.05 * own!.best.carry, 5);
+    expect(guess!.spread).not.toHaveProperty('shots');
   });
 });
 

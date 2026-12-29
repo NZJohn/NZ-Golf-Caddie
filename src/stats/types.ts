@@ -36,6 +36,11 @@ export interface ShotFact {
   lengthM: number | null;
   /** About two times in three the length is no further out than this, from the position at both ends. Null when neither end came from the GPS. */
   unsureM: number | null;
+  /**
+   * Only for one that finished on the green when nobody marked where, as when the putts aren't marked. How far off the near and far
+   * edges are, the sides of the green against the line to the target, left being −, and the climb to the middle.
+   */
+  green?: { frontM: number; backM: number; leftM: number; rightM: number; climbM: number | null } | null;
   /** The target the player had, and how the shot finished against it: past (+) or short, and right (+) or left. */
   target: { distanceM: number; longM: number; rightM: number } | null;
   /** From the ball to where it finished, up is +. Null without heights. */

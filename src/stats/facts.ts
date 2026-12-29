@@ -8,7 +8,7 @@ import type { Course } from '../course/mine.ts';
 import { holeInfo } from '../course/scorecard.ts';
 import { sampleTerrain, type Terrain } from '../course/terrain.ts';
 import type { Hole } from '../course/types.ts';
-import { bearing, distanceM, localFrame, nearestOnLine, pointInPolygon, type LngLat, type XY } from '../geo/geo.ts';
+import { bearing, chordThrough, distanceM, localFrame, nearestOnLine, pointInPolygon, type LngLat, type XY } from '../geo/geo.ts';
 import { toNZTM } from '../geo/nztm.ts';
 import { flagAt } from '../round/aim.ts';
 import { finishOf, mapHoleOf, myId, shotsOn, tally } from '../round/holes.ts';
@@ -287,6 +287,7 @@ function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
       nextM: holed ? 0 : left[i + 1] == null ? null : tenth(left[i + 1]!),
       lengthM: end && tenth(distanceM(s.from, end)),
       unsureM: end && unsure(s.accuracyM, s.end || holed ? null : (next?.accuracyM ?? null), holed ? FLAG_M[on.flag] : BY_HAND_M),
+      green: after === 'green' && !end && s.target && course && hole ? greenFrom(course, hole, terrain, s.from, s.target) : null,
       target: s.target && end && against(f.toXY(s.target), f.toXY(end)),
       climbM: rise === null ? null : tenth(rise),
       landPct: rise === null ? null : landing(terrain, s.from, end!),
@@ -302,6 +303,21 @@ function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
   });
 }
 
+/** The green as it looks from the ball. Null when it has no outline. */
+function greenFrom(course: Course, hole: Hole, terrain: Terrain | null, from: LngLat, target: LngLat): ShotFact['green'] {
+  const f = localFrame(from);
+  const ring = hole.green.featureId === null ? undefined : outlines(course, [hole.green.featureId])[0]?.[0]?.map(f.toXY);
+  const middle = f.toXY(hole.green.centre);
+  const along = ring && chordThrough(ring, middle, middle);
+  const across = ring && chordThrough(ring, middle, [middle[1], -middle[0]]);
+  const [tx, ty] = f.toXY(target);
+  const far = Math.hypot(tx, ty);
+  if (!along || !across || far < 1) return null;
+  const right = ([x, y]: XY): number => (x * ty - y * tx) / far;
+  const sides = [right(across.enter), right(across.exit)].sort((a, b) => a - b);
+  const rise = goodHeights(course.pack) ? climb(terrain, from, hole.green.centre) : null;
+  return { frontM: tenth(Math.hypot(...along.enter)), backM: tenth(Math.hypot(...along.exit)), leftM: tenth(sides[0]!), rightM: tenth(sides[1]!), climbM: rise === null ? null : tenth(rise) };
+}
 /** The ground this far short of where the ball stopped, and past it, says what it came down on. */
 const [BEFORE_M, PAST_M] = [12, 4];
 function landing(terrain: Terrain | null, from: LngLat, end: LngLat): number | null {

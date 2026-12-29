@@ -94,7 +94,7 @@ export function FromShots({ club, learned, units: u, onUse }: Props) {
 function Full({ r, club, u, offer }: { r: ClubRecord; club: Club; u: Units; offer: React.ReactNode }) {
   const bag = inBag(club, 'full');
   return (
-    <Group title="From your shots" note={`Worked back to a calm day and flat ground, as the numbers above are.${leftOutWords(r.leftOut)}`}>
+    <Group title="From your shots" note={`Worked back to a calm day and flat ground, as the numbers above are.${leftOutWords(r)}`}>
       {offer}
       <div className="row fact">
         <span className="row-text">
