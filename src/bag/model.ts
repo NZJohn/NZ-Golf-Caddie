@@ -1,4 +1,5 @@
 import type { StrokesTable, Strategy } from '../caddie/caddie.ts';
+import type { SwingSize } from '../caddie/calibrate.ts';
 import type { LieChanges } from '../caddie/lies.ts';
 import type { ClubKind, LaunchMonitor, Trajectory } from '../flight/clubs.ts';
 import type { Firmness } from '../flight/roll.ts';
@@ -34,6 +35,8 @@ export interface Club {
   threeQuarter: Distance | null;
   half: Distance | null;
   monitor: LaunchMonitor | null;
+  /** When the player last put in or confirmed a distance, by swing. Shots from before that don't argue with it: it may be another club by now. */
+  setAt?: Partial<Record<SwingSize, number>> | undefined;
   /** What the player's own shots say about how it scatters, for the caddie. Worked out each time the app opens, and never saved with the club. */
   scatter?: LearnedSpread | undefined;
   enabled: boolean;

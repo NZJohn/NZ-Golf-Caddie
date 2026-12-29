@@ -33,7 +33,7 @@ async function use(bag: Bag, offers: Offer[]): Promise<Club[]> {
 /** Only the distances go back. Anything else changed about the club since stays. */
 async function putBack(bag: Bag, were: Club[]): Promise<void> {
   const clubs = await bagClubs(bag.id);
-  await saveClubs(bag.id, were.flatMap((w) => clubs.filter((c) => c.id === w.id).map((c) => ({ ...c, carry: w.carry, total: w.total, threeQuarter: w.threeQuarter, half: w.half, monitor: w.monitor }))));
+  await saveClubs(bag.id, were.flatMap((w) => clubs.filter((c) => c.id === w.id).map((c) => ({ ...c, carry: w.carry, total: w.total, threeQuarter: w.threeQuarter, half: w.half, monitor: w.monitor, setAt: w.setAt }))));
 }
 
 export function ResultsScreen({ s, bag, clubs, units: u }: { s: RangeSession; bag: Bag | null; clubs: Club[]; units: Units }) {

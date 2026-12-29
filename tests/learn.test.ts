@@ -225,6 +225,14 @@ describe('a change to suggest', () => {
     // The rest of what is known about the club doesn't change.
     expect(all(ask(plenty, [], at(14)))).toEqual(all(ask(plenty)));
   });
+  it('after a new number, only newer shots count, and for the number suggested too', () => {
+    const both = rounds([...some(40, 127), ...some(40, 146, { seed: 'new' })]);
+    const clubs = (round: number) => me.clubs.map((c) => (c.id === '7i' ? { ...c, setAt: { full: round * DAY } } : c));
+    const says = (round: number) => learn(me.bag, clubs(round), both, []);
+    const [s] = says(10).suggestions;
+    expect(Math.abs(s!.toM - 146)).toBeLessThan(3);
+    expect(says(18).suggestions).toEqual([]);
+  });
   it('a usual miss that is short is allowed for already', () => {
     const clubs = me.clubs.map((c) => (c.id === '7i' ? { ...c, miss: 'short' as const } : c));
     const [with_, without] = [learn(me.bag, clubs, rounds(some(60, 131)), []), ask(rounds(some(60, 131)))];

@@ -51,7 +51,7 @@ const isClub = (v: unknown): v is Club =>
   oneOf(v.miss, ['none', 'left', 'right', 'short', 'long']) &&
   isDistance(v.carry) && isDistance(v.threeQuarter) && isDistance(v.half) && (v.total === null || isNumber(v.total, 0, 600)) &&
   typeof v.offGround === 'boolean' && typeof v.fromRough === 'boolean' && typeof v.enabled === 'boolean' &&
-  isMonitor(v.monitor) && isNumber(v.updatedAt);
+  isMonitor(v.monitor) && isNumber(v.updatedAt) && (v.setAt === undefined || (isObject(v.setAt) && Object.values(v.setAt).every((x) => x === undefined || isNumber(x))));
 
 /** Settings are only comforts, so an odd value falls back to the usual one and doesn't stop the clubs loading. */
 function readSettings(v: unknown): Settings {

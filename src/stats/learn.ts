@@ -173,16 +173,14 @@ export function learn(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: Rang
     const course = known.filter((x) => !x.range);
     const played = course.length < known.length ? fit(course, guess) : middle;
     const from = g.club.miss === 'short' || g.club.miss === 'long' ? (g.club.miss === 'long' ? 1 : -1) * MISS_SHIFT * middle.scatterM : 0;
-    const change = suggest(g, known, middle, from, guess);
-    const said = more.no?.[swingKey(g.club.id, g.size)];
-    // After a no, the shots since have to say the same by themselves.
-    const again = (since: number) => {
-      const newer = known.filter((x) => x.at > since);
-      const now = suggest(g, newer, fit(newer, guess), from, guess);
-      return now !== null && typeof now === 'object';
-    };
-    if (change !== null && typeof change === 'object' && (said === undefined || again(said))) out.suggestions.push(change);
-    out.records.push(recordOf(g, known, middle, sides, null, typeof change === 'number' ? change : null));
+    // After a no, or a distance they put in themselves, only the shots since count for a change, and they have to say it by themselves.
+    const [no, set] = [more.no?.[swingKey(g.club.id, g.size)], g.club.setAt?.[g.size]];
+    const changeFrom = (list: One[], m: Middle | null) => suggest(g, list, m, from, guess);
+    const since = (at: number) => ((newer) => changeFrom(newer, fit(newer, guess)))(known.filter((x) => x.at > at));
+    const change = no === undefined && set === undefined ? changeFrom(known, middle) : since(Math.max(no ?? 0, set ?? 0));
+    if (change !== null && typeof change === 'object') out.suggestions.push(change);
+    const hint = no === undefined || set !== undefined ? change : changeFrom(known, middle);
+    out.records.push(recordOf(g, known, middle, sides, null, typeof hint === 'number' ? hint : null));
     for (const lie of new Set(g.all.map((x) => x.lie))) {
       const from = g.all.filter((x) => x.lie === lie && x.clear && !x.range);
       if (lie === null || !from.length) continue;
