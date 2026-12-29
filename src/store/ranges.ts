@@ -30,7 +30,8 @@ async function saveTaps(sessionId: string, own?: RangeTap): Promise<void> {
   await db.transaction('rw', db.ranges, async () => {
     const before = await db.ranges.get(sessionId);
     if (!before) throw new SessionGone('That session has been deleted.');
-    await db.ranges.put(taps.reduce(applyTap, before));
+    // The one just tapped is the latest word, even if the phone's clock has been put back since the last.
+    await db.ranges.put(taps.reduce((s, t) => applyTap(s, t.id === own?.id ? { ...t, at: Math.max(t.at, s.detailsAt ?? 0) } : t), before));
   });
   letGoRange(taps.map((t) => t.id));
 }

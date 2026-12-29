@@ -1,6 +1,6 @@
 /** Range mode: hitting balls, what they say about each club, and putting that in the bag. */
 import type { Page } from '@playwright/test';
-import { button, clubRow, expect, heading, loadBackup, openTab, saveBackup, settled, setUp, test, wipePhone } from './golfer.ts';
+import { button, choose, clubRow, expect, heading, loadBackup, openTab, saveBackup, settled, setUp, test, wipePhone } from './golfer.ts';
 import { rows } from './play-steps.ts';
 import { hit, kept, key, pickClub, putRange, session, type, typed } from './range-steps.ts';
 import { shot } from './shots.ts';
@@ -11,6 +11,7 @@ const on = () => test.info().project.name;
 
 test('from My bag to a distance in the bag: pick a club, hit eight, finish, use it, undo it', async ({ page }) => {
   await setUp(page);
+  await shot(page, `range-bag-${on()}`);
   await page.getByRole('link', { name: 'At the range' }).tap();
   await expect(heading(page, 'Range')).toBeVisible();
   await expect(page.getByText(/^Hit some balls and tap in how far/)).toBeVisible();
@@ -38,8 +39,10 @@ test('from My bag to a distance in the bag: pick a club, hit eight, finish, use 
     ['Sand wedge', 'threeQuarter', 48, undefined, false],
   ]);
 
+  await page.evaluate(() => window.scrollTo(0, 400));
   await button(page, 'Finish').tap();
   await expect(heading(page, 'Today')).toBeVisible();
+  expect(await page.evaluate(() => scrollY), 'it opens at the top').toBe(0);
   // 112 with a range ball that flies 5% short is 118 with a good one, and the bag says 130.
   await expect(page.getByRole('heading', { name: 'Your 7-iron carries 118, not 130' })).toBeVisible();
   await expect(page.getByText('7 more good balls to set a distance.')).toBeVisible();
@@ -68,6 +71,12 @@ test('undo gives the number back, and any ball can be put right or taken out', a
   await expect(page.locator('.range-last')).toHaveText('Last ball 201 m, left.');
   await key(page, 'Undo').tap();
   await expect(typed(page)).toContainText('201');
+  // The next digit starts a new number, and so it does after a round one.
+  await key(page, '9').tap();
+  await expect(typed(page)).toHaveText(/^9 m$/);
+  await key(page, 'Clear').tap();
+  await page.locator('.near').first().tap();
+  await type(page, 201);
   await expect(page.locator('.range-last')).toHaveText('Last ball 196 m, left.');
   await page.waitForTimeout(700);
   await key(page, 'Right').tap();
@@ -79,7 +88,7 @@ test('undo gives the number back, and any ball can be put right or taken out', a
   await page.waitForTimeout(600);
   await sheet.getByRole('button', { name: /^40\s*196 m/ }).tap();
   await sheet.getByRole('textbox', { name: 'Landed at' }).fill('169');
-  await sheet.getByText('Right', { exact: true }).tap();
+  await choose(page, 'Which side', 'Right');
   await sheet.getByRole('textbox', { name: 'How far right' }).fill('12');
   await sheet.getByRole('button', { name: 'Save' }).tap();
   await expect(sheet).toHaveCount(0);
@@ -170,7 +179,6 @@ test('the balls and the day are allowed for', async ({ page }) => {
   await sheet.getByRole('button', { name: 'More wind' }).tap();
   await sheet.getByRole('button', { name: 'More wind' }).tap();
   await expect(sheet.getByText('Into the wind', { exact: true })).toBeVisible();
-  await shot(page, `range-day-${on()}`);
   await button(page, 'Done').tap();
   expect((await kept(page))[0]).toMatchObject({ ballShare: 0, wind: { helpKmh: expect.closeTo(-10, 5), acrossKmh: 0 } });
   await expect(page.getByRole('button', { name: /^Balls and weather/ })).toContainText('Own balls, into the wind');
@@ -223,25 +231,38 @@ test.describe('sizes', () => {
         await page.setViewportSize({ width, height });
         await putRange(page, [session('now', { finishedAt: null }), session('old', { startedAt: Date.now() - 9 * 86_400_000, note: 'New grips. Ball too far forward at first.' })], { theme });
         await check(page, 'the list');
+        if (width === 390 && theme === 'dark') await shot(page, 'range-list');
         await page.goto('./#bag/range/now');
         await expect(page.locator('.range-hit')).toBeVisible();
         for (const name of ['1', '0', 'Left', 'Straight', 'Right', 'Mishit', 'Just save', 'Undo']) await expect(key(page, name), name).toBeInViewport({ ratio: 1 });
         await expect(page.locator('.range-last')).toBeInViewport({ ratio: 1 });
-        const pictures = theme === 'light' ? true : [390, 951].includes(width);
+        const tight = await page.locator('.range-side button').evaluateAll((all) =>
+          all.filter((b) => {
+            const words = document.createRange();
+            words.selectNodeContents(b);
+            const [a, z] = [words.getBoundingClientRect(), b.getBoundingClientRect()];
+            return a.left < z.left + 4 || a.right > z.right - 4;
+          }).map((b) => b.textContent),
+        );
+        expect(tight, 'words touching the edge of their button').toEqual([]);
         await type(page, 12);
-        if (pictures) await shot(page, `range-${width}x${height}-${theme}`);
+        if (theme === 'light' && [320, 360, 640, 390].includes(width)) await shot(page, `range-${width}x${height}-${theme}`);
         await check(page, 'hitting');
         await page.getByRole('button', { name: /Change club$/ }).tap();
         await check(page, 'which club');
-        if (width === 390) await shot(page, `range-clubs-${theme}`);
+        if (width === 390 && theme === 'outdoor') await shot(page, `range-clubs-${theme}`);
         await button(page, 'Close').tap();
         await page.getByRole('button', { name: /^7-iron\. / }).tap();
         await check(page, 'one club');
+        await page.waitForTimeout(600);
         await page.getByRole('dialog').getByRole('button', { name: /Mishit, 60 m/ }).tap();
+        await expect(page.getByRole('dialog', { name: 'Ball 32' })).toBeVisible();
         await check(page, 'one ball');
         await button(page, 'Cancel').tap();
+        await page.waitForTimeout(600);
         await page.getByRole('button', { name: /^Balls and weather/ }).tap();
         await check(page, 'balls and weather');
+        if (width === 390) await shot(page, `range-day-${theme}`);
         await button(page, 'Done').tap();
         await page.goto('./#bag/range/old');
         await expect(page.getByRole('heading', { name: /^Your 7-iron carries/ })).toBeVisible();
