@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { sayFirst } from '../../stats/first.ts';
 import { count, HOW, KINDS, scoreKinds, summarise, type Measure } from '../../stats/summary.ts';
 import { AVERAGES, NAMES, sayCount } from '../../stats/statWords.ts';
@@ -47,7 +47,12 @@ function First(p: StatsProps) {
   const { rounds, units } = p;
   const target = targetHandicap(p);
   // Where shots go takes a slow phone a moment for hundreds of rounds, so the screen doesn't wait for it then.
-  const later = useDeferredValue(rounds, NONE);
+  const [later, setLater] = useState(NONE);
+  useEffect(() => {
+    if (rounds.length <= MANY) return;
+    const soon = setTimeout(() => setLater(rounds), 100);
+    return () => clearTimeout(soon);
+  }, [rounds]);
   const looked = rounds.length > MANY ? later : rounds;
   const { title, text, lost } = useMemo(() => sayFirst(rounds, target, units, looked), [rounds, target, units, looked]);
   const said = (
