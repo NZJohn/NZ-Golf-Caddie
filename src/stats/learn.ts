@@ -387,7 +387,7 @@ interface Doubt {
   noClimb?: number;
   ground?: Firmness;
 }
-const DOUBTS: Doubt[] = [{ wind: 0.5 }, { wind: 1.5 }, { noWind: 15 }, { noWind: -15 }, { noClimb: 6 }, { noClimb: -6 }, { ground: 'soft' }, { ground: 'firm' }];
+const DOUBTS: Doubt[] = [{ wind: 0.5 }, { wind: 1.5 }, { noWind: 20 }, { noWind: -20 }, { noClimb: 6 }, { noClimb: -6 }, { ground: 'soft' }, { ground: 'firm' }];
 function doubted(s: ShotFact, d: Doubt): ShotFact {
   const { wind: w, green } = s;
   if (d.wind && w) return { ...s, wind: { ...w, helpKmh: w.helpKmh * d.wind, acrossKmh: w.acrossKmh * d.wind } };
