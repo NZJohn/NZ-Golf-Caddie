@@ -182,3 +182,34 @@ test.describe('every size', () => {
     });
   }
 });
+
+test('opening the app on a round starts none of this first, however long the last tap takes to put away', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  watch.expected.push(/GPU stall due to ReadPixels/);
+  const now = played.rounds.at(-1)!;
+  await putSeason(page, {
+    ...played,
+    rounds: played.rounds.map((r) => (r === now ? { ...r, finishedAt: null, updatedAt: Date.now() } : r)),
+    events: played.events.filter((e) => e.roundId !== now.id),
+  }, {}, { bags: [BAG], clubs });
+  await page.goto('about:blank');
+  // The app was closed just as something was tapped, and the phone is busy when it opens again.
+  await page.addInitScript(() => {
+    if (!location.protocol.startsWith('http')) return;
+    localStorage.setItem('golf-caddie-range-tap-t', JSON.stringify({ id: 't', sessionId: 'gone', at: Date.now(), seq: 0, change: { set: { note: 'New grip' } } }));
+    const open = indexedDB.open('golf-caddie');
+    open.onsuccess = () => {
+      const until = Date.now() + 2500;
+      const table = open.result.transaction('ranges', 'readwrite').objectStore('ranges');
+      const hold = () => void (Date.now() < until ? (table.count().onsuccess = hold) : open.result.close());
+      hold();
+    };
+  });
+  const started: string[] = [];
+  page.on('worker', (w) => started.push(w.url()));
+  const from = Date.now();
+  await page.goto('./');
+  await expect(page.locator('[data-hole]')).toBeVisible({ timeout: 20_000 });
+  expect(Date.now() - from, 'milliseconds it was held up').toBeGreaterThan(2000);
+  expect(started.filter((url) => /(stats|learn)\.worker/.test(url))).toEqual([]);
+});

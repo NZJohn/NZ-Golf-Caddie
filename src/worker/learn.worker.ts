@@ -1,6 +1,15 @@
-import { learn } from '../stats/learn.ts';
+import { learnFrom } from '../store/learnFrom.ts';
 
-/** What `learn` is asked, in its own order. */
-export type LearnAsk = Parameters<typeof learn>;
+/** What it is asked, in its own order. */
+export type LearnAsk = Parameters<typeof learnFrom>;
 
-self.onmessage = ({ data }: MessageEvent<LearnAsk>) => self.postMessage(learn(...data));
+self.onmessage = async ({ data }: MessageEvent<LearnAsk>) => {
+  try {
+    self.postMessage(await learnFrom(...data));
+  } catch (why) {
+    // Thrown again outside the promise, or the page would hear nothing and wait.
+    setTimeout(() => {
+      throw why;
+    });
+  }
+};

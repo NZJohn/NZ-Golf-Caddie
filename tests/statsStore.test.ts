@@ -5,6 +5,7 @@ import type { Course } from '../src/course/mine.ts';
 import type { RoundEvent } from '../src/round/types.ts';
 import { db, loadBackup, makeBackup } from '../src/store/db.ts';
 import { deleteRound, record, startRound, undeleteRound } from '../src/store/rounds.ts';
+import { makeFacts, takeStock } from '../src/store/makeFacts.ts';
 import { loadFacts } from '../src/store/stats.ts';
 import { madeOn, madePlayer, madeRounds, type MadeRound } from './madeRounds.ts';
 import { SmallStore } from './phoneRound.ts';
@@ -89,6 +90,14 @@ describe('facts kept on the phone', () => {
     await putCourse();
     expect((await find()).holes[0]!.shots[0]!.leftM).toBeGreaterThan(100);
   });
+  it('have their distances once the course is back, if it was taken off just as they were being made', async () => {
+    const list = (await takeStock()).rounds;
+    await Promise.all([db.downloads.delete(COURSE), db.packs.delete(COURSE), db.packFiles.delete(`${COURSE}/terrain`)]);
+    await makeFacts(list);
+    expect((await loadFacts())[0]!.holes[0]!.shots[0]!.leftM).toBeNull();
+    await putCourse();
+    expect((await loadFacts())[0]!.holes[0]!.shots[0]!.leftM).toBeGreaterThan(100);
+  });
   it('do without heights that can’t be read, and say so', async () => {
     await putCourse(new Uint8Array([1, 2, 3]));
     const [f] = await loadFacts();
@@ -125,6 +134,27 @@ describe('facts kept on the phone', () => {
     await loadBackup({ ...(await makeBackup(new Date())), rounds: [round], roundEvents: events });
     expect(await strokes()).toBe(made[0]!.facts.strokes);
   });
+  it('are right even if the backup comes in while they are being made', async () => {
+    const { round, events } = rounds[0]!;
+    const short = events.filter((e) => e.kind !== 'score');
+    await db.roundEvents.bulkDelete(events.map((e) => e.id));
+    await db.roundEvents.bulkAdd(short.map((e, i) => ({ ...e, n: i + 1 })));
+    const file = { ...(await makeBackup(new Date())), rounds: [round], roundEvents: events };
+    // As far as the last round in the pile, with none of them written down yet.
+    const get = db.rounds.get.bind(db.rounds);
+    let loaded = false;
+    const spy = vi.spyOn(db.rounds, 'get').mockImplementation((async (id: string) => {
+      if (id === rounds[2]!.round.id && !loaded) {
+        loaded = true;
+        await loadBackup(file);
+      }
+      return get(id);
+    }) as never);
+    await makeFacts((await takeStock()).rounds.reverse());
+    spy.mockRestore();
+    expect(loaded).toBe(true);
+    expect((await loadFacts()).find((f) => f.id === round.id)!.strokes).toBe(made[0]!.facts.strokes);
+  });
   it('one round that can’t be worked out costs none of the others', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await db.rounds.update(rounds[1]!.round.id, { players: null as never });
@@ -145,6 +175,45 @@ describe('facts kept on the phone', () => {
     } finally {
       db.roundFacts.hook('creating').unsubscribe(full);
     }
+  });
+  it('are the new ones when a round changes and there is no room to put them in place of the old', async () => {
+    const { id } = rounds[0]!.round;
+    const strokes = async () => (await loadFacts()).find((f) => f.id === id)!.strokes!;
+    const before = await strokes();
+    const full = () => {
+      throw Object.assign(new Error('No room'), { name: 'QuotaExceededError' });
+    };
+    db.roundFacts.hook('updating', full);
+    try {
+      const me = rounds[0]!.round.players[0]!.id;
+      await record(id, { kind: 'score', hole: rounds[0]!.round.holes[0]!.key, player: me, score: { strokes: 11, putts: 2, penalties: 0, pickedUp: false } });
+      expect(await strokes()).toBe(before - made[0]!.facts.holes[0]!.strokes! + 11);
+    } finally {
+      db.roundFacts.hook('updating').unsubscribe(full);
+    }
+  });
+  it('are left alone at an undo in the middle of a round, and made when it ends', async () => {
+    let workers = 0;
+    vi.stubGlobal('Worker', class {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      constructor() {
+        workers++;
+      }
+      postMessage() {
+        this.onmessage?.({ data: { done: false } });
+      }
+      terminate() {}
+    });
+    const soon = () => new Promise((ok) => setTimeout(ok, 1700));
+    const id = `t${n}-now`;
+    await startRound({ ...rounds[0]!.round, id, finishedAt: null, startedAt: 9e12, updatedAt: 9e12 });
+    const e = await record(id, { kind: 'pause' });
+    await record(id, { kind: 'undo', event: e.id });
+    await soon();
+    expect(workers).toBe(0);
+    await record(id, { kind: 'finish' });
+    await soon();
+    expect(workers).toBeGreaterThan(0);
   });
   it('are neither made nor given while a competition is being played, and it counts once it is over', async () => {
     const id = `t${n}-comp`;

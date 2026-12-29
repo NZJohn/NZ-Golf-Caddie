@@ -40,6 +40,7 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
   if (own && !taps.some((t) => t.id === own.id)) taps.push(own);
   const became = new Map<string, RoundEvent>();
   if (!taps.length) return became;
+  let over = false;
   await db.transaction('rw', db.rounds, db.roundEvents, async () => {
     became.clear();
     const round = await db.rounds.get(roundId);
@@ -64,13 +65,15 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     let { finishedAt } = round;
     if (added.some(ends)) {
       finishedAt = replay(round, await eventsOf(roundId)).round.finishedAt;
+      over = finishedAt !== null;
     }
     await db.rounds.update(roundId, { updatedAt: last!.at, finishedAt });
   });
   letGo([...became.keys()]);
   if ([...became.values()].some(ends)) {
     await lockAgain();
-    makeSoon();
+    // Not at an undo in the middle of a round, when the caddie is working out the next shot.
+    if (over) makeSoon();
   }
   return became;
 }
