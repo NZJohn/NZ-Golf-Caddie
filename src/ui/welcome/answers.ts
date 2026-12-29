@@ -74,6 +74,12 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         also: 'change card putts edit wrong strokes',
       },
       {
+        id: 'finish',
+        question: 'How do I finish, or stop early?',
+        says: ['Tap *•••*, *Finish the round*. Holes with no score are listed there, and you can leave them empty. To get rid of a round, open it from the Play list and tap *Delete this round*.'],
+        also: 'end stop early quit give up nine holes delete remove last summary',
+      },
+      {
         id: 'lock',
         question: 'Can I put my phone away between shots?',
         says: ['Yes. The app keeps the screen on if your phone lets it, because a locked phone gets no GPS. If you do lock it, unlock it at your ball and give it a few seconds to find you.'],
@@ -82,8 +88,11 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
       {
         id: 'battery',
         question: 'Will my battery last?',
-        says: ['GPS and a bright screen use a lot. Start with a full battery, and bring a power bank for 18 holes. *•••*, *Pause the round* turns the GPS off while you stop for a break.'],
-        also: 'power flat charge low bank',
+        says: [
+          'GPS and a bright screen use a lot. Start with a full battery, and bring a power bank for 18 holes. *•••*, *Pause the round* turns the GPS off while you stop for a break.',
+          '*Save battery*, in *Settings*, dims the map until you touch it and rests the GPS between shots. On *Auto* it starts by itself when the battery gets low, if your browser says how full it is.',
+        ],
+        also: 'power flat charge low bank save dim map dark percent',
       },
     ],
   ],
@@ -156,6 +165,12 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         also: 'bunkers water trees missing map wrong fix edit par stroke index',
       },
       {
+        id: 'units',
+        question: 'Can I have yards?',
+        says: ['Yes. In *Settings*, change *Distances in*. Everything you’ve put in changes over with it.'],
+        also: 'metres meters units feet imperial metric',
+      },
+      {
         id: 'wind',
         question: 'Where does the wind come from?',
         says: ['A forecast for the area, not a reading at the course, and trees and hills can shelter a hole. If it feels different, change it with the button beside the club.'],
@@ -216,7 +231,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
           'The app and its courses come from its website. For the wind, it asks Open-Meteo about the course’s place, to about a kilometre, and never about yours. If you add your own LINZ key, LINZ sends the photos for the part of the map you look at. As with any website, those three can see your phone’s internet address.',
           'The voice is one that’s on your phone. If you pick one that uses the internet, its maker is sent the words it says.',
         ],
-        also: 'privacy private data send tracking account leave internet share',
+        also: 'privacy private data send tracking account leave internet share password sign login',
       },
       {
         id: 'install',
@@ -235,6 +250,12 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         question: 'I can’t read it in the sun',
         says: ['Turn your phone’s brightness right up. Then go to *Settings*, *Screen* and pick *Bright sun*.'],
         also: 'bright dark theme colours glare screen see outdoor',
+      },
+      {
+        id: 'missing',
+        question: 'My course isn’t in the list',
+        says: ['Only South Island courses are in the app so far. Try the town, or part of the club’s name.'],
+        also: 'add course find search north island missing club not there',
       },
       {
         id: 'voice',
