@@ -8,18 +8,16 @@ import { Estimate, Icon, Stepper } from '../controls.tsx';
 import { useWidth } from '../FlightChart.tsx';
 import { BackButton, Group, Screen, Sheet } from '../layout.tsx';
 import { Share } from './charts.tsx';
+import { ownHandicap, targetHandicap } from './handicap.ts';
 import type { StatsProps } from './props.ts';
 import { NoneFit, Which } from './Which.tsx';
 import './stats.css';
 import './lost.css';
 
-/** The player's own handicap: the one in My bag, or the one they last played off. */
-export const ownHandicap = ({ bag, all }: StatsProps): number | null => bag?.handicap ?? all.find((r) => r.handicapIndex !== null)?.handicapIndex ?? null;
-
 export default function LostScreen(p: StatsProps) {
   const { all, rounds, working, settings, units } = p;
   const mine = ownHandicap(p);
-  const target = settings.targetHandicap ?? mine ?? 20;
+  const target = targetHandicap(p);
   const w = useMemo(() => whereLost(rounds, target, units), [rounds, target, units]);
   const said = w && sayWhereLost(w);
   return (

@@ -4,7 +4,7 @@ import { caddieCheck, type Side } from '../../stats/lost.ts';
 import { plural, sayCaddieCheck } from '../../stats/lostWords.ts';
 import { BackButton, Group, Screen } from '../layout.tsx';
 import { Share } from './charts.tsx';
-import { ownHandicap } from './LostScreen.tsx';
+import { ownHandicap } from './handicap.ts';
 import type { StatsProps } from './props.ts';
 import { NoneFit, Which } from './Which.tsx';
 import './stats.css';
