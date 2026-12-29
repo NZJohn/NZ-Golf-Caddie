@@ -72,6 +72,8 @@ export interface Settings {
   strokes?: StrokesTable | null;
   /** What the player likes to have left after a lay-up, metres. */
   favouriteM?: number | null;
+  /** The handicap that "Where you lose shots" is held against. Their own if they haven't said. */
+  targetHandicap?: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
