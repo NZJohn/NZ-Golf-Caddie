@@ -1,1 +1,10 @@
-e2e/speed.spec.ts
+e2e/battery.spec.ts
+e2e/recovery.spec.ts
+e2e/update.spec.ts
+e2e/start.spec.ts
+e2e/start-sizes.spec.ts
+e2e/downloads.spec.ts
+e2e/rescue.spec.ts
+e2e/facts.spec.ts
+e2e/remember.spec.ts
+e2e/in-between.spec.ts
