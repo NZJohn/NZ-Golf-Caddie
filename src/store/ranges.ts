@@ -63,7 +63,13 @@ export async function changeRange(sessionId: string, change: Change): Promise<vo
     }
   }
 }
-export const addBall = (sessionId: string, ball: Omit<RangeShot, 'id' | 'at'>): Promise<void> => changeRange(sessionId, { add: { ...ball, id: newId(), at: Date.now() } });
+let lastAt = 0;
+/** Balls are kept in order of their times, so no two get the same one. */
+function ballTime(): number {
+  const now = Date.now();
+  return (lastAt = now <= lastAt && lastAt - now < 5 ? lastAt + 1 : now);
+}
+export const addBall = (sessionId: string, ball: Omit<RangeShot, 'id' | 'at'>): Promise<void> => changeRange(sessionId, { add: { ...ball, id: newId(), at: ballTime() } });
 
 /** Takes out the last ball and gives it back, or null if there was none. */
 export async function takeLast(sessionId: string): Promise<RangeShot | null> {
