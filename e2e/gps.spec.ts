@@ -312,7 +312,7 @@ test.describe('the dot on the map', () => {
       };
     });
     await openMap(page, WANAKA, 7);
-    await button(page, 'Show where I am').tap();
+    await button(page, 'Me: show where I am').tap();
   });
 
   test('is in the right place, and says when it is rough or old', async ({ page }) => {
@@ -339,7 +339,7 @@ test.describe('the dot on the map', () => {
     const credits = (await page.getByText(/OpenStreetMap contributors/).first().boundingBox())!;
     expect(note.y + note.height, 'clear of the credits').toBeLessThanOrEqual(credits.y + 1);
     await shot(page, `me-old-${test.info().project.name}`);
-    await button(page, 'Show where I am').tap();
+    await button(page, 'Me: show where I am').tap();
     await expect(dot(page)).toHaveCount(0);
   });
 
@@ -376,7 +376,7 @@ test.describe('the dot on the map', () => {
   test('shows up on an aerial photo', async ({ page }) => {
     const QUEENSTOWN = 'queenstown-golf-club';
     await openMap(page, QUEENSTOWN, 1, { photo: true, records: { settings: [{ id: 'app', units: 'yards', theme: 'outdoor', activeBagId: 'bag', courseLook: 'photo' }] } });
-    await button(page, 'Show where I am').tap();
+    await button(page, 'Me: show where I am').tap();
     const [lng, lat] = holeOf(QUEENSTOWN, 1).green.centre;
     await say(page, { lng, lat, accuracy: 18 });
     await expect(dot(page)).toHaveText('±20 yd');

@@ -159,7 +159,7 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   const me = f.toLngLat([gx * 0.5, gy * 0.5]);
   const stop = await standAt(context, me, 5);
   await openMap(page, WANAKA, 3);
-  await button(page, 'Show where I am').tap();
+  await button(page, 'Me: show where I am').tap();
   await expect(reading(page)).toContainText('From you (±5 m)', { timeout: 15_000 });
   expect(Math.abs((await figure(page, 'Middle')) - distanceM(me, h.green.centre))).toBeLessThan(4);
   await shot(page, 'me-light');
@@ -170,11 +170,11 @@ test('where am I: from the player on the course, from the tee anywhere else', as
   await shot(page, 'elsewhere');
   await mine.tap();
   await expect(title(page)).toContainText('Hole 3');
-  await button(page, 'Show where I am').tap();
+  await button(page, 'Me: show where I am').tap();
   await expect(reading(page)).toContainText('From the tee');
   await stop();
   const stopAgain = await standAt(context, AUCKLAND_AIRPORT, 5);
-  await button(page, 'Show where I am').tap();
+  await button(page, 'Me: show where I am').tap();
   await expect(page.locator('.map-hint')).toContainText(/You’re \d+\skm from the course/, { timeout: 15_000 });
   await expect(reading(page)).toContainText('From the tee');
   await stopAgain();
@@ -184,7 +184,7 @@ test('where am I, with the whole course showing', async ({ page, context }) => {
   const h = holeOf(WANAKA, 3);
   const stop = await standAt(context, h.line[0]!, 5);
   await openMap(page, WANAKA);
-  await button(page, 'Show where I am').tap();
+  await button(page, 'Me: show where I am').tap();
   await expect(page.getByRole('img', { name: 'You are here, to within 5 m' })).toBeVisible({ timeout: 15_000 });
   await expect(title(page)).toHaveText('Wanaka Golf Club');
   await shot(page, 'me-whole');
@@ -205,7 +205,7 @@ for (const [width, height] of [[320, 568], [390, 664]] as const) {
     const stop = await standAt(context, me, 5);
     await page.setViewportSize({ width, height });
     await openMap(page, WANAKA, 4, { photo: true, records: theme('light', { courseLook: 'photo' }) });
-    await button(page, 'Show where I am').tap();
+    await button(page, 'Me: show where I am').tap();
     const dot = page.getByRole('img', { name: 'You are here, to within 5 m' });
     await expect(dot).toBeVisible({ timeout: 15_000 });
     const landed = async (hole: number | null, how: string) => {
@@ -232,7 +232,7 @@ test('on a nine played twice, the 10th isn’t taken for the 1st', async ({ page
   const [first, tenth] = [holeOf('tokarahi-golf-club', 1), holeOf('tokarahi-golf-club', 10)];
   const stop = await standAt(context, tenth.line[0]!, 5);
   await openMap(page, 'tokarahi-golf-club', 10);
-  await button(page, 'Show where I am').tap();
+  await button(page, 'Me: show where I am').tap();
   await expect(reading(page)).toContainText('From you (±5 m)', { timeout: 15_000 });
   await expect(page.getByRole('button', { name: /^You look to be on/ })).toHaveCount(0);
   expect(distanceM(first.line[0]!, tenth.line[0]!)).toBeLessThan(15);

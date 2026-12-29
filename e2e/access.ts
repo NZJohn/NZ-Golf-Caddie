@@ -53,8 +53,10 @@ async function look(page: Page): Promise<string[]> {
         if (through) return !!on && !!el.closest('.map') && !el.closest('.map')!.contains(on);
         return !!on && !(el.contains(on) || on.contains(el) || on.closest('label') === (el.closest('label') ?? 0));
       };
-      const rows = Array.from({ length: 10 }, (_, i) => ![0.03, 0.5, 0.97].some((x) => under(x, (i + 0.5) / 10)));
-      if (r.top < 0 || r.bottom > innerHeight || rows.filter(Boolean).length < 4) return;
+      const clear = Array.from({ length: 10 }, (_, i) => ![0.03, 0.5, 0.97].some((x) => under(x, (i + 0.5) / 10)));
+      // The edge of a bar can be over the next tenth.
+      const rows = clear.map((c, i) => c && clear[i - 1] !== false && clear[i + 1] !== false);
+      if (r.top < 0 || r.bottom > innerHeight || rows.filter(Boolean).length < 3) return;
       const c = parse(colour);
       c[3] *= seeThrough(el);
       if (c[3] < 0.05) return;
