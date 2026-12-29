@@ -126,7 +126,7 @@ interface PutAside {
         // The small store is blocked, so there was nothing in it.
       }
     }
-    const all = { app: 'nz-golf-caddie', version: 4, rescued: true, exportedAt: new Date().toISOString(), ...got, rangeTaps, settings: { ...settings, linzKey: null, linzKeyAt: null, linzKeyState: null } };
+    const all = { app: 'nz-golf-caddie', version: 5, rescued: true, exportedAt: new Date().toISOString(), ...got, rangeTaps, settings: { ...settings, linzKey: null, linzKeyAt: null, linzKeyState: null } };
     return new File([JSON.stringify(all)], `golf-caddie-rescue-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
   }
 

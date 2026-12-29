@@ -119,7 +119,7 @@ describe('sessions in a backup', () => {
     await played();
     const before = await db.ranges.toArray();
     const saved = await file();
-    expect([saved.version, BACKUP_VERSION]).toEqual([4, 4]);
+    expect(saved.version).toBe(BACKUP_VERSION);
     await wipe();
     expect(await loadBackup(saved)).toBe(3);
     expect(await db.ranges.toArray()).toEqual(before);
@@ -168,6 +168,7 @@ describe('sessions in a backup', () => {
       expect(b.ranges).toBeUndefined();
       expect(await loadBackup(b), `version ${old.version}`).toBeGreaterThan(0);
     }
+    expect(await loadBackup(parseBackup(JSON.stringify({ ...v3, version: 4, ranges: [] })))).toBe(0); // the same things, and no session
     expect(await db.ranges.toArray()).toEqual(before);
     expect([await db.bags.count(), await db.myCourses.count(), await db.rounds.count(), await db.roundEvents.count()]).toEqual([2, 1, 1, 1]);
   });
@@ -178,6 +179,6 @@ describe('sessions in a backup', () => {
     for (const ranges of [undefined, 'none', [{ ...s, shots: null }], [s, s], [{ ...s, ballShare: 2 }]]) {
       expect(() => parseBackup(JSON.stringify({ ...good, ranges }))).toThrow('damaged');
     }
-    expect(() => parseBackup(JSON.stringify({ ...good, version: 5 }))).toThrow('Update the app');
+    expect(() => parseBackup(JSON.stringify({ ...good, version: BACKUP_VERSION + 1 }))).toThrow('Update the app');
   });
 });
