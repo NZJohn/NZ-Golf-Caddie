@@ -119,6 +119,10 @@ const kept = (page: Page): Promise<Kept> =>
     return { tables, words: { ...localStorage } };
   });
 
+/** What rounds came to is worked out from them behind the scenes, by either version, whenever it gets round to it. So it isn't the player's, and it can turn up at any moment. */
+const FACTS = 'golf-caddie/roundFacts';
+const withoutFacts = ({ tables: { [FACTS]: _, ...tables }, words }: Kept): Kept => ({ tables, words });
+
 /** Boxes, switches and choices with what is in them, as a screen reader finds them. */
 async function values(area: Locator): Promise<string[]> {
   await area.evaluate((el) => el.querySelectorAll('details').forEach((d) => (d.open = true)));
@@ -421,12 +425,12 @@ async function hasLiveVersion(page: Page, { live }: Versions, phone: Phone): Pro
   await page.reload();
   await expect(live.steps.playsLine(page)).toBeVisible();
   expect(await running(page)).toBe(appFile(live));
-  expect(await kept(page)).toEqual(phone.kept);
+  expect(withoutFacts(await kept(page))).toEqual(withoutFacts(phone.kept));
 }
 /** Every record and every field, exactly as it was. A new version may add tables and notes of its own, but not touch these. */
 async function expectAllKept(page: Page, before: Kept): Promise<void> {
   const now = await kept(page);
-  for (const [name, records] of Object.entries(before.tables)) expect(now.tables[name], name).toEqual(records);
+  for (const [name, records] of Object.entries(withoutFacts(before).tables)) expect(now.tables[name], name).toEqual(records);
   for (const [name, text] of Object.entries(before.words)) expect(now.words[name], name).toEqual(text);
 }
 async function expectRunning(page: Page, v: Versions, which: 'live' | 'next'): Promise<void> {
@@ -519,11 +523,11 @@ test('Update keeps every club, bag, setting and the last shot, to the last field
 
   // What this version makes of a round that was played in the last one.
   if (seen.round) {
-    const { tables: { 'golf-caddie/roundFacts': _, ...tables }, words } = await kept(page); // looking at a course has been noted since
-    const [played] = tables['golf-caddie/rounds'] as { id: string }[];
+    const now = await kept(page); // looking at a course has been noted since
+    const [played] = now.tables['golf-caddie/rounds'] as { id: string }[];
     await page.goto('./#play/stats');
-    await expect.poll(async () => (await kept(page)).tables['golf-caddie/roundFacts'], SLOW).toEqual([expect.objectContaining({ id: played!.id, facts: expect.objectContaining({ courseId: COURSE.id }) as unknown })]);
-    await expectAllKept(page, { tables, words });
+    await expect.poll(async () => (await kept(page)).tables[FACTS], SLOW).toEqual([expect.objectContaining({ id: played!.id, facts: expect.objectContaining({ courseId: COURSE.id }) as unknown })]);
+    await expectAllKept(page, now);
   }
 });
 
@@ -775,10 +779,10 @@ test('a backup saved by this version is taken by the live one, or turned away wi
     await live.steps.openTab(page, 'My bag');
     await expect(live.steps.clubRow(page, 'Wānaka special')).toBeVisible();
     await live.steps.openSettings(page, 'Backup');
-    const mine = await kept(page);
+    const mine = withoutFacts(await kept(page));
     await live.steps.loadBackup(page, backupFile(newer));
     await expect(page.getByRole('alert')).toContainText('newer version of the app');
-    expect(await kept(page)).toEqual(mine);
+    expect(withoutFacts(await kept(page))).toEqual(mine);
   } else {
     await live.steps.openTab(page, 'My bag');
     await expect(live.steps.clubRow(page, 'Wānaka special')).toBeVisible();
