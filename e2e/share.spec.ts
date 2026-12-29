@@ -7,7 +7,7 @@ import { forecast } from './forecast.ts';
 import { button, expect, heading, loadBackup, settled, test, turn, wipePhone } from './golfer.ts';
 import { COURSE, putRounds, roundOf, rows } from './play-steps.ts';
 import { openAt, putSeason, season, type Season } from './season.ts';
-import { shot } from './shots.ts';
+import { keep, shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
 const GPU = /GPU stall due to ReadPixels/;
@@ -125,21 +125,17 @@ for (const [kind, r] of Object.entries(KINDS)) {
     expect(size).toMatchObject({ png: 'PNG', width: 1080 });
     expect(file.length).toBeLessThan(700_000);
     if (info.project.name !== 'pixel') return;
-    // The picture itself, at its own size, for a person to look at.
-    await page.evaluate(async (src) => {
+    // The picture itself, at its own size, for a person to look at. A photo of a screen this tall comes out magnified.
+    const jpeg = await page.evaluate(async (src) => {
       const img = new Image();
       img.src = src;
       await img.decode();
-      document.querySelector('dialog[open]')?.remove();
-      document.body.replaceChildren(img);
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [img.width, img.height];
+      canvas.getContext('2d')!.drawImage(img, 0, 0);
+      return canvas.toDataURL('image/jpeg', 0.6).split(',')[1]!;
     }, `data:image/png;base64,${file.toString('base64')}`);
-    // A screen this tall comes out magnified, so a long one is taken in two halves.
-    const tall = size.height > 1900;
-    await page.setViewportSize({ width: 1080, height: tall ? Math.ceil(size.height / 2) : size.height });
-    await shot(page, `picture-${kind}`);
-    if (!tall) return;
-    await page.evaluate(() => window.scrollTo(0, 99_999));
-    await shot(page, `picture-${kind}-2`);
+    keep(Buffer.from(jpeg, 'base64'), `picture-${kind}`);
   });
 }
 
@@ -156,6 +152,9 @@ test('the phone’s own share sheet gets the picture and nothing else', async ({
   const iPhone = info.project.name === 'iphone-size';
   await expect(button(page, 'Save the picture')).toHaveCount(iPhone ? 0 : 1);
   await expect(page.getByText('To keep it with your photos, pick Save Image.')).toHaveCount(iPhone ? 1 : 0);
+  const none = page.getByRole('dialog').getByRole('button', { name: /^Shots, for a spreadsheet/ });
+  await expect(none).toContainText('No shots were marked');
+  await expect(none).toBeDisabled();
   await shot(page, `share-sheet-${info.project.name}`);
 });
 
@@ -226,6 +225,8 @@ function four(): Season {
   change(0, { practice: true });
   change(1, { format: 'ambrose', players: [s.rounds[1]!.players[0]!, player('Hinemoa', 20, { cardId: null })] });
   change(2, { competition: true });
+  // Nothing is advised in a competition, and a file that says so is put right as it loads.
+  for (const e of s.events) if (e.kind === 'shot' && e.roundId === s.rounds[2]!.id) e.shot.advised = null;
   change(3, { courseName: 'Wānaka, the “hills”', cards: s.rounds[3]!.cards.map((c) => ({ ...c, tee: '=1+1, "Blue"' })) });
   return s;
 }

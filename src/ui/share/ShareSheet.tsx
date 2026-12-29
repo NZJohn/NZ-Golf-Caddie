@@ -184,6 +184,7 @@ function Files({ rounds, name, wait, app, note }: FilesProps) {
   const [said, setSaid] = useState<{ id: string; text: string; bad?: boolean } | null>(null);
   // Read before the tap, not after: an iPhone opens its share sheet only straight after one.
   const clubs = useLiveQuery(() => db.clubs.toArray(), []);
+  const none = !!rounds?.every((r) => r.holes.every((h) => !h.shots.length));
   const csv = (text: string, file: string) => give(new File([text], file, { type: 'text/csv' }));
   const row = (id: string, label: string, hint: string, save: () => Promise<boolean>, off = false) => {
     const now = said?.id === id ? said : null;
@@ -208,7 +209,7 @@ function Files({ rounds, name, wait, app, note }: FilesProps) {
   return (
     <Group title="Files" note={note || undefined}>
       {rounds && row('holes', 'Holes, for a spreadsheet', wait ?? 'Scores, putts, fairways and greens. One row to a hole', () => csv(holesCsv(rounds), name('holes')), !!wait)}
-      {rounds && row('shots', 'Shots, for a spreadsheet', wait ?? 'Clubs, distances, lies and wind. One row to a shot', () => csv(shotsCsv(rounds, clubs), name('shots')), !!wait || !clubs)}
+      {rounds && row('shots', 'Shots, for a spreadsheet', wait ?? (none ? 'No shots were marked' : 'Clubs, distances, lies and wind. One row to a shot'), () => csv(shotsCsv(rounds, clubs), name('shots')), !!wait || none || !clubs)}
       {row('app', app.label, app.hint, app.save)}
       <p className="sr" role="status">
         {said?.text}
