@@ -50,7 +50,7 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     for (const t of taps) {
       const there = await db.roundEvents.get(t.id); // saved already, and only the tidying up was cut short
       // One that bounced can turn up again in the same way, with more saved since.
-      const before = last && t.at < last.at ? (await eventsOf(roundId)).findLast((e) => e.at <= t.at) : undefined;
+      const before = last && (t.at < last.at || last.kind === 'battery') ? (await eventsOf(roundId)).findLast((e) => e.at <= t.at && e.kind !== 'battery') : undefined;
       const twin = there ?? [last, before].find((e) => e && sameTap(e, t, round.practice));
       if (twin) {
         became.set(t.id, twin);

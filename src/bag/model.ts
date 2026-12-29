@@ -99,6 +99,8 @@ export interface Settings {
   voice?: VoiceSettings;
   /** Whether the phone shakes when a shot is marked. It does if they haven't said. */
   buzz?: boolean;
+  /** Whether a round does less, for the battery's sake. 'auto' if they haven't said: only while the phone says that it is low. */
+  saveBattery?: 'auto' | 'on' | 'off';
 }
 
 /** The way a shape curves, in a right-hander's words: a draw from right to left. A left-hander's goes the other way. */

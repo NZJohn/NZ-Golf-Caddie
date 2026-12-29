@@ -10,8 +10,8 @@ interface Entry {
 }
 
 const isAuto = (e: RoundEvent): boolean => e.kind === 'goto' && e.why === 'auto';
-/** These have their own button. Undo after lunch should take back the last shot, not start lunch again. */
-const isBreak = (e: RoundEvent): boolean => e.kind === 'pause' || e.kind === 'resume';
+/** These have their own button. Undo after lunch should take back the last shot, not start lunch again. And nobody tapped anything for the battery. */
+const isBreak = (e: RoundEvent): boolean => e.kind === 'pause' || e.kind === 'resume' || e.kind === 'battery';
 
 /** In the order they happened, each one once. */
 function inOrder(round: Round, events: RoundEvent[]): Entry[] {
@@ -162,6 +162,9 @@ export function replay(round: Round, events: RoundEvent[]): RoundState {
         s.finished = e.kind === 'finish';
         s.round.finishedAt = s.finished ? e.at : null;
         return true;
+      case 'battery':
+        (s.battery ??= []).push({ at: e.at, percent: e.percent, by: e.by, charging: e.charging === true });
+        return false;
       default:
         // An undo, or something from a newer version of the app.
         return false;

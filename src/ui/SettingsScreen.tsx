@@ -20,12 +20,13 @@ import { KeptHere } from './settings/Kept.tsx';
 import { keyNote, PhotosPage } from './settings/PhotosPage.tsx';
 import { SubPage } from './settings/SubPage.tsx';
 import { VoicePage } from './settings/VoicePage.tsx';
+import { SaveBattery } from './play/Battery.tsx';
 import { toast } from './toast.tsx';
 import type { Units } from './units.ts';
 
 const Help = lazy(() => import('./welcome/Help.tsx'));
 
-const COLOURS = { bag: '#2a9d4e', caddie: '#14763b', wind: '#1c93a8', lies: '#6b7a1f', voice: '#b03a6e', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', help: '#b0561c', info: '#7a7a80' };
+const COLOURS = { bag: '#2a9d4e', caddie: '#14763b', wind: '#1c93a8', lies: '#6b7a1f', voice: '#b03a6e', battery: '#3d7a2a', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', help: '#b0561c', info: '#7a7a80' };
 
 /** `id` is the answer to open in Help. Without a bag the rest still works. */
 export function SettingsPage({ settings, bag, bags, units, page, id }: { settings: Settings; bag: Bag | null; bags: Bag[]; units: Units; page: string; id?: string | undefined }) {
@@ -38,6 +39,12 @@ export function SettingsPage({ settings, bag, bags, units, page, id }: { setting
       return <LiesPage settings={settings} />;
     case 'voice':
       return <VoicePage settings={settings} units={units} />;
+    case 'battery':
+      return (
+        <SubPage title="Battery">
+          <SaveBattery settings={settings} />
+        </SubPage>
+      );
     case 'courses':
       return <CoursesPage />;
     case 'photos':
@@ -87,6 +94,7 @@ export function SettingsScreen({ settings, bag, page }: { settings: Settings; ba
         <LinkRow href="#settings/wind" current={page === 'wind'} icon="wind" colour={COLOURS.wind} label="Wind" value={settings.windGrowsWithHeight ? 'Stronger up high' : 'Steady'} />
         <LinkRow href="#settings/lies" current={page === 'lies'} icon="slope" colour={COLOURS.lies} label="Lies" value={liesNote(settings)} />
         <LinkRow href="#settings/voice" current={page === 'voice'} icon="voice" colour={COLOURS.voice} label="Voice and vibration" value={settings.voice?.on ? 'Voice on' : 'Voice off'} />
+        <LinkRow href="#settings/battery" current={page === 'battery'} icon="battery" colour={COLOURS.battery} label="Save battery" value={{ auto: 'Auto', on: 'On', off: 'Off' }[settings.saveBattery ?? 'auto']} />
       </Group>
       <Group>
         <LinkRow href="#settings/courses" current={page === 'courses'} icon="courses" colour={COLOURS.courses} label="Courses on this phone" value={courses ? String(courses.length || 'None') : ''} />

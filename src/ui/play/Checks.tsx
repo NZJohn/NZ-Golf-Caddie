@@ -9,6 +9,7 @@ import type { Run } from '../../round/setup.ts';
 import type { Round } from '../../round/types.ts';
 import { useDownload } from '../../store/courses.ts';
 import { useWeather, type Forecast } from '../../store/weather.ts';
+import { usePhoneBattery } from '../battery.ts';
 import { Icon } from '../controls.tsx';
 import { useGps, useLocationAllowed } from '../gps.ts';
 import { Group } from '../layout.tsx';
@@ -148,32 +149,13 @@ function forecastLine({ weather, now, ageMs, state, refresh }: Forecast): Line {
   return { id: 'wind', name, ok: !old, text: `${wind}. ${Math.round(now.tempC)}\u00a0°C. ${age === 'just now' ? 'Fetched just now' : `The forecast is ${age}`}.`, ...(old && { fix: again }) };
 }
 
-interface Battery extends EventTarget {
-  level: number;
-  charging: boolean;
-}
-/** Only Chrome and the like say. Nothing is shown on an iPhone, where only the player can see it. */
 function useBatteryLine(): Line | null {
-  const [b, setB] = useState<{ level: number; charging: boolean } | null>(null);
-  useEffect(() => {
-    let battery: Battery | null = null;
-    const look = () => battery && setB({ level: battery.level, charging: battery.charging });
-    void (navigator as { getBattery?: () => Promise<Battery> }).getBattery?.().then(
-      (got) => {
-        battery = got;
-        look();
-        for (const e of ['levelchange', 'chargingchange']) got.addEventListener(e, look);
-      },
-      () => undefined,
-    );
-    return () => {
-      for (const e of ['levelchange', 'chargingchange']) battery?.removeEventListener(e, look);
-    };
-  }, []);
-  if (!b) return null;
-  const percent = Math.round(b.level * 100);
-  const low = percent < 60 && !b.charging;
-  return { id: 'battery', name: 'Battery', ok: !low, text: low ? `${percent}%. A round keeps the screen and GPS on for hours, so charge it or bring a power bank.` : `${percent}%${b.charging ? ' and charging' : ''}.` };
+  const b = usePhoneBattery();
+  const line = { id: 'battery', name: 'Battery' };
+  if (b === undefined) return null;
+  if (!b) return { ...line, ok: true, text: 'This browser doesn’t say how full it is, so look at the top of your screen. To see what a round uses, type it in on the course: •••, then Battery.' };
+  const low = b.percent < 60 && !b.charging;
+  return { ...line, ok: !low, text: low ? `${b.percent}%. A round keeps the screen and GPS on for hours, so charge it or bring a power bank.` : `${b.percent}%${b.charging ? ' and charging' : ''}.` };
 }
 
 function useStorageLine(): Line | null {

@@ -566,3 +566,19 @@
     font-size: calc(30px + var(--more));
   }
 }
+
+/* Saving the battery, with nobody touching the screen. Black costs an OLED screen nothing. */
+.map-area .map-gl {
+  transition: opacity 0.4s;
+}
+.map-area[data-dim] .map {
+  background: #000;
+}
+.map-area[data-dim] .map-gl {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-area .map-gl {
+    transition: none;
+  }
+}

@@ -23,13 +23,14 @@ import { GreenCloseUp } from '../map/GreenCloseUp.tsx';
 import { HoleDetails } from '../map/HoleDetails.tsx';
 import { go } from '../route.ts';
 import type { Units } from '../units.ts';
+import { BatterySheet } from './Battery.tsx';
 import { WhatIsOff } from './Competition.tsx';
 import { HoleOverview, type HoleGlance } from './HolePlan.tsx';
 import type { Next } from './kept.ts';
 import { PENALTIES, sayShot, sayStrokes, whose } from './say.ts';
 import { ScoreEntry } from './ScoreEntry.tsx';
 
-export type Open = 'holes' | 'more' | 'plan' | 'shots' | 'score' | 'penalty' | 'flag' | 'note' | 'hole' | 'finish' | { shot: string };
+export type Open = 'holes' | 'more' | 'battery' | 'plan' | 'shots' | 'score' | 'penalty' | 'flag' | 'note' | 'hole' | 'finish' | { shot: string };
 export type Place = 'flag' | 'ball' | 'forgotten' | { shot: Shot };
 
 export interface SheetsProps {
@@ -121,6 +122,9 @@ export function RoundSheets(p: SheetsProps) {
       <Sheet open={open === 'hole' && !!p.hole} onClose={shut('hole')} title={title}>
         <Details {...p} />
       </Sheet>
+      <Sheet open={open === 'battery'} onClose={shut('battery')} title="Battery">
+        <BatterySheet state={state} />
+      </Sheet>
       <Sheet open={open === 'finish'} onClose={shut('finish')} title="Finish the round?">
         <Finish {...p} />
       </Sheet>
@@ -210,6 +214,7 @@ function More({ state, course, hole, glance, shots, next, setNext, setOpen, plac
       <Group>
         <Action icon="edit" colour="#5a5a60" label="Note" hint={wrote || undefined} onClick={() => setOpen('note')} />
         {look && <Action icon="layers" colour="#5a5a60" label={look === 'photo' ? 'Show the drawn map' : 'Show the aerial photo'} onClick={() => (changeLook(), setOpen(null))} />}
+        <Action icon="battery" colour="#5a5a60" label="Battery" hint="Save it, or see what the round uses" onClick={() => setOpen('battery')} />
         <Action icon="pause" colour="#5a5a60" label="Pause the round" hint="Turns off the GPS and stops the clock" onClick={() => void save({ kind: 'pause' }).then(() => setOpen(null))} />
         <Action icon="help" colour="#5a5a60" label="Help" onClick={() => go('settings/help')} />
         <Action icon="check" colour="#5a5a60" label="Finish the round" onClick={() => setOpen('finish')} />

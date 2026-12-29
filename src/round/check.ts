@@ -93,6 +93,7 @@ const BODIES: Record<RoundEvent['kind'], (e: Loose) => boolean> = {
   pause: () => true,
   resume: () => true,
   finish: () => true,
+  battery: (e) => isWhole(e.percent, 0, 100) && oneOf(e.by, ['phone', 'player']) && (e.charging === undefined || yes(e.charging)),
   undo: (e) => isId(e.event),
 };
 export const isRoundEvent = (v: unknown): v is RoundEvent =>

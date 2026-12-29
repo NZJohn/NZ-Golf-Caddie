@@ -10,6 +10,7 @@ import { Alert, BackButton, Group, Screen } from '../layout.tsx';
 import { cameFrom, go, swap } from '../route.ts';
 import { ShareRound } from '../share/ShareSheet.tsx';
 import { toast } from '../toast.tsx';
+import { BatteryUsed } from './Battery.tsx';
 import { BackupPrompt } from './BackupPrompt.tsx';
 import { NoRound, Notes } from './CardScreen.tsx';
 import { CompetitionStamp } from './Competition.tsx';
@@ -82,6 +83,7 @@ export default function SummaryScreen({ roundId, units, settings }: RoundProps) 
           </Suspense>
         )}
       </div>
+      <BatteryUsed state={state} />
       {finished && <BackupPrompt round={round} />}
       {mark && <CompetitionStamp stamp={mark} />}
       <Group>
