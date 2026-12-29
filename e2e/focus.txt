@@ -1,4 +1,0 @@
-learn.spec.ts
-bag.spec.ts
-range.spec.ts
-charts.spec.ts

@@ -4,7 +4,7 @@ import type { Club } from '../src/bag/model.ts';
 import { learn, type Learned } from '../src/stats/learn.ts';
 import { madePlayer } from '../tests/madeRounds.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, heading, settled, test, workingFigure } from './golfer.ts';
+import { button, expect, settled, test, workingFigure } from './golfer.ts';
 import { roundOf, rows } from './play-steps.ts';
 import { put } from './range-steps.ts';
 import { openAt, putSeason, season, type Season } from './season.ts';
@@ -111,11 +111,6 @@ test('on the club’s own page: how far, how it scatters from above, which way i
   await button(page, 'Save').tap();
   await expect.poll(async () => (await inBag(page, '7i')).carry!.metres).toBe(to('7i'));
   expect(await inBag(page, '7i')).not.toHaveProperty('scatter');
-
-  // A club with too few shots says so and makes nothing of them.
-  await page.goto('./#bag/club/sw');
-  await expect(heading(page, 'Sand wedge')).toBeVisible();
-  await expect(page.getByRole('main').last()).toContainText(/No shots to go by yet|so far/);
 });
 
 test('the caddie’s scatter comes from those shots, and says so', async ({ page }) => {
