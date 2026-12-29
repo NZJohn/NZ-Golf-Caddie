@@ -90,8 +90,8 @@ export function stepOf(n: Now): Step {
     return { kind: 'green', line: n.putting ? line : 'Once it drops, tap In the hole.', ...mark, ...(n.putting && { small: `shot ${shot}` }), holed: true };
   }
   if (n.finding && n.shots) return { kind: 'finding', line: 'Finding you. Stand at your ball.', ...mark };
-  if (n.lost && !n.provisional) return { kind: 'where', line: 'Hit it. Then show the app where your ball is.', label: 'Put ball on map', small: `for shot ${shot}`, act: 'place' };
-  if (n.toTee) return { kind: 'toTee', line: `Walk to the tee. It’s ${n.toTee}.`, ...mark, small: 'when you’re on the tee', quiet: true };
+  if (n.lost && !n.provisional) return { kind: 'where', line: 'Hit it. Where did it go?', label: 'Put ball on map', small: `for shot ${shot}`, act: 'place' };
+  if (n.toTee) return { kind: 'toTee', line: `Walk to the tee: ${n.toTee}.`, ...mark, small: 'when you’re on the tee', quiet: true };
   if (n.shots && n.still && !n.provisional) return { kind: 'hit', line: 'Hit it, then walk to your ball.', ...mark, small: 'when you’re at your ball', quiet: true };
   const tap = n.provisional ? 'Tap Mark provisional, then hit it.' : 'Tap Mark shot, then hit.';
   return { kind: 'ball', line: n.knows || n.provisional ? tap : n.shots ? `At your ball? ${tap}` : `Ball on the tee? ${tap}`, ...mark };

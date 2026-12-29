@@ -720,14 +720,14 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   else if (here && gps.old) notes.push({ text: 'No GPS for a while. Distances are from where you were.', warn: true });
   else if (here && here.accuracyM > GOOD_M && !next.ball) notes.push({ text: `GPS is rough here: up to ${units.say(here.accuracyM)} out.`, warn: true });
   if (time.late && !shots.length) notes.push({ text: time.late, warn: true });
-  if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `Screen may turn off: ${/Low power/.test(screenOff) ? 'check low power mode' : 'set auto-lock to never'}.`, warn: true }); // all of it is under More
+  if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: small ? 'The screen may turn off. See Menu.' : `Screen may turn off: ${/Low power/.test(screenOff) ? 'check low power mode' : 'set auto-lock to never'}.`, warn: true }); // all of it is under More
   if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
   const fromLast = here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15 ? `${units.say(distanceM(here.at, lastShot.from))} from your last shot` : null;
   if (fromLast && !next.ball && !round.practice && !done) notes.push({ text: `${fromLast}.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   // For someone new, and only on a tee with nothing else to say. The first tee has its own.
   // Only what is on the screen: the small panel has no chance line, wind button or three dots.
-  const hint = useHint(!notes.length && !shots.length && rh !== round.holes[0] && !state.paused && !placing && !spot && (strict || lastWord) ? `${roundId}/${rh.key}` : null, small ? ['why', 'change'] : strict ? ['why', 'change'] : shown?.smart ? undefined : ['why']);
+  const hint = useHint(!notes.length && !walkingToTee && !shots.length && rh !== round.holes[0] && !state.paused && !placing && !spot && (strict || lastWord) ? `${roundId}/${rh.key}` : null, small ? ['why', 'change'] : strict ? ['why', 'change'] : shown?.smart ? undefined : ['why']);
   if (hint) notes.push({ text: hint.text, actions: [['Got it', hint.putAway]] });
   const note = notes[0];
 
@@ -762,7 +762,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     resume: () => void save({ kind: 'resume' }),
     put: placed,
     mark: (e: React.MouseEvent) => (round.practice || !bounced(e)) && void mark(),
-    place: () => from && setPlacing({ what: 'ball', at: from.at, mark: false }),
+    // It was going to the target, so that is the best place to start looking.
+    place: () => from && setPlacing({ what: 'ball', at: lastShot?.target ?? from.at, mark: false }),
     instead: () => once(practice!.instead!.run),
     next: () => once(() => after && void goTo(after.key, round.practice ? 'player' : 'auto')),
     finish: () => once(() => setOpen('finish')),
@@ -850,8 +851,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         )}
         <div className="map-tools">
           {side && <SizeTool small={small} onTap={toggle} />}
-          {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
           {side && <Tool icon="menu" text="Menu" label="Menu: lost ball, penalty, scorecard and more" onClick={() => setOpen('more')} />}
+          {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
           {course && <Tool icon="here" text="Centre" label="Centre on what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
         </div>
         <Explain />
@@ -936,7 +937,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
             )}
           </div>
         </div>
-        <WholeLines scroller={scroller} moving={moving} turns={turns} />
+        {!small && <WholeLines scroller={scroller} moving={moving} turns={turns} />}
 
         {measure && !placing && !state.paused && !done ? (
           <div className="round-strip spread">

@@ -170,6 +170,10 @@ button.hole-sign {
 .round-do.two-ways .mark {
   padding: 0 4px;
   font-size: min(calc(22px + var(--more)), 5.6vw);
+  white-space: nowrap;
+}
+.round-do.two-ways .mark small {
+  font-size: calc(14 * var(--px));
 }
 .round-do.two-ways .mark:not(.holed) {
   background: #fff;
@@ -334,7 +338,8 @@ button.hole-sign {
 
 /* The first tee of the first round. */
 .first-steps {
-  flex: 0 1 420px;
+  flex: 1 1 0;
+  max-width: 360px;
   display: grid;
   gap: 8px;
   min-width: 0;
@@ -599,6 +604,14 @@ button.hole-sign {
   [data-theme='outdoor'] .round:not([data-small]) .round-do .side-btn {
     background: #fff;
     border-color: #000;
+  }
+}
+@media (min-width: 520px) and (max-width: 699px) and (orientation: landscape) {
+  .round-do.two-ways .mark {
+    font-size: 17px;
+  }
+  .round-do.two-ways .mark small {
+    font-size: 13px;
   }
 }
 @media (max-height: 420px) {

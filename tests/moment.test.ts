@@ -12,7 +12,7 @@ const at = (now: Partial<Now>) => {
 
 describe('the next step on a hole', () => {
   it('goes from the tee to the next tee', () => {
-    expect(at({ toTee: '85 m, straight ahead' })).toEqual(['Walk to the tee. It’s 85 m, straight ahead.', 'Mark shot 1', 'mark', 'quiet']);
+    expect(at({ toTee: '85 m, straight ahead' })).toEqual(['Walk to the tee: 85 m, straight ahead.', 'Mark shot 1', 'mark', 'quiet']);
     expect(at({})).toEqual(['Ball on the tee? Tap Mark shot, then hit.', 'Mark shot 1', 'mark']);
     expect(at({ shots: 1, still: true })).toEqual(['Hit it, then walk to your ball.', 'Mark shot 2', 'mark', 'quiet']);
     expect(at({ shots: 1 })).toEqual(['At your ball? Tap Mark shot, then hit.', 'Mark shot 2', 'mark']);
@@ -22,7 +22,7 @@ describe('the next step on a hole', () => {
     expect(at({ shots: 3, done: 'scored', next: null, hole: 18 })).toEqual(['Hole 18 is done. That was the last one.', 'Finish the round', 'finish']);
   });
   it('has the player say where the ball is when nothing else can', () => {
-    expect(at({ shots: 1, still: true, lost: true })).toEqual(['Hit it. Then show the app where your ball is.', 'Put ball on map', 'place']);
+    expect(at({ shots: 1, still: true, lost: true })).toEqual(['Hit it. Where did it go?', 'Put ball on map', 'place']);
     // But on the green the hole can be finished, wherever the phone is.
     expect(at({ shots: 2, still: true, lost: true, near: true, putting: true, putted: true })).toContain('holed');
     // A GPS that is on its way is worth a moment.

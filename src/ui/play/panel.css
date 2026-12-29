@@ -68,15 +68,16 @@
   padding-top: 6px;
 }
 /* There is nothing to see at the sides, and a phone would draw a bar for it over the last line. */
-.round .hole-scroll {
+.round:not([data-small]) .hole-scroll {
   overflow-x: hidden;
 }
 
 /* Where a line of the board doesn't fit, over the part of it that would show. */
+/* Solid all over, it leaves a piece of the map undrawn in Chromium, a good way off from itself. */
 .line-cover {
   position: absolute;
   overflow: hidden;
-  background: var(--board);
+  background: linear-gradient(transparent, var(--board) 2px);
   color: var(--board-text);
 }
 .line-cover[hidden],
@@ -125,13 +126,13 @@
 }
 .round .brief .sign-club {
   align-self: center;
-  font-size: min(38px, calc((100cqw - 60px - 116px) / (var(--chars, 6) * 0.56)));
+  font-size: min(38px, calc((100cqw - 60px - 126px) / (var(--chars, 6) * 0.6)));
   line-height: 46px;
   white-space: nowrap;
 }
 .round .brief:not(:has(.brief-far)) .sign-club {
   grid-column: 1 / -1;
-  font-size: min(38px, calc((100cqw - 60px) / (var(--chars, 6) * 0.56)));
+  font-size: min(38px, calc((100cqw - 60px) / (var(--chars, 6) * 0.6)));
 }
 .brief-far {
   align-self: center;
@@ -194,7 +195,7 @@
   text-underline-offset: 3px;
 }
 .round .sign.advice:not(.brief) .lie-now {
-  margin-block: 0;
+  margin-block: calc((32 * var(--px) - 44px) / 2);
 }
 
 /* ---- Small ---- */
@@ -205,7 +206,7 @@
   padding-top: 8px;
 }
 .round[data-small] .hole-scroll {
-  overflow: hidden;
+  overflow: visible;
 }
 /* The hole on the left, and the shot beside it. As tall as the most it says in a round, so that neither the map nor a button moves. */
 .round[data-small] .hole-board {
@@ -248,6 +249,11 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+@media (max-width: 370px), (min-width: 520px) and (max-width: 699px) and (orientation: landscape) {
+  .round[data-small] .strip-note[data-quiet] {
+    display: none;
+  }
 }
 @media (max-height: 620px) {
   .round[data-small] .hole-panel,

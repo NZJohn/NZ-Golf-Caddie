@@ -7,35 +7,22 @@ export function useFirstSteps(now: boolean, practice: boolean): (() => void) | n
   const id = practice ? 'steps-practice' : 'steps';
   return progress && now && !progress.hints[id] ? () => noteHint(id, 'done') : null;
 }
+type Words = [before: string, button: string, after: string];
+const REAL: Words[] = [['At your ball, tap ', 'Mark shot', '. Then hit.'], ['Walk to your ball, and do it again.', '', ''], ['Ball in? Tap ', 'In the hole', '.']];
+const PRACTICE: Words[] = [['Tap ', 'Hit it', '. The app hits for you.'], ['See where it went, and hit it again.', '', ''], ['On the green, tap ', 'Putt out', '.']];
 export function FirstSteps({ practice, onDone }: { practice: boolean; onDone: () => void }) {
   return (
     <section className="first-steps" aria-label="How a hole goes">
       <ol>
-        {practice ? (
-          <>
-            <li>
-              <span>Tap <b>Hit it</b>. The app hits the ball for you.</span>
-            </li>
-            <li>
-              <span>See where it went, and hit it again.</span>
-            </li>
-            <li>
-              <span>On the green, tap <b>Putt out</b>. That’s the hole.</span>
-            </li>
-          </>
-        ) : (
-          <>
-            <li>
-              <span>Stand at your ball, tap <b>Mark shot</b>, then hit. That counts the shot.</span>
-            </li>
-            <li>
-              <span>Walk to your ball, and do the same there.</span>
-            </li>
-            <li>
-              <span>When it drops, tap <b>In the hole</b>. That’s your score.</span>
-            </li>
-          </>
-        )}
+        {(practice ? PRACTICE : REAL).map(([before, button, after]) => (
+          <li key={before + button}>
+            <span>
+              {before}
+              {button && <b>{button}</b>}
+              {after}
+            </span>
+          </li>
+        ))}
       </ol>
       <button className="btn small on-board" onClick={onDone}>
         Got it
