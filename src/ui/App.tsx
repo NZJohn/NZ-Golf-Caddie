@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import type { Club } from '../bag/model.ts';
 import { useCompetition, useCompetitionKnown } from '../store/competition.ts';
 import { bagClubs, db, getSettings, unfinished } from '../store/db.ts';
 import { useRangeWaiting } from '../store/heldRange.ts';
+import { useLearned, useWithScatter } from '../store/learned.ts';
 import { saveHeldRange } from '../store/ranges.ts';
 import { saveHeld, useWaiting } from '../store/rounds.ts';
 import { activeBag, BagScreen, ChartsScreen } from './BagScreen.tsx';
@@ -23,6 +25,7 @@ import { UNITS } from './units.ts';
 
 const RangeArea = lazy(() => import('./range/RangeArea.tsx'));
 
+const NO_CLUBS: Club[] = [];
 const TABS = [
   ['play', 'Play', 'play'],
   ['shot', 'Shot', 'shot'],
@@ -69,6 +72,10 @@ export function App() {
   const competition = useCompetition();
   const known = useCompetitionKnown();
   const arrived = useRef(false);
+  const clubsNow = data?.clubs ?? NO_CLUBS;
+  const learned = useLearned(data?.bag, clubsNow, data?.settings, { quiet: tab === 'play' && !!sub, at: `${tab}/${sub ?? ''}` });
+  /** For everything that recommends. Never for a screen that saves clubs. */
+  const played = useWithScatter(clubsNow, learned);
 
   const theme = data?.settings.theme;
   useEffect(() => {
@@ -102,7 +109,7 @@ export function App() {
     screen = <CoursesArea route={route} settings={settings} units={units} wide={wide} />;
     full = coversTabs(route);
   } else if (tab === 'play') {
-    screen = <PlayArea route={route} settings={settings} units={units} wide={wide} bag={bag ?? null} clubs={clubs} />;
+    screen = <PlayArea route={route} settings={settings} units={units} wide={wide} bag={bag ?? null} clubs={played} />;
     full = !!sub;
   } else if (!bag) {
     screen = <QuickSetup first units={units} />;
@@ -123,9 +130,9 @@ export function App() {
     full = !!id && !competition;
   } else if (tab === 'bag') {
     const club = sub === 'club' ? clubs.find((c) => c.id === id) : undefined;
-    const list = <BagScreen bag={bag} bags={bags} clubs={clubs} units={units} wide={wide} current={club?.id} />;
+    const list = <BagScreen bag={bag} bags={bags} clubs={clubs} units={units} wide={wide} current={club?.id} learned={learned} />;
     const open = club ? (
-      <ClubEditor key={club.id} club={club} clubs={clubs} bag={bag} units={units} />
+      <ClubEditor key={club.id} club={club} clubs={clubs} bag={bag} units={units} learned={learned} />
     ) : sub === 'new' ? (
       <AddClub bag={bag} clubs={clubs} />
     ) : null;
@@ -134,11 +141,11 @@ export function App() {
       full = true;
     } else {
       full = !!open && !wide;
-      const right = open ?? (wide ? <ChartsScreen bag={bag} clubs={clubs} units={units} /> : null);
+      const right = open ?? (wide ? <ChartsScreen bag={bag} clubs={played} units={units} /> : null);
       screen = <Panes wide={wide} left={wide || !open ? list : null} right={right} />;
     }
   } else if (competition) screen = <LockedScreen title="Shot" what="The shot calculator" />;
-  else screen = <ShotScreen bag={bag} clubs={clubs} settings={settings} units={units} wide={wide} />;
+  else screen = <ShotScreen bag={bag} clubs={played} settings={settings} units={units} wide={wide} />;
 
   return (
     <>

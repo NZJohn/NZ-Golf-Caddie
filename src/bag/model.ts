@@ -79,6 +79,8 @@ export interface Settings {
   targetHandicap?: number | null;
   /** The names on a picture of a scorecard: what they call themselves, and whether the others' are shown. */
   onPicture?: { me: string; others: boolean };
+  /** When they said no to a change that their shots suggested, by club and swing: see `swingKey` in ../stats/learn.ts. */
+  noChange?: Record<string, number>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

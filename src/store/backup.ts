@@ -75,6 +75,7 @@ function readSettings(v: unknown): Settings {
     ...(isNumber(s.favouriteM, 1, 500) && { favouriteM: s.favouriteM }),
     ...(isNumber(s.targetHandicap, 0, 54) && { targetHandicap: s.targetHandicap }),
     ...(isObject(s.onPicture) && typeof s.onPicture.me === 'string' && typeof s.onPicture.others === 'boolean' && { onPicture: { me: s.onPicture.me.slice(0, 24), others: s.onPicture.others } }),
+    ...(isObject(s.noChange) && { noChange: Object.fromEntries(Object.entries(s.noChange).filter((e): e is [string, number] => isNumber(e[1]))) }),
   };
 }
 /** All of it or none: a table with a place missing would leave the caddie nothing to go by. */

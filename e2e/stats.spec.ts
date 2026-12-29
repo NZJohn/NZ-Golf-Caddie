@@ -20,13 +20,16 @@ const QUEENSTOWN = 'queenstown-golf-club';
 let twelve: Season;
 test.beforeAll(() => void (twelve = season(12, 'stats', { courses: [WANAKA, WANAKA, QUEENSTOWN], competitions: 0.3 })));
 
+/** What Chromium says about any map, and a finished round has one. */
+const MAP = /GPU stall due to ReadPixels/;
 const project = () => test.info().project.name;
 const row = (page: Page, name: string) => page.getByRole('main').getByRole('link', { name: new RegExp(`^${name}`) });
 const board = (page: Page) => page.locator('.sign.first');
 /** Every round has been worked out. */
 const ready = async (page: Page, rounds: number) => expect(page.locator('.which')).toContainText(`${rounds} round`, { timeout: 30_000 });
 
-test('from the Play screen: the numbers, one over time, a round behind it, and back', async ({ page }) => {
+test('from the Play screen: the numbers, one over time, a round behind it, and back', async ({ page, watch }) => {
+  watch.expected.push(MAP);
   await putSeason(page, twelve);
   await openAt(page, 'play');
   await row(page, 'Your game').tap();
@@ -123,7 +126,8 @@ test('picking which rounds, and it holds from page to page', async ({ page }) =>
   await expect(page.locator('.which')).toContainText('competition only');
 });
 
-test('records: the best anywhere, a course, its tees and nines, and one hole every time it was played', async ({ page }) => {
+test('records: the best anywhere, a course, its tees and nines, and one hole every time it was played', async ({ page, watch }) => {
+  watch.expected.push(MAP);
   await putSeason(page, twelve);
   await openAt(page, 'play/stats');
   await ready(page, 12);
@@ -238,7 +242,7 @@ test('two hundred rounds: quick to open once they are worked out, and nothing st
 });
 
 test('on the tee: how the hole has gone before, on the card and in the sheet', async ({ page, context, watch }) => {
-  watch.expected.push(/GPU stall due to ReadPixels/);
+  watch.expected.push(MAP);
   await forecast(context, watch, { kmh: 0 });
   const hole = holeOf(WANAKA, 4);
   const stop = await standAt(context, hole.line[0]!, 4);

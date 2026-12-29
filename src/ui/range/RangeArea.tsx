@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect } from 'react';
 import type { Bag } from '../../bag/model.ts';
 import { bagClubs, db } from '../../store/db.ts';
 import { useRange, useRanges } from '../../store/ranges.ts';
@@ -23,6 +24,12 @@ function One({ id, units }: { id: string; units: Units }) {
   const s = useRange(id);
   // The bag it was hit with, which may not be the one in use now.
   const with_ = useLiveQuery(async () => (s ? { bag: (await db.bags.get(s.bagId)) ?? null, clubs: await bagClubs(s.bagId) } : undefined), [s?.bagId]);
+  const going = s?.finishedAt === null;
+  // Finish and Hit some more change the screen but not the address, so what App does for a new address is done here.
+  useEffect(() => {
+    void window.scrollTo(0, 0);
+    if (document.activeElement === document.body) document.querySelector('h1')?.focus({ preventScroll: true });
+  }, [going]);
   if (s === null) {
     return (
       <Screen title="Range" left={<BackButton to="bag/range">Range</BackButton>}>
@@ -32,5 +39,5 @@ function One({ id, units }: { id: string; units: Units }) {
   }
   if (!s || !with_) return null;
   const props = { s, bag: with_.bag, clubs: with_.clubs, units };
-  return s.finishedAt === null ? <HittingScreen {...props} /> : <ResultsScreen {...props} />;
+  return going ? <HittingScreen {...props} /> : <ResultsScreen {...props} />;
 }

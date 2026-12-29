@@ -1,0 +1,37 @@
+/** What the player's own shots say about a club, in plain words. Pure. */
+import type { Club } from '../bag/model.ts';
+import type { SwingSize } from '../caddie/calibrate.ts';
+import type { Units } from '../ui/units.ts';
+import type { ClubRecord, Suggestion } from './learn.ts';
+
+const SIZES: Record<SwingSize, string> = { full: '', threeQuarter: '¾ ', half: 'half ' };
+/** "7-iron", "¾ pitching wedge". A name the player made up keeps its capitals. */
+export function clubWords(name: string, size: SwingSize): string {
+  const plain = /^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+  return SIZES[size] + plain;
+}
+/** What My bag says for this swing. */
+export const inBag = (club: Club, size: SwingSize): Club['carry'] => (size === 'full' ? club.carry : club[size]);
+
+/** "Your 7-iron is averaging 127, not 135." A number the app guessed isn't theirs to be wrong about. */
+export function suggestionWords(club: Club, s: Suggestion, u: Units): string {
+  const [to, from] = [u.show(s.toM), u.show(s.fromM)];
+  const name = clubWords(club.name, s.size);
+  return inBag(club, s.size)?.estimate ? `Your ${name} is averaging ${to}. The estimate was ${from}.` : `Your ${name} is averaging ${to}, not ${from}.`;
+}
+export const shotsWords = (n: number, unsureM: number, u: Units): string => `From ${n} good ${n === 1 ? 'shot' : 'shots'}. Give or take ${Math.max(1, u.show(unsureM))} ${u.short}.`;
+
+/** "Of 31 shots, 8 went left, 6 straight and 17 right." Null when nobody knows where any was aimed. */
+export function sidesWords({ tally: t }: ClubRecord): string | null {
+  if (!t.sides) return null;
+  return `Of ${t.sides} with a target, ${t.left} finished left, ${t.sides - t.left - t.right} straight and ${t.right} right.`;
+}
+/** The same for short and long, for targets the club can just reach. */
+export function lengthWords({ tally: t }: ClubRecord): string | null {
+  if (t.reachable < 5) return null;
+  return `Of ${t.reachable} at a target about that far off, ${t.short} came up short and ${t.long} went long.`;
+}
+/** Why there are fewer than they hit. */
+export function leftOutWords(n: number): string {
+  return n ? ` ${n} ${n === 1 ? 'was' : 'were'} left out: caught badly, stopped by trees, hit at something near, or with too rough a position.` : '';
+}

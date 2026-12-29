@@ -1,0 +1,59 @@
+/* What the player's own shots say about a club */
+.from-shots-tile {
+  background: #0f4a2c;
+}
+.row.from-shots-offer {
+  display: grid;
+  gap: 12px;
+}
+.from-shots-offer p small {
+  display: block;
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.from-shots-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.from-shots-pick .btn {
+  padding: 0 8px;
+}
+.from-shots-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+.from-shots-soft {
+  color: var(--soft);
+  font-size: 15px;
+}
+.from-above {
+  padding: 8px 0 10px;
+}
+.from-above figcaption {
+  padding: 0 16px;
+}
+.from-above .ball {
+  fill: var(--context);
+  stroke: var(--cell);
+  stroke-width: 1;
+}
+.from-above .oval {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 3;
+}
+.from-above .bag-line {
+  stroke: var(--est-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+}
+.from-above .tick {
+  paint-order: stroke;
+  stroke: var(--cell);
+  stroke-width: 4px;
+}
