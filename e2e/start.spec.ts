@@ -10,6 +10,7 @@ import { shot } from './shots.ts';
 const WANAKA = 'wanaka-golf-club';
 const FIRST_TEE: [number, number] = [169.1410588, -44.6970097];
 const NO_PHOTO = [/404.*\/photos\//, /Failed to load resource.*404/]; // only two courses have one in the tests
+test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/)); // a round opens on its map
 
 const saved = (page: Page): Promise<Round[]> =>
   page.evaluate(
