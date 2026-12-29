@@ -45,7 +45,7 @@ function Everywhere({ all, courses, units }: { all: RoundFacts[]; courses: Cours
             <p className="lead">Your best 18 holes goes here once you score every hole from a card with a par.</p>
           )}
           {(drive || putts || birdies) && (
-            <Group title="Anywhere" note={drive ? 'A drive is measured between the places you marked, so it’s about right and no better. Only holes with every shot marked count.' : undefined}>
+            <Group title="Anywhere" note={drive ? 'A drive is measured between the places you marked, so it’s about right and no better. Only holes with every shot to the green marked count.' : undefined}>
               {drive && <FigureRow href={to(drive.round.id)} label={<>Longest drive <Estimate>About</Estimate></>} hint={`Hole ${drive.hole}, ${drive.courseName}, ${day(drive.round.at)}`} big={units.say(drive.metres)} />}
               {putts && <FigureRow href={to(putts.round.id)} label="Fewest putts" hint={`18 holes, ${putts.courseName}, ${day(putts.round.at)}`} big={String(putts.putts)} />}
               {birdies && <FigureRow href={to(birdies.round.id)} label="Most birdies or better" hint={`${birdies.courseName}, ${day(birdies.round.at)}`} big={String(birdies.count)} />}

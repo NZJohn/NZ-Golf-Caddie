@@ -74,7 +74,7 @@ function ninesOf(r: RoundFacts): (Best & { nine: Nine })[] {
       ? [['nine', r.holes.filter((h) => !second(h))], ['nine', r.holes.filter(second)]]
       : r.layout === '18'
         ? [['front', r.holes.filter((h) => h.number <= 9)], ['back', r.holes.filter((h) => h.number > 9)]]
-        : r.layout === 'front' || r.layout === 'back'
+        : r.layout === 'front' || r.layout === 'back' || r.layout === 'nine'
           ? [[r.layout, r.holes]]
           : [];
   return parts.flatMap(([nine, holes]) => {
@@ -149,12 +149,12 @@ const TOO_FAR_M = 380;
 /** So far past the usual that a mark was more likely in the wrong place. */
 const TOO_ODD = 1.45;
 const DRIVES_TO_JUDGE = 5;
-/** Only where every shot of the hole was marked, because a drive and a forgotten shot together look like one long drive. */
+/** Only where every shot as far as the green was marked, because a drive and a forgotten shot together look like one long drive. */
 export function longestDrive(rounds: RoundFacts[]): Drive | null {
   const drives = rounds.flatMap((r) =>
     r.holes.flatMap((h) => {
       const s = h.shots[0];
-      const good = h.whole && h.par !== 3 && s && s.part === 'driving' && s.lengthM !== null && s.unsureM !== null && s.unsureM <= SURE_M && s.lengthM < TOO_FAR_M && s.after !== 'water' && s.after !== 'lost' && s.after !== 'outOfBounds';
+      const good = (h.whole || h.toGreen) && h.par !== 3 && s && s.part === 'driving' && s.lengthM !== null && s.unsureM !== null && s.unsureM <= SURE_M && s.lengthM < TOO_FAR_M && s.after !== 'water' && s.after !== 'lost' && s.after !== 'outOfBounds';
       return good ? [{ metres: s.lengthM!, hole: h.number, round: roundOf(r), courseName: r.courseName }] : [];
     }));
   const sorted = [...drives].sort((a, b) => b.metres - a.metres);
