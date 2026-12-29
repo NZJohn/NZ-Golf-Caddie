@@ -125,6 +125,8 @@ export function freshness(): (r: Pick<Reading, 'time'>, now: number) => boolean 
 export interface PositionFilter {
   /** The same object as last time if this reading was no use. */
   add(r: Reading): Position | null;
+  /** They were seen where they stood, after the GPS had a rest. The average carries on as if there had been no gap. */
+  stay(time: number): Position | null;
   reset(): void;
 }
 
@@ -232,7 +234,15 @@ export function positionFilter(): PositionFilter {
     return shown;
   };
 
-  return { add, reset };
+  const stay = (time: number): Position | null => {
+    const gap = time - (run.at(-1)?.time ?? time);
+    if (!shown?.still || gap <= 0) return shown;
+    run = run.map((x) => ({ ...x, time: x.time + gap }));
+    odd = [];
+    return (shown = { ...shown, time });
+  };
+
+  return { add, stay, reset };
 }
 
 /** The one spot someone stood on while these were taken. Null if there is nothing to go on. */

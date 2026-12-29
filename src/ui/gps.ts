@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { averageSpot, freshness, isRough, positionFilter, type Fix, type Position, type Reading } from '../course/fix.ts';
 import { distanceM } from '../geo/geo.ts';
+import { rester, type Care } from '../round/rest.ts';
 import { isInstalled, isIPhone } from './phone.ts';
 
 export type { Fix } from '../course/fix.ts';
@@ -17,6 +18,8 @@ export interface Gps {
   /** Nothing new for a while, so `fix` is where the player was. */
   old: boolean;
   still: boolean;
+  /** The screen was touched while the GPS had a rest. For a second or two, `fix` is from before it. */
+  catching?: boolean;
 }
 
 /** Nothing new for this long and a position is called old. */
@@ -24,6 +27,8 @@ const OLD_MS = 30_000;
 /** Phones go quiet when they lie still, and iPhones sometimes after the app was in the background. Then ask again. */
 const QUIET_MS = 10_000;
 const FIND_MS = 20_000;
+/** A phone that hasn't answered this long after a rest has to be taken at its last word. */
+const CATCH_MS = 5000;
 const OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: FIND_MS };
 
 const OFF: Gps = { fix: null, problem: null, blocked: false, finding: false, old: false, still: true };
@@ -53,6 +58,11 @@ let watch: number | null = null;
 let timer = 0;
 let heard = 0;
 let began = 0;
+/** Says how far they can go before every reading counts. Null while no screen lets the GPS rest. */
+let resting: ((p: Position) => { roomM: number; care: Care }) | null = null;
+let rest = rester();
+/** When the rest it is having is over. 0 while it is on. */
+let restUntil = 0;
 
 const needed = (): boolean => screens.size + readings.size > 0;
 function show(next: Partial<Gps>): void {
@@ -67,16 +77,43 @@ function take({ coords, timestamp }: GeolocationPosition): void {
   const r: Reading = { at: [coords.longitude, coords.latitude], accuracyM: coords.accuracy, time: timestamp, speed: coords.speed };
   if (!isFresh(r, heard)) return;
   for (const f of readings) f(r);
-  const p = filter.add(r);
+  const use = resting ? rest.use(r, heard) : 'add';
+  if (use === 'rough') return;
+  const p = use === 'same' ? filter.stay(r.time) : filter.add(r);
   if (p?.time !== r.time) return; // it didn't fit, so there's nothing new to show
   for (const f of positions) f({ ...p, time: heard });
+  lieDown(r, p);
   // Drawing takes battery, so the place only changes by an amount someone could see.
   const was = gps.fix;
   const same = was && distanceM(p.at, was.at) < 0.5 && Math.abs(p.accuracyM - was.accuracyM) < 1;
-  if (same && !gps.old && !gps.problem && p.still === gps.still && heard - was.time < QUIET_MS) return;
+  if (same && !gps.old && !gps.problem && !gps.catching && p.still === gps.still && heard - was.time < QUIET_MS) return;
   // Stamped with the phone's own clock, so its age comes out right even when that clock is wrong.
   const fix = same ? { ...was, time: heard } : { at: p.at, accuracyM: p.accuracyM, time: heard };
-  show({ fix, still: p.still, problem: null, blocked: false, finding: false, old: false });
+  show({ fix, still: p.still, problem: null, blocked: false, finding: false, old: false, catching: false });
+}
+
+/** Has the GPS rest for a few seconds, if nobody could notice. */
+function lieDown(r: Reading, p: Position): void {
+  if (!resting || readings.size) return;
+  const { roomM, care } = resting(p);
+  const ms = rest.heard(r, p, heard, roomM, care);
+  if (!ms || watch === null) return;
+  navigator.geolocation.clearWatch(watch);
+  watch = null;
+  restUntil = heard + ms;
+}
+function getUp(): void {
+  if (!restUntil) return;
+  restUntil = 0;
+  heard = Date.now();
+  watch = begin();
+}
+/** Someone has the phone in their hand, so it has to be right, and right now. */
+function touched(): void {
+  rest.wake(Date.now());
+  if (!restUntil) return;
+  getUp();
+  show({ catching: true });
 }
 
 function fail(e: GeolocationPositionError): void {
@@ -102,6 +139,7 @@ function again(): void {
   watch = begin();
 }
 function start(): void {
+  if (restUntil) return getUp();
   if (watch !== null || !needed() || document.hidden) return;
   const problem = cannot();
   if (problem) {
@@ -124,12 +162,17 @@ function start(): void {
 function stop(): void {
   if (watch !== null) navigator.geolocation.clearWatch(watch);
   watch = null;
+  restUntil = 0;
   clearInterval(timer);
+  // Whatever was waiting for the next reading has to do with the last one: the phone is going back into the pocket.
+  if (gps.catching) show({ catching: false });
 }
 function check(): void {
   const now = Date.now();
   if (allowed !== 'yes') began = now;
-  if (now - heard >= QUIET_MS && (now - heard) % QUIET_MS < 1000) again();
+  if (restUntil && now >= restUntil - 500) getUp();
+  if (watch !== null && now - heard >= QUIET_MS && (now - heard) % QUIET_MS < 1000) again();
+  if (gps.catching && now - heard > CATCH_MS) show({ catching: false });
   if (gps.fix && !gps.old && now - gps.fix.time > OLD_MS) show({ old: true });
   if (!gps.fix && !gps.problem && now - began > FIND_MS) show({ problem: NOT_YET });
 }
@@ -142,6 +185,7 @@ document.addEventListener('visibilitychange', () => {
   // After a no, don't put the question again by ourselves. If they have since allowed it, carry on.
   if (gps.blocked) void askAllowed().then((a) => a === 'yes' && start());
   else start();
+  rest.wake(Date.now());
 });
 
 const listen = (f: () => void) => {
@@ -165,7 +209,24 @@ export function useGps(on: boolean, practice = false): Gps {
 }
 
 /**
- * Every position while a screen has the GPS on, about one a second. `useGps` leaves out the ones too close together to be worth
+ * Lets the GPS rest between readings, going by what `rule` says about each position, until what this returns is called.
+ * Only a screen that knows the course and where the ball should be can say when that is safe. Nothing rests while a spot is being marked.
+ */
+export function restGps(rule: NonNullable<typeof resting>): () => void {
+  resting = rule;
+  rest = rester();
+  rest.wake(Date.now());
+  for (const e of ['pointerdown', 'keydown'] as const) window.addEventListener(e, touched, true);
+  return () => {
+    if (resting !== rule) return;
+    resting = null;
+    for (const e of ['pointerdown', 'keydown'] as const) window.removeEventListener(e, touched, true);
+    getUp();
+  };
+}
+
+/**
+ * Every position while a screen has the GPS on, about one a second unless it is having a rest. `useGps` leaves out the ones too close together to be worth
  * drawing, and a screen busy drawing misses some, so what adds up evidence over time listens here. Doesn't turn the GPS on.
  */
 export function onPosition(f: (p: Position) => void): () => void {
