@@ -7,6 +7,7 @@ import { shippedCourses } from '../course/shipped.ts';
 import type { CoursePack } from '../course/types.ts';
 import { gunzip } from '../course/unzip.ts';
 import { db, type SavedCourse } from './db.ts';
+import { askToKeep } from './keep.ts';
 
 export const provider = shippedCourses(globalThis.document?.baseURI ?? 'http://localhost/');
 const find = (id: string): CourseSummary | undefined => provider.list().find((c) => c.id === id);
@@ -218,12 +219,6 @@ export async function downloadMany(ids: string[]): Promise<{ failed: string[]; c
   const not = results.filter(([, ok]) => !ok).map(([id]) => id);
   const failed = not.filter((id) => jobs.get(id)?.state === 'failed');
   return { failed, cancelled: not.filter((id) => !failed.includes(id)) };
-}
-
-/** Ask once that the browser doesn't clear the courses, and everything else, when space runs short. */
-async function askToKeep(): Promise<void> {
-  const s = globalThis.navigator?.storage;
-  if (s?.persist && !(await s.persisted())) await s.persist();
 }
 
 export interface Download {

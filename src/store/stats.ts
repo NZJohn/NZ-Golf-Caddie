@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { RoundFacts } from '../stats/types.ts';
 import type { Word } from '../worker/stats.worker.ts';
 import { isLocked, useCompetition } from './competition.ts';
-import { db, unpack, type KeptFacts } from './db.ts';
+import { DATABASE, db, unpack, type KeptFacts } from './db.ts';
 import { makeFacts, takeStock, type Source, type Stock } from './makeFacts.ts';
 
 export interface Facts {
@@ -80,7 +80,7 @@ function inWorker(list: Source[]): Promise<boolean> {
     if (rows.length) void again();
   };
   if (typeof Worker === 'undefined') return makeFacts(list, (_, noRoom) => hear(noRoom)).then(() => true);
-  const w = new Worker(new URL('../worker/stats.worker.ts', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../worker/stats.worker.ts', import.meta.url), { type: 'module', name: DATABASE });
   return new Promise<boolean>((done) => {
     const wait = () => setTimeout(() => done(false), QUIET_MS);
     let quiet = wait();

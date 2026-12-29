@@ -5,6 +5,7 @@ import { FORMAT_NAMES, formatNeeds, known, makeRound, NO_CARD, sayHole, type Kno
 import { FORMATS, type Round } from '../../round/types.ts';
 import { provider, sayBytes, useCourse, useDownload } from '../../store/courses.ts';
 import { newId } from '../../store/db.ts';
+import { askToKeep } from '../../store/keep.ts';
 import { record, startRound, useRounds } from '../../store/rounds.ts';
 import { Choice, Icon, NumberInput, Select, Switch } from '../controls.tsx';
 import { Alert, BackButton, Group, Screen, Sheet } from '../layout.tsx';
@@ -149,7 +150,7 @@ function SetUp({ course, rounds, bag, clubs, settings, units, practice, root }: 
       const plan = { course, run: s.run, start: s.start, format: d.format, net: d.net, players: s.seats.map(toPlayer), bagId: bag?.id ?? null, competition: d.competition, practice };
       const id = await startRound(makeRound(plan, newId(), Date.now()));
       remember(place, null);
-      void navigator.storage?.persist?.();
+      void askToKeep();
       swap(`play/${id}`);
     } catch (e) {
       busy.current = false;

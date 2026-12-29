@@ -10,7 +10,7 @@ import { withDistance } from '../range/numbers.ts';
 import { FEW, swingKey, type Learned, type Suggestion } from '../stats/learn.ts';
 import type { LearnAsk } from '../worker/learn.worker.ts';
 import { isLocked, useCompetition } from './competition.ts';
-import { bagClubs, db, getSettings, saveClubs, saveSettings } from './db.ts';
+import { DATABASE, bagClubs, db, getSettings, saveClubs, saveSettings } from './db.ts';
 import { learnFrom } from './learnFrom.ts';
 import { takeStock } from './makeFacts.ts';
 import { makeAll, onlyHere } from './stats.ts';
@@ -94,7 +94,7 @@ async function bringUpToDate(bagId: string): Promise<void> {
 const QUIET_MS = 60_000;
 function inWorker(ask: LearnAsk): Promise<Learned> {
   if (typeof Worker === 'undefined') return learnFrom(...ask);
-  const w = new Worker(new URL('../worker/learn.worker.ts', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../worker/learn.worker.ts', import.meta.url), { type: 'module', name: DATABASE });
   return new Promise<Learned>((done, fail) => {
     setTimeout(() => fail(new Error('Learning took too long.')), QUIET_MS);
     w.onmessage = ({ data }: MessageEvent<Learned>) => done(data);

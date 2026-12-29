@@ -28,6 +28,8 @@ export interface Backup {
   roundEvents?: RoundEvent[];
   /** Not in versions 1 to 3. */
   ranges?: RangeSession[];
+  /** From the crash screen, which can't check what it saves: how many things in it couldn't be read. Not in the file. */
+  lost?: number;
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -107,6 +109,7 @@ export function parseBackup(text: string): Backup {
   if (data.version > BACKUP_VERSION) {
     throw new Error('That backup is from a newer version of the app. Update the app, then try again.');
   }
+  if (data.rescued === true) return onlySound(data);
   const { app, version, exportedAt, bags, clubs } = data;
   if (!Array.isArray(bags) || !Array.isArray(clubs) || !bags.every(isBag) || !clubs.every(isClub)) throw damaged;
   const ids = new Set(bags.map((b) => b.id));
@@ -131,6 +134,31 @@ export function parseBackup(text: string): Backup {
   return { ...withRounds, ranges };
 }
 const every = <T>(v: unknown, ok: (x: unknown) => x is T): v is T[] => Array.isArray(v) && v.every(ok);
+
+/** Whatever stopped the app may be one bad record, and it is in the file with the rest. So here that one is left out, and the others are kept. */
+function onlySound(data: Record<string, unknown>): Backup {
+  let lost = 0;
+  const sound = <T>(v: unknown, ok: (x: unknown) => x is T, more: (x: T) => boolean = () => true): T[] => {
+    const all: unknown[] = Array.isArray(v) ? v : [];
+    const good = all.filter((x): x is T => ok(x) && more(x));
+    lost += all.length - good.length;
+    return good;
+  };
+  const once = <T>(by: (x: T) => string) => {
+    const seen = new Set<string>();
+    return (x: T): boolean => !seen.has(by(x)) && !!seen.add(by(x));
+  };
+  const bags = sound(data.bags, isBag);
+  const clubs = sound(data.clubs, isClub, (c) => bags.some((b) => b.id === c.bagId));
+  const rounds = sound(data.rounds, isRound, once((r) => r.id));
+  const played = new Set(rounds.map((r) => r.id));
+  const [names, numbers] = [once((e: RoundEvent) => e.id), once((e: RoundEvent) => `${e.n} ${e.roundId}`)];
+  return {
+    app: BACKUP_APP, version: data.version as number, exportedAt: String(data.exportedAt), bags, clubs, settings: readSettings(data.settings),
+    scorecards: sound(data.scorecards, isScorecard), courseEdits: sound(data.courseEdits, isCourseEdit), myCourses: sound(data.myCourses, isMyCourse),
+    rounds, roundEvents: sound(data.roundEvents, isRoundEvent, (e) => played.has(e.roundId) && names(e) && numbers(e)), ranges: sound(data.ranges, isRangeSession, once((r) => r.id)), lost,
+  };
+}
 
 /** Records to write: anything new, and anything newer than what is already here. */
 export function newerOnly<T extends { id: string; updatedAt: number }>(here: T[], incoming: T[]): T[] {

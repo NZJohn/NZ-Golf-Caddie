@@ -1,13 +1,17 @@
 import { Component, type ReactNode } from 'react';
 
-/** Last resort if a screen fails: say what happened and offer the way back. */
+/** Last resort if a screen fails: say what happened and offer the way back. If the app never got as far as a screen, `rescue.ts` has the rest. */
 export class Safety extends Component<{ children: ReactNode }, { error: Error | null }> {
   override state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
+  override componentDidCatch(error: Error) {
+    if (!window.rescue.isUp()) window.rescue.show(error.message);
+  }
   override render() {
-    if (!this.state.error) return this.props.children;
+    const { error } = this.state;
+    if (!error) return this.props.children;
     return (
       <main className="page">
         <h1>That screen stopped working</h1>
@@ -25,7 +29,10 @@ export class Safety extends Component<{ children: ReactNode }, { error: Error | 
         >
           Go to Backup
         </button>
-        <p className="hint">{this.state.error.message}</p>
+        <button className="btn grey" onClick={() => window.rescue.show(error.message)}>
+          It keeps happening
+        </button>
+        <p className="hint">{error.message}</p>
       </main>
     );
   }

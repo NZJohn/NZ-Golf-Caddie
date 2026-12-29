@@ -1,4 +1,5 @@
 import { db } from '../store/db.ts';
+import { askToKeep } from '../store/keep.ts';
 
 export const isInstalled = (): boolean =>
   matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
@@ -69,7 +70,7 @@ export async function checkWakeLock(): Promise<Check> {
 
 /** Ask the browser not to clear the player's clubs and courses when it runs short of space. */
 export async function checkStorage(): Promise<Check> {
-  const kept = (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.());
+  const kept = await askToKeep();
   return kept
     ? { ok: true, text: 'The phone will keep your clubs and courses.' }
     : { ok: false, text: isInstalled() ? 'The phone won’t promise to keep your clubs and courses. Save a backup now and then.' : 'Install the app so the phone keeps your clubs and courses.' };

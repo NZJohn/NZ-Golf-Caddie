@@ -4,12 +4,13 @@ import type { Round } from '../../round/types.ts';
 import { getSettings } from '../../store/db.ts';
 import { Icon } from '../controls.tsx';
 import { Group } from '../layout.tsx';
-import { saveBackup } from '../saveFile.ts';
+import { backupFile, saveBackup, useReady } from '../saveFile.ts';
 
 /** For the end of a round: asks for a backup. */
 export function BackupPrompt({ round }: { round: Round }) {
   const settings = useLiveQuery(getSettings, []);
   const [problem, setProblem] = useState('');
+  const file = useReady(backupFile, 'backup');
   const run = (save: () => Promise<boolean>) => {
     setProblem('');
     save().catch((e: Error) => setProblem(e.message));
@@ -32,7 +33,7 @@ export function BackupPrompt({ round }: { round: Round }) {
           <span className="row-text">This round is in your last backup</span>
         </div>
       ) : (
-        <button className="row action" onClick={() => run(saveBackup)}>
+        <button className="row action" onClick={() => run(() => saveBackup(file))}>
           Save a backup
         </button>
       )}

@@ -9,11 +9,13 @@ import { Alert, Group, LinkRow, Screen } from './layout.tsx';
 import { LoadBackup } from './LoadBackup.tsx';
 import { checkGps, checkOffline, checkStorage, checkWakeLock, installPrompt, isInstalled, isIPhone, type Check } from './phone.ts';
 import { go } from './route.ts';
-import { saveBackup, saveRounds } from './saveFile.ts';
+import { backupFile, give, roundsFile, saveBackup, useReady } from './saveFile.ts';
+import { Aside } from './settings/Aside.tsx';
 import { CaddiePage, caddieNote } from './settings/CaddiePage.tsx';
 import { CoursesPage } from './settings/CoursesPage.tsx';
 import { Credits } from './settings/Credits.tsx';
 import { LiesPage, liesNote } from './settings/LiesPage.tsx';
+import { KeptHere } from './settings/Kept.tsx';
 import { keyNote, PhotosPage } from './settings/PhotosPage.tsx';
 import { SubPage } from './settings/SubPage.tsx';
 import { toast } from './toast.tsx';
@@ -217,6 +219,8 @@ function BackupSettings({ settings }: { settings: Settings }) {
   const [problem, setProblem] = useState('');
 
   const rounds = useRounds();
+  const file = useReady(backupFile, 'backup');
+  const allRounds = useReady(roundsFile, 'rounds');
   const run = (save: () => Promise<boolean>) => {
     setProblem('');
     save().catch((e: Error) => setProblem(e.message));
@@ -237,18 +241,20 @@ function BackupSettings({ settings }: { settings: Settings }) {
             {settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleDateString('en-NZ', { dateStyle: 'medium' }) : 'Never'}
           </span>
         </div>
-        <button className="row action" onClick={() => run(saveBackup)}>
+        <button className="row action" onClick={() => run(() => saveBackup(file))}>
           Save a backup
         </button>
         <LoadBackup />
       </Group>
       {!!rounds?.length && (
         <Group note="Your rounds on their own, in a file that loads like a backup. They are in every backup as well.">
-          <button className="row action" onClick={() => run(() => saveRounds())}>
+          <button className="row action" onClick={() => run(async () => give(await allRounds()))}>
             Save all rounds to a file
           </button>
         </Group>
       )}
+      <Aside />
+      <KeptHere />
       <Group title="What’s in a backup" note="Downloaded courses aren’t in it, because you can download them again. Nor is your LINZ key.">
         {['Your rounds, with every shot and score', 'Your bags, clubs and settings', 'Your range sessions', 'Scorecards you’ve entered', 'Changes you’ve made to courses', 'Your favourite courses'].map((what) => (
           <div key={what} className="row check">
