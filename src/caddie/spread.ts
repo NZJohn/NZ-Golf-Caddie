@@ -2,9 +2,10 @@
  * Where a player's shots finish round the one they meant: a few hundred of them, the same ones every time.
  *
  * Not a tidy oval. Most are struck well enough and scatter evenly. Some are caught thin or heavy and come up short, more
- * of them the higher the handicap. Every figure is an estimate until the player's own shots say better.
+ * of them the higher the handicap. Every figure is an estimate until the player's own shots say better, and then
+ * `Club.scatter` has them.
  */
-import { estimateSpread } from '../bag/estimate.ts';
+import { estimateSpread, type Spread } from '../bag/estimate.ts';
 import type { Club } from '../bag/model.ts';
 import type { SwingSize } from './calibrate.ts';
 
@@ -28,6 +29,8 @@ export interface Pattern {
   bad: number;
   /** Where the usual miss pulls the middle, in shares of `depthM` and `sideM`. */
   pull: [long: number, right: number];
+  /** Metres right (+) or left of the target that the player's own shots finish round. Missing when only the usual miss is known. */
+  rightM?: number;
   /** For a shot that curves: how much shorter one that finishes right is. */
   lean: number;
 }
@@ -37,10 +40,16 @@ const PART_SWING = 1.2;
 /** A phone's accuracy is the ring it is in two times in three, and this turns that into one direction of it. */
 export const RING = 1.5;
 const clampHandicap = (h: number | null): number => Math.max(-5, Math.min(54, h ?? 20));
+const MOST_BAD = 0.35;
+
+/** Two shots in three from a good lie finish within this, long or short and to the side. From the player's own shots with the club once there are some. */
+export const spreadOf = ({ kind, scatter: own }: Pick<Club, 'kind' | 'scatter'>, carryM: number, handicap: number | null): Spread =>
+  own ? { depth: own.depth * carryM, side: own.side * carryM } : estimateSpread(kind === 'putter' ? 'wedge' : kind, carryM, handicap);
 
 export function patternOf(q: PatternQuestion): Pattern {
   const { club } = q;
-  const usual = estimateSpread(club.kind === 'putter' ? 'wedge' : club.kind, q.carryM, q.handicap);
+  const own = club.scatter;
+  const usual = spreadOf(club, q.carryM, q.handicap);
   const gps = (q.accuracyM ?? 0) / RING;
   const part = q.size === 'full' ? 1 : PART_SWING;
   const miss = club.miss === 'left' ? [0, -1] : club.miss === 'right' ? [0, 1] : club.miss === 'short' ? [-1, 0] : club.miss === 'long' ? [1, 0] : [0, 0];
@@ -48,8 +57,9 @@ export function patternOf(q: PatternQuestion): Pattern {
     carryM: q.carryM,
     depthM: Math.hypot(usual.depth * q.lieSpread * part, gps),
     sideM: Math.hypot(usual.side * q.lieSpread, gps),
-    bad: Math.min(0.35, (0.06 + 0.006 * Math.max(0, clampHandicap(q.handicap))) * Math.sqrt(q.lieSpread)),
-    pull: miss as [number, number],
+    bad: Math.min(MOST_BAD, (own?.bad ?? 0.06 + 0.006 * Math.max(0, clampHandicap(q.handicap))) * Math.sqrt(q.lieSpread)),
+    pull: [miss[0]!, own ? 0 : miss[1]!],
+    ...(own && { rightM: own.right * q.carryM }),
     lean: club.shape === 'straight' ? 0 : 0.3,
   };
 }
@@ -57,18 +67,21 @@ export function patternOf(q: PatternQuestion): Pattern {
 /** How far the usual miss moves the middle, and how much longer that side's misses are than the other's. */
 const PULL = 0.25;
 const SKEW = 0.25;
+/** The two together: where the middle of the shots ends up, as a share of the scatter. */
+export const MISS_SHIFT = 0.45;
 /** Share of the carry a bad strike loses. Small losses are commoner than big ones. */
-const [LEAST_LOST, MOST_LOST] = [0.08, 0.38];
+export const [LEAST_LOST, MOST_LOST] = [0.08, 0.38];
+/** Bad strikes are outside the usual spread nearly always, so the good ones sit closer in, by this, for the two in three to hold. */
+export const goodShare = (bad: number): number => 1 - 1.15 * bad + 0.8 * bad * bad;
 
 /** One shot from four numbers between 0 and 1: metres long (+) or short, and right (+) or left, of the one intended. */
 function strike(p: Pattern, a: number, b: number, c: number, d: number): [long: number, right: number] {
   const lopsided = (z: number, way: number) => z * (1 + SKEW * way * Math.sign(z)) + PULL * way;
   const bad = c < p.bad;
   const wide = lopsided(bell(b), p.pull[1]);
-  // Bad strikes are outside the usual spread nearly always, so the good ones sit closer in for the two in three to hold.
-  let long = lopsided(bell(a), p.pull[0]) * p.depthM * (1 - 1.15 * p.bad + 0.8 * p.bad * p.bad) - p.lean * wide * p.depthM * 0.6;
+  let long = lopsided(bell(a), p.pull[0]) * p.depthM * goodShare(p.bad) - p.lean * wide * p.depthM * 0.6;
   if (bad) long -= p.carryM * (LEAST_LOST + (MOST_LOST - LEAST_LOST) * d * d);
-  return [Math.max(5 - p.carryM, long), wide * p.sideM * (bad ? 1.3 : 0.94)];
+  return [Math.max(5 - p.carryM, long), wide * p.sideM * (bad ? 1.3 : 0.94) + (p.rightM ?? 0)];
 }
 
 /** The same numbers do for every club, so they are only worked out once. */
