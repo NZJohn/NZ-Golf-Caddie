@@ -1,5 +1,6 @@
 /** What makes a screen hard to see, hear or work, found by numbers. Each check gives the faults on the screen as it is now. */
 import type { Page } from '@playwright/test';
+import { goTo, sheet, sort, tap, taps } from './everywhere.ts';
 
 // ---- Contrast ----
 
@@ -45,11 +46,14 @@ async function look(page: Page): Promise<string[]> {
       // Off means it can't be used now, and is meant to look it.
       if (el.closest(':disabled, [aria-disabled="true"], .sr') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
       // What lies under a bar isn't looked at until it has scrolled clear.
+      const through = getComputedStyle(el).pointerEvents === 'none';
       const under = (x: number, y: number) => {
         const on = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+        // Taps go through a label on the map, so what is found there is the map, or the board over it.
+        if (through) return !!on && !!el.closest('.map') && !el.closest('.map')!.contains(on);
         return !!on && !(el.contains(on) || on.contains(el) || on.closest('label') === (el.closest('label') ?? 0));
       };
-      const rows = Array.from({ length: 10 }, (_, i) => getComputedStyle(el).pointerEvents === 'none' || ![0.03, 0.5, 0.97].some((x) => under(x, (i + 0.5) / 10)));
+      const rows = Array.from({ length: 10 }, (_, i) => ![0.03, 0.5, 0.97].some((x) => under(x, (i + 0.5) / 10)));
       if (r.top < 0 || r.bottom > innerHeight || rows.filter(Boolean).length < 4) return;
       const c = parse(colour);
       c[3] *= seeThrough(el);
@@ -140,6 +144,7 @@ const NEED_NAMES = /^(button|link|textbox|searchbox|combobox|checkbox|radio|swit
 
 /** What a screen reader is told: the browser's own list of names and roles, in the order it reads them. */
 export async function heard(page: Page): Promise<{ faults: string[]; order: string[] }> {
+  await page.waitForFunction(() => document.querySelector('h1, dialog[open]'), null, { timeout: 5000 }).catch(() => undefined);
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as unknown as { nodes: Node[] };
   await cdp.detach();
@@ -147,6 +152,7 @@ export async function heard(page: Page): Promise<{ faults: string[]; order: stri
   const faults: string[] = [];
   const order: string[] = [];
   let heading = 0;
+  let under = '';
   let firsts = 0;
   const mains: string[] = [];
   /** The named parts of the page that hold what is being read. */
@@ -167,9 +173,10 @@ export async function heard(page: Page): Promise<{ faults: string[]; order: stri
         if (!heading && level > (within.some((w) => /^(alert)?dialog/i.test(w)) ? 2 : 1)) faults.push(`the first heading, "${name}", is level ${level}`);
         if (!name) faults.push('a heading has no words');
         heading = level;
+        under = name;
       }
       if (/button|link|textbox|searchbox|slider|switch|radio|heading|image|img|dialog|region|main|navigation|status|alert|group|StaticText/i.test(role) && name) order.push(`${role}: ${name}`);
-      if (/^(button|link|textbox|switch)$/.test(role) && name) told.push(`${role}: ${name}${within.length ? `, in ${within.at(-1)}` : ''}`);
+      if (/^(button|link|textbox|switch)$/.test(role) && name) told.push(`${role}: ${name}${within.length ? `, in ${within.at(-1)}` : ''}${under ? `, under ${under}` : ''}`);
     } else if (has('focusable') && has('hidden') !== true) faults.push(`something that takes the focus is hidden from screen readers (${role})`);
     const part = !n.ignored && !!name && /^(group|region|navigation|dialog|alertdialog|list|radiogroup)$/i.test(role);
     if (part) within.push(`${role} "${name}"`);
@@ -197,7 +204,8 @@ export async function heard(page: Page): Promise<{ faults: string[]; order: stri
         if (!el.matches('button, a')) continue;
         const seen = [...el.querySelectorAll('*'), el].flatMap((e) => (e.closest('.sr, [aria-hidden]') ? [] : [...e.childNodes].filter((n) => n.nodeType === 3 && e.checkVisibility()).flatMap((n) => flat(n.textContent!).split(' ')))).filter((w) => w.length > 1);
         const label = flat(el.getAttribute('aria-label')!).split(' ');
-        if (seen.length && !seen.some((w) => label.includes(w))) out.push(`"${el.innerText.replace(/\s+/g, ' ')}" is called "${el.getAttribute('aria-label')}"`);
+        // "7i" and "PW" are said as anyone would read them out.
+        if (seen.length && !seen.some((w) => label.includes(w) || /^(\d+[wih]|[agpls]w|\d\dw?)$/.test(w))) out.push(`"${el.innerText.replace(/\s+/g, ' ')}" is called "${el.getAttribute('aria-label')}"`);
       }
       return out;
     })),
@@ -300,7 +308,7 @@ export async function tabbing(page: Page): Promise<string[]> {
   const all = await page.evaluate(() => {
     const root: Element = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
     const list = [...root.querySelectorAll<HTMLElement>('button, a[href], select, summary, input, textarea, [tabindex]')].filter(
-      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.checkVisibility({ visibilityProperty: true }) && !(el.matches('input[type="radio"]') && !(el as HTMLInputElement).checked && el.closest('fieldset')?.querySelector(':checked')),
+      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.checkVisibility({ visibilityProperty: true }) && !(el.matches('input[type="radio"]') && el !== (el.closest('fieldset')?.querySelector(':checked') ?? el.closest('fieldset')?.querySelector('input'))),
     );
     list.forEach((el, i) => el.setAttribute('data-tab-check', String(i)));
     // From the top, wherever the last tap was.
@@ -313,7 +321,7 @@ export async function tabbing(page: Page): Promise<string[]> {
   const faults: string[] = [];
   const seen = new Set<number>();
   let last = -1;
-  for (let i = 0; i < all.length + 3; i++) {
+  for (let i = 0; i < all.length * 1.5 + 5; i++) {
     await page.keyboard.press('Tab');
     const at = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
@@ -344,6 +352,32 @@ export async function tabbing(page: Page): Promise<string[]> {
   all.forEach((name, i) => !seen.has(i) && faults.push(`Tab never reaches ${name}`));
   await page.evaluate(() => document.querySelectorAll('[data-tab-check]').forEach((el) => el.removeAttribute('data-tab-check')));
   return [...new Set(faults)];
+}
+
+/** Opens every sheet at an address from the keyboard. The focus has to go into it, and back to what opened it when it is shut. */
+export async function sheets(page: Page, place: string, done: Set<string>): Promise<string[]> {
+  const faults: string[] = [];
+  const kind = place.split('/').filter((_, i) => i !== 1).join('/');
+  const at = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return { name: (el?.getAttribute('aria-label') || (el as HTMLElement | null)?.innerText || '').replace(/\s+/g, ' ').trim(), on: el === document.body || !el ? 'nothing' : el.closest('dialog[open]') ? 'the sheet' : 'the page' };
+  });
+  await goTo(page, place);
+  for (const { name } of await taps(page)) {
+    if (done.has(`${kind} ${sort(name)}`)) continue;
+    done.add(`${kind} ${sort(name)}`);
+    await goTo(page, 'settings/about');
+    await goTo(page, place);
+    if (!(await tap(page, name, 'Enter')) || (await sheet(page)) === null) continue;
+    const title = await sheet(page);
+    if ((await at()).on !== 'the sheet') faults.push(`"${title}" opens, and the focus is on ${(await at()).on}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+    const back = await at();
+    if ((await sheet(page)) !== null) faults.push(`Escape doesn't shut "${title}"`);
+    else if (back.on === 'nothing' || sort(back.name) !== sort(name)) faults.push(`"${title}" shuts, and the focus goes from "${name}" to ${back.on === 'nothing' ? 'nothing' : `"${back.name.slice(0, 60)}"`}`);
+  }
+  return faults;
 }
 
 // ---- Large text ----

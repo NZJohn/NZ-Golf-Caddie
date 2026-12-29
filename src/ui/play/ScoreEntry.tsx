@@ -142,7 +142,7 @@ function OnePlayer({ state, hole, player, offered, onChange }: OneProps) {
           </button>
         ))}
         {!more && (
-          <button aria-pressed={beyond || !!score?.pickedUp} aria-expanded={more} aria-label={`More scores for ${name}`} onClick={() => setMore(true)}>
+          <button aria-pressed={beyond || !!score?.pickedUp} aria-expanded={more} aria-label={`${score?.pickedUp ? 'Up. ' : beyond ? `${shown}. ` : ''}More scores for ${name}`} onClick={() => setMore(true)}>
             {beyond ? shown : <span className="word">{score?.pickedUp ? 'Up' : 'More'}</span>}
           </button>
         )}
