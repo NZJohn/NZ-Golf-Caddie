@@ -186,6 +186,10 @@ describe('fairways', () => {
     for (const why of ['lost', 'outOfBounds'] as const) expect(first([tee(), penalty(why), tee(), hit([0, 200]), putt([0, 355]), card1(6, 2, 1)]).fairway).toBe('missed');
     expect(first([tee(), penalty('water'), hit([0, 200]), putt([0, 355]), card1(5, 2, 1)]).fairway).toBe('missed');
   });
+  it('are not counted by lost balls alone where the map has none', () => {
+    const r = facts([hit([600, 0], { lie: 'tee' }, 'h3'), { ...penalty('lost'), hole: 'h3' } as EventBody, hit([600, 0], { lie: 'tee' }, 'h3'), hit([600, 200], {}, 'h3'), card1(8, 2, 1, {}, 'h3')]);
+    expect(r.holes[2]).toMatchObject({ fairway: null, shots: [{ after: 'lost' }, {}, {}] });
+  });
   it('are not known for a par 3, with no fairway on the map, with the tee shot not marked, or with nothing after it', () => {
     const r = facts([
       hit([200, 0], { lie: 'tee' }, 'h2'), hit([330, 0], {}, 'h2'), card1(3, 1, 0, {}, 'h2'),

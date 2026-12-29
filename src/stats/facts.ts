@@ -189,13 +189,13 @@ const outlines = (course: Course, ids: string[]): LngLat[][][] =>
  */
 function fairwayHit(par: number | null, shots: ShotFact[], next: Shot | undefined, all: boolean, course: Course | null, hole: Hole | null, terrain: Terrain | null): HoleFact['fairway'] {
   const tee = shots[0];
-  if (par === null || par < 4 || !tee || (tee.lie !== 'tee' && !all)) return null;
+  // Balls that are gone would be the only drives counted where nobody can say what hit it: "0 of 5" on a course with no fairways drawn.
+  if (par === null || par < 4 || !tee || (tee.lie !== 'tee' && !all) || !course || !hole || !outlines(course, hole.fairwayIds).length) return null;
   if (tee.after === 'holed' || tee.after === 'green') return 'hit';
   if (tee.after === 'lost' || tee.after === 'outOfBounds' || tee.after === 'water') return 'missed';
-  if (!next || !course || !hole || tee.after === null) return null;
+  if (!next || tee.after === null) return null;
   const f = localFrame(next.from);
   const own = outlines(course, hole.fairwayIds).map((p) => p.map((r) => r.map(f.toXY)));
-  if (!own.length) return null;
   // The lie saved with a shot is the app's guess unless the player changed it. The guess depends on whether the heights had opened yet.
   const guesses = [terrain, null].map((t) => guessLie(course, hole.id, next.from, t, false).lie);
   const theirs = next.lie !== null && next.accuracyM !== null && !guesses.includes(next.lie);
