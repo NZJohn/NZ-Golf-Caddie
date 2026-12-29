@@ -70,7 +70,7 @@ function Scoring({ rounds }: { rounds: StatsProps['rounds'] }) {
   const { pickedUp } = summarise(rounds);
   const par = kinds.some((n) => n);
   return (
-    <Group title="Scoring" note={[par && pickedUp > 0 && `Not counting ${pickedUp === 1 ? 'a hole' : `${pickedUp} holes`} you picked up on.`, AVERAGES].filter(Boolean).join(' ')}>
+    <Group title="Scoring" note={[par && pickedUp > 0 && `Not counting ${pickedUp === 1 ? 'a hole' : `${pickedUp} holes`} you picked up on.`, par && AVERAGES].filter(Boolean).join(' ')}>
       <Figure measure="score" rounds={rounds} />
       {par && <Strip title="Holes by score" parts={KINDS.map((name, i) => ({ name, n: kinds[i]! }))} />}
       {pars.map((m) => (
