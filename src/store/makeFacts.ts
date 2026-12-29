@@ -69,20 +69,23 @@ interface Opened {
   course: Course | null;
   terrain: Terrain | null;
   broken: boolean;
+  /** Not on this phone. */
+  gone: boolean;
 }
 async function openCourse(id: string): Promise<Opened> {
   // Read together: an update between the two would put new heights on the old scale.
-  const [saved, edits, cards, file] = await db.transaction('r', db.packs, db.courseEdits, db.scorecards, db.packFiles, () =>
+  const [here, saved, edits, cards, file] = await db.transaction('r', [db.downloads, db.packs, db.courseEdits, db.scorecards, db.packFiles], () =>
     Promise.all([
+      db.downloads.get(id),
       db.packs.get(id),
       db.courseEdits.where('courseId').equals(id).toArray(),
       db.scorecards.where('courseId').equals(id).toArray(),
       db.packFiles.get(`${id}/terrain`),
     ]));
-  if (!saved) return { id, course: null, terrain: null, broken: false };
+  if (!saved) return { id, course: null, terrain: null, broken: false, gone: !here };
   const meta = saved.pack.terrain;
   const terrain = meta && file ? await gunzip(file.bytes).then((b) => decodeTerrain(b, meta)).catch(() => null) : null;
-  return { id, course: buildCourse(saved.pack, edits, cards), terrain, broken: !!meta && !terrain };
+  return { id, course: buildCourse(saved.pack, edits, cards), terrain, broken: !!meta && !terrain, gone: false };
 }
 
 /** Written down this many at a time. Every time it is, screens read what is new. */
@@ -111,7 +114,7 @@ export async function makeFacts(list: Source[], said: (kept: string[], noRoom: K
     if (!round) continue;
     if (on?.id !== courseId) on = await openCourse(courseId);
     // The course has been taken off since the list was made. Marked as made with it, they would never be made again.
-    if (!on.course && madeFrom !== ofRound(round)) continue;
+    if (on.gone && madeFrom !== ofRound(round)) continue;
     const from = on.broken ? madeFrom + NO_HEIGHTS : madeFrom;
     const events = await eventsOf(id);
     let facts: RoundFacts | null = null;
