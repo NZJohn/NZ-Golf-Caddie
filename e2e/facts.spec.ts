@@ -1,0 +1,110 @@
+/** What a finished round came to: worked out behind the scenes, kept on the phone, and quick to open however many there are. */
+import type { Page } from '@playwright/test';
+import type { Round, RoundEvent } from '../src/round/types.ts';
+import type { RoundFacts } from '../src/stats/types.ts';
+import { forecast } from './forecast.ts';
+import { button, choose, expect, heading, test } from './golfer.ts';
+import { rows } from './play-steps.ts';
+import { openAt, putSeason, season, type Season } from './season.ts';
+
+interface Kept {
+  id: string;
+  madeFrom: string;
+  facts: RoundFacts;
+}
+const kept = async (page: Page): Promise<Record<string, Kept>> => Object.fromEntries((await rows<Kept>(page, 'roundFacts')).map((r) => [r.id, r]));
+/** Without what the test itself changes: the bag, and all the times. */
+const bare = (f: RoundFacts) => ({ ...f, madeFrom: '', bagId: '', holes: f.holes.map((h) => ({ ...h, shots: h.shots.map((s) => ({ ...s, at: 0 })) })) });
+/** Nobody asked for these. They are made a moment after a round ends. */
+const SOON = { timeout: 15_000 };
+
+test('worked out when a round is finished, right to the last figure, and gone with the round', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  watch.expected.push(/GPU stall due to ReadPixels/); // the map of its shots
+  const s = season(3, 'facts', { competitions: 0.5 });
+  const last = s.rounds[2]!;
+  // The last one has yet to be finished.
+  await putSeason(page, { ...s, rounds: s.rounds.map((r) => (r === last ? { ...r, finishedAt: null, competition: false } : r)), events: s.events.filter((e) => e.roundId !== last.id || e.kind !== 'finish') });
+  await openAt(page, 'play');
+  await expect(button(page, 'Finish this round')).toBeVisible();
+  expect(await kept(page)).toEqual({});
+  await button(page, 'Finish this round').tap();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Finish' }).tap();
+  await expect.poll(async () => Object.keys(await kept(page)).length, SOON).toBe(3);
+
+  const now = await kept(page);
+  for (const [i, f] of s.facts.entries()) expect(bare(now[f.id]!.facts)).toEqual(bare(i === 2 ? { ...f, competition: false } : f));
+
+  await page.goto(`./#play/${encodeURIComponent(last.id)}/summary`);
+  await button(page, 'Delete this round').tap();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).tap();
+  await expect.poll(async () => Object.keys(await kept(page)).sort()).toEqual([s.rounds[0]!.id, s.rounds[1]!.id].sort());
+  await button(page, 'Undo').tap();
+  await expect.poll(async () => (await rows(page, 'rounds')).length).toBe(3);
+  await openAt(page, 'play/stats');
+  await expect(page.locator('.which')).toContainText('3 rounds', SOON);
+  expect(bare((await kept(page))[last.id]!.facts)).toEqual(bare({ ...s.facts[2]!, competition: false }));
+});
+
+/** Every round again and again, a week further back each time. */
+function copies(s: Season, count: number): Pick<Season, 'rounds' | 'events'> {
+  const rounds: Round[] = [];
+  const events: RoundEvent[] = [];
+  for (let i = 0; i < count; i++) {
+    const r = s.rounds[i % s.rounds.length]!;
+    const by = -Math.floor(i / s.rounds.length) * s.rounds.length * 7 * 86_400_000;
+    const id = `${r.id}~${i}`;
+    rounds.push({ ...r, id, startedAt: r.startedAt + by, finishedAt: r.finishedAt! + by, updatedAt: r.updatedAt + by });
+    for (const e of s.events) if (e.roundId === r.id) events.push({ ...e, id: `${e.id}~${i}`, roundId: id, at: e.at + by } as RoundEvent);
+  }
+  return { rounds, events };
+}
+
+test('two hundred rounds with every shot marked: made without freezing the screen, then open in under a second', async ({ page }) => {
+  test.setTimeout(150_000);
+  const s = season(10, 'many');
+  await putSeason(page, copies(s, 200));
+  await openAt(page, 'play/stats');
+  await page.evaluate(() => {
+    let last = performance.now();
+    const gaps: number[] = ((window as unknown as { gaps: number[] }).gaps = []);
+    const look = (now: number) => (gaps.push(now - last), (last = now), requestAnimationFrame(look));
+    requestAnimationFrame(look);
+  });
+  const from = Date.now();
+  // Only counted, because reading them all here would hold the page up.
+  const count = () =>
+    page.evaluate(() => new Promise<number>((ok) => {
+      const open = indexedDB.open('golf-caddie');
+      open.onsuccess = () => {
+        const ask = open.result.transaction('roundFacts').objectStore('roundFacts').count();
+        ask.onsuccess = () => (open.result.close(), ok(ask.result));
+      };
+    }));
+  await expect.poll(count, { timeout: 90_000, intervals: [250] }).toBe(200);
+  const gaps = await page.evaluate(() => (window as unknown as { gaps: number[] }).gaps.sort((a, b) => b - a));
+  console.log(`200 rounds worked out in ${Date.now() - from} ms or less. Longest waits for a frame: ${gaps.slice(0, 5).map(Math.round).join(', ')} ms`);
+  expect(gaps[0], 'milliseconds the screen stood still').toBeLessThan(300);
+
+  // Every one of them, and not this season alone. The choice holds until the app is closed.
+  const cdp = await page.context().newCDPSession(page);
+  for (const rate of [1, 4, 6]) {
+    await openAt(page, 'play');
+    await expect(page.getByRole('main').getByRole('link', { name: /^Your game/ })).toBeVisible();
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    const took = await page.evaluate(async () => {
+      const start = performance.now();
+      location.hash = 'play/stats';
+      while (!document.querySelector('.sign.first')) await new Promise((f) => requestAnimationFrame(f));
+      return performance.now() - start;
+    });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    console.log(`Your game with 200 whole rounds opened in ${Math.round(took)} ms with the processor ${rate} times slower`);
+    if (rate === 4) expect(took).toBeLessThan(1000);
+  }
+  await expect(heading(page, 'Your game')).toBeVisible();
+  await page.locator('.which').tap();
+  await choose(page, 'When', 'All rounds');
+  await button(page, 'Done').tap();
+  await expect(page.locator('.which')).toContainText('200 rounds');
+});

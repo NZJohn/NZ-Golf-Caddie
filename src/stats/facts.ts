@@ -26,6 +26,8 @@ const DRIVE_M = 230;
 const BY_HAND_M = 4;
 /** And the flag, going by how it was said. Estimates too. */
 const FLAG_M = { placed: 4, part: 8, guess: 14 };
+/** As the round screen has it for a second ball. */
+const SAME_TEE_M = 15;
 /** Off the middle of the hole by less than this, a miss is short or long of the fairway and not to one side. */
 const SIDE_M = 8;
 
@@ -234,12 +236,16 @@ function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
   const { shots } = marks;
   const flag = course && hole ? flagAt(course, hole, state.pins[h.key]) : null;
   const left = shots.map((s) => flag && distanceM(s.from, flag));
-  const lies = shots.map((s, i): Lie | null => {
-    const lie = marks.really.get(s.id) ?? s.lie; // the fringe counts as fairway
-    if (lie || !course || !hole) return lie;
+  const lies: (Lie | null)[] = [];
+  shots.forEach((s, i) => {
+    const before = shots[i - 1];
+    // Another ball off the tee after one that is gone. By the map, a tee is just a place on the hole.
+    const again = before && lies[i - 1] === 'tee' && (s.lie === null || s.accuracyM === null) && distanceM(before.from, s.from) < SAME_TEE_M;
+    const lie = again ? 'tee' : (marks.really.get(s.id) ?? s.lie); // the fringe counts as fairway
+    if (lie || !course || !hole) return void lies.push(lie);
     // In a competition the app doesn't guess at one.
     const guess = guessLie(course, hole.id, s.from, terrain, i === 0);
-    return guess.sure || hole.fairwayIds.length ? guess.lie : null;
+    lies.push(guess.sure || hole.fairwayIds.length ? guess.lie : null);
   });
   return shots.map((s, i): ShotFact => {
     const next = shots[i + 1];
