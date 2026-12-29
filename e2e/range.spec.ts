@@ -68,6 +68,12 @@ test('undo gives the number back, and any ball can be put right or taken out', a
   await expect(page.locator('.range-last')).toHaveText('Last ball 201 m, left.');
   await key(page, 'Undo').tap();
   await expect(typed(page)).toContainText('201');
+  // The next digit starts a new number, and so it does after a round one.
+  await key(page, '9').tap();
+  await expect(typed(page)).toHaveText(/^9 m$/);
+  await key(page, 'Clear').tap();
+  await page.locator('.near').first().tap();
+  await type(page, 201);
   await expect(page.locator('.range-last')).toHaveText('Last ball 196 m, left.');
   await page.waitForTimeout(700);
   await key(page, 'Right').tap();

@@ -16,6 +16,7 @@ import type { BrowserContextOptions, Locator, Page } from '@playwright/test';
 import * as nextSteps from './golfer.ts';
 import { expect, test as base } from './golfer.ts';
 import { liveVersion, type Built } from './live.ts';
+import { put, session } from './range-steps.ts';
 import { shot } from './shots.ts';
 import { BASE } from './site.ts';
 
@@ -618,7 +619,13 @@ test('with the app open twice, Update in one brings the other along', async ({ p
 test('if the new version has to be withdrawn, going back to the old one keeps everything', async ({ page, site, versions, phone, watch }) => {
   test.slow();
   await hasLiveVersion(page, versions, phone);
+  const sessions = async () => (await kept(page)).tables['golf-caddie/ranges'];
+  let before: unknown[] | undefined;
   for (const [to, from] of [['next', 'live'], ['live', 'next']] as const) {
+    if (from === 'next') {
+      await put(page, { ranges: [session('s')] });
+      before = await sessions();
+    }
     site.publish(versions[to]);
     await comeBack(page);
     await expect(ready(page)).toBeVisible(SLOW);
@@ -628,6 +635,9 @@ test('if the new version has to be withdrawn, going back to the old one keeps ev
     await expectAllKept(page, phone.kept);
   }
   expect(await look(page, versions.live.steps)).toEqual(phone.seen);
+  // What only the new version knows about waits for it to come back.
+  expect(before).toHaveLength(1);
+  expect(await sessions()).toEqual(before);
 });
 
 // ---- Backups ----
@@ -674,6 +684,7 @@ test('a backup saved by this version is taken by the live one, or turned away wi
   await page.goto('./');
   await expect(next.steps.heading(page, 'What’s in your bag?')).toBeVisible();
   await next.steps.loadBackup(page, backupFile(phone.backup));
+  await put(page, { ranges: [session('s')] });
   const { path } = await next.steps.saveBackup(page);
   const newer = readFileSync(path);
 
@@ -688,6 +699,15 @@ test('a backup saved by this version is taken by the live one, or turned away wi
   if (version(newer) > version(phone.backup)) {
     await expect(page.getByRole('alert')).toContainText('newer version of the app');
     expect(await kept(page)).toEqual(empty);
+    // A phone in use keeps what it has.
+    await live.steps.loadBackup(page, backupFile(phone.backup));
+    await live.steps.openTab(page, 'My bag');
+    await expect(live.steps.clubRow(page, 'Wānaka special')).toBeVisible();
+    await live.steps.openSettings(page, 'Backup');
+    const mine = await kept(page);
+    await live.steps.loadBackup(page, backupFile(newer));
+    await expect(page.getByRole('alert')).toContainText('newer version of the app');
+    expect(await kept(page)).toEqual(mine);
   } else {
     await live.steps.openTab(page, 'My bag');
     await expect(live.steps.clubRow(page, 'Wānaka special')).toBeVisible();
