@@ -7,13 +7,15 @@ import { allowed } from '../round/competition.ts';
 import { replay } from '../round/replay.ts';
 import type { Round, RoundEvent } from '../round/types.ts';
 import type { Weather } from '../round/weather.ts';
+import type { RangeSession } from '../range/types.ts';
+import type { RoundFacts } from '../stats/types.ts';
 import { BACKUP_APP, BACKUP_VERSION, mergeClub, mergeEvents, mergeMyCourse, newerOnly, type Backup } from './backup.ts';
 import { withStuck } from './held.ts';
 
 /** Ids of deleted records. Nothing reads them yet: a future sync would need them. */
 interface Deleted {
   id: string;
-  table: 'bags' | 'clubs' | 'scorecards' | 'courseEdits' | 'rounds';
+  table: 'bags' | 'clubs' | 'scorecards' | 'courseEdits' | 'rounds' | 'ranges';
   at: number;
 }
 
@@ -40,6 +42,16 @@ interface PackFile {
   bytes: Uint8Array;
 }
 
+/** What a finished round came to. Made again whenever it is missing or `madeFrom` no longer fits, so it is in no backup. */
+export interface KeptFacts {
+  /** The round's id. */
+  id: string;
+  /** See `RoundFacts.madeFrom`. */
+  madeFrom: string;
+  /** Null when nothing can be made of the round, so that it isn't tried again and again. */
+  facts: RoundFacts | null;
+}
+
 // 'strict' waits until the phone has really written it down, so a flat battery loses nothing that was shown as saved.
 export const db = new Dexie('golf-caddie', { chromeTransactionDurability: 'strict' }) as Dexie & {
   bags: EntityTable<Bag, 'id'>;
@@ -56,12 +68,16 @@ export const db = new Dexie('golf-caddie', { chromeTransactionDurability: 'stric
   /** Only ever added to. A round's events are read in order of `n`. */
   roundEvents: EntityTable<RoundEvent, 'id'>;
   weather: EntityTable<Weather, 'courseId'>;
+  roundFacts: EntityTable<KeptFacts, 'id'>;
+  ranges: EntityTable<RangeSession, 'id'>;
 };
 db.version(1).stores({ bags: 'id', clubs: 'id, bagId', settings: 'id', deleted: 'id' });
 db.version(2).stores({ myCourses: 'id', scorecards: 'id, courseId', courseEdits: 'id, courseId', downloads: 'id', packs: 'id', packFiles: 'id, courseId' });
 
 // The pair of round and number can be used once only, so two taps at the same moment can't both be event 7.
 db.version(3).stores({ rounds: 'id, startedAt, finishedAt', roundEvents: 'id, &[roundId+n]', weather: 'courseId' });
+// The pair lets a screen see which facts are here, and whether they are still right, without reading them all.
+db.version(4).stores({ roundFacts: 'id, [id+madeFrom]', ranges: 'id, startedAt' });
 
 export const newId = (): string => crypto.randomUUID();
 
@@ -179,7 +195,7 @@ export const eventsOf = (roundId: string): Promise<RoundEvent[]> => db.roundEven
 
 /** Adds a backup to what is here and says how many records changed. On an empty phone it becomes everything. */
 export const loadBackup = (b: Backup): Promise<number> =>
-  db.transaction('rw', [db.bags, db.clubs, db.settings, db.deleted, db.scorecards, db.courseEdits, db.myCourses, db.rounds, db.roundEvents], async () => (await loadClubs(b)) + (await loadCourseWork(b)) + (await loadRounds(b)));
+  db.transaction('rw', [db.bags, db.clubs, db.settings, db.deleted, db.scorecards, db.courseEdits, db.myCourses, db.rounds, db.roundEvents, db.roundFacts], async () => (await loadClubs(b)) + (await loadCourseWork(b)) + (await loadRounds(b)));
 
 /** Records to write after merging each with the one already here. */
 function changed<T extends { id: string }>(here: T[], incoming: T[], merge: (mine: T, theirs: T) => T): T[] {
@@ -221,6 +237,7 @@ async function loadRounds({ rounds = [], roundEvents = [] }: Backup): Promise<nu
     await db.roundEvents.bulkAdd(changed);
     const newer = mine && mine.updatedAt >= r.updatedAt ? mine : r;
     await db.rounds.put({ ...newer, competition, finishedAt: replay(newer, events).round.finishedAt });
+    await db.roundFacts.delete(r.id);
     count++;
   }
   return count;
