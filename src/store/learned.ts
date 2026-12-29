@@ -47,7 +47,8 @@ function keep(k: Kept): void {
 }
 
 /** The parts of a club that change what its shots say. Not its place in the list. */
-const mattersOf = ({ id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor }: Club) => [id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor];
+const mattersOf = (clubs: Club[]) => clubs.map(partsOf).sort((a, b) => (a[0]! < b[0]! ? -1 : 1));
+const partsOf = ({ id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor }: Club) => [id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor];
 /** Short, because it is kept. */
 function hash(text: string): string {
   let [a, b] = [0x811c9dc5, 0x1000193];
@@ -66,7 +67,7 @@ async function bringUpToDate(bagId: string): Promise<void> {
   const range = sessions.filter((s) => s.finishedAt !== null && s.shots.length > 0);
   const more: LearnAsk[4] = { lies: settings.lies, windGrowsWithHeight: settings.windGrowsWithHeight, no: settings.noChange };
   const key = hash(JSON.stringify([
-    VERSION, bag.id, bag.handicap, bag.measuredTempC, bag.measuredAltitudeM, clubs.map(mattersOf), more,
+    VERSION, bag.id, bag.handicap, bag.measuredTempC, bag.measuredAltitudeM, mattersOf(clubs), more,
     stock.rounds.map((r) => [r.id, r.madeFrom]), range.map((s) => [s.id, s.updatedAt, s.shots.length]),
   ]));
   now();
@@ -114,7 +115,7 @@ const listen = (f: () => void) => {
 export function useLearned(bag: Bag | undefined, clubs: Club[], settings: Settings | undefined, { quiet, at }: { quiet: boolean; at: string }): Learned | null {
   const locked = useCompetition();
   const learned = useSyncExternalStore(listen, now);
-  const about = JSON.stringify([clubs.map(mattersOf), bag, settings?.lies, settings?.noChange, settings?.windGrowsWithHeight]);
+  const about = JSON.stringify([mattersOf(clubs), bag, settings?.lies, settings?.noChange, settings?.windGrowsWithHeight]);
   useEffect(() => {
     if (!bag || quiet || locked) return;
     // Not in the way of a screen that has only just opened.
