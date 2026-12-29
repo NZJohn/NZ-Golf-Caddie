@@ -51,6 +51,7 @@ export function PickCourse({ rounds, href }: { rounds: Round[]; href: (id: strin
       );
     });
 
+  const many = `There are ${ALL.length} in the South Island.`;
   return (
     <>
       <div className="find">
@@ -97,14 +98,19 @@ export function PickCourse({ rounds, href }: { rounds: Round[]; href: (id: strin
           {first && <WhyWhere />}
         </section>
       )}
-      {!found && (
-        <div className="far">
-          {played.length > 0 && <Group title="Recent">{rows(played)}</Group>}
-          {stars.length > 0 && <Group title="Favourites">{rows(stars)}</Group>}
-          {here.length > 0 && <Group title={close.length + played.length + stars.length ? 'Also on this phone' : 'On this phone'}>{rows(here)}</Group>}
-          <p className="note">{close.length + played.length + stars.length + here.length ? 'Search for any other course.' : 'Or search for it.'} There are {ALL.length} in the South Island.</p>
-        </div>
-      )}
+      {!found &&
+        (played.length + stars.length + here.length ? (
+          <div className="far">
+            {played.length > 0 && <Group title="Recent">{rows(played)}</Group>}
+            {stars.length > 0 && <Group title="Favourites">{rows(stars)}</Group>}
+            {here.length > 0 && <Group title={close.length + played.length + stars.length ? 'Also on this phone' : 'On this phone'}>{rows(here)}</Group>}
+            <p className="note">Search for any other course. {many}</p>
+          </div>
+        ) : (
+          <p className="note">
+            {close.length ? 'Search for any other course.' : 'Or search for it.'} {many}
+          </p>
+        ))}
     </>
   );
 }
