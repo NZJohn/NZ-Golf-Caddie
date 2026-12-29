@@ -2,7 +2,7 @@
  * Rule 4.3a: with a competition round under way, nothing about heights, and no club, line or lie from the app, on any screen.
  *
  * Goes to every address the app has and taps everything there is to tap, reading the words on the screen, the words only a
- * screen reader hears, what is drawn on canvases, and what the background workers are asked and answer. The same walk in an
+ * screen reader hears, what the voice says, what is drawn on canvases, and what the background workers are asked and answer. The same walk in an
  * ordinary round has to find plenty, or this would prove nothing.
  */
 import type { Page } from '@playwright/test';
@@ -15,6 +15,7 @@ import { holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf, rows, theRound } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { session } from './range-steps.ts';
+import { giveVoice, words as spoken } from './speech.ts';
 import { check, SIZES } from './sizes.ts';
 
 // ---- What mustn't be there ----
@@ -103,7 +104,8 @@ const BAD_WORK = /worker: (?:answer|shot|scene|caddie|plan|trees)|said: (?:answe
 
 /** What is wrong with the screen as it is now. */
 async function look(page: Page, where: string): Promise<string[]> {
-  const found = [...banned(await words(page)), ...(await spied(page)).filter((s) => BAD_WORK.test(s) || banned(s).length)];
+  const out = (await spoken(page)).filter((s) => banned(s).length).map((s) => `spoke: ${s}`);
+  const found = [...banned(await words(page)), ...out, ...(await spied(page)).filter((s) => BAD_WORK.test(s) || banned(s).length)];
   return [...new Set(found)].map((f) => `${where}: ${f}`);
 }
 
@@ -115,7 +117,7 @@ const PLACES = {
   play: ['play', 'play/new', `play/new/${COURSE}`, 'play/practice', `play/practice/${COURSE}`, 'play/now', 'play/now/card', `play/now/card/${enc(holeOf(COURSE, 1).id)}`, 'play/now/summary'],
   before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary', 'play/chair'],
   courses: ['courses', `courses/${COURSE}`, `courses/${COURSE}/map`, `courses/${COURSE}/map/${enc(map)}`, `courses/${COURSE}/cards`, `courses/${COURSE}/cards/new`, `courses/${COURSE}/edit`, `courses/${COURSE}/edit/${enc(map)}`],
-  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'bag/range', 'bag/range/now', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about', 'settings/help', 'settings/help/plays',
+  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'bag/range', 'bag/range/now', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/voice', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about', 'settings/help', 'settings/help/plays',
     // "Your game", which is one locked screen until the round is over.
     'play/stats', 'play/stats/trends/score', 'play/stats/trends/fairways', 'play/stats/records', `play/stats/records/${COURSE}`, 'play/stats/lost', 'play/stats/caddie'],
 };
@@ -222,8 +224,12 @@ const old = (id: string): RoundEvent[] => [
 async function onCourse(page: Page, competition: boolean, chair = false): Promise<void> {
   const context = page.context();
   await standAt(context, from(1));
-  await putRounds(page, [roundOf('old', { startedAt: THEN, finishedAt: THEN + 7, updatedAt: THEN + 7 }), ...(chair ? [roundOf('chair', { startedAt: 2, practice: true })] : []), roundOf('now', { competition })], old('old'), { ranges: [session('now', { finishedAt: null }), session('old', { startedAt: 5 })] });
+  await putRounds(page, [roundOf('old', { startedAt: THEN, finishedAt: THEN + 7, updatedAt: THEN + 7 }), ...(chair ? [roundOf('chair', { startedAt: 2, practice: true })] : []), roundOf('now', { competition })], old('old'), {
+    ranges: [session('now', { finishedAt: null }), session('old', { startedAt: 5 })],
+    settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', voice: { on: true, itself: true, pick: null, speed: 'normal' } }],
+  });
   await spy(page);
+  await giveVoice(page);
   await page.goto('./#play/now');
   await page.reload();
   await expect(page.locator('[data-hole]')).toBeVisible();
@@ -266,7 +272,10 @@ test('the same walk in an ordinary round finds plenty, so it would have seen it'
   expect((await look(page, 'slopes')).join('\n')).toMatch(/coloured a slope|heights/);
   await page.goto('./#play/now');
   await page.waitForTimeout(3000);
+  await button(page, 'Say it').or(button(page, 'Stop')).tap();
+  await page.waitForTimeout(500);
   const round = (await look(page, 'round')).join('\n');
+  expect(round).toMatch(/spoke: .*Aim/);
   expect(round).toMatch(/worker: shot[\s\S]*said: advice/);
   expect(round).toMatch(/worker: scene[\s\S]*worker: caddie/);
   expect(round).toMatch(/confidence/i);

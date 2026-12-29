@@ -76,6 +76,9 @@ function readSettings(v: unknown): Settings {
     ...(isNumber(s.favouriteM, 1, 500) && { favouriteM: s.favouriteM }),
     ...(isNumber(s.targetHandicap, 0, 54) && { targetHandicap: s.targetHandicap }),
     ...(isObject(s.onPicture) && typeof s.onPicture.me === 'string' && typeof s.onPicture.others === 'boolean' && { onPicture: { me: s.onPicture.me.slice(0, 24), others: s.onPicture.others } }),
+    // Not which voice: another phone has others, and one that sends words over the internet has to be picked there.
+    ...(isObject(s.voice) && { voice: { on: s.voice.on === true, itself: s.voice.itself !== false, pick: null, speed: oneOf(s.voice.speed, ['slow', 'normal', 'fast'] as const) ? s.voice.speed : 'normal' } }),
+    ...(typeof s.buzz === 'boolean' && { buzz: s.buzz }),
     ...(isObject(s.noChange) && { noChange: Object.fromEntries(Object.entries(s.noChange).filter((e): e is [string, number] => isNumber(e[1]))) }),
   };
 }

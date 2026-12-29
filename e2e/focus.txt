@@ -1,2 +1,0 @@
-first-run.spec.ts
-welcome.spec.ts

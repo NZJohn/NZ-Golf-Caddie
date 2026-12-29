@@ -290,6 +290,9 @@ const PATHS = {
   close: 'M7 7l10 10M17 7L7 17',
   rub: 'M9 6h11v12H9l-5.500-6zM12.500 9.800l4.400 4.400M16.900 9.800l-4.400 4.400',
   out: 'M8 5.500h10.500V16M18.500 5.500L6 18',
+  voice: 'M4 9.500v5h3.500L12 18.500v-13l-4.500 4zM15.300 9a4.200 4.200 0 0 1 0 6M18 6.300a8 8 0 0 1 0 11.400',
+  quiet: 'M4 9.500v5h3.500L12 18.500v-13l-4.500 4zM15.800 9.700l4.600 4.600M20.400 9.700l-4.600 4.600',
+  stop: 'M7.500 7.500h9v9h-9z',
 } as const;
 export type IconName = keyof typeof PATHS;
 export const Icon = ({ name }: { name: IconName }) => (

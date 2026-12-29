@@ -25,9 +25,11 @@ import { Estimate, Icon } from '../controls.tsx';
 import { Sheet } from '../layout.tsx';
 import type { Units } from '../units.ts';
 import './advice.css';
+import { SayIt, type Moment } from './SayIt.tsx';
 import { ShortGame, useShortGame } from './ShortGame.tsx';
 import { ShotSheet } from './ShotSheet.tsx';
 import { useSmart, type SceneNow } from './smart.ts';
+import { clubSaid, farWords, greenSides, shortSaid, type Spoken } from './spoken.ts';
 import { WhySheet } from './WhySheet.tsx';
 
 export interface PickedClub {
@@ -77,6 +79,8 @@ export interface AdviceProps {
   onShown?: (shown: Shown | null) => void;
   /** Told the chip, pitch or bunker shot on the board instead. Null when there isn't one. */
   onShort?: (shot: ShortShot | null) => void;
+  /** For the voice, where there is one: which shot this is, and whether they are standing at it. */
+  moment?: Moment;
 }
 type Advised = Extract<ShotAdvice, { kind: 'advice' }>;
 /** The club on the board, and what goes with it. */
@@ -186,16 +190,22 @@ export function Advice(p: AdviceProps) {
     if (best) said.current = best.name;
   }, [best?.name, coming]);
 
+  const talks = !!p.moment && !!settings.voice?.on;
+  const onTheWay = p.onTheWay || !!(joined && goes);
+  const words = useMemo(() => (talks ? toSay({ ...p, onTheWay }, short?.shot ?? null, shown, joined && smart, s, question.distanceM) : null), [talks, short?.shot, shown, s, u, onTheWay, p.flag, question.distanceM]);
+  const spoken = words && { ...words, settled: !coming };
+
   return (
     <section className="sign advice" aria-busy={!advice || undefined} aria-label={competition ? 'Distance' : 'Club'}>
       <div className="advice-top">
         <Head advice={shown} name={short?.shot.clubName} units={u} distanceM={question.distanceM} />
+        {talks && <SayIt settings={settings.voice!} spoken={spoken} accuracyM={p.accuracyM ?? null} moment={p.moment!} />}
         <button className="round-btn" aria-label={competition ? 'Club and laser distance' : 'Change this shot, or see the working'} onClick={(e) => (e.currentTarget.focus(), setOpen('shot'))}>
           <Icon name="tune" />
         </button>
       </div>
       {short && <ShortGame now={short} distanceM={question.distanceM} units={u} />}
-      {shown && <Body {...p} onTheWay={p.onTheWay || !!(joined && goes)} advice={shown} s={s} forecast={wind} smart={joined && smart} past={past} slope={slope} coming={coming} onWhy={() => setOpen('why')} />}
+      {shown && <Body {...p} onTheWay={onTheWay} advice={shown} s={s} forecast={wind} smart={joined && smart} past={past} slope={slope} coming={coming} onWhy={() => setOpen('why')} />}
       {!competition && advice && lie !== 'tee' && <Lies {...p} />}
       {/* Out of the board, or its white letters would come along. */}
       {createPortal(
@@ -238,6 +248,34 @@ const SHORT = {
   near: 'Chip or pitch, shorter than any swing in your bag.',
 } as const;
 
+/** Where the middle of these shots finishes. A shot at the flag that gets there leaves a putt, and that goes without saying. */
+const leaves = ({ best, verdict }: Advised['answer'], smart: CaddieAnswer | null, flag: LngLat | null | undefined, onTheWay: boolean): number | null =>
+  smart && flag && (onTheWay || smart.best.layUp || verdict === 'too-far') ? distanceM(smart.best.lands.at, flag) : verdict === 'too-far' ? -best.past : null;
+/** What a lie does is a guess until the player puts in their own figures. */
+const isGuess = (best: Option, s: ShotSetup): boolean => best.estimate || (!s.effect && s.lie !== 'tee' && s.lie !== 'fairway');
+
+const CLOSE = { green: 'Putt', bunker: 'Bunker shot', near: 'Chip or pitch' } as const;
+/** The board, to be heard. In a competition there is nothing on it but how far, and nothing else is said. */
+function toSay(p: AdviceProps, short: ShortShot | null, shown: ShotAdvice | null, smart: CaddieAnswer | null, s: ShotSetup, farM: number): Omit<Spoken, 'settled'> | null {
+  const { units: u, competition, flag } = p;
+  if (competition || shown?.kind === 'distance') return { words: `${farWords(farM, u)} to the ${p.onTheWay ? 'ring' : 'flag'}.`, answer: 'distance', distanceM: farM };
+  if (short) return { words: shortSaid(short, u), answer: `${short.clubId}/${short.kind}`, distanceM: farM };
+  if (!shown) return null;
+  if (shown.kind !== 'advice') {
+    const [what, answer] = shown.kind === 'short' ? [`${CLOSE[shown.where]}.`, shown.where] : [PROBLEMS[shown.problem], shown.problem];
+    return { words: `${what} ${farWords(farM, u)}.`, answer, distanceM: farM };
+  }
+  const { best, verdict, playsLike } = shown.answer;
+  const words = clubSaid(
+    {
+      best, distanceM: shown.distanceM, playsLikeM: verdict === 'ok' ? (playsLike?.total ?? null) : null, leavesM: leaves(shown.answer, smart, flag, !!p.onTheWay),
+      guessed: isGuess(best, s), notSure: smart?.confidence === 'low', atFlag: !p.onTheWay && !p.picked, sides: flag && !p.onTheWay ? greenSides(p.course, p.hole, p.from, flag) : null,
+    },
+    u,
+  );
+  return { words, answer: `${best.clubId}/${best.size}`, distanceM: shown.distanceM };
+}
+
 interface BodyProps extends AdviceProps {
   advice: ShotAdvice;
   s: ShotSetup;
@@ -278,10 +316,8 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
   const beside = smart && eitherSide(smart);
   /** Only what the club on the board doesn't have as well: that has just been said. */
   const also = (c: Choice | null | undefined) => (c?.risk && c.risk !== smart?.best.risk ? c.risk : null);
-  // Where the middle of these shots finishes. A shot at the flag that gets there leaves a putt, and that goes without saying.
-  const left = smart && flag && (onTheWay || smart.best.layUp || verdict === 'too-far') ? distanceM(smart.best.lands.at, flag) : verdict === 'too-far' ? -best.past : null;
-  // What a lie does is a guess until the player puts in their own figures.
-  const guessed = best.estimate || (!s.effect && s.lie !== 'tee' && s.lie !== 'fairway');
+  const left = leaves(answer, smart, flag, !!onTheWay);
+  const guessed = isGuess(best, s);
   const unmapped = smart && scene ? unmappedWords(scene.known) : null;
   const notes = [...advice.missing, ...(old ? [old] : []), ...(s.wind?.source === 'player' ? ['Using the wind you set'] : [])];
   return (

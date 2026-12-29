@@ -1,0 +1,28 @@
+/* "Say it", beside the club. The longest names get a little smaller to make room for it. */
+.say-it {
+  align-content: center;
+  gap: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.say-it .icon {
+  width: 24px;
+  height: 24px;
+}
+.say-it:disabled {
+  opacity: 0.5;
+}
+/* The phone won't speak before a tap. The icon says so as well. */
+.say-it[data-asks] {
+  background: var(--letter);
+  color: #000;
+}
+.round .sign.advice .advice-top:has(.say-it) .sign-club {
+  font-size: min(48px, calc((100cqw - 122px) / (var(--chars, 6) * 0.58)));
+}
+@media (max-width: 519px) and (max-height: 700px), (max-height: 420px) {
+  .round .sign.advice .advice-top:has(.say-it) .sign-club {
+    font-size: min(38px, calc((100cqw - 112px) / (var(--chars, 6) * 0.58)));
+  }
+}

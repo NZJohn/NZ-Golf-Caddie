@@ -13,6 +13,7 @@ import { useWakeLock } from '../play/wakelock.ts';
 import { swap } from '../route.ts';
 import { toast } from '../toast.tsx';
 import type { Units } from '../units.ts';
+import { buzz } from '../voice.ts';
 import { BallsSheet, ClubStrip, DaySheet, RangeGaps, RangeNote } from './parts.tsx';
 
 interface Now {
@@ -90,7 +91,7 @@ export function HittingScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
     setNow({ typed: '', whole: false, clubId: swing.clubId, size });
     try {
       await addBall(s.id, ball);
-      navigator.vibrate?.(60);
+      buzz();
       announce(`Ball ${s.shots.length + 1} saved. ${ballWords({ ...ball, id: '', at: 0 }, u)}`);
     } catch {
       setNow({ typed });

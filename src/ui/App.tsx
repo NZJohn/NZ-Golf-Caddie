@@ -24,6 +24,7 @@ import { ShotScreen } from './ShotScreen.tsx';
 import { Toaster } from './toast.tsx';
 import { UNITS } from './units.ts';
 import { begin, useProgress } from './welcome/progress.ts';
+import { letBuzz } from './voice.ts';
 
 const RangeArea = lazy(() => import('./range/RangeArea.tsx'));
 // Only ever asked for by someone new.
@@ -84,6 +85,8 @@ export function App() {
   /** For everything that recommends. Never for a screen that saves clubs. */
   const played = useWithScatter(clubsNow, learned);
 
+  const shakes = data?.settings.buzz !== false;
+  useEffect(() => letBuzz(shakes), [shakes]);
   const theme = data?.settings.theme;
   useEffect(() => {
     if (!theme) return;
