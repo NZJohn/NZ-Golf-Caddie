@@ -732,13 +732,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   );
 
   return (
-<<<<<<< HEAD
-    <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-small={small || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
-      <div className="map-area" ref={area} data-dim={calm.dim || undefined} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
-=======
     <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-small={small || undefined} data-tight={tight || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
-      <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
->>>>>>> origin/p6-map
+      <div className="map-area" ref={area} data-dim={calm.dim || undefined} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
         {course && opened !== undefined && showMap && (
           <MapSafety
             onRetry={() => {
