@@ -1,4 +1,8 @@
 /* At the range: one club, how far, which side. Everything for one ball fits a screen, with the last tap nearest the thumb. */
+/* There are no tabs here to stop clear of, so nothing that takes the focus moves the keys. */
+html:has(.range-hit) {
+  scroll-padding-bottom: env(safe-area-inset-bottom);
+}
 .range .nav-btn {
   flex: none;
 }
