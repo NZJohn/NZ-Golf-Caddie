@@ -3,7 +3,7 @@
  * when a round, a range session or the bag changes, and never while a round is on the screen or a competition is being played.
  * The last answer is kept in localStorage, so that the caddie has it from the first moment. It is in no backup: it can be made again.
  */
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Bag, Club, Settings } from '../bag/model.ts';
 import type { SwingSize } from '../caddie/calibrate.ts';
 import { withDistance } from '../range/numbers.ts';
@@ -128,7 +128,11 @@ const listen = (f: () => void) => {
  */
 export function useLearned(bag: Bag | undefined, clubs: Club[], settings: Settings | undefined, { quiet, at }: { quiet: boolean; at: string }): Learned | null {
   const locked = useCompetition();
-  const learned = useSyncExternalStore(listen, showing);
+  const latest = useSyncExternalStore(listen, showing);
+  // What was being worked out as the round opened mustn't change the club in the middle of a hole.
+  const before = useRef(latest);
+  if (!quiet) before.current = latest;
+  const learned = before.current;
   const about = JSON.stringify([mattersOf(clubs), bag, settings?.lies, settings?.noChange, settings?.windGrowsWithHeight]);
   useEffect(() => {
     if (!bag || quiet || locked) return;

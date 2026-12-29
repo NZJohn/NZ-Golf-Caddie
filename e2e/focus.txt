@@ -1,2 +1,1 @@
 e2e/learn.spec.ts
-e2e/facts.spec.ts

@@ -194,17 +194,17 @@ test('opening the app on a round starts none of this first, however long the las
   }, {}, { bags: [BAG], clubs });
   await page.goto('about:blank');
   // The app was closed just as something was tapped, and the phone is busy when it opens again.
-  await page.addInitScript(({ roundId, hole }) => {
+  await page.addInitScript(() => {
     if (!location.protocol.startsWith('http')) return;
-    localStorage.setItem('golf-caddie-tap-t', JSON.stringify({ id: 't', roundId, at: Date.now(), seq: 0, body: { kind: 'note', hole, text: 'Aim left' } }));
+    localStorage.setItem('golf-caddie-range-tap-t', JSON.stringify({ id: 't', sessionId: 'gone', at: Date.now(), seq: 0, change: { set: { note: 'New grip' } } }));
     const open = indexedDB.open('golf-caddie');
     open.onsuccess = () => {
       const until = Date.now() + 2500;
-      const table = open.result.transaction('roundEvents', 'readwrite').objectStore('roundEvents');
+      const table = open.result.transaction('ranges', 'readwrite').objectStore('ranges');
       const hold = () => void (Date.now() < until ? (table.count().onsuccess = hold) : open.result.close());
       hold();
     };
-  }, { roundId: now.id, hole: now.holes[0]!.key });
+  });
   const started: string[] = [];
   page.on('worker', (w) => started.push(w.url()));
   const from = Date.now();
