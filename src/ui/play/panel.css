@@ -124,13 +124,13 @@
   padding: 0;
   border: 0;
 }
-.round .brief .sign-club {
+.round .sign.advice.brief .sign-club {
   align-self: center;
   font-size: min(38px, calc((100cqw - 60px - 126px) / (var(--chars, 6) * 0.6)));
   line-height: 46px;
   white-space: nowrap;
 }
-.round .brief:not(:has(.brief-far)) .sign-club {
+.round .sign.advice.brief:not(:has(.brief-far)) .sign-club {
   grid-column: 1 / -1;
   font-size: min(38px, calc((100cqw - 60px) / (var(--chars, 6) * 0.6)));
 }
@@ -178,6 +178,12 @@
   font-size: calc(16 * var(--px));
   white-space: nowrap;
 }
+/* Not room for both. It is under More as well. */
+@container (max-width: 350px) {
+  .brief-plays {
+    display: none;
+  }
+}
 /* What the ball is on. As tall as a thumb, and drawn no taller than its line. */
 .lie-now {
   display: flex;
@@ -187,6 +193,7 @@
   margin-block: calc((26 * var(--px) - 44px) / 2);
   font-size: calc(16 * var(--px));
   text-align: left;
+  white-space: nowrap;
 }
 .lie-now b {
   color: var(--letter);

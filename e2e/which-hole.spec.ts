@@ -9,6 +9,7 @@ import { putCourse } from './on-course.ts';
 import { eventsOf, putRounds, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 
+test.use({ board: 'full' });
 test.use({ deviceScaleFactor: 1 });
 const near = (p: LngLat, east: number, north: number): LngLat => [p[0] + east / 79_000, p[1] + north / 111_200];
 const shotsOn = (events: RoundEvent[], hole: string) => events.filter((e) => e.kind === 'shot' && e.shot.hole === hole).length;

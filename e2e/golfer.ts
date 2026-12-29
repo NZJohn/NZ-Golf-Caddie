@@ -22,7 +22,13 @@ interface Watch {
  * Every test also fails if anything goes wrong behind the scenes: a console error, a page error,
  * a failed or missing file, or a request to any computer but our own.
  */
-export const test = base.extend<{ watch: Watch }>({
+export const test = base.extend<{ watch: Watch; board: 'full' | null }>({
+  /** The round screen starts with its small board, as it does for everyone. 'full' is for tests about what is on the whole one. */
+  board: [null, { option: true }],
+  context: async ({ context, board }, use) => {
+    if (board) await context.addInitScript(() => { if (localStorage.getItem('golf-caddie-big-map') === null) localStorage.setItem('golf-caddie-big-map', '0'); });
+    await use(context);
+  },
   watch: [
     async ({ context }, use) => {
       const problems: string[] = [];
@@ -50,6 +56,13 @@ export { expect };
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true });
 export const heading = (page: Page, name: string): Locator => page.getByRole('heading', { name, exact: true, level: 1 });
+
+/** Says what the ball is on, when the app has it wrong. The board says it in a few words, and a tap there has the rest. */
+export async function onLie(page: Page, lie: string): Promise<void> {
+  await page.locator('.lie-now').tap();
+  await page.getByRole('dialog').getByRole('button', { name: lie, exact: true }).tap();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+}
 
 /** Wait for anything sliding or fading to finish. */
 export const settled = (page: Page): Promise<unknown> =>

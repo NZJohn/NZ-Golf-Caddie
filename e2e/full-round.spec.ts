@@ -72,7 +72,7 @@ test('18 holes at Wānaka, with a reload, a phone call, no signal from the 6th a
         await outing.stand(5);
       }
       if (n === 5 && k === 2) {
-        await page.getByRole('button', { name: 'More', exact: true }).tap();
+        await page.getByRole('button', { name: 'Menu', exact: true }).tap();
         await page.getByRole('button', { name: /^Penalty or drop/ }).tap();
         await page.getByRole('button', { name: /^Unplayable/ }).tap();
         await expect(page.getByRole('dialog')).toHaveCount(0);

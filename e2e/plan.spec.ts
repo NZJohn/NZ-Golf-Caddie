@@ -11,6 +11,7 @@ import { COURSE, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 const card = (page: Page) => page.getByRole('group', { name: 'Plan for this hole' });
@@ -37,7 +38,7 @@ async function open(page: Page, course: string, number: number, { settings = {},
   await drawn(page);
 }
 const more = async (page: Page, what: string | RegExp) => {
-  await button(page, 'More').tap();
+  await button(page, 'Menu').tap();
   await page.getByRole('dialog').getByRole('button', { name: what }).tap();
   await settled(page);
 };
@@ -133,7 +134,7 @@ test('a competition has no plan', async ({ page, context, watch }) => {
   await page.waitForTimeout(2500);
   await expect(card(page)).toHaveCount(0);
   await expect(labels(page)).toHaveCount(0);
-  await button(page, 'More').tap();
+  await button(page, 'Menu').tap();
   await expect(page.getByRole('dialog')).toContainText('About this hole');
   await expect(page.getByRole('button', { name: /Plan for this hole/ })).toHaveCount(0);
   await stop();

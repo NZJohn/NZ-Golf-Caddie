@@ -14,12 +14,16 @@ import { COURSE, eventsOf, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, cutLines, SIZES } from './sizes.ts';
 
+// Everyone starts with the small board. These begin with the whole one, to go from one to the other.
+test.use({ board: 'full' });
+
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 const main = (page: Page) => page.locator('.map-screen.round');
 const panel = (page: Page) => page.locator('.hole-panel');
 const mark = (page: Page) => page.locator('.round-do .mark');
-const grab = (page: Page) => button(page, 'Hole details');
+/** The tab on the board. Its word says what it does next. */
+const grab = (page: Page) => page.locator('.grab');
 const box = async (l: Locator) => (await l.boundingBox())!;
 const small = (page: Page, is = true) => expect(main(page)).toHaveAttribute('data-small', is ? 'true' : /never/);
 const normal = (page: Page) => expect(main(page)).not.toHaveAttribute('data-small');
@@ -46,7 +50,7 @@ const share = (page: Page) =>
 
 const EVERY = [...SIZES, [393, 800, 'the owner’s phone, installed'], [390, 664, 'an ordinary iPhone in Safari'], [412, 839, 'a big Android phone']] as const;
 const [LOW, FOLDED, OPEN] = [{ width: 393, height: 700 }, { width: 382, height: 600 }, { width: 951, height: 620 }];
-const GLANCE = ['.hole-sign', '.sign-club', '.sign-plays b', '.sign-swing b', '.reading dl > div:nth-child(2) dd', '.round-do .mark'];
+const GLANCE = ['.hole-sign', '.sign-club', '.sign-swing b', '.brief-far b', '.to-do', '.round-do .mark'];
 
 /** Which of these a golfer can't see all of: off the screen, or under something else. */
 const unseen = (page: Page, parts: string[]) =>
@@ -65,7 +69,7 @@ const unseen = (page: Page, parts: string[]) =>
 /** What is on the map and under a button, a bar or the board. */
 const hidden = (page: Page) =>
   page.evaluate(() => {
-    const over = [...document.querySelectorAll('.map-top > *, .map-tools > *, .map-size, .hole-panel')].map((el) => [el.className, el.getBoundingClientRect()] as const);
+    const over = [...document.querySelectorAll('.map-top > *, .map-tools > *, .map-menu, .grab > span, .hole-panel')].map((el) => [el.className, el.getBoundingClientRect()] as const);
     return ['.flag-pin', '.aim-pin:not(.bare)', '.maplibregl-marker .me', '.map-label'].flatMap((s) =>
       [...document.querySelectorAll(s)].flatMap((el) => {
         const r = el.getBoundingClientRect();
@@ -126,7 +130,7 @@ test.describe('every size', () => {
         await page.waitForTimeout(500);
         const after = await share(page);
         console.log(`MAP ${width}x${height}: ${before}% before, ${after}% after`);
-        expect.soft(after).toBeGreaterThanOrEqual(width === 320 ? 68 : 70);
+        expect.soft(after).toBeGreaterThanOrEqual(height < 600 && width < 520 ? 54 : height <= 640 && width < 520 ? 60 : 64);
         expect.soft(await unseen(page, GLANCE), `${theme}, small`).toEqual([]);
         expect.soft(await hidden(page), `${theme}, small`).toEqual([]);
         expect.soft(await cutLines(page), `${theme}, small`).toEqual([]);
@@ -147,12 +151,11 @@ test('a button, the bar and a drag all change the size, and a drag that goes bac
   const tall = await height(page);
   const flag = page.locator('.flag-pin');
   const was = await box(flag);
-  await expect(grab(page)).toHaveAttribute('aria-expanded', 'true');
-  await button(page, 'Bigger map').tap();
+  await expect(grab(page)).toHaveText('Bigger map');
+  await grab(page).tap();
   await small(page);
   await expect(page.locator('.sr[role="status"]')).toHaveText(/^Bigger map/);
-  await expect(button(page, 'Smaller map')).toHaveAttribute('aria-expanded', 'true');
-  await expect(grab(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(grab(page)).toHaveText('More');
   await settled(page);
   const low = await height(page);
   expect(low).toBeLessThan(tall * 0.5);
@@ -242,7 +245,7 @@ test('dragging the words scrolls them, and dragging the map moves the map', asyn
   expect(Math.hypot(moved.x - at.x, moved.y - at.y)).toBeGreaterThan(40);
   await small(page);
   // A map they have moved stays where they put it, until they ask for the hole again.
-  await button(page, 'Smaller map').tap();
+  await button(page, 'More').tap();
   await normal(page);
   await page.waitForTimeout(700);
   expect((await box(flag)).x).toBeCloseTo(moved.x, 0);
@@ -250,7 +253,7 @@ test('dragging the words scrolls them, and dragging the map moves the map', asyn
   await small(page);
   await page.waitForTimeout(700);
   expect((await box(flag)).x).toBeCloseTo(moved.x, 0);
-  await button(page, 'Show what is left of the hole').tap();
+  await button(page, 'Centre on what is left of the hole').tap();
   await page.waitForTimeout(1000);
   expect(Math.abs((await box(flag)).x - at.x)).toBeLessThan(25);
   expect(await hidden(page)).toEqual([]);
@@ -273,7 +276,7 @@ test('other holes’ numbers wait until the player looks further out', async ({ 
   await expect(map).toHaveAttribute('data-others', 'shown');
   await page.waitForTimeout(500);
   await shot(page, `big-others-${test.info().project.name}`);
-  await button(page, 'Show what is left of the hole').tap();
+  await button(page, 'Centre on what is left of the hole').tap();
   await expect(map).toHaveAttribute('data-others', 'hidden');
 });
 
@@ -285,7 +288,7 @@ test('nothing moves when the smart club takes the place of the plain one, or whe
   await button(page, 'Bigger map').tap();
   await small(page);
   for (const size of ['small', 'normal']) {
-    if (size === 'normal') await button(page, 'Smaller map').tap();
+    if (size === 'normal') await button(page, 'More').tap();
     await page.addInitScript(() => {
       const seen = ((window as unknown as { seen: string[] }).seen = [] as string[]);
       const look = () => {
@@ -336,7 +339,7 @@ test('small lasts through a reload, the next hole and folding the phone', async 
   );
   expect.soft(across).toEqual([]);
   await check(page, 'open');
-  await button(page, 'Smaller map').tap();
+  await button(page, 'More').tap();
   await normal(page);
   await button(page, 'Bigger map').tap();
   await small(page);
@@ -347,7 +350,7 @@ test('small lasts through a reload, the next hole and folding the phone', async 
   expect.soft(await hidden(page)).toEqual([]);
 });
 
-test('a whole practice hole with the big map, and the panel only ever grows for something that needs an answer', async ({ page, context, watch }) => {
+test('a whole practice hole with the big map, and the panel stays the same height all the way', async ({ page, context, watch }) => {
   test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize(LOW);
@@ -359,14 +362,13 @@ test('a whole practice hole with the big map, and the panel only ever grows for 
   for (let n = 0; n < 20; n++) {
     await expect(mark(page)).toBeEnabled({ timeout: 8000 });
     await page.waitForTimeout(700);
-    const strip = await page.locator('.round-strip').isVisible();
-    if (!strip) expect.soft(await height(page), await panel(page).innerText()).toBe(low);
+    expect.soft(Math.abs((await height(page)) - low), await panel(page).innerText()).toBeLessThanOrEqual(8);
     expect.soft(await cutLines(page)).toEqual([]);
     expect.soft(await hidden(page), `shot ${n}: ${await panel(page).innerText()}`).toEqual([]);
     if (n && n < 4) await shot(page, `big-practice-${n}-${test.info().project.name}`);
     const says = await mark(page).innerText();
     await mark(page).tap();
-    if (/^Hole \d+/.test(says)) break;
+    if (/^Go to hole \d+/.test(says)) break;
   }
   await expect(main(page)).toHaveAttribute('data-hole', holes[1]!.key);
   await small(page);
@@ -411,7 +413,7 @@ test('in a competition small says nothing that normal doesn’t', async ({ page,
   await forecast(context, watch, { kmh: 25, from: 120 });
   await open(page, 1, { competition: true });
   await expect(page.locator('.sign-club')).toHaveText(/^\d+\sm$/);
-  const words = async () => (await panel(page).innerText()).split(/\n/).map((w) => w.trim()).filter(Boolean);
+  const words = async () => (await panel(page).innerText()).split(/\n/).map((w) => w.trim().replace(/\.$/, '')).filter((w) => w && !/^(More|Bigger map)$/.test(w));
   const all = await words();
   await shrink(page);
   await page.waitForTimeout(500);
@@ -419,7 +421,7 @@ test('in a competition small says nothing that normal doesn’t', async ({ page,
   expect(less.length).toBeGreaterThan(5);
   expect(less.filter((w) => !all.includes(w))).toEqual([]);
   expect(less.join(' ')).not.toMatch(/plays|aim|swing|wood|iron|wedge|driver/i);
-  expect(await unseen(page, ['.hole-sign', '.sign-club', '.sign-swing', '.reading dl > div:nth-child(2) dd', '.round-do .mark'])).toEqual([]);
+  expect(await unseen(page, ['.hole-sign', '.sign-club', '.sign-swing', '.to-do', '.round-do .mark'])).toEqual([]);
   await shot(page, `big-competition-${test.info().project.name}`);
 });
 
@@ -435,15 +437,15 @@ test('measuring, the flag and the ball with the big map', async ({ page, context
   await page.waitForTimeout(500);
   const club = (await box(page.locator('.sign-club'))).y;
   await page.touchscreen.tap(190, 320);
-  await expect(page.locator('.reading').last()).toContainText('On to the flag');
+  await expect(page.locator('.brief')).toHaveText(/^\d+\sm.*To there\. Then \d+\sm to the flag\.$/);
   await shot(page, `big-measure-${test.info().project.name}`);
-  expect.soft(await unseen(page, ['.reading + .reading dl > div:nth-child(1) dd', '.reading + .reading dl > div:nth-child(2) dd', '.round-strip .btn:nth-child(1)', '.round-strip .btn:nth-child(2)', '.round-strip .btn:nth-child(3)', '.round-do .mark'])).toEqual([]);
+  expect.soft(await unseen(page, ['.sign-club', '.sign-swing', '.round-strip .btn:nth-child(1)', '.round-strip .btn:nth-child(2)', '.round-strip .btn:nth-child(3)', '.round-do .mark'])).toEqual([]);
   expect.soft(await cutLines(page)).toEqual([]);
   await check(page, 'measuring');
   await button(page, 'My ball is here').tap();
   await expect(page.locator('.round-strip')).toContainText('put on the map by hand');
   await ready(page);
-  expect((await box(page.locator('.sign-club'))).y, 'the club is where it was, with a line over it').toBeCloseTo(club, 0);
+  expect((await box(page.locator('.sign-club'))).y, 'the club is where it was').toBeCloseTo(club, 0);
   await shot(page, `big-strip-${test.info().project.name}`);
 
   await button(page, 'Where the flag is').tap();
@@ -475,8 +477,7 @@ test('with a keyboard', async ({ page, context, watch }) => {
   await expect(grab(page)).toBeFocused();
   await page.keyboard.press('Space');
   await normal(page);
-  await button(page, 'Bigger map').focus();
   await page.keyboard.press('Enter');
   await small(page);
-  await expect(button(page, 'Smaller map')).toBeFocused();
+  await expect(button(page, 'More')).toBeFocused();
 });

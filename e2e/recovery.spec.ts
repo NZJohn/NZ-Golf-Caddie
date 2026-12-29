@@ -8,6 +8,7 @@ import { holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf, rows, theRound } from './play-steps.ts';
 import { shot } from './shots.ts';
 
+test.use({ board: 'full' });
 test.beforeEach(async ({ watch, context }) => {
   watch.expected.push(/GPU stall due to ReadPixels/, /photo/);
   await forecast(context, watch);

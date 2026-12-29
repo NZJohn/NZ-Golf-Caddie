@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import type { Round } from '../src/round/types.ts';
 import { forecast } from './forecast.ts';
-import { button, choose, expect, settled, test, turn } from './golfer.ts';
+import { button, choose, expect, onLie, settled, test, turn } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { smartSays, type Says } from './made-up.ts';
 import { drawn, holeOf } from './on-course.ts';
@@ -12,6 +12,7 @@ import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 import { giveVoice, GOOGLE, HAZEL, KAREN, said, voiceDoes, words, type FakeVoice } from './speech.ts';
 
+test.use({ board: 'full' });
 const ON = { on: true, itself: true, pick: null, speed: 'normal' };
 const ASKED = { ...ON, itself: false };
 const setting = (more: object) => ({ settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', ...more }] });
@@ -158,7 +159,7 @@ test('a change of club is said in place of the old one, and never on top of it',
   await sure(page);
   await expect.poll(() => words(page), { timeout: 15_000 }).toHaveLength(1);
   await page.evaluate(() => Object.assign((window as unknown as { smartSays: Says }).smartSays, { club: '5i', name: '5-iron' }));
-  await button(page, 'Heavy rough').tap();
+  await onLie(page, 'Heavy rough');
   await expect.poll(() => words(page), { timeout: 10_000 }).toHaveLength(2);
   const all = await said(page);
   // From heavy rough the number is a guess, and sounds like one.
@@ -247,7 +248,7 @@ test('a club that is only up while the smart one is worked out again doesn’t c
   await sayIt(page).tap();
   await expect(button(page, 'Stop')).toBeVisible();
   const club = board(page).locator('.sign-club');
-  await button(page, 'Light rough').tap();
+  await onLie(page, 'Light rough');
   await expect(club).not.toHaveText('5-iron');
   await expect(club).toHaveText('5-iron');
   await page.waitForTimeout(300);
@@ -267,7 +268,7 @@ test('a phone that won’t speak before a tap: the button shows it, and any tap 
   expect(await words(page)).toEqual([]);
   await shot(page, `voice-asks-${test.info().project.name}`);
   // Something else altogether.
-  await button(page, 'Fairway').tap();
+  await onLie(page, 'Fairway');
   await expect.poll(() => words(page), { timeout: 10_000 }).toHaveLength(1);
   await expect(page.locator('.say-it[data-asks]')).toHaveCount(0);
   await stop();
@@ -414,7 +415,7 @@ test.describe('every size', () => {
         await page.waitForTimeout(400);
         await fits(page, `${theme}, bigger map`);
         if (theme === (width % 2 ? 'dark' : 'light') || width === 320) await shot(page, `voice-small-${width}x${height}-${theme}`);
-        await button(page, 'Smaller map').tap();
+        await button(page, 'More').tap();
         await expect(page.locator('.map-screen.round')).not.toHaveAttribute('data-small');
         if (theme === (width % 2 ? 'dark' : 'light') && [393, 320, 640, 951].includes(width)) await shot(page, `voice-${width}x${height}-${theme}`);
         await page.goto('./#settings/voice');
@@ -438,14 +439,14 @@ test.describe('every size', () => {
       const go = async (metres: number, lie: string, name: string, more: Partial<Round> = {}) => {
         const stop = await standAt(context, short(2, metres), 4);
         await atBall(page, { voice: ON }, more);
-        if (lie) await button(page, lie).tap();
+        if (lie) await onLie(page, lie);
         if (!more.competition && metres > 60) await sure(page);
         await button(page, 'Bigger map').tap();
         await page.waitForTimeout(500);
         await fits(page, name);
         await shot(page, `voice-beside-${width}-${name}`);
         // It stays small for the next round as well, and the lies are only up with the whole board.
-        await button(page, 'Smaller map').tap();
+        await button(page, 'More').tap();
         await expect(button(page, 'Bigger map')).toBeVisible();
         await stop();
       };

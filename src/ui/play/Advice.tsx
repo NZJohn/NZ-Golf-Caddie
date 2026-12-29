@@ -303,7 +303,7 @@ function Small({ advice, short, smart, onTheWay, distanceM: there, busy, lieNow,
       {sayIt}
     </>
   );
-  if (competition || advice?.kind === 'distance') return <Brief big={far} label="Distance" foot={foot || undefined}>{to}</Brief>;
+  if (competition || advice?.kind === 'distance') return <Brief big={far} label="Distance" foot={foot || undefined}>{to}.</Brief>;
   const it = { to, far, label: 'Club', busy };
   if (putting) return <Brief {...it} big="Putt" foot={foot || undefined} />;
   if (short)

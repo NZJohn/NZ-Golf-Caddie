@@ -167,7 +167,7 @@ export const Grab = ({ small, onTap }: { small: boolean; onTap: () => void }) =>
 );
 
 export const SizeTool = ({ small, onTap }: { small: boolean; onTap: () => void }) => (
-  <Tool icon={small ? 'smaller' : 'bigger'} text={small ? 'More' : 'Bigger'} label={small ? 'More: a smaller map and the whole board' : 'Bigger map'} onClick={onTap} />
+  <Tool icon={small ? 'smaller' : 'bigger'} text={small ? 'More' : 'Bigger'} label={small ? 'More' : 'Bigger map'} onClick={onTap} />
 );
 
 /** Room for the word that says there is more. */

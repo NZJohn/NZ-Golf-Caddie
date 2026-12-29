@@ -21,6 +21,7 @@ import { COURSE, putRounds, roundOf, rows } from './play-steps.ts';
 import { openAt, putSeason, scoresOnly, season } from './season.ts';
 import { memoryOf, slowPhone, timesOf, type Times } from './slow-phone.ts';
 
+test.use({ board: 'full' });
 const ALL = existsSync(new URL('./focus.txt', import.meta.url));
 const RATES = ALL ? [4, 6] : [4];
 // One after the other, or they would slow each other down.

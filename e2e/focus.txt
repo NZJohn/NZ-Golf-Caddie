@@ -1,5 +1,3 @@
 first-hole.spec.ts
 play.spec.ts
 big-map.spec.ts
-explain.spec.ts
-full-round.spec.ts

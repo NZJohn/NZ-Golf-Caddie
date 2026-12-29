@@ -33,6 +33,8 @@ interface Props extends Pick<CourseMapProps, 'course' | 'photo' | 'look' | 'shar
   smart: Choice | null;
   /** The shots after this one. Null in a competition, and when this one gets there. */
   plan: HolePlan | null;
+  /** A putt goes at the flag, so there is no target to take hold of. */
+  putting: boolean;
   /** Where to land a chip or a pitch. */
   land: LngLat | null;
   /** Null while the GPS is off. */
@@ -46,7 +48,7 @@ interface Props extends Pick<CourseMapProps, 'course' | 'photo' | 'look' | 'shar
   onTarget: (at: LngLat) => void;
   onDrag: (at: LngLat) => void;
 }
-export default function RoundMap({ state, shots, placing, from, aim, flag, smart, plan, land, gps, ball, spot, practice, units, onTap, onTarget, onDrag, ...map }: Props) {
+export default function RoundMap({ state, shots, placing, from, aim, flag, smart, plan, putting, land, gps, ball, spot, practice, units, onTap, onTarget, onDrag, ...map }: Props) {
   const left = aim && flag ? distanceM(aim.at, flag) : 0;
   return (
     <CourseMap {...map} brief onTap={onTap}>
@@ -56,7 +58,7 @@ export default function RoundMap({ state, shots, placing, from, aim, flag, smart
       {smart && from && aim && !placing && <Finishes {...smart.lands} />}
       {plan && !placing && <PlanOnMap plan={plan} units={units} />}
       {from && aim && flag && !placing && (
-        <AimLine from={from} target={aim.at} towards={smart?.aim ?? null} flag={flag} onTheWay={aim.onTheWay} planned={!!plan} then={left > distanceM(from, aim.at) * 0.3 ? units.say(left) : null} onMove={onTarget} onDrag={onDrag} />
+        <AimLine from={from} target={aim.at} towards={smart?.aim ?? null} flag={flag} onTheWay={aim.onTheWay} planned={!!plan} then={left > distanceM(from, aim.at) * 0.3 ? units.say(left) : null} fixed={putting} onMove={onTarget} onDrag={onDrag} />
       )}
       {flag && <FlagPin at={flag} onMove={placing?.what === 'flag' ? onTap : undefined} />}
       {land && from && !placing && <LandingSpot at={land} />}
@@ -190,11 +192,12 @@ interface AimProps {
   planned: boolean;
   /** How far is left from the target to the flag, in words. Null when there's no room for it. */
   then: string | null;
+  fixed: boolean;
   onMove: (to: LngLat) => void;
   onDrag: (to: LngLat) => void;
 }
 /** From the ball to the target, and on to the flag. The target can be dragged. */
-function AimLine({ from, target, towards, flag, onTheWay, planned, then, onMove, onDrag }: AimProps) {
+function AimLine({ from, target, towards, flag, onTheWay, planned, then, fixed, onMove, onDrag }: AimProps) {
   const data = useMemo(
     () => collect([line([from, towards ?? target], { on: false }), ...(onTheWay && !planned ? [line([target, flag], { on: true })] : [])]),
     [from[0], from[1], target[0], target[1], towards?.[0], towards?.[1], flag[0], flag[1], onTheWay, planned],
@@ -209,10 +212,12 @@ function AimLine({ from, target, towards, flag, onTheWay, planned, then, onMove,
           </span>
         </Pin>
       )}
-      <Pin at={target} onMove={onMove} onDrag={onDrag}>
-        {/* At the flag it would hide the green, so there it is only something to take hold of. */}
-        <span className={onTheWay ? 'aim-pin' : 'aim-pin bare'} role="img" aria-label={onTheWay ? 'Where to aim. Drag it, or tap the map, to change it.' : 'Aiming at the flag. Drag this to aim somewhere else.'} />
-      </Pin>
+      {!fixed && (
+        <Pin at={target} onMove={onMove} onDrag={onDrag}>
+          {/* At the flag it would hide the green, so there it is only something to take hold of. */}
+          <span className={onTheWay ? 'aim-pin' : 'aim-pin bare'} role="img" aria-label={onTheWay ? 'Where to aim. Drag it, or tap the map, to change it.' : 'Aiming at the flag. Drag this to aim somewhere else.'} />
+        </Pin>
+      )}
     </>
   );
 }

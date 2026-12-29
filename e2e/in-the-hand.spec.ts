@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { button, expect, onLie, settled, test } from './golfer.ts';
 import { nineInTheMorning } from './golf-round.ts';
 import { Outing } from './gps/outing.ts';
 import { standAt } from './gps/stand.ts';
@@ -11,6 +11,7 @@ import { COURSE, eventsOf, putRounds, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 const HOLE = holeOf(COURSE, 1);
 function along(number: number, part: number, right = 0): LngLat {
   const h = holeOf(COURSE, number);
@@ -33,7 +34,7 @@ async function openRound(page: Page): Promise<void> {
   await drawn(page);
 }
 const more = async (page: Page, what: RegExp) => {
-  await button(page, 'More').tap();
+  await button(page, 'Menu').tap();
   await page.getByRole('dialog').getByRole('button', { name: what }).tap();
 };
 /** Which of these can be read in full with nothing tapped or scrolled. */
@@ -48,7 +49,7 @@ const readable = (page: Page) =>
       const r = [...document.querySelector('.sign-plays b')!.getClientRects()][0]!;
       return r.bottom <= box.bottom + 0.5;
     };
-    return { club: all('.advice .sign-club'), aim: all('.sign-swing'), distance: first(), why: all('.sign-plays'), lies: all('.advice-lies button') };
+    return { club: all('.advice .sign-club'), aim: all('.sign-swing'), distance: first(), why: all('.sign-plays'), lies: all('.lie-now') };
   });
 /** A glove, or a thumb that shakes: the same spot twice, as fast as that happens. */
 async function bounce(page: Page, name: string, apart: number): Promise<void> {
@@ -119,9 +120,9 @@ test('what was set for a shot nobody marked doesn’t follow the player to the n
   await putRounds(page, [roundOf('now')], [teeShot()]);
   await openRound(page);
   await expect(big(page)).toHaveText(/\w/);
-  await button(page, 'Heavy rough').tap();
+  await onLie(page, 'Heavy rough');
   await expect(page.locator('.advice')).toContainText('from heavy rough');
-  await button(page, 'Change this shot, or see the working').tap();
+  await button(page, 'Club, wind: change this shot, or see the working').tap();
   await button(page, 'Sand wedge').tap();
   await button(page, 'Done').tap();
   await expect(markButton(page)).toContainText('Sand wedge, heavy rough');
@@ -189,7 +190,7 @@ for (const apart of [120, 260, 420]) {
       window.addEventListener('click', (e) => void taps.push(Math.round(e.timeStamp)), true);
     });
     const shots = async () => (await eventsOf(page)).filter((e) => e.kind === 'shot').length;
-    await bounce(page, 'More', apart);
+    await bounce(page, 'Menu', apart);
     await page.waitForTimeout(700);
     await expect(page.getByRole('dialog', { name: 'Hole 1' })).toBeVisible();
     await expect(page.getByRole('timer')).toHaveCount(0);
@@ -278,10 +279,10 @@ test('with no GPS, a double tap on Mark shot doesn’t also say where the ball i
   await forecast(context, watch, 'down');
   await putRounds(page, [roundOf('now')], [teeShot()]);
   await openRound(page);
-  await expect(strip(page)).toContainText('Where is your ball now?');
+  await expect(strip(page)).toContainText('Where did it go?');
   const b = (await markButton(page).boundingBox())!;
   await twice(page, b.x + b.width / 2, b.y + b.height / 2, 260);
-  await expect(strip(page)).toContainText('Tap where your ball is');
+  await expect(strip(page)).toContainText('Tap the map where your ball is');
   expect((await eventsOf(page)).length).toBe(1);
 });
 

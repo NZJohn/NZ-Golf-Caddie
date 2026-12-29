@@ -8,8 +8,8 @@ export function useFirstSteps(now: boolean, practice: boolean): (() => void) | n
   return progress && now && !progress.hints[id] ? () => noteHint(id, 'done') : null;
 }
 type Words = [before: string, button: string, after: string];
-const REAL: Words[] = [['At your ball, tap ', 'Mark shot', '. Then hit.'], ['Walk to your ball, and do it again.', '', ''], ['Ball in? Tap ', 'In the hole', '.']];
-const PRACTICE: Words[] = [['Tap ', 'Hit it', '. The app hits for you.'], ['See where it went, and hit it again.', '', ''], ['On the green, tap ', 'Putt out', '.']];
+const REAL: Words[] = [['Tap ', 'Mark shot', ', then hit.'], ['Do it again at your ball.', '', ''], ['Ball in? Tap ', 'In the hole', '.']];
+const PRACTICE: Words[] = [['Tap ', 'Hit it', '. The app hits.'], ['See where it went. Hit again.', '', ''], ['On the green, tap ', 'Putt out', '.']];
 export function FirstSteps({ practice, onDone }: { practice: boolean; onDone: () => void }) {
   return (
     <section className="first-steps" aria-label="How a hole goes">

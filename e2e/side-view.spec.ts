@@ -11,6 +11,7 @@ import { roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 const QUEENSTOWN = 'queenstown-golf-club';

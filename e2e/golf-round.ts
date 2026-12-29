@@ -78,7 +78,8 @@ export class Golfer {
     await expect(this.page.getByRole('heading', { level: 1 })).toContainText(`Hole ${h.number}.`);
   }
   async middle(): Promise<number> {
-    const text = await this.page.locator('.hole-board dl').first().locator('div').filter({ hasText: /^Middle/ }).locator('dd').innerText();
+    // The flag is in the middle until someone moves it, so the small board's one distance is the same one.
+    const text = await this.page.locator('.brief-far b').innerText();
     return Number(/\d+/.exec(text)?.[0]); // not a number while it is a dash, as the app finds them again
   }
   /** Reads the club off the screen. It has to come by itself. */
@@ -88,8 +89,10 @@ export class Golfer {
     return (await big.innerText()).trim();
   }
   get markButton() {
-    return this.page.getByRole('button', { name: /^Mark shot/ });
+    return this.page.getByRole('button', { name: /^Mark (shot|putt)/ });
   }
+  /** Which shot the button is for. A ball just off the green can look to the GPS as if it is on it, and then it is a putt. */
+  static shot = (n: number) => new RegExp(`Mark (shot\\s*${n}\\b|putt\\s*shot ${n}\\b)`);
   async walk(to: LngLat): Promise<void> {
     if (this.pocket) await this.outing.away(Math.ceil(distanceM(this.outing.at, to) / 1.35), to);
     else await this.outing.walkTo(to);
@@ -97,11 +100,11 @@ export class Golfer {
   /** Stand at the ball, look, tap. Straight out of a pocket the app may have to find them first, and marks it by itself then. */
   async mark(to: Played): Promise<void> {
     const n = to.balls.length + 1;
-    await expect(this.markButton).toContainText(new RegExp(`Mark shot\\s*${n}\\b`));
+    await expect(this.markButton).toContainText(Golfer.shot(n));
     await this.markButton.tap();
     to.balls.push(this.outing.at);
     if (this.pocket) await this.outing.stand(8);
-    await expect(this.markButton).toContainText(new RegExp(`Mark shot\\s*${n + 1}\\b`));
+    await expect(this.markButton).toContainText(Golfer.shot(n + 1));
   }
   /** Where the ball goes: at the green or down the middle, and never quite straight. */
   hit(h: RoundHole): LngLat {
@@ -152,11 +155,14 @@ export class Golfer {
   readonly corrected: number[] = [];
   /** Checks what the marks came to, and puts right what isn't. */
   async checkScore(now: Played): Promise<void> {
-    const mine = (what: string) => this.scoreSheet.getByRole('group', { name: `${what} for You` });
-    const lit = (what: string) => mine(what).locator('[aria-pressed="true"]');
-    await expect(lit('Putts')).toHaveCount(1);
-    if (Number.parseInt(await lit('Putts').innerText()) !== now.putts) await mine('Putts').getByRole('button', { name: String(now.putts), exact: true }).tap();
-    await expect(lit('Putts')).toHaveText(String(now.putts));
+    const mine = (what: string | RegExp) => this.scoreSheet.getByRole('group', { name: typeof what === 'string' ? `${what} for You` : what });
+    const lit = (what: string | RegExp) => mine(what).locator('[aria-pressed="true"]');
+    // Nobody stops to mark a putt, so nothing is filled in, and it asks. One that looked like a putt is counted, and then it asks how many more.
+    const putts = /^(More putts|Putts) for You$/;
+    await expect(lit(putts)).toHaveCount(0);
+    await expect(this.scoreSheet.getByRole('heading', { name: /^How many (more )?putts\?$/ })).toBeVisible();
+    await mine(putts).getByRole('button', { name: String(now.putts), exact: true }).tap();
+    await expect(lit(putts).first()).toHaveText(String(now.putts));
     const real = this.strokes(now);
     if (Number.parseInt(await lit('Score').innerText()) !== real) {
       this.corrected.push(now.number);
@@ -166,7 +172,6 @@ export class Golfer {
       if (!(await lit('Putts').count())) await mine('Putts').getByRole('button', { name: String(now.putts), exact: true }).tap();
     }
     await expect(lit('Score')).toHaveText(new RegExp(`^${real}`));
-    await expect(lit('Putts')).toHaveText(String(now.putts));
   }
   /** How long they stood on each tee before the score was offered. */
   readonly waited: number[] = [];

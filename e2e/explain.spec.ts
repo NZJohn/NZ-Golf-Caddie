@@ -15,6 +15,7 @@ import { shot } from './shots.ts';
 import { check } from './sizes.ts';
 import { giveVoice } from './speech.ts';
 
+test.use({ board: 'full' });
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 test.beforeEach(({ watch }) => {
   test.skip(test.info().project.name !== 'pixel', 'The size is what counts here');
@@ -349,7 +350,7 @@ test('a real round: everything has words when something has gone wrong', async (
   await askAll(page, 'aiming somewhere else');
   const more = async (name: RegExp) => {
     await page.waitForTimeout(600);
-    await button(page, 'More').tap();
+    await button(page, 'Menu').tap();
     await settled(page);
     await page.waitForTimeout(600);
     await page.getByRole('dialog').getByRole('button', { name }).first().tap();
@@ -412,7 +413,7 @@ test('with no forecast, no clubs or no GPS it still has words', async ({ page, c
   const small = await askAll(page, 'no forecast, the big map');
   expect(small.get('What isn’t counted')).toContain('allow for the wind yourself');
   await page.waitForTimeout(600);
-  await button(page, 'Smaller map').tap();
+  await button(page, 'More').tap();
   await open(page, startingOn(3), [drive(3)], {}, { clubs: [] });
   await page.waitForTimeout(2000);
   await askAll(page, 'no clubs');

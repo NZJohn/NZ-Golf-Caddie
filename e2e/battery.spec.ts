@@ -8,6 +8,7 @@ import { drawn, holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 
+test.use({ board: 'full' });
 const HOLE = holeOf(COURSE, 1);
 const FRAME = localFrame(HOLE.line[0]!);
 const GREEN = FRAME.toXY(HOLE.green.centre);
@@ -132,7 +133,7 @@ test('a browser that doesn’t say: the player types it in at the start and the 
   await battery(page, null);
   await meter(page, out(150));
   await onHole(page);
-  await button(page, 'More').click();
+  await button(page, 'Menu').click();
   await page.getByRole('button', { name: /^Battery/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Battery' });
   await expect(sheet.getByText(/This browser doesn’t say how full the battery is/)).toBeVisible();

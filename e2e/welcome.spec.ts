@@ -243,7 +243,7 @@ test('help is under the three dots in a round, and Back is back to the round', a
   await putRounds(page, [roundOf('now')]);
   await page.goto('./#play/now');
   await page.reload();
-  await button(page, 'More').tap();
+  await button(page, 'Menu').tap();
   await button(page, 'Help').tap();
   await expect(heading(page, 'Help')).toBeVisible();
   await button(page, 'Your round').tap();
@@ -307,7 +307,7 @@ test('someone new gets one hint a hole on their first few tees, each of them onc
   await toHole(5, true);
   await expect(button(page, 'Got it')).toHaveCount(0);
   await page.waitForTimeout(600); // a second tap on one spot is a bounce
-  await button(page, 'Smaller map').tap();
+  await button(page, 'More').tap();
   await expect(strip).toContainText('Wind not right?'); // and walked past without a tap
   await toHole(2);
   await expect(button(page, 'Got it')).toHaveCount(0);

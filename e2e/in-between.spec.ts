@@ -4,12 +4,13 @@ import { distanceM, localFrame, type LngLat } from '../src/geo/geo.ts';
 import type { Round } from '../src/round/types.ts';
 import { courseBag } from './bag.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { button, expect, onLie, settled, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { saidBefore, say, smartSays } from './made-up.ts';
 import { drawn, holeOf, packOf, putCourse } from './on-course.ts';
 import { COURSE, eventsOf, roundOf } from './play-steps.ts';
 
+test.use({ board: 'full' });
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 /** Metres short of the middle of a green, back down the hole. */
@@ -63,7 +64,7 @@ test('the club on the button when the finger goes down is the one that is saved'
   const stop = await standAt(context, short(16, 130), 4);
   await open(page, 16);
   await expect(club(page)).toHaveText('Sand wedge');
-  await button(page, 'Heavy rough').tap();
+  await onLie(page, 'Heavy rough');
   await expect(page.locator('.sign.advice')).toContainText('from heavy rough');
   // Its spaces are ones that don't break, so \s and not a space.
   await expect(mark(page)).toContainText(/2, (?!Sand\swedge)[\w\s-]+, heavy\srough/);
@@ -173,7 +174,7 @@ test('a plan that is on its way isn’t said to be missing', async ({ page, cont
   const stop = await standAt(context, short(16, 130), 4);
   await open(page, 16);
   await expect(chance(page)).toBeVisible();
-  await button(page, 'More').tap();
+  await button(page, 'Menu').tap();
   await page.getByRole('dialog').getByRole('button', { name: /^Plan for this hole/ }).tap();
   const sheet = page.getByRole('dialog', { name: 'Plan for hole 16' });
   await expect(sheet).toContainText('Working out a plan…');
@@ -226,7 +227,7 @@ test('the score doesn’t come up over a sheet that is being read', async ({ pag
   let stop = await standAt(context, holeOf(COURSE, 1).green.centre, 4);
   await open(page, 1);
   await page.waitForTimeout(12_000);
-  await button(page, 'Change this shot, or see the working').tap();
+  await button(page, 'Club, wind: change this shot, or see the working').tap();
   await settled(page);
   await stop();
   // It takes half a minute on the next tee to be sure that the first hole is over.

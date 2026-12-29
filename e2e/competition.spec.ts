@@ -19,6 +19,7 @@ import { session } from './range-steps.ts';
 import { giveVoice, words as spoken } from './speech.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 // ---- What mustn't be there ----
 
 const M = String.raw`\d+\s?(?:m|yd|ft|cm)\b`;
@@ -221,7 +222,7 @@ test('none of the smart caddie: no plan, no chances, nowhere to land it, and not
         await expect(page.locator('.sign.advice .sign-club'), where).toHaveText(/^\d+\sm$/);
         await shot(page, `comp-${where}-${test.info().project.name}`);
       } else if (await smart.count()) found[kind]!.push(where);
-      await page.getByRole('button', { name: 'More', exact: true }).tap();
+      await page.getByRole('button', { name: 'Menu', exact: true }).tap();
       const plan = page.getByRole('dialog').getByRole('button', { name: /^Plan for this hole/ });
       if (competition) await expect(plan, where).toHaveCount(0);
       else if (await plan.count()) found[kind]!.push(`${where}, menu`);
@@ -286,7 +287,7 @@ for (const competition of [true, false]) {
     await putRounds(page, [roundOf('now', { competition })], hits);
     await page.goto('./#play/now');
     await page.reload();
-    await page.getByRole('button', { name: 'More', exact: true }).tap();
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap();
     await page.getByRole('dialog').getByRole('button', { name: /^Shots on this hole/ }).tap();
     const sheet = page.getByRole('dialog', { name: 'Shots on hole 1' });
     await expect(sheet).toContainText('7-iron');

@@ -66,22 +66,26 @@ const board = (page: Page): Locator => page.getByRole('region', { name: 'Scores'
 
 const EIGHTY_EIGHT = [5, 6, 3, 6, 5, 4, 4, 5, 6, 5, 4, 5, 6, 5, 6, 3, 4, 6];
 
-test('four taps score a hole for four players, and each one is saved as it is tapped', async ({ page }) => {
+test('five taps score a hole for four players, and each one is saved as it is tapped', async ({ page }) => {
   await open(page, aRound(), shotsOn(1), 'card');
   await row(page, 1).tap();
   const sheet = page.getByRole('dialog', { name: 'Hole 1' });
-  await expect(sheet).toContainText('3 marked, 2 putts guessed');
+  // Nobody marked a putt, so it asks, and has nothing filled in as if it knew.
+  await expect(sheet).toContainText('3 shots marked.');
+  await expect(sheet.locator('[aria-pressed="true"]')).toHaveCount(0);
   await settled(page);
   await shot(page, `score-entry-${test.info().project.name}`);
+  await sheet.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: '2', exact: true }).tap();
+  await expect(sheet).toContainText('3 shots to the green and 2 putts: 5.');
   await pick(page, 'Hinemoa', 6);
   await expect(sheet).toContainText('double bogey');
   await pick(page, 'Bartholomew', 4);
   await pick(page, 'Jo', 5);
   const scored = async () => (await events(page)).flatMap((e) => (e.kind === 'score' ? [[e.player, e.score!.strokes, e.score!.putts]] : []));
-  expect(await scored()).toEqual([['hinemoa', 6, null], ['bartholomew', 4, null], ['jo', 5, null]]);
+  expect(await scored()).toEqual([['me', 5, 2], ['hinemoa', 6, null], ['bartholomew', 4, null], ['jo', 5, null]]);
   await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
-  expect((await scored()).at(-1)).toEqual(['me', 5, 2]);
+  expect(await scored()).toHaveLength(4);
   await expect(row(page, 1)).toHaveAccessibleName('Hole 1. par 4. stroke index 7 or 12. You 5, bogey, 2 points. Hinemoa 6, double bogey, 1 point. Bartholomew 4, par, 3 points. Jo 5, bogey, 1 point');
 
   // All there after closing the app and opening it again.
@@ -139,7 +143,7 @@ test('the strokes keep up with putts and penalties for as long as they come from
   await row(page, 1).tap();
   const count = (what: string, n: string) => page.getByRole('group', { name: `${what} for You` }).getByRole('button', { name: n, exact: true });
   const last = () => expect.poll(async () => (await events(page)).at(-1));
-  // Three shots marked and two putts guessed, so 5. A penalty too makes 7, and a putt that was one too many goes back off.
+  // Three shots marked and three putts, so 6. A penalty too makes 7, and a putt that was one too many goes back off.
   await count('Putts', '3').tap();
   await last().toMatchObject({ score: { strokes: 6, putts: 3, penalties: 0 } });
   await count('Penalties', '1').tap();

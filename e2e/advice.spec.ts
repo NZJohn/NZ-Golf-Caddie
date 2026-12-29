@@ -4,13 +4,14 @@ import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import type { Round } from '../src/round/types.ts';
 import { courseBag } from './bag.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { button, expect, onLie, settled, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { drawn, holeOf, packOf, putCourse } from './on-course.ts';
 import { COURSE, eventsOf, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 /** Metres short of the middle of a green, on the line the hole is played along. */
@@ -68,7 +69,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
 
   // One tap for the lie.
   const before = await plays(page);
-  await button(page, 'Heavy rough').tap();
+  await onLie(page, 'Heavy rough');
   await expect(board(page)).toContainText('from heavy rough');
   await expect(board(page).locator('.est')).toHaveText('est.');
   await expect.poll(() => plays(page)).toBeGreaterThan(before + 15);
@@ -77,7 +78,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   await page.reload();
   await drawn(page);
   await expect(board(page)).toContainText('from heavy rough');
-  await button(page, 'Fairway').tap();
+  await onLie(page, 'Fairway');
   await expect.poll(() => plays(page)).toBeLessThan(before + 5);
   await expect(board(page).locator('.est')).toHaveCount(0);
 
@@ -131,7 +132,7 @@ test('on the green, beside it and in the sand there is no full swing', async ({ 
   await stop();
   stop = await standAt(context, short(COURSE, 7, 30), 3);
   await expect(board(page)).toContainText(/(Chip|Pitch|Bump and run)\. Land it /, { timeout: 20_000 });
-  await button(page, 'Bunker').tap();
+  await onLie(page, 'Bunker');
   await expect(board(page)).toContainText('Bunker shot. Land it ');
   await stop();
 });
@@ -147,9 +148,9 @@ test('a bunker beside another hole’s green isn’t a greenside one', async ({ 
   const mark = page.getByRole('button', { name: /^Mark shot/ });
   await expect(mark).toContainText('fairway bunker');
   const before = await club(page).innerText();
-  await button(page, 'Fairway').tap();
+  await onLie(page, 'Fairway');
   await expect(mark).not.toContainText('bunker');
-  await button(page, 'Bunker').tap();
+  await onLie(page, 'Bunker');
   await expect(mark).toContainText('fairway bunker');
   await expect(club(page)).toHaveText(before);
   await expect(board(page)).not.toContainText('Out of reach');
@@ -273,7 +274,7 @@ test('the estimates for lies can be changed, and put back', async ({ page, conte
   await forecast(context, watch, { kmh: 0 });
   const stop = await standAt(context, short(COURSE, 16, 130));
   await open(page, COURSE, 16);
-  await button(page, 'Light rough').tap();
+  await onLie(page, 'Light rough');
   await expect(board(page)).toContainText('from light rough');
   const before = await plays(page);
   await page.goto('./#settings/lies');

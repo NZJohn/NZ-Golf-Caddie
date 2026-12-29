@@ -819,6 +819,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
               <RoundMap
                 {...{ course, photo, look, sharper, state, shots, placing, flag, practice, units, fit }}
                 aim={ring}
+                putting={putting}
                 plan={!drag && plan && plan.shots.length > 1 ? plan : null}
                 land={!strict && !drag && short && short.kind !== 'putt' ? short.land : null}
                 smart={!strict && !drag ? (shown?.smart?.best ?? null) : null}
@@ -846,12 +847,12 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         </div>
         {!side && (
           <div className="map-menu">
-            <Tool icon="menu" text="Menu" label="Menu: lost ball, penalty, scorecard and more" onClick={() => setOpen('more')} />
+            <Tool icon="menu" text="Menu" label="Menu" onClick={() => setOpen('more')} />
           </div>
         )}
         <div className="map-tools">
           {side && <SizeTool small={small} onTap={toggle} />}
-          {side && <Tool icon="menu" text="Menu" label="Menu: lost ball, penalty, scorecard and more" onClick={() => setOpen('more')} />}
+          {side && <Tool icon="menu" text="Menu" label="Menu" onClick={() => setOpen('more')} />}
           {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
           {course && <Tool icon="here" text="Centre" label="Centre on what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
         </div>

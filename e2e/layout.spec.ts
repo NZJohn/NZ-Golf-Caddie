@@ -12,6 +12,7 @@ import { drawn, holeOf } from './on-course.ts';
 import { COURSE, putRounds, roundOf } from './play-steps.ts';
 import { check, cutLines, SIZES, WIDE } from './sizes.ts';
 
+test.use({ board: 'full' });
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 for (const [width, height, what] of SIZES) {
@@ -170,7 +171,7 @@ for (const [width, height, what] of SIZES) {
         await page.waitForTimeout(250);
         expect.soft(await cutLines(page), `${where}, ${size}, scrolled back`).toEqual([]);
       }
-      await button(page, 'Smaller map').tap();
+      await button(page, 'More').tap();
       await page.locator('.round-do .mark').tap();
       await expect(page.locator('.round-strip')).toContainText('saved');
       for (const to of [0, 40, 90]) {

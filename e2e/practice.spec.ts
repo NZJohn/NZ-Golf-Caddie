@@ -7,6 +7,7 @@ import { putCourse } from './on-course.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 const NINE = 'frankton-golf-centre';
 const big = (page: Page) => page.locator('.round-do .mark');
 const bar = (page: Page) => page.getByRole('region', { name: 'Practice' });
@@ -29,7 +30,7 @@ async function playHole(page: Page): Promise<number> {
   for (let i = 0; i < 30; i++) {
     await expect(big(page)).toBeEnabled({ timeout: 6000 });
     const says = await big(page).innerText();
-    if (/^(Hole \d+|Finish)$/.test(says.trim())) return hits;
+    if (/^(Go to hole \d+|Finish the round)$/.test(says.trim())) return hits;
     // Two shots hit fat in a row go the same distance and read the same, so the words can't show that one was hit.
     const before = await undoes(page);
     await page.waitForTimeout(400); // nobody taps faster, and a bounce is ignored
@@ -78,7 +79,7 @@ test('nine holes from a chair, by tapping the big button', async ({ page, contex
     hits.push(await playHole(page));
   }
   await page.waitForTimeout(400);
-  await button(page, 'Finish').tap();
+  await button(page, 'Finish the round').tap();
   await button(page, 'Finish the round').tap();
   await expect(page).toHaveURL(/\/summary$/);
   await expect(page.getByRole('main')).toContainText('Practice');

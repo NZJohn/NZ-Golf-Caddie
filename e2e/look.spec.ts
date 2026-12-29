@@ -8,9 +8,10 @@ import { COURSE } from './play-steps.ts';
 import { keep } from './shots.ts';
 import { wellUsed } from './well-used.ts';
 
+test.use({ board: 'full' });
 const H = encodeURIComponent(HOLE_5);
 const SCREENS: [string, string, ...string[]][] = [
-  ['play', 'play'], ['new', `play/new/${COURSE}`], ['round', 'play/now'], ['shot-sheet', 'play/now', 'Change this shot, or see the working'], ['card', 'play/old/card'], ['score', 'play/now', 'Score'],
+  ['play', 'play'], ['new', `play/new/${COURSE}`], ['round', 'play/now'], ['shot-sheet', 'play/now', 'Club, wind: change this shot, or see the working'], ['card', 'play/old/card'], ['score', 'play/now', 'Score'],
   ['summary', 'play/old/summary'], ['courses', 'courses'], ['course', `courses/${COURSE}`], ['hole', `courses/${COURSE}/map/${H}`], ['edit', `courses/${COURSE}/edit/${H}`], ['shot', 'shot'], ['bag', 'bag'], ['range', 'bag/range/now'],
   ['stats', 'play/stats'], ['trends', 'play/stats/trends/score'], ['settings', 'settings'], ['help', 'settings/help'],
 ];

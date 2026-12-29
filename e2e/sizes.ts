@@ -70,8 +70,6 @@ export const cutLines = (page: Page): Promise<string[]> =>
     if (!el) return [];
     const box = el.getBoundingClientRect();
     const covers = [...document.querySelectorAll('.line-cover:not([hidden])')].map((c) => c.getBoundingClientRect());
-    const lies = el.querySelector('.advice-lies');
-    if (lies && getComputedStyle(lies).position === 'sticky') covers.push(lies.getBoundingClientRect());
     const range = document.createRange();
     const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const out: string[] = [];
@@ -85,7 +83,7 @@ export const cutLines = (page: Page): Promise<string[]> =>
         // The letters themselves are inside their line, with some air above and below.
         const [top, bottom] = [r.top + r.height * 0.17, r.bottom - r.height * 0.05];
         if (r.width < 2) continue;
-        const hidden = (y: number) => y < box.top || y > box.bottom || covers.some((c) => !(p.closest('.advice-lies') && c.top === lies?.getBoundingClientRect().top) && y > c.top && y < c.bottom);
+        const hidden = (y: number) => y < box.top || y > box.bottom || covers.some((c) => y > c.top && y < c.bottom);
         if (hidden(top) !== hidden(bottom)) out.push(`“${n.nodeValue!.trim().slice(0, 40)}” from ${Math.round(r.top)} to ${Math.round(r.bottom)}, board to ${Math.round(box.bottom)}`);
       }
     }

@@ -50,6 +50,8 @@ export function ScoreEntry({ state, hole, units, onSave, onClose, action = 'Save
   /** Nothing is saved until they say so, or tap something. */
   const offered = marks && !mine ? marks : null;
   const [asked] = useState(!!offered?.asks);
+  /** Going on to the next hole without a score is a mistake. On the card they may only be here for somebody else's. */
+  const waits = !!offered?.asks && !!last;
   const undecided = !mine && shotsOn(state, hole.key).some((s) => s.provisional && !s.dead);
 
   const save = async (p: Player, score: HoleScore | null) => {
@@ -77,13 +79,13 @@ export function ScoreEntry({ state, hole, units, onSave, onClose, action = 'Save
         <div className="scores-foot">
           <button
             className="btn"
-            disabled={!!offered?.asks}
+            disabled={waits}
             onClick={async () => {
-              if (offered) await save(me!, withPutts(offered, 0));
+              if (offered && !offered.asks) await save(me!, withPutts(offered, 0));
               onClose(true);
             }}
           >
-            {offered?.asks ? 'Tap how many putts first' : action}
+            {waits ? 'Tap how many putts first' : action}
           </button>
         </div>
       </div>
@@ -157,7 +159,12 @@ function OnePlayer({ state, hole, player, alone, marks, offered, ask, onChange }
         )}
       </header>
       {ask && marks && (offered || fits) && (
-        <HowMany who={name} marks={marks} value={fits ? score.putts! - marks.putts : null} onPick={(n) => (setAdds(true), onChange({ ...withPutts(marks, n) }), announce(countWords(withPutts(marks, n))))} />
+        <HowMany who={name} marks={marks} value={fits ? score.putts! - marks.putts : null} onPick={(n) => {
+            const now = withPutts({ ...marks, penalties: score?.penalties ?? marks.penalties }, n);
+            setAdds(true);
+            onChange(now);
+            announce(countWords(now));
+          }} />
       )}
       {ask && <p className="score-or">Shots not right? Tap your score instead.</p>}
       <div className="keys" role="group" aria-label={`Score for ${name}`}>

@@ -4,13 +4,14 @@ import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import type { Round } from '../src/round/types.ts';
 import { courseBag } from './bag.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { button, expect, onLie, settled, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { drawn, holeOf, packOf, putCourse } from './on-course.ts';
 import { COURSE, eventsOf, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 /** Metres from the middle of a green, back along the hole, or `turn` degrees round from there. */
@@ -73,7 +74,7 @@ test('a chip or a pitch: the club, where to land it, how far it runs, and why', 
   await expect.poll(() => board(page).innerText()).toBe(first);
 
   // Sand, a tap away. It is a long way for a sand wedge.
-  await button(page, 'Bunker').tap();
+  await onLie(page, 'Bunker');
   await expect(club(page)).toHaveText('Gap wedge');
   await expect(board(page)).toContainText(/Bunker shot\. Land it /);
   await shot(page, `short-sand-${test.info().project.name}`);

@@ -5,7 +5,7 @@ import { daylight } from '../src/round/sun.ts';
 import type { Round } from '../src/round/types.ts';
 import { courseBag } from './bag.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { button, expect, onLie, settled, test } from './golfer.ts';
 import { Outing } from './gps/outing.ts';
 import { standAt } from './gps/stand.ts';
 import { smartSays } from './made-up.ts';
@@ -14,6 +14,7 @@ import { COURSE, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, cutLines, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 const HOUR = 3_600_000;
@@ -62,7 +63,7 @@ const hidden = (page: Page) =>
   page.evaluate(() => {
     const scroller = document.querySelector('.hole-scroll')!;
     scroller.scrollTo(0, 0);
-    return Math.max(0, Math.round(document.querySelector('.advice-lies')!.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom));
+    return Math.max(0, Math.round(document.querySelector('.lie-now')!.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom));
   });
 /** The last line of the big button, against the button less a little at each side. */
 const spill = (page: Page) =>
@@ -112,7 +113,7 @@ test.describe('every size', () => {
       const facts = await page.locator('.hole-board header > div').evaluate((el) => el.scrollHeight - el.clientHeight);
       expect.soft(facts, 'the length of the hole is cut off').toBeLessThanOrEqual(1);
       for (const lie of ['Fairway', 'Heavy rough', 'Bunker']) {
-        await button(page, lie).tap();
+        await onLie(page, lie);
         await expect(board(page).locator('button.advice-chance')).toBeVisible();
         await page.waitForTimeout(300);
         expect.soft(await hidden(page), `${lie}, a full shot`).toBe(0);
@@ -127,7 +128,7 @@ test.describe('every size', () => {
       stop = await standAt(context, short(COURSE, 16, 27), 3);
       await open(page, COURSE, 16, { hit: true });
       for (const lie of ['Fairway', 'Heavy rough', 'Bunker']) {
-        await button(page, lie).tap();
+        await onLie(page, lie);
         await expect(board(page)).toContainText('Land it ');
         await page.waitForTimeout(300);
         expect.soft(await hidden(page), `${lie}, a short one`).toBe(0);
@@ -166,11 +167,11 @@ test('the lies and the other clubs stay put when the smart answer lands', async 
   await expect(board(page)).toContainText('Checking the hazards…');
   await page.waitForTimeout(700);
   await expect(board(page)).toContainText('Checking the hazards…');
-  const lies = await box(page.locator('.advice-lies'));
+  const lies = await box(page.locator('.lie-now'));
   await shot(page, `clear-before-${test.info().project.name}`);
   await expect(board(page).locator('button.advice-chance')).toBeVisible();
   await expect(board(page)).toContainText(/Not mapped here: .*bunkers/);
-  expect((await box(page.locator('.advice-lies'))).y).toBeCloseTo(lies.y, 0);
+  expect((await box(page.locator('.lie-now'))).y).toBeCloseTo(lies.y, 0);
   await shot(page, `clear-after-${test.info().project.name}`);
   await stop();
 });

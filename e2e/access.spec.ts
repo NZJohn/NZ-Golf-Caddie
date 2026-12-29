@@ -10,6 +10,7 @@ import { expect, test } from './golfer.ts';
 import { faults } from './sizes.ts';
 import { wellUsed } from './well-used.ts';
 
+test.use({ board: 'full' });
 /** Calls this at the top, and again a screen further down until there is no more. */
 async function down(page: Page, look: () => Promise<void>): Promise<void> {
   for (let i = 0; i < 8; i++) {

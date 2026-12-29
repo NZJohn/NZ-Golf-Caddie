@@ -10,6 +10,7 @@ import { COURSE, eventsOf, putRounds, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 const GPU = /GPU stall due to ReadPixels/;
 const HOLE = holeOf(COURSE, 1);
 /** A spot on the way from a tee to its green, and metres off to the right. */
@@ -27,7 +28,7 @@ const strip = (page: Page) => page.locator('.round-strip');
 /** The big one. What it says changes, and where it is doesn't. */
 const markButton = (page: Page) => page.locator('.round-do .mark');
 const more = async (page: Page, what: string | RegExp) => {
-  await button(page, 'More').tap();
+  await button(page, 'Menu').tap();
   await page.getByRole('dialog').getByRole('button', { name: what }).tap();
 };
 async function openRound(page: Page): Promise<void> {
@@ -232,7 +233,7 @@ test('holes by hand: any hole, one skipped, a pause, a note, and the end', async
   await button(page, 'Done').tap();
   await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'note', text: 'Aim at the clock' });
 
-  await button(page, 'More').tap();
+  await button(page, 'Menu').tap();
   await settled(page);
   await shot(page, `round-more-${test.info().project.name}`);
   await page.getByRole('button', { name: /^Pause the round/ }).tap();
@@ -283,7 +284,7 @@ test('the screen stays on, and it says so when it can’t', async ({ page, conte
   await page.addInitScript(() => Object.defineProperty(navigator, 'wakeLock', { value: { request: () => Promise.reject(new Error('no')) } }));
   await page.reload();
   await drawn(page);
-  await button(page, 'More').tap();
+  await button(page, 'Menu').tap();
   await expect(page.getByText('The screen may turn off')).toBeVisible();
 });
 
@@ -310,7 +311,7 @@ test.describe('fits every screen', () => {
           await page.waitForTimeout(2500); // a second shot from the same spot sooner than this counts as the same tap
           continue;
         }
-        for (const [name, open] of [['shots', () => more(page, /Shots on this hole/)], ['change', () => more(page, /Shots on this hole/).then(() => page.locator('dialog[open] .row').first().tap())], ['more', () => button(page, 'More').tap()], ['holes', () => page.getByRole('button', { name: /Choose another hole/ }).tap()], ['flag', () => button(page, 'Where the flag is').tap()]] as const) {
+        for (const [name, open] of [['shots', () => more(page, /Shots on this hole/)], ['change', () => more(page, /Shots on this hole/).then(() => page.locator('dialog[open] .row').first().tap())], ['more', () => button(page, 'Menu').tap()], ['holes', () => page.getByRole('button', { name: /Choose another hole/ }).tap()], ['flag', () => button(page, 'Where the flag is').tap()]] as const) {
           await open();
           await settled(page);
           await check(page, `${theme}: ${name}`);
@@ -391,7 +392,7 @@ test('the way to the tee, and distances that outlive the map', async ({ page, co
   const stop = await standAt(context, HOLE.green.centre);
   await putRounds(page, [roundOf('now')], [{ id: 'g', roundId: 'now', n: 1, at: Date.now(), kind: 'goto', hole: holeOf(COURSE, 2).id, why: 'player' }]);
   await openRound(page);
-  await expect(strip(page)).toContainText(/The tee is \d+\sm/, { timeout: 15_000 });
+  await expect(strip(page)).toContainText(/Walk to the tee: \d+\sm/, { timeout: 15_000 });
   await expect(page.getByText('From the tee')).toBeVisible();
   await shot(page, `round-to-tee-${test.info().project.name}`);
 

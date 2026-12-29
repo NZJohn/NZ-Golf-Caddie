@@ -4,7 +4,7 @@ import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import type { Round } from '../src/round/types.ts';
 import { courseBag } from './bag.ts';
 import { forecast } from './forecast.ts';
-import { button, choose, expect, settled, test } from './golfer.ts';
+import { button, choose, expect, onLie, settled, test } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { askedSmart, say, smartSays } from './made-up.ts';
 import { drawn, holeOf, packOf, putCourse } from './on-course.ts';
@@ -12,6 +12,7 @@ import { COURSE, eventsOf, roundOf, rows } from './play-steps.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
+test.use({ board: 'full' });
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
 /** Metres short of the middle of a green, and to the right of the line there. */
@@ -99,7 +100,7 @@ test('the plain club is up first, and stays up when the smart caddie is slow, si
   for (const does of ['nothing', 'quiet', 'falls over'] as const) {
     await say(page, { does, afterMs: 50 });
     // A question of its own, so that the old answer doesn't do.
-    await button(page, 'Heavy rough').tap();
+    await onLie(page, 'Heavy rough');
     await expect(board(page), does).toContainText('from heavy rough');
     await expect(chance(page), does).toHaveCount(0);
     await expect(club(page), does).toHaveText(CLUB);
@@ -108,12 +109,12 @@ test('the plain club is up first, and stays up when the smart caddie is slow, si
     await expect(board(page), does).not.toContainText('Checking');
     await expect(board(page).locator('.advice-near li').first(), does).toBeVisible();
     // And the plain one still answers what is asked next.
-    await button(page, 'Fairway').tap();
+    await onLie(page, 'Fairway');
     await expect(board(page), does).not.toContainText('from heavy rough');
     await expect(club(page), does).toHaveText(plain);
   }
   await say(page, { does: 'answer', afterMs: 50 });
-  await button(page, 'Light rough').tap();
+  await onLie(page, 'Light rough');
   await expect(club(page)).toHaveText('6-iron');
   await stop();
 });
