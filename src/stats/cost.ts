@@ -142,12 +142,13 @@ const kindOf = (shot: ShotFact, place: Place): Kind =>
   shot.part === 'driving' ? 'drive' : shot.part === 'short' ? 'short' : shot.part === 'putting' ? 'putts' : place === 'recovery' ? 'trouble' : (shot.leftM ?? 0) >= LONG_M ? 'long' : 'approach';
 /**
  * The table and the scatter are two estimates of ours and don't quite agree. This is what a shot of each kind cost by the table
- * when the practice engine played 400 rounds over 53 of our courses, for a scratch player and a 20 handicapper. It is taken off,
- * so that someone who is no better at one part than at another comes out level, and isn't sent to practise our own mistake.
+ * when the practice engine played 400 rounds over 53 of our courses, for a scratch player and a 20 handicapper, and 50 each for a 40
+ * and a 54. Past 20 it doesn't go on in a straight line, and a beginner would be told that every part was weak. It is taken off, so that someone who is no better at one part than at another comes out level, and isn't sent to practise our own mistake.
  * `scripts/lost-check.ts` works it out again. Do that after changing the table, the scatter or the practice engine.
  */
-const OURS: Record<Kind, [scratch: number, twenty: number]> = {
-  drive: [0.08, 0.1], approach: [0.085, 0], long: [0.1, 0.15], trouble: [0.265, 0.17], short: [0.11, -0.045], putts: [-0.01, -0.035],
+const OFF = [0, 20, 40, 54] as const;
+const OURS: Record<Kind, [scratch: number, twenty: number, forty: number, fiftyFour: number]> = {
+  drive: [0.08, 0.1, 0.225, 0.36], approach: [0.085, 0, -0.035, -0.03], long: [0.1, 0.15, 0.25, 0.31], trouble: [0.265, 0.17, 0.09, -0.005], short: [0.11, -0.045, -0.155, -0.205], putts: [-0.01, -0.035, -0.07, -0.1],
 };
 /** Strokes to finish from each place, for one handicap, and what is taken off for each kind of shot. */
 export interface Against {
@@ -177,7 +178,9 @@ const known = new Map<number, Against>();
 export function playerOff(handicap: number): Against {
   const h = Math.max(-5, Math.min(54, handicap));
   if (!known.has(h)) {
-    const ours = Object.fromEntries(Object.entries(OURS).map(([k, [a, b]]) => [k, a + ((b - a) * h) / 20])) as Against['ours'];
+    const i = h <= OFF[1] ? 0 : h <= OFF[2] ? 1 : 2;
+    const share = (h - OFF[i]!) / (OFF[i + 1]! - OFF[i]!);
+    const ours = Object.fromEntries(Object.entries(OURS).map(([k, v]) => [k, v[i]! + (v[i + 1]! - v[i]!) * share])) as Against['ours'];
     known.set(h, { strokes: strokesFor(usualStrokes(h)), ours });
   }
   return known.get(h)!;

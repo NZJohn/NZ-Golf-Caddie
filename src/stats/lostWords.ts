@@ -25,6 +25,7 @@ export interface Said {
 export function sayWhereLost(w: WhereLost): Said {
   const them = sayPlayer(w.target);
   if (w.holesNeeded > 0) return { title: `${w.holesUsed ? `${w.holesUsed} of ${FEWEST_HOLES} holes` : 'No holes to go by'} so far`, text: `It takes ${FEWEST_HOLES} holes before luck stops telling the story. ${COUNTS}` };
+  if (w.unlike) return { title: 'Not enough of your holes count', text: `The ${w.holesUsed} that do went about ${sayShots(w.unlike)} a round ${w.unlike > 0 ? 'better' : 'worse'} than your usual, so they can’t say where your shots go. ${COUNTS}` };
   const of = (part: Part): PartLoss => w.parts.find((p) => p.part === part)!;
   const [first] = w.worst;
   if (!first) {

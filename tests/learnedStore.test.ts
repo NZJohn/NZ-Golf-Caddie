@@ -184,6 +184,22 @@ describe('their answer', () => {
     await sayNo('3w', 'full', null);
     expect((await getSettings()).noChange).toEqual({});
   }, 30_000);
+  it('a distance they put in themselves isn’t argued with by shots from before it, as with a new club', async () => {
+    await play();
+    const { learnAgain, putBack } = await open();
+    const suggested = async () => (await learnAgain('b'), kept()!.learned.suggestions.map((x) => x.clubId));
+    expect(await suggested()).toEqual(['3w']);
+    const before = await wood();
+    await saveClubs('b', [{ ...before, carry: { metres: 168, estimate: false } }]);
+    expect((await wood()).setAt!.full).toBeGreaterThan(made.at(-1)!.round.finishedAt!);
+    expect(await suggested()).toEqual([]);
+    const again = parseBackup(JSON.stringify(await makeBackup(new Date()))).clubs.find((c) => c.id === '3w');
+    expect(again!.setAt).toEqual((await wood()).setAt);
+    // Undone, it is as it was. A new shape or name says nothing about how far it goes.
+    await putBack(before, 'full');
+    await saveClubs('b', [{ ...(await wood()), shape: 'fade' }]);
+    expect(await suggested()).toEqual(['3w']);
+  }, 30_000);
   it('the scatter lent to the caddie is never saved with a club', async () => {
     await saveClubs('b', [{ ...(await wood()), scatter: { clubId: '3w', depth: 0.1, side: 0.1, right: 0, bad: 0.1, shots: 20 } }]);
     expect(await wood()).not.toHaveProperty('scatter');

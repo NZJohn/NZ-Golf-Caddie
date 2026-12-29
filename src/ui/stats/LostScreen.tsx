@@ -20,6 +20,7 @@ export default function LostScreen(p: StatsProps) {
   const target = targetHandicap(p);
   const w = useMemo(() => whereLost(rounds, target, units), [rounds, target, units]);
   const said = w && sayWhereLost(w);
+  const tells = w && !w.holesNeeded && !w.unlike;
   return (
     <Screen title="Where you lose shots" pushed split left={<BackButton to="play/stats" />}>
       {said ? (
@@ -35,11 +36,11 @@ export default function LostScreen(p: StatsProps) {
         <p className="lead">{working ? 'Working out your rounds…' : `This compares your tee shots, shots to the green, short shots and putts, once you have finished a few rounds. ${COUNTS} Practice rounds don’t count.`}</p>
       )}
       {all.length > 0 && <Which {...p} />}
-      {w && !w.holesNeeded && <Parts w={w} home={new Set(rounds.map((r) => r.courseId)).size === 1} />}
+      {tells && <Parts w={w} home={new Set(rounds.map((r) => r.courseId)).size === 1} />}
       {all.length > 0 && <Target target={target} mine={mine} picked={settings.targetHandicap != null} />}
       <div className="far">
-        {w && !w.holesNeeded && <ToPractise w={w} />}
-        {w && !w.holesNeeded && <Lately w={w} />}
+        {tells && <ToPractise w={w} />}
+        {tells && <Lately w={w} />}
         {w && <Holes w={w} />}
       </div>
     </Screen>
@@ -72,7 +73,7 @@ function Parts({ w, home }: { w: WhereLost; home: boolean }) {
           </div>
         ))}
       </div>
-      <p className="note">The thin line under each bar shows how far luck could move it. All of this goes by our own estimate of what {sayPlayer(w.target)} takes from each place, so it is approximate.{home && ' These rounds are all on one course, so some of it may be the course and not you.'}</p>
+      <p className="note">The thin line under each bar shows how far luck, or GPS that is out, could move it. All of this goes by our own estimate of what {sayPlayer(w.target)} takes from each place, so it is approximate.{home && ' These rounds are all on one course, so some of it may be the course and not you.'}</p>
     </section>
   );
 }
@@ -154,7 +155,7 @@ function Holes({ w }: { w: WhereLost }) {
       <p className="row prose">
         {COUNTS} Mark the putt as you would any shot. {more}
       </p>
-      {!w.holesNeeded && !w.self && <p className="row prose">Once {2 * FEWEST_HOLES} holes count, this also compares your last rounds with your own before them.</p>}
+      {!w.holesNeeded && !w.unlike && !w.self && <p className="row prose">Once {2 * FEWEST_HOLES} holes count, this also compares your last rounds with your own before them.</p>}
     </Group>
   );
 }

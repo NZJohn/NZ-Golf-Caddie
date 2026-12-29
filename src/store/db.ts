@@ -132,6 +132,15 @@ async function refresh(bagId: string): Promise<void> {
   await db.clubs.bulkPut(after.filter((c, i) => c !== before[i]));
 }
 
+const SWINGS = [['full', 'carry'], ['threeQuarter', 'threeQuarter'], ['half', 'half']] as const;
+/** Notes when a distance was put in or confirmed. An undo brings its own times back with it, and those stay. */
+function withSetAt(c: Club, was: Club | undefined, now: number): Club {
+  const speed = c.monitor?.ballSpeedMph;
+  const isNew = (k: 'carry' | 'threeQuarter' | 'half') => (k === 'carry' && speed ? speed !== was?.monitor?.ballSpeedMph : !!c[k] && !c[k].estimate && (was?.[k]?.estimate !== false || c[k].metres !== was[k].metres));
+  const said = SWINGS.filter(([size, k]) => was && isNew(k) && c.setAt?.[size] === was.setAt?.[size]);
+  return said.length ? { ...c, setAt: { ...c.setAt, ...Object.fromEntries(said.map(([size]) => [size, now])) } } : c;
+}
+
 export const saveClubs = async (bagId: string, changed: Club[]): Promise<void> => {
   await db.transaction('rw', db.bags, db.clubs, async () => {
     if (!(await db.bags.get(bagId))) return; // the bag was deleted while a message still offered to save this
@@ -140,7 +149,7 @@ export const saveClubs = async (bagId: string, changed: Club[]): Promise<void> =
     changed = changed.map(({ scatter: _, ...c }) => c); // it belongs to the shots
     // Shuffling the list moves every club along. That alone mustn't make them all look newer than a backup.
     const onlyMoved = (c: Club) => JSON.stringify({ ...here.get(c.id), order: 0 }) === JSON.stringify({ ...c, order: 0 });
-    await db.clubs.bulkPut(changed.map((c) => (onlyMoved(c) ? c : { ...c, updatedAt: now })));
+    await db.clubs.bulkPut(changed.map((c) => (onlyMoved(c) ? c : { ...withSetAt(c, here.get(c.id), now), updatedAt: now })));
     await refresh(bagId);
   });
 };

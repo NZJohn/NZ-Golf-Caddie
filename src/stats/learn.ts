@@ -7,6 +7,7 @@ import type { Bag, Club } from '../bag/model.ts';
 import type { SwingSize } from '../caddie/calibrate.ts';
 import { effectOf, type LieChanges } from '../caddie/lies.ts';
 import { goodShare, MISS_SHIFT, patternOf } from '../caddie/spread.ts';
+import { FIRMNESS, type Firmness } from '../flight/roll.ts';
 import type { RangeSession, RangeShot } from '../range/types.ts';
 import type { Lie } from '../round/types.ts';
 import { level, levelRange, swung, WIND_SHARE, type Levelled, type Swung } from './level.ts';
@@ -142,6 +143,8 @@ interface One extends Levelled {
   clear: boolean;
   /** And the lie is one that the club's usual distance can be told from. */
   counts: boolean;
+  /** What it was worked out from. Null for a ball at the range. */
+  fact: ShotFact | null;
 }
 interface Group {
   club: Club;
@@ -173,16 +176,16 @@ export function learn(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: Rang
     const course = known.filter((x) => !x.range);
     const played = course.length < known.length ? fit(course, guess) : middle;
     const from = g.club.miss === 'short' || g.club.miss === 'long' ? (g.club.miss === 'long' ? 1 : -1) * MISS_SHIFT * middle.scatterM : 0;
-    const change = suggest(g, known, middle, from, guess);
-    const said = more.no?.[swingKey(g.club.id, g.size)];
-    // After a no, the shots since have to say the same by themselves.
-    const again = (since: number) => {
-      const newer = known.filter((x) => x.at > since);
-      const now = suggest(g, newer, fit(newer, guess), from, guess);
-      return now !== null && typeof now === 'object';
-    };
-    if (change !== null && typeof change === 'object' && (said === undefined || again(said))) out.suggestions.push(change);
-    out.records.push(recordOf(g, known, middle, sides, null, typeof change === 'number' ? change : null));
+    // After a no, or a distance they put in themselves, only the shots since count for a change, and they have to say it by themselves.
+    const [no, set] = [more.no?.[swingKey(g.club.id, g.size)], g.club.setAt?.[g.size]];
+    const changeFrom = (list: One[], m: Middle | null) => suggest(g, list, m, from, guess);
+    const since = (at: number) => ((newer) => changeFrom(newer, fit(newer, guess)))(known.filter((x) => x.at > at));
+    const change = no === undefined && set === undefined ? changeFrom(known, middle) : since(Math.max(no ?? 0, set ?? 0));
+    const could = change !== null && typeof change === 'object' ? explained(g, known.filter((x) => x.at > Math.max(no ?? -1, set ?? -1)), change, from, guess, more) : null;
+    if (change !== null && typeof change === 'object' && could === null) out.suggestions.push(change);
+    const hint = no === undefined || set !== undefined ? change : changeFrom(known, middle);
+    const record = recordOf(g, known, middle, sides, null, typeof hint === 'number' ? hint : null);
+    out.records.push(could === null ? record : { ...record, unsureM: Math.max(record.unsureM, could) });
     for (const lie of new Set(g.all.map((x) => x.lie))) {
       const from = g.all.filter((x) => x.lie === lie && x.clear && !x.range);
       if (lie === null || !from.length) continue;
@@ -238,7 +241,7 @@ function gather(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: RangeSessi
       for (const x of sound.reverse()) {
         if (g.all.filter((y) => y.range).length >= NEWEST) break;
         const got = levelRange(x, session, g.swing, sound.length);
-        if (got) g.all.push({ ...got, at: x.at, day: session.id, lie: null, range: true, wide: null, target: null, clear: true, counts: true });
+        if (got) g.all.push({ ...got, at: x.at, day: session.id, lie: null, range: true, wide: null, target: null, clear: true, counts: true, fact: null });
         else g.leftOut++;
       }
     }
@@ -247,7 +250,7 @@ function gather(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: RangeSessi
 }
 
 function shotOf(s: ShotFact, r: RoundFacts, g: Group, more: LearnMore, fromTrees: boolean): One | null {
-  const base = { at: s.at, day: r.id, lie: s.lie, range: false };
+  const base = { at: s.at, day: r.id, lie: s.lie, range: false, fact: s };
   // Nobody knows where it went, only that it went a long way from where it was meant to.
   if (s.after === 'lost' || s.after === 'outOfBounds') return { ...base, carryM: 0, fromLieM: 0, unsureM: 0, wide: { share: Infinity, unsure: 0, m: 0 }, target: null, clear: false, counts: false };
   if (s.penalties || s.after === 'water' || (s.unsureM ?? 0) > TOO_UNSURE_M) return null;
@@ -370,6 +373,42 @@ function suggest(g: Group, known: One[], m: Middle | null, shift: number, usual:
   const times = Math.max((CERTAIN / sure) ** 2, (m.unsureM / knownTo) ** 2, ENOUGH / good.length, DAYS / days);
   const more = Math.max(1, Math.ceil(good.length * (times - 1)));
   return more > TOO_MANY ? null : more;
+}
+
+/**
+ * What could be wrong the same way for every one of someone's shots, so that no number of them would show it: a home course with half
+ * the forecast's wind, or half as much again, one with no forecast or no survey, and ground that was soft or firm all season. Estimates.
+ */
+interface Doubt {
+  wind?: number;
+  /** Along the shot, km/h, where there was no forecast. */
+  noWind?: number;
+  /** Metres up to where it finished, where nobody knows the height. */
+  noClimb?: number;
+  ground?: Firmness;
+}
+const DOUBTS: Doubt[] = [{ wind: 0.5 }, { wind: 1.5 }, { noWind: 20 }, { noWind: -20 }, { noClimb: 6 }, { noClimb: -6 }, { ground: 'soft' }, { ground: 'firm' }];
+function doubted(s: ShotFact, d: Doubt): ShotFact {
+  const { wind: w, green } = s;
+  if (d.wind && w) return { ...s, wind: { ...w, helpKmh: w.helpKmh * d.wind, acrossKmh: w.acrossKmh * d.wind } };
+  if (d.noWind && !w) return { ...s, wind: { helpKmh: d.noWind, acrossKmh: 0, source: 'forecast' } };
+  if (d.noClimb && s.climbM === null) return { ...s, climbM: d.noClimb, ...(green && { green: { ...green, climbM: green.climbM ?? d.noClimb } }) };
+  return s;
+}
+/** How far one of those could move the middle, when it would leave no change worth making the same way. Null when the change stands whichever was so. */
+function explained(g: Group, known: One[], { fromM, toM }: Suggestion, shift: number, usual: Usual, more: LearnMore): number | null {
+  const way = Math.sign(toM - fromM);
+  const by = DOUBTS.map((d) => {
+    const swing = d.ground ? { ...g.swing, run: g.swing.run * FIRMNESS[d.ground] } : g.swing;
+    const then = known.map((x): One => {
+      const s = x.fact && doubted(x.fact, d);
+      return s && (s !== x.fact || d.ground) ? { ...x, ...level(s, swing, more) } : x;
+    });
+    const m = then.every((x, i) => x === known[i]) ? null : fit(then, usual)?.m;
+    return m ? way * (fromM + shift - m) + Math.abs(toM - fromM) : 0;
+  });
+  const most = Math.max(...by);
+  return Math.abs(toM - fromM) - most >= Math.max(MATTERS_M, MATTERS * fromM) ? null : most;
 }
 
 // ---- In words ----

@@ -57,7 +57,7 @@ function forget(): void {
 
 /** The parts of a club that change what its shots say. Not its place in the list. */
 const mattersOf = (clubs: Club[]) => clubs.map(partsOf).sort((a, b) => (a[0]! < b[0]! ? -1 : 1));
-const partsOf = ({ id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor }: Club) => [id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor];
+const partsOf = ({ id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor, setAt }: Club) => [id, kind, loft, carry, total, trajectory, shape, miss, threeQuarter, half, monitor, setAt];
 /** Short, because it is kept. */
 function hash(text: string): string {
   let [a, b] = [0x811c9dc5, 0x1000193];
@@ -164,7 +164,7 @@ export async function takeSuggestions(bagId: string, list: Suggestion[]): Promis
 export async function putBack(was: Club, size: SwingSize): Promise<void> {
   const club = await db.clubs.get(was.id);
   if (!club) return;
-  await saveClubs(club.bagId, [{ ...club, ...(size === 'full' ? { carry: was.carry, total: was.total, monitor: was.monitor } : { [size]: was[size] }) }]);
+  await saveClubs(club.bagId, [{ ...club, ...(size === 'full' ? { carry: was.carry, total: was.total, monitor: was.monitor } : { [size]: was[size] }), setAt: { ...club.setAt, [size]: was.setAt?.[size] } }]);
 }
 /** Quiet about this one until the shots after this moment say the same by themselves. Null takes that back. */
 export async function sayNo(clubId: string, size: SwingSize, at: number | null): Promise<void> {
