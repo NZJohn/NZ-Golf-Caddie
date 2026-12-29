@@ -11,6 +11,7 @@ import { holesCsv, shotsCsv } from '../../stats/csv.ts';
 import type { RoundFacts } from '../../stats/types.ts';
 import { useCompetition, useCompetitionKnown } from '../../store/competition.ts';
 import { saveSettings } from '../../store/db.ts';
+import { isOf } from '../../store/makeFacts.ts';
 import { useFacts } from '../../store/stats.ts';
 import { Icon, Switch } from '../controls.tsx';
 import { Group, Sheet } from '../layout.tsx';
@@ -37,9 +38,11 @@ export function ShareRound({ state, events, settings }: { state: RoundState; eve
     </>
   );
 }
-/** For "Your game": every round at once. `rounds` are the ones worked out so far. */
-export function ShareAll({ rounds, working }: { rounds: RoundFacts[]; working: number }) {
+/** For "Your game": every round at once. */
+export function ShareAll() {
   const [open, setOpen] = useState(false);
+  // Its own look at them, because the screen leaves out Ambrose rounds.
+  const { rounds = [], working = 1 } = useFacts() ?? {};
   return (
     <>
       <Group>
@@ -153,7 +156,8 @@ function CardPicture({ state, events, settings }: { state: RoundState; events: R
 function RoundFiles({ state }: { state: RoundState }) {
   const { round } = state;
   const facts = useFacts();
-  const mine = facts?.rounds.filter((r) => r.id === round.id) ?? [];
+  // Not the ones from before a score was put right.
+  const mine = facts?.rounds.filter((r) => r.id === round.id && isOf(r, round)) ?? [];
   const wait = mine.length ? null : !facts || facts.working ? 'Working it out' : 'This round couldn’t be worked out';
   return (
     <Files

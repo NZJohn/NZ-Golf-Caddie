@@ -29,7 +29,7 @@ export function GameScreen(p: StatsProps) {
           <LinkRow href="#play/stats/caddie" icon="bag" colour="#14763b" label="The caddie’s club or yours" />
           <LinkRow href="#play/stats/records" icon="star" colour="#8a5a00" label="Records" />
         </Group>
-        <ShareAll rounds={all} working={working} />
+        <ShareAll />
       </div>
     </Screen>
   );
