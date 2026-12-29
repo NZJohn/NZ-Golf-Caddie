@@ -21,16 +21,19 @@ export interface Facts {
 const read = new Map<string, KeptFacts>();
 /** Made, with no room on the phone to keep them. */
 const unkept = new Map<string, KeptFacts>();
-/** Couldn't be made, or not in full. Not tried again until the app is next opened. */
-const failed = new Set<string>();
+/** How often each couldn't be made, or not in full. After `TRIES` it is left until the app is next opened. */
+const failed = new Map<string, number>();
+const TRIES = 3;
 const nameOf = (s: Source): string => `${s.id} ${s.madeFrom}`;
 
 async function look(): Promise<Facts & { left: Source[] }> {
   const { rounds, have } = await takeStock();
+  // Deleted, or changed by a backup without a new time on it. What is made next can be marked just the same and say something else.
+  for (const id of read.keys()) if (!have.has(id)) read.delete(id);
   const unread = rounds.filter((r) => have.has(r.id) && read.get(r.id)?.madeFrom !== have.get(r.id)).map((r) => r.id);
   for (const row of unread.length ? await db.roundFacts.bulkGet(unread) : []) if (row) read.set(row.id, row);
   const now = (id: string): KeptFacts | undefined => (have.has(id) ? read.get(id) : unkept.get(id));
-  const left = rounds.filter((r) => now(r.id)?.madeFrom !== r.madeFrom && !failed.has(nameOf(r)));
+  const left = rounds.filter((r) => now(r.id)?.madeFrom !== r.madeFrom && (failed.get(nameOf(r)) ?? 0) < TRIES);
   return { rounds: rounds.flatMap((r) => now(r.id)?.facts ?? []), working: left.length, left };
 }
 
@@ -47,32 +50,37 @@ export function makeAll(): Promise<void> {
       if (await isLocked()) return;
       const { left } = await look();
       if (!left.length) return;
-      await inWorker(left);
-      const after = await look();
-      const still = new Set(after.left.map(nameOf));
-      for (const s of left) if (still.has(nameOf(s))) failed.add(nameOf(s));
+      const done = await inWorker(left);
+      const still = new Set((await look()).left.map(nameOf));
+      // One that the worker went through and couldn't do won't go better next time. One it never got to might.
+      for (const s of left.map(nameOf)) if (still.has(s)) failed.set(s, done ? TRIES : (failed.get(s) ?? 0) + 1);
     }
   })()
     .catch(() => undefined)
-    .finally(() => (making = null));
+    .finally(() => {
+      making = null;
+      void again(); // in case the browser doesn't pass on what a worker has written
+    });
   return making;
 }
-function inWorker(list: Source[]): Promise<void> {
+/** Whether it went through them all. */
+function inWorker(list: Source[]): Promise<boolean> {
   const hear = (rows: KeptFacts[]): void => {
     for (const row of rows) unkept.set(row.id, row);
     if (rows.length) void again();
   };
-  if (typeof Worker === 'undefined') return makeFacts(list, (_, noRoom) => hear(noRoom));
+  if (typeof Worker === 'undefined') return makeFacts(list, (_, noRoom) => hear(noRoom)).then(() => true);
   const w = new Worker(new URL('../worker/stats.worker.ts', import.meta.url), { type: 'module' });
-  return new Promise<void>((done) => {
-    let quiet = setTimeout(done, QUIET_MS);
+  return new Promise<boolean>((done) => {
+    const wait = () => setTimeout(() => done(false), QUIET_MS);
+    let quiet = wait();
     w.onmessage = ({ data }: MessageEvent<Word>) => {
       clearTimeout(quiet);
-      if ('done' in data) return done();
-      quiet = setTimeout(done, QUIET_MS);
+      if ('done' in data) return done(true);
+      quiet = wait();
       hear(data.noRoom);
     };
-    w.onerror = () => done();
+    w.onerror = () => done(false);
     w.postMessage(list);
   }).finally(() => w.terminate());
 }
@@ -91,19 +99,22 @@ export async function loadFacts(): Promise<RoundFacts[]> {
 
 let latest: Facts | null = null;
 const listeners = new Set<() => void>();
-function show({ left, ...facts }: Awaited<ReturnType<typeof look>>): void {
-  latest = facts;
+function show({ rounds, working }: Facts): void {
+  latest = { rounds, working };
   for (const f of listeners) f();
-  if (left.length) void makeAll();
 }
 const again = async (): Promise<void> => {
-  if (listeners.size) show(await look());
+  if (listeners.size) await look().then(show, () => undefined);
 };
 let stop: (() => void) | null = null;
 function listen(f: () => void): () => void {
   listeners.add(f);
   if (!stop) {
-    const s = liveQuery(look).subscribe({ next: show, error: () => undefined });
+    const next = (now: Facts): void => {
+      show(now);
+      if (now.working) void makeAll();
+    };
+    const s = liveQuery(look).subscribe({ next, error: () => undefined });
     stop = () => s.unsubscribe();
   }
   return () => {
