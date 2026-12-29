@@ -225,6 +225,31 @@ describe('a change to suggest', () => {
     // The rest of what is known about the club doesn't change.
     expect(all(ask(plenty, [], at(14)))).toEqual(all(ask(plenty)));
   });
+  describe('not when something could be wrong the same way for all of them', () => {
+    const says = (shots: ShotFact[]) => ask(rounds(shots)).suggestions.map((s) => s.clubId);
+    const into = (kmh: number | null) => (s: ShotFact): ShotFact => ({ ...s, wind: kmh === null ? null : { helpKmh: -kmh, acrossKmh: 0, source: 'forecast' } });
+    it('a home course with half the wind the forecast has', () => {
+      // Always into it, by the forecast. They went as far as a 135 m club does into 15 km/h, and not into 30.
+      const went = some(50, 135 * 0.91);
+      expect(says(went.map(into(15)))).toEqual([]);
+      expect(says(went.map(into(30)))).toEqual([]);
+      // A club that is well short is still found, in any wind.
+      expect(says(some(50, 135 * 0.8).map(into(15)))).toEqual(['7i']);
+    });
+    it('no forecast, or no heights', () => {
+      const short = some(50, 128);
+      expect(says(short)).toEqual(['7i']);
+      expect(says(short.map(into(null)))).toEqual([]);
+      expect(says(short.map((s) => ({ ...s, climbM: null, landPct: null })))).toEqual([]);
+      const far = some(50, 108);
+      expect(says(far.map((s) => ({ ...into(null)(s), climbM: null, landPct: null })))).toEqual(['7i']);
+    });
+    it('ground that was soft or firm all season, for a club that runs a long way', () => {
+      const drives = (share: number) => some(60, 200 * share, { id: 'driver', scatterM: 9 }).map((s) => ({ ...s, target: null, lie: 'tee' as const, part: 'driving' as const }));
+      expect([says(drives(0.95)), says(drives(1.05))]).toEqual([[], []]);
+      expect(says(drives(0.9))).toEqual(['driver']);
+    });
+  });
   it('after a new number, only newer shots count, and for the number suggested too', () => {
     const both = rounds([...some(40, 127), ...some(40, 146, { seed: 'new' })]);
     const clubs = (round: number) => me.clubs.map((c) => (c.id === '7i' ? { ...c, setAt: { full: round * DAY } } : c));
