@@ -64,11 +64,18 @@ export function sayLeftOut(measure: Measure, c: Count, rounds: number): string |
 }
 export const AVERAGES = `Averages are for 18 holes, once there are ${HOLES_FOR_AVERAGE} to go by.`;
 
-const LAYOUTS: Record<string, string> = { '18': '18 holes', front: 'Front nine', back: 'Back nine', 'nine twice': 'Nine holes twice' };
-export const sayLayout = (layout: string): string => LAYOUTS[layout] ?? `Holes ${layout}`;
+const LAYOUTS: Record<string, string> = { '18': '18 holes', nine: 'Nine holes', front: 'Front nine', back: 'Back nine', 'nine twice': 'Nine holes twice' };
+export function sayLayout(layout: string): string {
+  if (LAYOUTS[layout]) return LAYOUTS[layout];
+  const n = layout.split(',').map(Number);
+  if (n.length === 1) return `Hole ${n[0]}`;
+  return n.every((x, i) => x === n[0]! + i) ? `Holes ${n[0]} to ${n.at(-1)}` : `${n.length} holes`;
+}
 /** "White tees, men". Women's and men's cards for the same tees have their own par and rating. */
 export const sayTees = ({ name, gender }: Pick<RoundFacts['tees'], 'name' | 'gender'>): string => (name ? `${name} tees, ${gender}` : 'No scorecard');
 
+/** The same in few words, for a card on the map. Null when there is no score to give. */
+export const sayHistoryShort = (h: HoleHistory): string | null => (h.average === null ? null : h.times === 1 ? `You had a ${h.best} here` : `You average ${h.average.toFixed(1)} here, best ${h.best}`);
 /** "Played 6 times. Average 5.3, best 4." */
 export function sayHistory(h: HoleHistory): string {
   const up = h.pickedUp ? ` Picked up ${h.pickedUp === 1 ? 'once' : h.pickedUp === 2 ? 'twice' : `${h.pickedUp} times`}.` : '';

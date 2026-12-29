@@ -1,6 +1,6 @@
 /**
- * The hole at a glance, for the tee: how to play it, what is in the way, and what the player wrote about it. Two lines over
- * the map, and all of it in a sheet. A competition has none of this.
+ * The hole at a glance, for the tee: how to play it, what is in the way, how it went before, and what the player wrote about it. A few lines
+ * over the map, and all of it in a sheet. A competition has none of this.
  */
 import { useMemo, useRef } from 'react';
 import type { Bag, Club } from '../../bag/model.ts';
@@ -13,7 +13,9 @@ import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
 import type { Hole } from '../../course/types.ts';
 import { distanceM, type LngLat } from '../../geo/geo.ts';
+import { sayHistory, sayHistoryShort } from '../../stats/statWords.ts';
 import { useCompetition } from '../../store/competition.ts';
+import { useHoleHistory } from '../../store/past.ts';
 import { useAsk } from '../../worker/client.ts';
 import { Estimate, Icon } from '../controls.tsx';
 import { Group } from '../layout.tsx';
@@ -82,24 +84,28 @@ const sentence = (s: string): string => `${s[0]!.toUpperCase()}${s.slice(1)}`;
 
 /** Letters that fit across the card on an ordinary phone, and on the smallest. */
 const ROOM = [28, 20] as const;
-/** Two lines at the top of the map, out of the way of the club. A tap opens the rest, and the cross puts it away. */
+/** A few lines at the top of the map, out of the way of the club. A tap opens the rest, and the cross puts it away. */
 export function HolePlanCard({ onOpen, onHide, ...p }: HoleGlance & { onOpen: () => void; onHide: () => void }) {
   const strict = useCompetition();
   const { rows, look } = useGlance(p);
+  const past = useHoleHistory(p.course.pack.id, p.hole.id);
   if (strict || p.course.heightsHidden) return null;
   const plan = p.plan && p.plan.shots.length > 1 ? p.plan : null;
   const lines = [plan && planLine(plan), p.plan?.warnings[0], ...rows.map((r) => r.join(' ')), look && sentence(look)].filter((x) => !!x).slice(0, 2) as string[];
-  const [first, second] = lines;
+  const said = past && sayHistoryShort(past);
+  const before = lines.length ? said : null;
+  const [first = said, second] = lines;
   if (!first) return null;
   const long = !plan || first.length <= ROOM[1] ? undefined : first.length <= ROOM[0] ? 'some' : 'most';
   return (
     <div className="plan-card" role="group" aria-label="Plan for this hole">
-      <button className="plan-open" aria-label={`${lines.join('. ')}. Show the whole plan`} onClick={onOpen}>
+      <button className="plan-open" aria-label={`${[first, second, before].filter(Boolean).join('. ')}. Show the whole plan`} onClick={onOpen}>
         <b data-short={long}>
           <span>{first}</span>
           {long && <span>{planShort(plan!)}</span>}
         </b>
         {second && <span>{second}</span>}
+        {before && <span className="plan-past">{before}</span>}
       </button>
       <button className="plan-hide" aria-label="Hide the plan" onClick={onHide}>
         <Icon name="close" />
@@ -112,6 +118,7 @@ export function HolePlanCard({ onOpen, onHide, ...p }: HoleGlance & { onOpen: ()
 export function HoleOverview({ gets, wrote, onNote, ...p }: HoleGlance & { gets: number; /** The player's note, or nothing. */ wrote: string; onNote: () => void }) {
   const strict = useCompetition();
   const { rows, shape, climb } = useGlance(p);
+  const past = useHoleHistory(p.course.pack.id, p.hole.id);
   const { plan, planning, units, course, onTee } = p;
   if (strict || course.heightsHidden) return null;
   return (
@@ -168,6 +175,14 @@ export function HoleOverview({ gets, wrote, onNote, ...p }: HoleGlance & { gets:
           <div className="row fact">
             <span className="row-text">{gets > 0 ? 'Strokes you get' : 'Strokes you give'}</span>
             <b>{Math.abs(gets)}</b>
+          </div>
+        )}
+        {past && (
+          <div className="row">
+            <span className="row-text">
+              You here before
+              <small>{sayHistory(past)}</small>
+            </span>
           </div>
         )}
         <button className="row" onClick={onNote}>

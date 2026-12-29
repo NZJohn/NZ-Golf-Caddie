@@ -35,7 +35,7 @@ export const HOW: Record<Measure, How> = {
 };
 
 /** In an Ambrose the score is the team's, so it says nothing about the player. */
-export const isOwn = (r: RoundFacts): boolean => r.format !== 'ambrose';
+export const isOwn = (r: Pick<RoundFacts, 'format'>): boolean => r.format !== 'ambrose';
 
 /** What was added up, over how many holes, and how many of the rounds had any. */
 export interface Count {
@@ -137,7 +137,7 @@ export interface Point extends Count {
   /** When the round started, or the first moment of the month. */
   at: number;
 }
-const oldestFirst = (rounds: RoundFacts[]): RoundFacts[] => [...rounds].sort((a, b) => a.startedAt - b.startedAt);
+const oldestFirst = <R extends Pick<RoundFacts, 'startedAt'>>(rounds: R[]): R[] => [...rounds].sort((a, b) => a.startedAt - b.startedAt);
 
 /** One for each round that says anything, oldest first. */
 export const eachRound = (measure: Measure, rounds: RoundFacts[]): Point[] =>
@@ -216,7 +216,11 @@ export interface HoleHistory {
   par: number | null;
   pickedUp: number;
 }
-export function holeHistory(rounds: RoundFacts[], courseId: string, holeId: string): HoleHistory | null {
+/** The little of a round that a hole's past needs. */
+export interface Played extends Pick<RoundFacts, 'courseId' | 'format' | 'startedAt'> {
+  holes: Pick<HoleFact, 'holeId' | 'par' | 'strokes' | 'pickedUp'>[];
+}
+export function holeHistory(rounds: Played[], courseId: string, holeId: string): HoleHistory | null {
   const played = oldestFirst(rounds)
     .filter((r) => isOwn(r) && r.courseId === courseId)
     .flatMap((r) => r.holes.filter((h) => h.holeId === holeId && (h.strokes !== null || h.pickedUp)).map((h) => ({ h, at: r.startedAt })));

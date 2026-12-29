@@ -7,7 +7,7 @@ import { useCompetition } from '../../store/competition.ts';
 import { useCourse } from '../../store/courses.ts';
 import { deleteRound, record, undeleteRound, useRound } from '../../store/rounds.ts';
 import { Alert, BackButton, Group, Screen } from '../layout.tsx';
-import { go, swap } from '../route.ts';
+import { cameFrom, go, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
 import { BackupPrompt } from './BackupPrompt.tsx';
 import { NoRound, Notes } from './CardScreen.tsx';
@@ -47,7 +47,7 @@ export default function SummaryScreen({ roundId, units, settings }: RoundProps) 
     if (gone) toast('Round deleted.', { label: 'Undo', run: () => void undeleteRound(gone) });
   };
   return (
-    <Screen title={finished ? 'Round finished' : 'Finish the round?'} pushed split left={<BackButton to={finished ? 'play' : path} />}>
+    <Screen title={finished ? 'Round finished' : 'Finish the round?'} pushed split left={<BackButton to={finished ? (cameFrom().startsWith('play/stats') ? cameFrom() : 'play') : path} />}>
       <p className="lead">
         {round.courseName}, {when(round.startedAt)}
         {finished && took(round.finishedAt! - round.startedAt - state.pausedMs)}

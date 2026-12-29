@@ -33,6 +33,7 @@ const BANNED: RegExp[] = [
   /\b(?:about|under|over) \d+%/i, // "About 60% hit the green"
   /\bconfidence\b|\bin play\b|\bleaves (?:about )?\d/i,
   /\bland it\b|\balong the ground\b|\bpunched\b|\b\d\.\d strokes\b|\bshot by shot\b/i, // around the green, past trees and the plan
+  /\bon average\b|\byou average \d|\bfairways hit\b|\bgreens hit\b|\bup and downs\b|\blongest drive\b/i, // what their rounds add up to
 ];
 /** The words that name what is off are allowed, and so is the example in an empty note. */
 const NAMING = /Such as: aim left of the bunker|Plays-like distances|Heights, climbs and slopes|Which club to hit and where to aim|What was suggested in earlier rounds|Climbs, plays-like distances and club advice stay hidden[^.]*\./gi;
@@ -113,7 +114,9 @@ const PLACES = {
   play: ['play', 'play/new', `play/new/${COURSE}`, 'play/practice', `play/practice/${COURSE}`, 'play/now', 'play/now/card', `play/now/card/${enc(holeOf(COURSE, 1).id)}`, 'play/now/summary'],
   before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary', 'play/chair'],
   courses: ['courses', `courses/${COURSE}`, `courses/${COURSE}/map`, `courses/${COURSE}/map/${enc(map)}`, `courses/${COURSE}/cards`, `courses/${COURSE}/cards/new`, `courses/${COURSE}/edit`, `courses/${COURSE}/edit/${enc(map)}`],
-  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about'],
+  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about',
+    // "Your game", which is one locked screen until the round is over.
+    'play/stats', 'play/stats/trends/score', 'play/stats/trends/fairways', 'play/stats/records', `play/stats/records/${COURSE}`, 'play/stats/lost', 'play/stats/caddie'],
 };
 /** These end the round, take something away, leave the app, or start something slow. What they lead to is on another address. */
 const LEAVE = /^(finish|delete|remove|start|save|load|download|update|cancel download|end|undo|redo|put back|share|install|check this phone|get |course website|clear|abandon|yes|resume|back$)/i;
@@ -251,6 +254,7 @@ test('the same walk in an ordinary round finds plenty, so it would have seen it'
     return look(page, place);
   };
   expect((await at('shot')).join('\n')).toMatch(/plays[\s\S]*worker: answer/);
+  expect((await at('play/stats')).join('\n')).toMatch(/fairways hit/i);
   const onMap = `courses/${COURSE}/map/${enc(map)}`;
   expect((await at(onMap)).join('\n')).toMatch(/up\|down/);
   await button(page, 'Slopes').tap();
