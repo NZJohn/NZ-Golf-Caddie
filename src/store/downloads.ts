@@ -24,7 +24,7 @@ export const useSavedCourses = (): SavedCourse[] | undefined => useLiveQuery(() 
 
 // ---- One download ----
 
-export const sayBytes = (bytes: number): string => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(bytes < 9.95e6 ? 1 : 0)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
+export const sayBytes = (bytes: number): string => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(bytes < 9.95e6 ? 1 : 0)}\u00a0MB` : `${Math.max(1, Math.round(bytes / 1000))}\u00a0KB`);
 
 /** Refuses before starting if the phone says there isn't room. Some browsers don't say. */
 async function checkRoom(needed: number): Promise<void> {

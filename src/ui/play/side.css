@@ -69,7 +69,7 @@
 }
 .side-name {
   fill: var(--ink);
-  font-size: 13px;
+  font-size: calc(13 * var(--px));
   font-weight: 600;
 }
 /* Keeps the flight apart from the trees behind it. */
@@ -102,10 +102,10 @@
   stroke-dasharray: 3 3;
 }
 .side-gap-name {
-  font-size: 14px;
+  font-size: calc(14 * var(--px));
 }
 .side-apex {
-  font-size: 16px;
+  font-size: calc(16 * var(--px));
 }
 .side-hit {
   stroke: var(--bad);

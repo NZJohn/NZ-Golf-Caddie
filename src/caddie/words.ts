@@ -23,7 +23,7 @@ export function aimWords(drift: number, u: Units): string {
 
 export function finishWords(past: number, u: Units): string {
   const n = u.show(Math.abs(past));
-  return n < 1 ? 'right on it' : `${n} ${u.short} ${past > 0 ? 'past' : 'short'}`;
+  return n < 1 ? 'right on it' : `${n}\u00a0${u.short} ${past > 0 ? 'past' : 'short'}`;
 }
 
 /** "Uphill 6 m and into the wind." Only mentions what changes the number. */
@@ -91,7 +91,7 @@ export function hazardWords(a: HazardsAhead, u: Units): { rows: [label: string, 
   const rows = a.list.map((h): [string, string] => {
     const [from, to] = [u.show(h.reachM), u.show(h.carryM)];
     const what = h.kind === 'water' ? 'Water' : h.count > 1 ? `${h.count} bunkers` : 'Bunker';
-    return [`${what} ${SIDE_WORDS[h.side]}`, to - from < 2 ? `${to} ${u.short}` : `${from} to ${to} ${u.short}`];
+    return [`${what} ${SIDE_WORDS[h.side]}`, to - from < 2 ? `${to}\u00a0${u.short}` : `${from} to ${to}\u00a0${u.short}`];
   });
   const has = (kind: 'bunker' | 'water') => a.list.some((h) => h.kind === kind);
   if (!a.bunkersMapped && !a.waterMapped) return { rows, none: 'Bunkers and water aren’t mapped here.' };

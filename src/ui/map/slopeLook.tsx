@@ -31,7 +31,7 @@ export const layersOf = (g: GreenSlope): { colour: string; rings: XY[][] }[] => 
 ];
 
 /** On a green, heights are too small for whole metres or yards. */
-export const sayRise = (metres: number, units: Units): string => (units.short === 'yd' ? `${(metres / 0.3048).toFixed(1)} ft` : `${metres.toFixed(1)} m`);
+export const sayRise = (metres: number, units: Units): string => (units.short === 'yd' ? `${(metres / 0.3048).toFixed(1)}\u00a0ft` : `${metres.toFixed(1)}\u00a0m`);
 
 /** What the colours mean, and that this isn't the break of a putt. Always shown with the slopes. */
 export function SlopeKey({ course }: { course?: Course }) {

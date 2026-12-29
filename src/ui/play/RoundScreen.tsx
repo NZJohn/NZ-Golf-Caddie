@@ -665,7 +665,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (from?.how === 'shot' && !round.practice) notes.push({ text: 'Where is your ball now?', actions: [...(on || allowed === 'no' ? [] : [['Use GPS', () => setAsked(true)] as [string, () => void]]), ['Put it on the map', () => setPlacing({ what: 'ball', at: from.at, mark: false })]] });
   if (!on && !state.paused) notes.push({ text: allowed === 'no' ? 'Location is off for this app, so put your ball on the map by hand.' : 'Turn on location for distances from where you stand.', actions: allowed === 'checking' ? [] : [[allowed === 'no' ? 'Try again' : 'Turn on', () => setAsked(true)]] });
   else if (gps.problem && !here) notes.push({ text: gps.problem, warn: true });
-  else if (place && !here) notes.push({ text: `You’re ${place.distanceM < 2000 ? units.say(place.distanceM) : `${Math.round(place.distanceM / 1000)} km`} from the course, so distances are from ${from?.how === 'tee' ? 'the tee' : 'your ball on the map'}.` });
+  else if (place && !here) notes.push({ text: `You’re ${place.distanceM < 2000 ? units.say(place.distanceM) : `${Math.round(place.distanceM / 1000)}\u00a0km`} from the course, so distances are from ${from?.how === 'tee' ? 'the tee' : 'your ball on the map'}.` });
   else if (here && gps.old) notes.push({ text: 'No GPS for a while. Distances are from where you were.', warn: true });
   else if (here && here.accuracyM > GOOD_M && !next.ball) notes.push({ text: `GPS is rough here: up to ${units.say(here.accuracyM)} out.`, warn: true });
   if (walkingToTee && tee && here) {

@@ -38,7 +38,7 @@ export const checkGps = (): Promise<Check> =>
     if (!isSecureContext) return resolve({ ok: false, text: 'Location needs an https address.' });
     if (!('geolocation' in navigator)) return resolve({ ok: false, text: 'This browser has no location service.' });
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ ok: true, text: `Working, accurate to about ${Math.round(p.coords.accuracy)} m here.` }),
+      (p) => resolve({ ok: true, text: `Working, accurate to about ${Math.round(p.coords.accuracy)}\u00a0m here.` }),
       (e) =>
         resolve({
           ok: false,

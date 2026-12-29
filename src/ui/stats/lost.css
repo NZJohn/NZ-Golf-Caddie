@@ -4,7 +4,7 @@
   justify-content: space-between;
   padding: 10px 16px 0;
   color: var(--soft);
-  font-size: 13px;
+  font-size: calc(13 * var(--px));
 }
 .row.lost {
   flex-wrap: wrap;
@@ -22,7 +22,7 @@
 .lost .row-value b {
   display: block;
   color: var(--ink);
-  font-size: 19px;
+  font-size: calc(19 * var(--px));
   font-weight: 600;
   line-height: 1.2;
 }
@@ -32,7 +32,7 @@
 }
 .lost .row-value small {
   display: block;
-  font-size: 14px;
+  font-size: calc(14 * var(--px));
 }
 .lost-bar {
   flex: 0 0 100%;
@@ -62,7 +62,7 @@
   padding-bottom: 14px;
 }
 .practise h3 {
-  font-size: 19px;
+  font-size: calc(19 * var(--px));
   font-weight: 700;
   line-height: 1.2;
 }

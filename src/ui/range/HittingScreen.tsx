@@ -176,7 +176,7 @@ export function HittingScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
                 <b className={now.typed ? '' : 'none'}>{now.typed || '–'}</b> {u.short}
               </p>
               <p className="range-story">{soFar(n, u)}</p>
-              <p className="range-last">{far > MAX_FAR ? `Nobody hits it ${far} ${u.short}. Check the number.` : last ? `Last ball ${ballWords(last, u)}.` : 'Type how far, then tap which side.'}</p>
+              <p className="range-last">{far > MAX_FAR ? `Nobody hits it ${far}\u00a0${u.short}. Check the number.` : last ? `Last ball ${ballWords(last, u)}.` : 'Type how far, then tap which side.'}</p>
             </div>
             <div className="range-keys" role="group" aria-label={`How far it landed, ${u.long}`}>
               {near.map((d) => (

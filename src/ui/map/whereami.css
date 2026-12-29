@@ -29,7 +29,7 @@
   border-radius: 8px;
   background: #ffffff;
   color: #000000;
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;

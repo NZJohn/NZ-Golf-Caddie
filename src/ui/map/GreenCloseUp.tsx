@@ -75,7 +75,7 @@ export function GreenCloseUp({ course, terrain, hole: id, units, noKey }: Props)
           <b>{units.say(depthM)}</b> front to back, <b>{units.say(widthM)}</b> across.
         </p>
         <p>{words((m) => sayRise(m, units)).join(' ')}</p>
-        <p className="slope-hint">A 5% slope drops 5 cm in every metre.</p>
+        <p className="slope-hint">A 5% slope drops 5&nbsp;cm in every metre.</p>
       </figcaption>
       {!noKey && <SlopeKey course={course} />}
     </figure>

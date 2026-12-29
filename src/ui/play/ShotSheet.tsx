@@ -119,7 +119,7 @@ function SetWind({ wind, onWind, windNow, weather, weatherAgeMs, from, target }:
     };
   }, []);
   const mine = !!wind || !!typed;
-  const forecast = weather && `${Math.round(weather.windKmh)} km/h from the ${compassPoint(weather.windFromDeg)}`;
+  const forecast = weather && `${Math.round(weather.windKmh)}\u00a0km/h from the ${compassPoint(weather.windFromDeg)}`;
   const note = mine
     ? 'You set this. It’s used until you go back to the forecast.'
     : weather
@@ -203,7 +203,7 @@ function Working({ advice, asked, units: u }: Props & { advice: Extract<ShotAdvi
             <Fact label={advice.climbM === null ? 'Hills' : advice.climbM < -0.5 ? `Downhill ${u.say(-advice.climbM)}` : advice.climbM > 0.5 ? `Uphill ${u.say(advice.climbM)}` : 'Level'} value={advice.climbM === null ? 'Not known' : signed(parts.height)} />
             <Fact label="Wind" value={asked.wind ? signed(parts.wind) : 'Not known'} />
             <Fact label="Air temperature and altitude" value={signed(parts.air)} />
-            <Fact strong label="Plays like" value={`${parts.total} ${u.short}`} />
+            <Fact strong label="Plays like" value={`${parts.total}\u00a0${u.short}`} />
           </>
         )}
       </Group>

@@ -21,7 +21,7 @@ const where = (t: Trouble, hole: Hole, units: Units): string => {
   // Water all down one side is more than "by the green".
   const spot = b === 0 ? 'By the tee' : t.atGreen && to - from < 60 ? 'By the green' : from > hole.lineLengthM - 1 ? 'Past the green' : null;
   if (spot) return t.side === 'left' || t.side === 'right' ? `${spot}, ${t.side}` : spot;
-  return `${SIDES[t.side]}, ${b - a < 3 ? b : `${a} to ${b}`} ${units.short} from the tee`;
+  return `${SIDES[t.side]}, ${b - a < 3 ? b : `${a} to ${b}`}\u00a0${units.short} from the tee`;
 };
 
 interface Props {

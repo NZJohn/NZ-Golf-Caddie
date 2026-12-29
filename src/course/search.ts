@@ -154,4 +154,4 @@ export function whereabouts(course: CourseSummary, list: CourseSummary[]): strin
   return `${sayKm(near.m)} ${COMPASS[Math.round(way / 45) % 8]} of ${near.course.name}`;
 }
 /** Road distances are always in kilometres here, whatever the golf units. */
-export const sayKm = (m: number): string => (m < 950 ? 'Under 1 km' : m < 9950 ? `${(m / 1000).toFixed(1).replace('.0', '')} km` : `${Math.round(m / 1000)} km`);
+export const sayKm = (m: number): string => (m < 950 ? 'Under 1\u00a0km' : m < 9950 ? `${(m / 1000).toFixed(1).replace('.0', '')}\u00a0km` : `${Math.round(m / 1000)}\u00a0km`);

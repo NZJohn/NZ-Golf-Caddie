@@ -27,7 +27,7 @@
   text-align: center;
   line-height: 1.15;
   border-radius: 32px;
-  font-size: 20px;
+  font-size: calc(20px + var(--more));
 }
 /* Open wide, the button stays off the fold, under the right thumb. */
 @media (min-width: 700px) {
@@ -63,12 +63,12 @@
 .btn.tall {
   min-height: 72px;
   border-radius: 36px;
-  font-size: 22px;
+  font-size: calc(22px + var(--more));
   text-align: center;
 }
 .btn small {
   display: block;
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   font-weight: 500;
 }
 
@@ -78,23 +78,23 @@
 }
 .going h2 {
   color: var(--letter);
-  font-size: 30px;
+  font-size: calc(30px + var(--more));
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.02em;
 }
 .going p {
-  font-size: 19px;
+  font-size: calc(19 * var(--px));
   margin-top: 4px;
 }
 .going .when {
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
 }
 .going .btn {
   min-height: 72px;
   margin-top: 16px;
   border-radius: 36px;
-  font-size: 24px;
+  font-size: calc(24px + var(--more));
   background: var(--letter);
   color: #000;
 }
@@ -114,13 +114,13 @@
 .past .row-value b {
   display: block;
   color: var(--ink);
-  font-size: 24px;
+  font-size: calc(24px + var(--more));
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 .past .row-value small {
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
 }
 .stamp {
   display: inline-block;
@@ -129,6 +129,6 @@
   border: 1.5px solid currentColor;
   border-radius: 8px;
   color: var(--ink);
-  font-size: 13px;
+  font-size: calc(13 * var(--px));
   font-weight: 700;
 }

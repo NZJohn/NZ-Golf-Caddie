@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test';
 import { localFrame } from '../src/geo/geo.ts';
 import type { RoundEvent } from '../src/round/types.ts';
 import { forecast } from './forecast.ts';
+import { goTo, HOLE_5, PLACES, walk } from './everywhere.ts';
 import { button, expect, settled, test, turn } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { holeOf } from './on-course.ts';
@@ -109,98 +110,10 @@ async function look(page: Page, where: string): Promise<string[]> {
   return [...new Set(found)].map((f) => `${where}: ${f}`);
 }
 
-// ---- Going everywhere ----
-
-const map = holeOf(COURSE, 5).id;
-const enc = encodeURIComponent;
-const PLACES = {
-  play: ['play', 'play/new', `play/new/${COURSE}`, 'play/practice', `play/practice/${COURSE}`, 'play/now', 'play/now/card', `play/now/card/${enc(holeOf(COURSE, 1).id)}`, 'play/now/summary'],
-  before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary', 'play/chair'],
-  courses: ['courses', `courses/${COURSE}`, `courses/${COURSE}/map`, `courses/${COURSE}/map/${enc(map)}`, `courses/${COURSE}/cards`, `courses/${COURSE}/cards/new`, `courses/${COURSE}/edit`, `courses/${COURSE}/edit/${enc(map)}`],
-  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'bag/range', 'bag/range/now', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/voice', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about', 'settings/help', 'settings/help/plays',
-    // "Your game", which is one locked screen until the round is over.
-    'play/stats', 'play/stats/trends/score', 'play/stats/trends/fairways', 'play/stats/records', `play/stats/records/${COURSE}`, 'play/stats/lost', 'play/stats/caddie'],
-};
-/** These end the round, take something away, leave the app, or start something slow. What they lead to is on another address. */
-const LEAVE = /^(finish|delete|remove|start|save|load|download|update|cancel download|end|undo|redo|put back|share|install|check this phone|get |course website|clear|abandon|yes|resume|back$)/i;
-
-async function goTo(page: Page, hash: string): Promise<void> {
-  await page.evaluate((h) => void (location.hash = h), hash);
-  await page.waitForTimeout(250);
-  await settled(page).catch(() => undefined);
-}
-const TAPPABLE = 'button, summary, [role="switch"], input[type="radio"], label:has(input[type="radio"])';
-/** One name for each sort of thing: a list of holes or courses is one thing to tap, not eighteen. */
-const sort = (name: string): string => name.replace(/\d+/g, '#').replace(/^(Favourite|(?:More|Less) (?:distance|backspin|scatter)), .*/i, '$1');
-/** What can be tapped now, on whatever is on top. */
-async function taps(page: Page): Promise<{ name: string; at: number }[]> {
-  const all = await page.evaluate((what) => {
-    const top = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
-    return [...document.querySelectorAll<HTMLElement>(what)].flatMap((el, at) =>
-      top.contains(el) && el.checkVisibility() && !(el as HTMLButtonElement).disabled
-        ? [{ name: (el.getAttribute('aria-label') || el.innerText || '').replace(/\s+/g, ' ').trim(), at }]
-        : [],
-    );
-  }, TAPPABLE);
-  const seen = new Set<string>();
-  return all.filter(({ name }) => name && !LEAVE.test(name) && !seen.has(sort(name)) && seen.add(sort(name)));
-}
-/** False when it isn't there to tap any more. */
-async function tap(page: Page, name: string): Promise<boolean> {
-  const now = (await taps(page)).find((t) => sort(t.name) === sort(name));
-  if (now) await page.evaluate(([what, i]) => document.querySelectorAll<HTMLElement>(what)[i]?.click(), [TAPPABLE, now.at] as const);
-  await page.waitForTimeout(250);
-  return !!now;
-}
-
-/** Looks at each address, then again after each thing there is tapped, and after each thing in whatever that opened. */
-async function walk(page: Page, places: string[], tapping: boolean): Promise<{ found: string[]; steps: string[] }> {
+/** Looks at each address, and after each thing there is tapped. */
+async function lookEverywhere(page: Page, places: string[], tapping: boolean): Promise<{ found: string[]; steps: string[] }> {
   const found: string[] = [];
-  const steps: string[] = [];
-  const done = new Set<string>();
-  const see = async (where: string) => {
-    steps.push(where);
-    found.push(...(await look(page, where)));
-  };
-  /** Back to an address, afresh, and into a sheet there. */
-  const open = async (place: string, ...names: string[]): Promise<boolean> => {
-    await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close()));
-    await goTo(page, 'settings/about');
-    await goTo(page, place);
-    for (const name of names) if (!(await tap(page, name))) return false;
-    return true;
-  };
-  const sheet = (): Promise<string | null> => page.evaluate(() => [...document.querySelectorAll('dialog[open]')].pop()?.getAttribute('aria-label') ?? null);
-  for (const place of places) {
-    await goTo(page, place);
-    await page.waitForTimeout(500);
-    await see(place || '(start)');
-    const map = page.locator('.map canvas').first();
-    if (await map.isVisible()) {
-      // Measures to the middle of the map, as a tap there does.
-      await map.press('Enter');
-      await page.waitForTimeout(400);
-      await see(`${place} > a tap on the map`);
-      if (await tap(page, 'Aim here')) await see(`${place} > a tap on the map > Aim here`);
-    }
-    if (!tapping) continue;
-    const screen = place.split('/').filter((_, i) => i !== 1).join('/');
-    for (const first of await taps(page)) {
-      if (done.has(`${screen} ${sort(first.name)}`)) continue;
-      done.add(`${screen} ${sort(first.name)}`);
-      if (!(await open(place, first.name))) continue;
-      await see(`${place} > ${first.name}`);
-      const title = await sheet();
-      if (title === null) continue;
-      for (const second of await taps(page)) {
-        const key = `${sort(title)} ${sort(second.name)}`;
-        if (/^(done|cancel|close)$/i.test(second.name) || done.has(key)) continue;
-        done.add(key);
-        if ((await sheet()) !== title && !(await open(place, first.name))) break;
-        if (await tap(page, second.name)) await see(`${place} > ${first.name} > ${second.name}`);
-      }
-    }
-  }
+  const steps = await walk(page, places, tapping, async (where) => void found.push(...(await look(page, where))));
   return { found, steps };
 }
 
@@ -248,7 +161,7 @@ for (const [area, places] of Object.entries(PLACES)) {
     // Every address at both sizes, and everything that can be tapped at one of them: it takes minutes.
     const tapping = test.info().project.name === 'pixel';
     const began = Date.now();
-    const { found, steps } = await walk(page, places, tapping);
+    const { found, steps } = await lookEverywhere(page, places, tapping);
     console.log(`${area}: looked ${steps.length} times in ${Math.round((Date.now() - began) / 1000)} s\n${tapping ? steps.join('\n') : ''}`);
     expect(found).toEqual([]);
     if (tapping) expect(steps.length).toBeGreaterThan(places.length * 1.5);
@@ -265,7 +178,7 @@ test('the same walk in an ordinary round finds plenty, so it would have seen it'
   };
   expect((await at('shot')).join('\n')).toMatch(/plays[\s\S]*worker: answer/);
   expect((await at('play/stats')).join('\n')).toMatch(/fairways hit/i);
-  const onMap = `courses/${COURSE}/map/${enc(map)}`;
+  const onMap = `courses/${COURSE}/map/${encodeURIComponent(HOLE_5)}`;
   expect((await at(onMap)).join('\n')).toMatch(/up\|down/);
   await button(page, 'Slopes').tap();
   await page.waitForTimeout(2000);
@@ -330,7 +243,7 @@ test('the lock holds through a reload and in another tab, and ends with the roun
   await expect(page.getByText('The shot calculator is off while you play your competition round.')).toBeVisible();
   await shot(page, `comp-shot-${test.info().project.name}`);
   const other = await context.newPage();
-  await other.goto(`./#courses/${COURSE}/map/${enc(map)}`);
+  await other.goto(`./#courses/${COURSE}/map/${encodeURIComponent(HOLE_5)}`);
   await other.locator('.map[data-ready]').waitFor();
   await expect(button(other, 'Slopes')).toHaveCount(0);
   await expect(other.locator('.reading')).not.toContainText(/up|down|level/);
@@ -441,7 +354,7 @@ test('what the app says about it fits every screen', async ({ page }) => {
   await onCourse(page, true);
   for (const [width, height, name] of [...SIZES, [412, 839, 'an ordinary Android phone']] as const) {
     await page.setViewportSize({ width, height });
-    for (const place of ['shot', 'play', 'play/now/summary', `courses/${COURSE}/map/${enc(map)}`, 'settings/backup']) {
+    for (const place of ['shot', 'play', 'play/now/summary', `courses/${COURSE}/map/${encodeURIComponent(HOLE_5)}`, 'settings/backup']) {
       await goTo(page, place);
       await page.waitForTimeout(300);
       await check(page, `${place} on ${name}`);

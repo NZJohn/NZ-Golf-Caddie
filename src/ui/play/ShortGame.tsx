@@ -18,7 +18,7 @@ const KIND_WORDS: Record<ShortKind, string> = { chip: 'Chip', pitch: 'Pitch', bu
 /** "Land it 3 m onto the green, 2 m left". From the edge, because the player can see that and the GPS is a few metres out. */
 export function landWords(s: ShortShot, u: Units): string {
   const on = s.ontoM === null ? null : u.show(s.ontoM);
-  const where = on === null ? `${u.say(s.carryM)} away` : on > 0 ? `${on} ${u.short} onto the green` : on === 0 ? 'on the edge of the green' : `${-on} ${u.short} short of the green`;
+  const where = on === null ? `${u.say(s.carryM)} away` : on > 0 ? `${on}\u00a0${u.short} onto the green` : on === 0 ? 'on the edge of the green' : `${-on}\u00a0${u.short} short of the green`;
   return `Land it ${where}${s.sideM ? `, ${u.say(Math.abs(s.sideM))} ${s.sideM < 0 ? 'left' : 'right'}` : ''}`;
 }
 /** Beyond this, saying where it finishes is fairer than letting them think it stops by the flag. */

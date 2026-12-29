@@ -7,7 +7,7 @@
   min-height: 72px;
 }
 .card-item .row-text b {
-  font-size: 19px;
+  font-size: calc(19 * var(--px));
 }
 .card-item .row-text small {
   line-height: 1.35;
@@ -123,7 +123,7 @@
   gap: 7px;
   min-width: 0;
   padding: 0;
-  font-size: 17px;
+  font-size: calc(17 * var(--px));
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -164,7 +164,7 @@
   height: 30px;
   background: var(--page);
   color: var(--soft);
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   font-weight: 500;
 }
 .nines thead .on {
@@ -198,7 +198,7 @@
   border-bottom-right-radius: 14px;
 }
 .nines tbody th {
-  font-size: 17px;
+  font-size: calc(17 * var(--px));
   font-weight: 500;
   color: var(--soft);
   font-variant-numeric: tabular-nums;
@@ -211,13 +211,13 @@
   height: 34px;
   padding: 0;
   text-align: center;
-  font-size: 19px;
+  font-size: calc(19 * var(--px));
   font-weight: 400;
   color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
 .nines tfoot th {
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   font-weight: 600;
 }
 .nines tfoot .done {
@@ -236,7 +236,7 @@
   justify-content: center;
   width: 100%;
   height: var(--row);
-  font-size: 21px;
+  font-size: calc(21px + var(--more));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   /* Two more holes stay in view below the one being typed, and the headings above it. */
@@ -269,7 +269,7 @@
 .cell > b {
   position: absolute;
   right: 11px;
-  font-size: 17px;
+  font-size: calc(17 * var(--px));
   font-weight: 800;
 }
 .cell.on {
@@ -309,7 +309,7 @@
 }
 .extras span {
   color: var(--soft);
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
 }
 .extras .cell {
   height: 52px;
@@ -360,7 +360,7 @@
   border-radius: 14px;
   background: var(--cell);
   box-shadow: 0 1px 0 var(--glass-edge);
-  font-size: 26px;
+  font-size: calc(26px + var(--more));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -368,7 +368,7 @@
   font-size: 46px;
 }
 .pad.strokeIndex button {
-  font-size: 23px;
+  font-size: calc(23px + var(--more));
 }
 .pad .used {
   background: none;
@@ -383,7 +383,7 @@
 .pad .tool,
 .pad.strokeIndex .tool {
   background: var(--fill);
-  font-size: 19px;
+  font-size: calc(19 * var(--px));
 }
 .pad .tool:last-child {
   background: var(--solid);
@@ -435,7 +435,7 @@ body:has(.card-editor) .toaster {
     padding: 0;
   }
   .tees button {
-    font-size: 15px;
+    font-size: calc(15 * var(--px));
     gap: 5px;
   }
 }
@@ -477,7 +477,7 @@ body:has(.card-editor) .toaster {
     grid-area: var(--flat);
   }
   .pad .large {
-    font-size: 30px;
+    font-size: calc(30px + var(--more));
   }
   .ask {
     max-width: 1120px;

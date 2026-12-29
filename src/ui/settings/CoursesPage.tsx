@@ -137,7 +137,7 @@ function Space({ used }: { used: number }) {
       {free !== null && (
         <div className="row fact">
           <span className="row-text">Free for this app</span>
-          <b>{free >= 1e9 ? `About ${Math.round(free / 1e9)} GB` : `About ${sayBytes(free)}`}</b>
+          <b>{free >= 1e9 ? `About ${Math.round(free / 1e9)}\u00a0GB` : `About ${sayBytes(free)}`}</b>
         </div>
       )}
     </Group>

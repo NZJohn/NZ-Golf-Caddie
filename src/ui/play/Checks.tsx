@@ -142,10 +142,10 @@ function forecastLine({ weather, now, ageMs, state, refresh }: Forecast): Line {
   if (weather === undefined || (!now && state === 'loading')) return { id: 'wind', name, ok: null, text: 'Getting it.' };
   if (!now) return { id: 'wind', name, ok: false, text: 'None yet. You can type the wind in, or it comes when there’s a signal.', fix: again };
   const kmh = Math.round(now.windKmh);
-  const wind = kmh < 1 ? 'Calm' : `${kmh} km/h from the ${compassPoint(now.windFromDeg)}${now.gustKmh !== null && now.gustKmh > now.windKmh + 10 ? `, gusts to ${Math.round(now.gustKmh)}` : ''}`;
+  const wind = kmh < 1 ? 'Calm' : `${kmh}\u00a0km/h from the ${compassPoint(now.windFromDeg)}${now.gustKmh !== null && now.gustKmh > now.windKmh + 10 ? `, gusts to ${Math.round(now.gustKmh)}` : ''}`;
   const age = sayAge(ageMs ?? 0);
   const old = (ageMs ?? 0) > 3 * 3_600_000;
-  return { id: 'wind', name, ok: !old, text: `${wind}. ${Math.round(now.tempC)} °C. ${age === 'just now' ? 'Fetched just now' : `The forecast is ${age}`}.`, ...(old && { fix: again }) };
+  return { id: 'wind', name, ok: !old, text: `${wind}. ${Math.round(now.tempC)}\u00a0°C. ${age === 'just now' ? 'Fetched just now' : `The forecast is ${age}`}.`, ...(old && { fix: again }) };
 }
 
 interface Battery extends EventTarget {

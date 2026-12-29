@@ -102,7 +102,7 @@ function Lead({ about, course, units: u, at }: { about: CourseSummary; course: C
   const par = course ? coursePar(course) : [];
   const count = n ? (n % 9 === 0 ? holeCount(n) : `${holeCount(n)} mapped`) : 'No holes mapped';
   const say = par.length > 0 && `par ${par.map((p) => (p.label === 'Par' ? p.par : `${p.par} for ${p.label.replace('Par, ', '')}`)).join(' and ')}`;
-  const length = holes.length > 0 && `About ${u.show(holes.reduce((s, h) => s + h.lineLengthM, 0)).toLocaleString('en-NZ')} ${u.short} on the map`;
+  const length = holes.length > 0 && `About ${u.show(holes.reduce((s, h) => s + h.lineLengthM, 0)).toLocaleString('en-NZ')}\u00a0${u.short} on the map`;
   const km = position && sayKm(distanceM(position.at, about.centre));
   const away = km && `${length ? km.toLowerCase() : km} from you`;
   return (

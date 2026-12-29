@@ -257,7 +257,7 @@ export function markHere({ onProgress, signal }: MarkOptions = {}): Promise<Fix>
 
 /** What to say beside a position too rough to mark with, or null when it's good. */
 export const roughWarning = (f: Fix): string | null =>
-  isRough(f) ? `This could be ${Math.round(f.accuracyM)} m out. Wait for a better signal, or place it on the photo.` : null;
+  isRough(f) ? `This could be ${Math.round(f.accuracyM)}\u00a0m out. Wait for a better signal, or place it on the photo.` : null;
 
 // ---- Permission, without asking for it ----
 

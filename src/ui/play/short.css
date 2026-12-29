@@ -6,12 +6,12 @@
 }
 .short-run {
   padding-bottom: 3px;
-  font-size: 17px;
+  font-size: calc(17 * var(--px));
   line-height: 1.28;
 }
 .short-run b {
   color: var(--letter);
-  font-size: 20px;
+  font-size: calc(20px + var(--more));
 }
 .short-side path {
   fill: none;
@@ -83,7 +83,7 @@
     display: none;
   }
   .short-run {
-    font-size: 16px;
+    font-size: calc(16 * var(--px));
     line-height: 1.25;
   }
 }
