@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layers } from '../src/ui/map/drawn.ts';
 import { inOrder, nothing, sayDrawn, sortOf, SORTS, type Drawn } from '../src/ui/play/explain/ground.ts';
 import { MESSAGES } from '../src/ui/play/explain/messages.ts';
-import { because, THINGS, type Now, type Said } from '../src/ui/play/explain/things.ts';
+import { because, clubOf, THINGS, type Now, type Said } from '../src/ui/play/explain/things.ts';
 import { ANSWERS } from '../src/ui/welcome/answers.ts';
 
 const now = (over: Partial<Now> = {}): Now => ({ strict: false, practice: false, measuring: false, photo: true, board: '', ...over });
@@ -34,8 +34,10 @@ describe('what is on the board', () => {
     const chance = say('chance', 'About 35% hit the fairway. Trees in the way. Medium confidence in the club.');
     expect(chance.says).toEqual(['Out of 100 shots like this, about 35 would reach the fairway.', '“Trees in the way” is the trouble you’re most likely to find.', 'The last part is how sure the app is of the club, not of the shot.']);
     expect(all(say('chance', 'Under 5% hit the green. High confidence in the club.'))).toContain('fewer than 5 would finish on the green');
-    expect(all(say('beside', '8i 9\u00a0m short'))).toContain('8i would finish about 9\u00a0m short.');
-    expect(all(say('beside', '7i right on it'))).toContain('7i would finish right on it.');
+    expect(all(say('beside', '8i 9\u00a0m short'))).toContain('Your 8-iron would finish about 9\u00a0m short.');
+    expect(all(say('beside', '7i right on it'))).toContain('Your 7-iron would finish right on it.');
+    expect(all(say('wind', 'To the flag, 3\u00a0m up.'))).toBe('The distance is to the flag, and it’s 3\u00a0m higher than you.');
+    expect(['D', '3w', '4h', '7i', 'PW', 'Old'].map(clubOf)).toEqual(['driver', '3-wood', '4-hybrid', '7-iron', 'pitching wedge', 'Old']);
     expect(all(say('unmapped', 'Not mapped here: water and trees.'))).toContain('Nobody has drawn the water and trees on this map');
   });
   it('explains the big button in each of its states', () => {
@@ -91,9 +93,9 @@ describe('the map', () => {
     expect(inOrder([d('fairway'), d('finishes'), d('bunker'), d('bunker'), d('line')]).map((x) => x.sort)).toEqual(['line', 'bunker', 'finishes', 'fairway']);
     expect(inOrder([{ sort: 'number', hole: '4' }, { sort: 'number', hole: '11' }])).toHaveLength(2);
   });
-  it('says kindly when there is nothing, and what is close by', () => {
-    expect(all(nothing([{ sort: 'bunker' }, { sort: 'number', hole: '14' }], now()))).toMatch(/nothing|Nobody has drawn.*Close by you can tap: bunker, hole 14\./);
-    expect(nothing([], now()).says).toHaveLength(1);
+  it('says kindly when there is nothing', () => {
+    expect(all(nothing(now()))).toMatch(/^What you see here is the photo\. Nobody has drawn/);
+    expect(all(nothing(now({ photo: false })))).toMatch(/^Nobody has drawn/);
   });
 });
 

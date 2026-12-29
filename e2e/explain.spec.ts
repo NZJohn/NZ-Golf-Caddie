@@ -105,13 +105,21 @@ async function askAll(page: Page, where: string): Promise<Map<string, string>> {
   return said;
 }
 
+/** What the ? lies over. */
+const over = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const r = document.querySelector('.explain-btn')!.getBoundingClientRect();
+    const others = [...document.querySelectorAll('.map-top > *, .map-tools > *, .map-size, .grab, .hole-panel, .map-credit, .maplibregl-marker > *:not(.bare)')];
+    return others.filter((o) => ((b) => b.width > 1 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)(o.getBoundingClientRect())).map((o) => o.className);
+  });
 /** Taps each thing in turn: its card has to be on the screen, whole, and clear of it. */
 const cards = (page: Page): Promise<string[]> =>
   page.evaluate(async () => {
     const out: string[] = [];
     const wide = innerWidth >= 700;
     for (const key of [...document.querySelectorAll<HTMLElement>('.explain-things [data-key]')].map((b) => b.dataset.key!)) {
-      const b = document.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+      const b = document.querySelector<HTMLElement>(`[data-key="${key}"]`);
+      if (!b) continue; // it has gone, such as the word that there is more, once that is reached
       b.click();
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
       const c = document.querySelector<HTMLElement>('.explain-card');
@@ -142,14 +150,7 @@ for (const [width, height] of SIZES) {
     await open(page, startingOn(3), [drive(3)]);
     await smart(page);
     await check(page, 'the round, with the ? on it');
-    const over = () =>
-      page.evaluate(() => {
-        const r = document.querySelector('.explain-btn')!.getBoundingClientRect();
-        const others = [...document.querySelectorAll('.map-top > *, .map-tools > *, .map-size, .grab, .hole-panel, .map-credit, .maplibregl-marker > *:not(.bare)')];
-        return others.filter((o) => ((b) => b.width > 1 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)(o.getBoundingClientRect())).map((o) => o.className);
-      });
-    expect.soft(await over(), 'under the ?').toEqual([]);
-    await shot(page, `explain-${width}x${height}-off`);
+    expect.soft(await over(page), 'under the ?').toEqual([]);
 
     await ask(page).tap();
     await page.waitForTimeout(400);
@@ -167,11 +168,11 @@ for (const [width, height] of SIZES) {
     await button(page, 'Bigger map').tap();
     await page.waitForTimeout(700);
     await check(page, 'the big map, with the ? on it');
-    expect.soft(await over(), 'under the ?, with the map big').toEqual([]);
+    expect.soft(await over(page), 'under the ?, with the map big').toEqual([]);
     expect.soft(await unexplained(page), 'the big map').toEqual([]);
     await ask(page).tap();
     await page.waitForTimeout(400);
-    if ([393, 320, 951].includes(width)) await shot(page, `explain-${width}x${height}-big`);
+    if ([320, 951].includes(width)) await shot(page, `explain-${width}x${height}-big`);
     expect.soft(await cards(page), 'the big map').toEqual([]);
     await stop();
   });
@@ -247,8 +248,10 @@ for (const look of ['photo', 'drawn'] as const) {
       return { left: m.left + 4, right: m.right - 4, top: document.querySelector('.explain-bar')!.getBoundingClientRect().bottom + 6, bottom: document.querySelector('.hole-panel')!.getBoundingClientRect().top - 6 };
     });
     const names = new Map<string, number>();
+    const off = (await page.locator('.explain-off').boundingBox())!;
     for (let y = box.top; y < box.bottom; y += 17) {
       for (let x = box.left; x < box.right; x += 23) {
+        if (x > off.x - 4 && x < off.x + off.width + 4 && y > off.y - 4 && y < off.y + off.height + 4) continue;
         // On what is there, and not on the last answer.
         await page.evaluate(() => document.querySelector<HTMLElement>('.explain-card [aria-label="Close this"]')?.click());
         await page.evaluate(([x, y]) => document.querySelector('.explain-things')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: x, clientY: y })), [x, y] as const);
@@ -269,7 +272,6 @@ test('practice: everything has words, from the tee until the ball is in the hole
   await page.setViewportSize({ width: 393, height: 700 });
   await open(page, roundOf('now', { practice: true }));
   await smart(page);
-  await shot(page, 'explain-practice');
   await askAll(page, 'practice, on the tee');
   const steps = new Set<string>();
   for (let i = 0; i < 16; i++) {
@@ -284,34 +286,44 @@ test('practice: everything has words, from the tee until the ball is in the hole
     else await askAll(page, at);
     steps.add(at);
   }
-  await shot(page, 'explain-practice-end');
   expect([...steps].some((s) => /Hole/.test(s)), [...steps].join()).toBe(true);
 });
 
-test('a real round: everything has words in every state', async ({ page, context, watch }) => {
-  test.setTimeout(240_000);
+const VOICE = { voice: { on: true, itself: false, pick: null, speed: 'normal' } };
+const mine = { players: [{ ...roundOf('now').players[0]!, courseHandicap: 18 }] };
+test('a real round: everything has words, from the tee to the green', async ({ page, context, watch }) => {
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(12_000);
   await forecast(context, watch, { kmh: 22, from: 90 });
-  await giveVoice(page).catch(() => undefined);
+  await giveVoice(page);
   let stop = await standAt(context, holeOf(COURSE, 5).line[0]!, 4);
-  await open(page, startingOn(5, { players: [{ ...roundOf('now').players[0]!, courseHandicap: 18 }] }), [], { voice: { on: true, itself: false, pick: null, speed: 'normal' } });
+  await open(page, startingOn(5, mine), [], VOICE);
   await smart(page);
-  await askAll(page, 'on the tee');
   await shot(page, 'explain-tee');
+  const tee = await askAll(page, 'on the tee');
+  expect([...tee.keys()]).toEqual(expect.arrayContaining(['Plan for the hole', 'The yellow ring', 'Say it', 'Where to aim', 'What’s left']));
   await page.waitForTimeout(600);
   await big(page).tap();
   await expect(page.locator('.round-strip')).toContainText('saved');
   await askAll(page, 'just marked');
   await stop();
-  for (const metres of [150, 60, 22, 4]) {
-    stop = await standAt(context, back(5, metres), 5);
-    await page.waitForTimeout(3500);
-    await askAll(page, `${metres} m from the flag`);
+  for (const [metres, accuracy] of [[150, 30], [60, 5], [22, 4], [5, 3]] as const) {
+    stop = await standAt(context, back(5, metres), accuracy);
+    await open(page, startingOn(5, mine), [drive(5)], VOICE);
+    await page.waitForTimeout(metres > 40 ? 2500 : 4000);
     if (metres === 22) await shot(page, 'explain-short');
+    const said = await askAll(page, `${metres} m from the flag, to ${accuracy} m`);
+    if (metres === 22) expect([...said.keys()]).toEqual(expect.arrayContaining(['The shot from the side', 'Where to land it', 'In the air, then along the ground']));
     await stop();
   }
-  stop = await standAt(context, back(5, 150), 30);
-  await page.waitForTimeout(3000);
-  await askAll(page, 'rough GPS');
+});
+test('a real round: everything has words when something has gone wrong', async ({ page, context, watch }) => {
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(12_000);
+  await forecast(context, watch, { kmh: 22, from: 90 });
+  const stop = await standAt(context, back(5, 150), 5);
+  await open(page, startingOn(5, mine), [drive(5)]);
+  await smart(page);
   // A tap on the map, then what can be done with the spot.
   await page.locator('.map canvas').first().press('Enter');
   await expect(button(page, 'Aim here')).toBeVisible();
@@ -320,15 +332,16 @@ test('a real round: everything has words in every state', async ({ page, context
   await button(page, 'Aim here').tap();
   await smart(page);
   await askAll(page, 'aiming somewhere else');
-  const more = async (name: RegExp | string) => {
+  const more = async (name: RegExp) => {
+    await page.waitForTimeout(600);
     await button(page, 'More').tap();
     await settled(page);
+    await page.waitForTimeout(600);
     await page.getByRole('dialog').getByRole('button', { name }).first().tap();
     await settled(page);
   };
   await more(/^Look for a ball/);
   await askAll(page, 'looking for a ball');
-  await page.waitForTimeout(600);
   await page.locator('.search-clock').getByRole('button', { name: 'Found' }).tap();
   await more(/^Put my ball on the map/);
   await askAll(page, 'putting the ball on the map');
@@ -343,6 +356,29 @@ test('a real round: everything has words in every state', async ({ page, context
   await askAll(page, 'paused');
   await stop();
 });
+
+for (const [width, height] of [[393, 700], [320, 568], [360, 640], [382, 600], [852, 393]] as const) {
+  test(`${width}x${height}, practising: the ? covers neither the plan nor the bar`, async ({ page, context, watch }) => {
+    test.setTimeout(60_000);
+    await forecast(context, watch, { kmh: 18, from: 200 });
+    await page.setViewportSize({ width, height });
+    for (const practice of [true, false]) {
+      const stop = practice ? null : await standAt(context, holeOf(COURSE, 5).line[0]!, 4);
+      await open(page, startingOn(5, { practice }));
+      await expect(page.locator('.plan-card')).toBeVisible({ timeout: 15_000 });
+      await smart(page);
+      await page.waitForTimeout(800);
+      const what = practice ? 'practice' : 'tee';
+      expect.soft(await over(page), what).toEqual([]);
+      await check(page, what);
+      await shot(page, `explain-${what}-${width}x${height}`);
+      await ask(page).tap();
+      await page.waitForTimeout(400);
+      expect.soft(await cards(page), what).toEqual([]);
+      await stop?.();
+    }
+  });
+}
 
 test('with no forecast, no clubs or no GPS it still has words', async ({ page, context, watch }) => {
   test.setTimeout(120_000);

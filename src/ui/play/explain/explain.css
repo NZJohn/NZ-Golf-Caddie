@@ -4,6 +4,10 @@
   top: calc(env(safe-area-inset-top) + 62px);
   left: max(10px, env(safe-area-inset-left));
 }
+/* The plan is under the practice bar, and not beside Back. */
+.round[data-practice] .plan-card {
+  margin-left: 58px;
+}
 /* Between Back and the button for a bigger map, which on a short phone has to make room. */
 @media (max-width: 519px) and (max-height: 700px) {
   .explain-btn {
@@ -62,11 +66,12 @@ dialog.explain::backdrop {
   background: var(--page);
   border-bottom: 1px solid var(--line);
 }
-.explain-bar p {
+.explain-bar h1 {
   flex: 1;
   min-width: 0;
   font-size: calc(17 * var(--px));
   font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.15;
   outline: 0;
 }

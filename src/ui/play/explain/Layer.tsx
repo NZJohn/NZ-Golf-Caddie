@@ -8,7 +8,7 @@ import { bounced } from '../../bounce.ts';
 import { Icon } from '../../controls.tsx';
 import { Group, Sheet } from '../../layout.tsx';
 import { go } from '../../route.ts';
-import { across, around, find, mapBox, nowOf, under, type Box, type Found } from './find.ts';
+import { around, find, holds, mapBox, nowOf, under, type Box, type Found } from './find.ts';
 import { nothing, sayDrawn, type Drawn } from './ground.ts';
 import { drawnAt, drawnIn } from './probe.ts';
 import type { Now, Said } from './things.ts';
@@ -88,7 +88,7 @@ export default function Layer({ onClose }: { onClose: () => void }) {
   // What was picked can go, such as a message. Its words stay up until something else is tapped.
   const kept = useRef<Said | null>(null);
   const thing = picked && 'key' in picked ? seen?.things.find((t) => t.key === picked.key) : undefined;
-  const said: Said | null = !picked || !seen ? null : 'key' in picked ? (thing ? thing.thing.say(thing.text, seen.now) : kept.current) : picked.drawn ? sayDrawn(picked.drawn, seen.now) : nothing(picked.also, seen.now);
+  const said: Said | null = !picked || !seen ? null : 'key' in picked ? (thing ? thing.thing.say(thing.text, seen.now) : kept.current) : picked.drawn ? sayDrawn(picked.drawn, seen.now) : nothing(seen.now);
   kept.current = said;
   const boxes: Box[] = !picked ? [] : 'key' in picked ? (thing?.boxes ?? []) : [{ left: picked.x - 22, top: picked.y - 22, right: picked.x + 22, bottom: picked.y + 22 }];
 
@@ -99,15 +99,18 @@ export default function Layer({ onClose }: { onClose: () => void }) {
   };
   const pickDrawn = (x: number, y: number, drawn: Drawn | null, also: Drawn[], now: Now) => {
     setPicked({ x, y, drawn, also });
-    tell(drawn ? sayDrawn(drawn, now) : nothing(also, now));
+    const said = drawn ? sayDrawn(drawn, now) : nothing(now);
+    tell(also.length ? { ...said, says: [...said.says, `${drawn ? 'Also here' : 'Close by'}: ${also.map((d) => sayDrawn(d, now).name).join(', ')}.`] } : said);
   };
   const tapped = (x: number, y: number) => {
     const at = look();
     if (!at) return;
-    if (at.button && across(at.button, { left: x - 4, top: y - 4, right: x + 4, bottom: y + 4 })) return onClose();
-    const hit = under(at.things, x, y);
+    if (at.button && holds(at.button, x, y, 2)) return onClose();
+    const onMap = !!at.map && holds(at.map, x, y);
+    // On the map, a little way off something is likely to be the ground. On the board it's a near miss.
+    const hit = under(at.things, x, y, onMap ? 10 : 90);
     if (hit) return pick(hit, at.now);
-    if (!at.map || !across(at.map, { left: x - 2, top: y - 2, right: x + 2, bottom: y + 2 })) return setPicked(null);
+    if (!onMap) return setPicked(null);
     const { here, near } = drawnAt(x, y, holeNow());
     // Ground nobody has drawn on is nothing, whatever is round it.
     if (!here.length || here[0]!.sort === 'edge') return pickDrawn(x, y, null, near, at.now);
@@ -144,9 +147,9 @@ export default function Layer({ onClose }: { onClose: () => void }) {
     <>
       <dialog ref={dialog} className="explain" data-board aria-label="What’s this?" onClose={(e) => !e.currentTarget.open && onClose()} onWheel={(e) => ((screen()?.querySelector('.hole-scroll') ?? e.currentTarget).scrollTop += e.deltaY)}>
         <div className="explain-bar">
-          <p tabIndex={-1} autoFocus>
+          <h1 tabIndex={-1} autoFocus>
             {TITLE}
-          </p>
+          </h1>
           <button className="nav-btn" aria-label="Everything on this screen, as a list" onClick={() => setList(true)}>
             List
           </button>

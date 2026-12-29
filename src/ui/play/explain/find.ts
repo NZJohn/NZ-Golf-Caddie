@@ -27,6 +27,12 @@ const boxOf = (el: Element): Box => {
   const { left, top, right, bottom } = el.getBoundingClientRect();
   return { left, top, right, bottom };
 };
+/** The bar on the board is a good deal smaller than what catches a thumb there. */
+const barOf = (el: Element): Box => {
+  const b = boxOf(el);
+  const [x, y] = [(b.left + b.right) / 2, b.top + parseFloat(getComputedStyle(el, '::before').top)];
+  return { left: x - 30, right: x + 30, top: y - 6, bottom: y + 11 };
+};
 /** What the panel, the buttons and the bars leave of the map. */
 const OVER_MAP = '.hole-panel, .map-top > *, .map-tools > *, .map-size, .explain-btn';
 
@@ -92,7 +98,7 @@ export function find(root: HTMLElement): Found[] {
     const label = thing.label ? (el.getAttribute('aria-label') ?? text) : text;
     const parts = thing.sentences
       ? [...text.matchAll(SENTENCE)].filter((m) => /[^\s.,]/.test(m[0])).map((m) => ({ text: m[0].trim(), boxes: linesOf(at, m.index, m.index + m[0].length) }))
-      : [{ text: label.replace(/[ \n]+/g, ' ').trim(), boxes: pin || el.matches('button, div, svg') ? [boxOf(el)] : linesOf(at, 0, text.length) }];
+      : [{ text: label.replace(/[ \n]+/g, ' ').trim(), boxes: el.matches('.grab') ? [barOf(el)] : pin || el.matches('button, div, svg') ? [boxOf(el)] : linesOf(at, 0, text.length) }];
     parts.forEach((part, j) => {
       let boxes = part.boxes.map((b) => clip(el, b)).filter((b) => b !== null);
       if (!boxes.length) return;
@@ -107,14 +113,14 @@ export function find(root: HTMLElement): Found[] {
   }
   return out.sort((a, b) => a.rank - b.rank || (a.el === b.el ? a.j - b.j : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
 }
-/** The smallest thing under a finger, or the nearest one it only just missed. */
-export function under(all: Found[], x: number, y: number): Found | null {
+/** The smallest thing under a finger, or the nearest one within `reach` of it. */
+export function under(all: Found[], x: number, y: number, reach: number): Found | null {
   const size = (f: Found) => f.boxes.reduce((s, b) => s + (b.right - b.left) * (b.bottom - b.top), 0);
-  for (const by of [0, 6, 12]) {
-    const hit = all.filter((f) => f.boxes.some((b) => holds(b, x, y, by)));
-    if (hit.length) return hit.reduce((a, b) => (size(b) < size(a) ? b : a));
-  }
-  return null;
+  const hit = all.filter((f) => f.boxes.some((b) => holds(b, x, y)));
+  if (hit.length) return hit.reduce((a, b) => (size(b) < size(a) ? b : a));
+  const off = (b: Box) => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+  const near = all.map((f) => ({ f, d: Math.min(...f.boxes.map(off)) })).filter((n) => n.d <= reach);
+  return near.length ? near.reduce((a, b) => (b.d < a.d ? b : a)).f : null;
 }
 /** The part of the map that can be seen between the bars and the board. */
 export function mapBox(root: HTMLElement): Box | null {

@@ -4,6 +4,7 @@
  * The words are made from what the screen says at that moment, so they can't give a figure that isn't on it, and in a competition
  * there is nothing for them to give away. A new control needs a line here: `e2e/explain.spec.ts` fails on anything without one.
  */
+import { CATALOGUE } from '../../../bag/model.ts';
 import { MESSAGES } from './messages.ts';
 
 export interface Said {
@@ -40,6 +41,11 @@ const FAR = /(\d+)\s?(m|yd)\b/;
 const far = (t: string): string | null => {
   const m = FAR.exec(t);
   return m && `${m[1]}\u00a0${m[2]}`;
+};
+/** "7i" is a 7-iron. A club with a name of its own stays as it is. */
+export const clubOf = (short: string): string => {
+  const name = CATALOGUE.find((c) => c.short === short)?.name;
+  return name ? lower(name) : short;
 };
 const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 const bare = (t: string): string => t.replace(/[.\s]+$/, '');
@@ -213,7 +219,7 @@ const MAP: Thing[] = [
       if (!club || FAR.test(t)) return { name: 'What’s left after this shot', says: [`From the yellow ring it’s about ${t} to the flag.`] };
       return {
         name: 'A shot after this one',
-        says: [club === 'Chip' ? `If this shot finishes at the ring, you’d have a chip or a pitch of about ${n} left.` : `The plan has you hitting your ${club} from there, about ${n}.`, 'It changes when you see where your ball really is.'],
+        says: [club === 'Chip' ? `If this shot finishes at the ring, you’d have a chip or a pitch of about ${n} left.` : `The plan has you hitting your ${clubOf(club)} from there, about ${n}.`, 'It changes when you see where your ball really is.'],
       };
     },
   },
@@ -223,7 +229,7 @@ const MAP: Thing[] = [
 
 const HOLE: Thing[] = [
   { id: 'grab', at: '.grab', say: () => ({ name: 'The bar on the board', says: ['Drag it down for a bigger map, and up for the whole board. A tap on it does the same.'], more: 'map' }) },
-  { id: 'more-below', at: '.more-below', say: () => ({ name: 'More', says: ['There’s more of the board than fits. Drag the board up to read the rest.'] }) },
+  { id: 'more-below', at: '.more-below', say: () => ({ name: 'More of the board', says: ['There’s more than fits here. Drag the board up to read the rest.'] }) },
   { id: 'hole', at: '.hole-sign', say: (t) => ({ name: 'The hole you’re on', says: [`You’re on hole ${t}. Tap it to go to another hole.`], more: 'hole' }) },
   {
     id: 'par', at: '.hole-board h1',
@@ -348,7 +354,7 @@ const CLUB: Thing[] = [
     say: (t) =>
       /forecast/i.test(t)
         ? { name: 'The wind', says: [/^no/i.test(t) ? 'The app has no forecast, because there was no signal to get one.' : 'The forecast for the area, and how old it is. It isn’t a reading at the course, so check it against the trees and the flag.'], more: 'wind' }
-        : { name: 'How far, and how high', says: [`What the distance is measured to${/ (?:up|down)\b/.test(t) ? ', and how much higher or lower it is than you' : ''}.`] },
+        : highWords(t),
   },
   {
     id: 'unmapped', at: '.advice-unmapped',
@@ -381,9 +387,8 @@ const CLUB: Thing[] = [
   {
     id: 'beside', at: '.advice-near li',
     say: (t) => {
-      const [, club, how] = /^(\S+)\s+(.*)$/.exec(t) ?? [undefined, t, ''];
-      const it = /right on it/.test(how!) ? 'right on it' : `about ${how}`;
-      return { name: 'Where each club would finish', says: [`${club} would finish ${it}.`, 'It’s there in case you’d rather hit one more club, or one less.'] };
+      const [, club, how = ''] = /^(\S+)\s+(.*)$/.exec(t) ?? [];
+      return { name: 'Where each club would finish', says: [`Your ${clubOf(club ?? '')} would finish ${/^right on it/.test(how) ? how : `about ${how}`}.`, 'It’s there in case you’d rather hit one more club, or one less.'] };
     },
   },
   {
@@ -414,6 +419,12 @@ const CLUB: Thing[] = [
   },
 ];
 
+/** "To the flag, 3 m up." */
+function highWords(t: string): Said {
+  const [, n, way] = /(\d+\s?\w+) (up|down)\b/.exec(t) ?? [];
+  const to = /ring/i.test(t) ? 'the yellow ring' : /laser/i.test(t) ? 'what you measured with the laser' : 'the flag';
+  return n ? { name: 'How far, and how high', says: [`The distance is to ${to}, and it’s ${n.replace(/\s/, '\u00a0')} ${way === 'up' ? 'higher' : 'lower'} than you.`] } : { name: 'What it’s measured to', says: [`The distance is to ${to}.`] };
+}
 const LASER: Said = { name: 'Laser distance', says: ['You typed this distance in from a laser, so the app uses it in place of its own.'] };
 
 function whyWords(t: string, n: Now): Said {

@@ -94,9 +94,8 @@ export function sayDrawn({ sort, hole }: Drawn, { photo, strict }: Now): Said {
       return say('Nothing drawn just here', photo ? 'You’re looking at the photo, inside the course. Nobody has drawn anything at this spot, so it’s most likely rough.' : 'It’s inside the course, but nobody has drawn anything at this spot, so it’s most likely rough.');
   }
 }
-export const nothing = (near: Drawn[], now: Now): Said => ({
+export const nothing = (now: Now): Said => ({
   name: 'Nothing drawn just here',
-  says: [now.photo ? 'What you see here is the photo. Nobody has drawn anything on the map at this spot.' : 'Nobody has drawn anything on the map at this spot.', ...(near.length ? [`Close by you can tap: ${near.map((d) => lower(sayDrawn(d, now).name)).join(', ')}.`] : [])],
+  says: [now.photo ? 'What you see here is the photo. Nobody has drawn anything on the map at this spot.' : 'Nobody has drawn anything on the map at this spot.'],
   more: 'mapped',
 });
-const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
