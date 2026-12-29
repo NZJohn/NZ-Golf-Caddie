@@ -248,6 +248,13 @@ describe('balls that went missing', () => {
     expect(again).toMatchObject({ after: 'fairway', penalties: 0, part: 'driving' });
     near(again!.lengthM, 210);
   });
+  it('is off the tee again even where the app didn’t say so, as in a competition or for a ball put on the map', () => {
+    const second = (more: Partial<Shot>) => first([tee({ lie: null }), penalty('outOfBounds'), hit([2, 3], more), hit([0, 210]), card1(6, 2, 1)]).shots[1]!;
+    expect(second({ lie: null })).toMatchObject({ lie: 'tee', part: 'driving' });
+    expect(second({ lie: 'fairway', accuracyM: null })).toMatchObject({ lie: 'tee', part: 'driving' });
+    // Topped into the grass just in front, and the player said so.
+    expect(second({ lie: 'heavyRough' })).toMatchObject({ lie: 'heavyRough', part: 'approach' });
+  });
   it('a ball in the water is dropped, and the drop isn’t how far it went', () => {
     const h = first([tee(), hit([0, 200]), penalty('water'), hit([0, 310]), putt([0, 355]), card1(5, 1, 1)]);
     expect(h.whole).toBe(true);

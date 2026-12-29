@@ -204,21 +204,24 @@ async function walk(page: Page, places: string[], tapping: boolean): Promise<{ f
 // ---- The phone ----
 
 const from = (n: number): [number, number] => holeOf(COURSE, n).line[0]!;
+/** A month ago, so that "Your game" has a round to show once there is no competition. */
+const THEN = Date.now() - 30 * 86_400_000;
 const old = (id: string): RoundEvent[] => [
   {
-    kind: 'shot', id: 'e1', roundId: id, n: 1, at: 5,
+    kind: 'shot', id: 'e1', roundId: id, n: 1, at: THEN + 5,
     shot: {
       id: 's1', hole: holeOf(COURSE, 1).id, from: from(1), accuracyM: 4, lie: 'tee', clubId: '7i', clubName: '7-iron', size: 'full', target: holeOf(COURSE, 1).green.centre,
-      advised: { clubId: '9i', size: 'full', playsLikeM: 147 }, wind: null, tempC: 12, end: null, provisional: false, dead: false, at: 5,
+      advised: { clubId: '9i', size: 'full', playsLikeM: 147 }, wind: null, tempC: 12, end: null, provisional: false, dead: false, at: THEN + 5,
     },
   },
-  { kind: 'score', id: 'e2', roundId: id, n: 2, at: 6, hole: holeOf(COURSE, 1).id, player: 'me', score: { strokes: 5, putts: 2, penalties: 0, pickedUp: false } },
+  { kind: 'score', id: 'e2', roundId: id, n: 2, at: THEN + 6, hole: holeOf(COURSE, 1).id, player: 'me', score: { strokes: 5, putts: 2, penalties: 0, pickedUp: false } },
+  { kind: 'finish', id: 'e3', roundId: id, n: 3, at: THEN + 7 },
 ];
 /** `chair` leaves a practice round unfinished as well. */
 async function onCourse(page: Page, competition: boolean, chair = false): Promise<void> {
   const context = page.context();
   await standAt(context, from(1));
-  await putRounds(page, [roundOf('old', { startedAt: 1, finishedAt: 7, updatedAt: 7 }), ...(chair ? [roundOf('chair', { startedAt: 2, practice: true })] : []), roundOf('now', { competition })], old('old'));
+  await putRounds(page, [roundOf('old', { startedAt: THEN, finishedAt: THEN + 7, updatedAt: THEN + 7 }), ...(chair ? [roundOf('chair', { startedAt: 2, practice: true })] : []), roundOf('now', { competition })], old('old'));
   await spy(page);
   await page.goto('./#play/now');
   await page.reload();
