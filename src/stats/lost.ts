@@ -14,7 +14,7 @@ export interface PartLoss {
   part: Part;
   /** Strokes lost (+) or gained (−) for 18 holes, against the target handicap. */
   lost: number;
-  /** Nine times in ten, luck moves that by no more than this either way. */
+  /** Nine times in ten, luck moves that by no more than this either way. More where a phone that is out could be what moved it. */
   luck: number;
   /** It costs more than luck, and more than our table could be out by. */
   stands: boolean;
@@ -117,13 +117,19 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
   const costs = new Map(PARTS.map((p) => [p, partCost(told, p)]));
   /** What a part has to cost for 18 holes to stand out from luck and from the courses played. */
   const enough = (part: Part): number => Math.max(LEAST, SURE * Math.hypot(costs.get(part)!.se, COURSE[part] * share));
+  /**
+   * What a chip costs and what the putt after it saves both go by how long that putt was, and a phone that is further out than it says makes
+   * short putts look long. So where chips look poor and putts look good, that much of both could be the phone and not the player.
+   */
+  const phone = Math.max(0, Math.min(costs.get('short')!.lost, -costs.get('putting')!.lost));
+  const blurred = (part: Part): number => (part === 'short' || part === 'putting' ? phone : 0);
   const unlike = holesNeeded ? 0 : unlikeRest(mine, told);
   const silent = holesNeeded > 0 || unlike !== 0;
   const lately = silent ? null : againstSelf(mine, told);
   const parts = PARTS.map((part): PartLoss => {
     const { lost, se, shots } = costs.get(part)!;
     const { by = null, changed = null } = lately?.parts.get(part) ?? {};
-    return { part, lost, luck: NINE_IN_TEN * se, stands: !silent && lost > enough(part), againstSelf: by, changed, shots };
+    return { part, lost, luck: Math.max(NINE_IN_TEN * se, blurred(part)), stands: !silent && lost - blurred(part) > enough(part), againstSelf: by, changed, shots };
   });
   const standing = parts.filter((p) => p.stands).sort((a, b) => b.lost - a.lost);
   const top = standing[0];
@@ -157,7 +163,7 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
     ...w,
     // Worked out when it is asked for, because "Your game" only wants to know which part it is.
     get practise() {
-      return (toDo ??= silent ? [] : practise(w, told, (part) => COURSE[part] * share, units));
+      return (toDo ??= silent ? [] : practise(w, told, (part) => COURSE[part] * share, blurred, units));
     },
   };
 }

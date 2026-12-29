@@ -59,6 +59,17 @@ describe('a golfer with no weak part isn’t sent chasing noise', () => {
     expect(share(list, (w) => w.worst.length > 0)).toBeLessThan(0.1);
     for (const p of whereLost(rounds, 54)!.parts) expect(p.lost, p.part).toBeLessThan(1.6);
   }, 30_000);
+  it('nor someone whose phone is further out than it says, which makes every short putt look long', () => {
+    const out = pile(null, 18, 40).map((r) => ({ ...r, holes: r.holes.map((h) => ({ ...h, shots: h.shots.map((s) => (s.part === 'putting' ? { ...s, leftM: Math.hypot(s.leftM!, 9) } : s)) })) }));
+    const w = whereLost(out, 18)!;
+    const [short, putting] = [w.parts[2]!, w.parts[3]!];
+    expect(short.lost).toBeGreaterThan(1.5);
+    expect(putting.lost).toBeLessThan(-1.5);
+    expect(w).toMatchObject({ worst: [], practise: [] });
+    // The two are out by as much as each other, and the screen says that it could be so.
+    expect(short.luck).toBeGreaterThan(1.5);
+    expect(share(judged(out, 60), (x) => x.worst.includes('short') || x.practise.some((y) => y.part === 'short'))).toBeLessThan(0.05);
+  });
   it('held against a better player, every part costs more, and the long game most of all', () => {
     const [own, better] = [18, 0].map((t) => whereLost(pile(null, 18, 40), t)!);
     for (const [i, p] of better!.parts.entries()) expect(p.lost, p.part).toBeGreaterThan(own!.parts[i]!.lost);

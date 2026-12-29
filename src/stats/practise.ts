@@ -162,8 +162,8 @@ export function sayShots(n: number): string {
   return half === 0 ? 'next to nothing' : half === 0.5 ? 'half a shot' : `${half} ${half === 1 ? 'shot' : 'shots'}`;
 }
 
-/** `courseOut` is how much the courses alone could move a part, for 18 holes. */
-export function practise(w: Omit<WhereLost, 'practise'>, told: Told[], courseOut: (part: Part) => number, u: Units): Practise[] {
+/** `courseOut` is how much the courses alone could move a part, for 18 holes, and `blurred` how much of it could be the phone's error. */
+export function practise(w: Omit<WhereLost, 'practise'>, told: Told[], courseOut: (part: Part) => number, blurred: (part: Part) => number, u: Units): Practise[] {
   const wanted = Object.values(KINDS).filter(({ part }) => w.worst.includes(part) || w.parts.some((p) => p.part === part && p.lost > 0));
   // Each shot is of one kind at most, so one look at each is enough.
   const cost = wanted.map(() => new Float64Array(told.length));
@@ -186,7 +186,7 @@ export function practise(w: Omit<WhereLost, 'practise'>, told: Told[], courseOut
       return [does ?? { kind: WHOLE[p.part], lost: p.lost }];
     }
     const out = (shots: number) => courseOut(p.part) * Math.sqrt(shots / p.shots);
-    return p.lost > 0 ? here.filter((k) => k.lost > Math.max(LEAST, (LEAST_EACH * 18 * k.shots) / told.length, SURE * Math.hypot(k.se, out(k.shots)))) : [];
+    return p.lost > 0 ? here.filter((k) => k.lost - blurred(p.part) > Math.max(LEAST, (LEAST_EACH * 18 * k.shots) / told.length, SURE * Math.hypot(k.se, out(k.shots)))) : [];
   }).sort((a, b) => rank(a.kind.part) - rank(b.kind.part) || b.lost - a.lost);
   const out = list.slice(0, MOST).map(({ kind, lost }): Practise => {
     const hits = told.flatMap((t) => t.hits).filter((h) => kind.is(h, u));
