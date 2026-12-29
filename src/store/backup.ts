@@ -4,6 +4,7 @@ import type { CourseEdit, MyCourse, Scorecard } from '../course/mine.ts';
 import { STRATEGIES, type StrokesTable } from '../caddie/caddie.ts';
 import type { LieChanges } from '../caddie/lies.ts';
 import { isRangeSession } from '../range/check.ts';
+import { applyTap, type RangeTap } from '../range/session.ts';
 import type { RangeSession } from '../range/types.ts';
 import { isRound, isRoundEvent } from '../round/check.ts';
 import { LIES, type Round, type RoundEvent } from '../round/types.ts';
@@ -156,11 +157,22 @@ function onlySound(data: Record<string, unknown>): Backup {
   const clubs = sound(data.clubs, isClub, (c) => bags.some((b) => b.id === c.bagId));
   const rounds = sound(data.rounds, isRound, once((r) => r.id));
   const played = new Set(rounds.map((r) => r.id));
+  // Tapped at the range as it stopped. Nothing but the app knows how to put them in.
+  const ranges = sound(data.ranges, isRangeSession, once((r) => r.id)).map((s) =>
+    (Array.isArray(data.rangeTaps) ? (data.rangeTaps as RangeTap[]) : []).reduce((now, t) => {
+      try {
+        const next = t.sessionId === s.id ? applyTap(now, t) : now;
+        return isRangeSession(next) ? next : now;
+      } catch {
+        return now;
+      }
+    }, s),
+  );
   const [names, numbers] = [once((e: RoundEvent) => e.id), once((e: RoundEvent) => `${e.n} ${e.roundId}`)];
   return {
     app: BACKUP_APP, version: data.version as number, exportedAt: String(data.exportedAt), bags, clubs, settings: readSettings(data.settings),
     scorecards: sound(data.scorecards, isScorecard), courseEdits: sound(data.courseEdits, isCourseEdit), myCourses: sound(data.myCourses, isMyCourse),
-    rounds, roundEvents: sound(data.roundEvents, isRoundEvent, (e) => played.has(e.roundId) && names(e) && numbers(e)), ranges: sound(data.ranges, isRangeSession, once((r) => r.id)), lost,
+    rounds, roundEvents: sound(data.roundEvents, isRoundEvent, (e) => played.has(e.roundId) && names(e) && numbers(e)), ranges, lost,
   };
 }
 

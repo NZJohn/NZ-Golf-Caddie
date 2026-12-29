@@ -37,7 +37,8 @@ export const sharesToSave = (type: string, name: string): boolean => isIPhone() 
 /** False when the player changed their mind. Throws words fit to show. */
 export const give = async (f: File): Promise<boolean> => (sharesToSave(f.type, f.name) ? share(f) : download(f));
 const JSON_FILE = 'application/json';
-const jsonFile = (what: unknown, name: string): File => new File([JSON.stringify(what)], name, { type: JSON_FILE });
+/** Dated when it began to be read: what was saved after that may not be in it. */
+const jsonFile = (what: unknown, name: string, now: Date): File => new File([JSON.stringify(what)], name, { type: JSON_FILE, lastModified: now.getTime() });
 
 /** What the database says when it fails means nothing to a player. */
 const made = <T>(making: Promise<T>): Promise<T> =>
@@ -46,10 +47,10 @@ const made = <T>(making: Promise<T>): Promise<T> =>
   });
 
 /** Everything the player has put in. */
-export const backupFile = async (now = new Date()): Promise<File> => jsonFile(await made(makeBackup(now)), fileName('golf-caddie-backup', 'json', undefined, now));
+export const backupFile = async (now = new Date()): Promise<File> => jsonFile(await made(makeBackup(now)), fileName('golf-caddie-backup', 'json', undefined, now), now);
 /** One round, or every round. It loads like a backup, on this phone or another. */
 export const roundsFile = async (round?: { id: string; courseId: string; startedAt: number }, now = new Date()): Promise<File> =>
-  jsonFile(await made(makeRoundsFile(now, round?.id)), fileName(round ? 'golf-round' : 'golf-rounds', 'json', round, now));
+  jsonFile(await made(makeRoundsFile(now, round?.id)), fileName(round ? 'golf-round' : 'golf-rounds', 'json', round, now), now);
 
 /** Not before the screen has settled. */
 const SOON_MS = 500;
