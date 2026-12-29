@@ -55,6 +55,9 @@ test('closing the score with the cross doesn’t leave the round behind on the l
   await settled(page);
   await shot(page, 'which-hole');
   expect(shotsOn(await eventsOf(page), holes[1]!.key), 'nothing is saved until they say').toBe(second.balls.length);
+  // Put away without looking, and closed by the phone. The question is still there, and so is the shot.
+  await page.reload();
+  await expect(ask).toContainText('You look to be on hole 3');
   await page.waitForTimeout(700); // no second tap of a double one
   await ask.getByRole('button', { name: 'Hole 3', exact: true }).tap();
   await g.showing(holes[2]!);
@@ -73,7 +76,7 @@ test('closing the score with the cross doesn’t leave the round behind on the l
   await expect(ask).toHaveCount(0);
 });
 
-test('with no GPS, a shot marked on a hole that has a score asks where it is', async ({ page, context, watch }) => {
+test('with no GPS, a hole that has a score gets no more shots: the big button goes on to the next one', async ({ page, context, watch }) => {
   watch.expected.push(/GPU stall due to ReadPixels/);
   await forecast(context, watch);
   const round = roundOf('now');
@@ -82,20 +85,14 @@ test('with no GPS, a shot marked on a hole that has a score asks where it is', a
   await page.goto('./#play/now');
   await page.reload();
   const mark = page.locator('.round-do .mark');
+  await expect(page.locator('.to-do')).toHaveText('Hole 1 is done. Now walk to the 2nd tee.');
+  await expect(mark).toHaveText('Go to hole 2');
+  await expect(page.locator('.brief')).toHaveText(/^In the hole\s*Score\s*4$/);
   await mark.tap();
-  const ask = page.getByRole('dialog', { name: 'Which hole is this shot on?' });
-  await expect(ask).toContainText('Hole 1 has a score already.');
-  await page.waitForTimeout(700);
-  await button(page, 'Cancel').tap();
-  await expect(ask).toHaveCount(0);
-  expect(await eventsOf(page)).toHaveLength(1);
-  // Put away without looking, and closed by the phone. The question is still there, and so is the shot.
+  await expect(page.locator('.map-screen.round')).toHaveAttribute('data-hole', second.key);
+  await expect(mark).toContainText('Mark shot 1');
   await page.waitForTimeout(1300);
   await mark.tap();
-  await expect(ask).toBeVisible();
-  await page.reload();
-  await expect(ask).toContainText('Hole 1 has a score already.');
-  await ask.getByRole('button', { name: 'Hole 2', exact: true }).tap();
-  await expect(page.locator('.map-screen.round')).toHaveAttribute('data-hole', second.key);
   await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'shot', shot: { hole: second.key, lie: 'tee' } });
+});
 });

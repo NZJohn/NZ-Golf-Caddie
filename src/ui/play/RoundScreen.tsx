@@ -723,6 +723,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: small ? 'The screen may turn off. See Menu.' : `Screen may turn off: ${/Low power/.test(screenOff) ? 'check low power mode' : 'set auto-lock to never'}.`, warn: true }); // all of it is under More
   if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
   const fromLast = here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15 ? `${units.say(distanceM(here.at, lastShot.from))} from your last shot` : null;
+  // The whole board says it beside the club.
+  if (small && !strict && !putting && !short && advice?.kind === 'advice' && advice.missing.length) notes.push({ text: `${advice.missing.join('. ')}.` });
   if (fromLast && !next.ball && !round.practice && !done) notes.push({ text: `${fromLast}.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   // For someone new, and only on a tee with nothing else to say. The first tee has its own.

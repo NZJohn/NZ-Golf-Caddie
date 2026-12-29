@@ -1,3 +1,7 @@
 first-hole.spec.ts
 play.spec.ts
 big-map.spec.ts
+practice.spec.ts
+score.spec.ts
+which-hole.spec.ts
+in-between.spec.ts

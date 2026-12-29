@@ -110,7 +110,7 @@ async function askAll(page: Page, where: string): Promise<Map<string, string>> {
 const over = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const r = document.querySelector('.explain-btn')!.getBoundingClientRect();
-    const others = [...document.querySelectorAll('.map-top > *, .map-tools > *, .map-size, .grab, .hole-panel, .map-credit, .maplibregl-marker > *:not(.bare)')];
+    const others = [...document.querySelectorAll('.map-top > *, .map-tools > *, .map-menu, .grab > span, .hole-panel, .map-credit, .maplibregl-marker > *:not(.bare)')];
     return others.filter((o) => ((b) => b.width > 1 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)(o.getBoundingClientRect())).map((o) => o.className);
   });
 /** Taps each thing in turn: its card has to be on the screen, whole, and clear of it. */
@@ -207,7 +207,7 @@ test('a tap on anything explains it and does nothing, and each way out works', a
   await ask(page).tap();
   await expect(button(page, 'Done')).toBeVisible();
   await page.waitForTimeout(600);
-  for (const [at, says] of [['.round-do .mark', 'Mark shot'], ['.round-do .side-btn:first-child', 'Undo'], ['.round-do .side-btn:last-child', 'Score'], ['.hole-sign', 'The hole you’re on'], ['.map-tools .tool', 'Flag'], ['.sign-club', 'The club to hit'], ['.advice-lies button:nth-child(2)', 'Light rough'], ['.map-top .back', 'Back'], ['.flag-pin', 'The flag']] as const) {
+  for (const [at, says] of [['.round-do .mark', 'Mark shot'], ['.round-do .side-btn:first-child', 'Undo'], ['.round-do .side-btn:last-child', 'Score'], ['.hole-sign', 'The hole you’re on'], ['.map-tools .tool', 'Flag'], ['.sign-club', 'The club to hit'], ['.lie-now', 'What your ball is on'], ['.to-do', 'What to do now'], ['.map-menu .tool', 'Menu'], ['.map-top .back', 'Back'], ['.flag-pin', 'The flag']] as const) {
     await page.touchscreen.tap(...(await centre(at)));
     await expect(card(page).getByRole('heading'), at).toHaveText(says);
     await button(page, 'Close this').tap();
@@ -292,7 +292,7 @@ test('practice: everything has words, from the tee until the ball is in the hole
   for (let i = 0; i < 16; i++) {
     await expect(big(page)).toBeEnabled({ timeout: 8000 });
     const says = (await big(page).innerText()).split('\n')[0]!;
-    if (/^Hole/.test(says)) break;
+    if (/^Go to hole/.test(says)) break;
     await page.waitForTimeout(700);
     await big(page).tap();
     await page.waitForTimeout(2500);
@@ -301,7 +301,7 @@ test('practice: everything has words, from the tee until the ball is in the hole
     else await askAll(page, at);
     steps.add(at);
   }
-  expect([...steps].some((s) => /Hole/.test(s)), [...steps].join()).toBe(true);
+  expect([...steps].some((s) => /Go to hole/.test(s)), [...steps].join()).toBe(true);
 });
 
 const VOICE = { voice: { on: true, itself: false, pick: null, speed: 'normal' } };
@@ -369,7 +369,7 @@ test('a real round: everything has words when something has gone wrong', async (
   await page.waitForTimeout(1500);
   await askAll(page, 'a provisional ball');
   await more(/^Pause/);
-  await expect(page.locator('.paused-words')).toBeVisible();
+  await expect(page.locator('.sign-club')).toHaveText('Paused');
   await askAll(page, 'paused');
   await stop();
 });
@@ -407,7 +407,7 @@ test('with no forecast, no clubs or no GPS it still has words', async ({ page, c
   await open(page, startingOn(3), [drive(3)]);
   await smart(page);
   await askAll(page, 'no forecast');
-  // On the small board only the warning sign is left of it.
+  // The small board says it on the line under what to do.
   await button(page, 'Bigger map').tap();
   await page.waitForTimeout(600);
   const small = await askAll(page, 'no forecast, the big map');

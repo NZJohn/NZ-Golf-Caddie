@@ -26,7 +26,14 @@ export const test = base.extend<{ watch: Watch; board: 'full' | null }>({
   /** The round screen starts with its small board, as it does for everyone. 'full' is for tests about what is on the whole one. */
   board: [null, { option: true }],
   context: async ({ context, board }, use) => {
-    if (board) await context.addInitScript(() => { if (localStorage.getItem('golf-caddie-big-map') === null) localStorage.setItem('golf-caddie-big-map', '0'); });
+    if (board)
+      await context.addInitScript(() => {
+        try {
+          if (localStorage.getItem('golf-caddie-big-map') === null) localStorage.setItem('golf-caddie-big-map', '0');
+        } catch {
+          // An empty page, before the app is opened, has no storage.
+        }
+      });
     await use(context);
   },
   watch: [

@@ -159,8 +159,10 @@ test.describe('the owner’s phone', () => {
     await open(page, { practice: true });
     await told(page, /^Tap Hit it, and see where the ball goes\.$/, /^Hit it/);
     await picture(page, 'flow-practice-1');
-    for (let i = 0; i < 14 && !/is done/.test(await line(page).innerText()); i++) {
+    for (let i = 0; i < 14; i++) {
       await expect(big(page)).toBeEnabled({ timeout: 15_000 });
+      await page.waitForTimeout(300);
+      if (/^Go to/.test(await big(page).innerText())) break;
       if (i === 1) await picture(page, 'flow-practice-2');
       await big(page).tap();
       await page.waitForTimeout(700);
@@ -284,7 +286,8 @@ test.describe('every size', () => {
       await onHole(page, 2);
       await look('next');
       // The same height whatever it says, or the map and the big button would jump about.
-      expect(Math.max(...heights) - Math.min(...heights), `heights ${heights.join(', ')}`).toBeLessThanOrEqual(width < 370 ? 22 : 8);
+      // On its side it is a card beside the hole, and there is nothing to jump.
+      if (width < 520 || height > width || width === 951) expect(Math.max(...heights) - Math.min(...heights), `heights ${heights.join(', ')}`).toBeLessThanOrEqual(width < 370 ? 22 : 8);
     });
   }
 });

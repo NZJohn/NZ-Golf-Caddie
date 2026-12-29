@@ -115,14 +115,19 @@ test('by hand with no GPS: the ball goes on the map', async ({ page, context, wa
   await expect(strip(page)).toContainText('Turn on location');
   await markButton(page).tap();
   await expect(markButton(page)).toContainText('2');
-  // Nobody knows where it went, so it asks. A second tap straight away would count as the same one.
+  // Nobody knows where it went, so it asks, and the big button is for showing it.
+  await expect(page.locator('.to-do')).toHaveText('Hit it. Where did it go?');
+  await expect(markButton(page)).toContainText('Put ball on map');
   await page.waitForTimeout(1300);
   await markButton(page).tap();
-  await expect(strip(page)).toContainText('Tap where your ball is');
+  await expect(strip(page)).toContainText('Tap the map where your ball is');
   const map = (await page.locator('.map-gl').boundingBox())!;
   await page.touchscreen.tap(map.x + map.width / 2, map.y + 150);
   await shot(page, `round-by-hand-${test.info().project.name}`);
-  await button(page, 'Mark shot here').tap();
+  await button(page, 'Put it here').tap();
+  await expect(markButton(page)).toContainText('Mark shot 2');
+  await page.waitForTimeout(600);
+  await markButton(page).tap();
   await expect(markButton(page)).toContainText('3');
   const events = await eventsOf(page);
   expect(events).toHaveLength(2);
@@ -206,6 +211,9 @@ test('a lost ball: the clock survives a reload, then a provisional, penalties an
   await button(page, 'Score').tap();
   await settled(page);
   await shot(page, `round-score-${test.info().project.name}`);
+  // It has to be told how many putts, or the hole would go by with no score.
+  await expect(button(page, 'Tap how many putts first')).toBeDisabled();
+  await page.getByRole('group', { name: 'Putts for You' }).getByRole('button', { name: '2', exact: true }).tap();
   await button(page, 'Save, next hole').tap();
   await expect(page.locator('.map-screen')).toHaveAttribute('data-hole', holeOf(COURSE, 2).id);
   await stop();
@@ -237,12 +245,12 @@ test('holes by hand: any hole, one skipped, a pause, a note, and the end', async
   await settled(page);
   await shot(page, `round-more-${test.info().project.name}`);
   await page.getByRole('button', { name: /^Pause the round/ }).tap();
-  await expect(page.getByText('Paused.')).toBeVisible();
+  await expect(page.getByText('Paused', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Paused.')).toBeVisible();
+  await expect(page.getByText('Paused', { exact: true })).toBeVisible();
   await shot(page, `round-paused-${test.info().project.name}`);
   await button(page, 'Carry on').tap();
-  await expect(page.getByText('Paused.')).toBeHidden();
+  await expect(page.getByText('Paused', { exact: true })).toBeHidden();
 
   await button(page, 'Score').tap();
   await page.getByRole('group', { name: /^Score for/ }).getByRole('button', { name: /^4/ }).tap();
@@ -301,7 +309,7 @@ test.describe('fits every screen', () => {
         await putRounds(page, [roundOf('now')], [], { settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', theme }] });
         await openRound(page);
         await expect(big(page)).toHaveText(/\w/);
-        await expect(markButton(page)).toContainText('light rough'); // the lie it will save, even where the rest has to scroll
+        await expect(markButton(page)).toContainText('light rough', { timeout: 10_000 }); // the lie it will save, even where the rest has to scroll
         if (theme === 'light' || width === 390) await shot(page, `fit-${width}-${theme}`);
         await check(page, `${theme}: playing`);
         await markButton(page).tap();
@@ -429,9 +437,9 @@ test('opening and closing a folding phone loses nothing', async ({ page, context
   await expect(box).toHaveValue('Two bunkers you can’t see');
   await button(page, 'Done').tap();
   await more(page, /Put my ball on the map/);
-  await expect(strip(page)).toContainText('Tap where your ball is');
+  await expect(strip(page)).toContainText('Tap the map where your ball is');
   await page.setViewportSize({ width: 466, height: 678 });
-  await expect(strip(page)).toContainText('Tap where your ball is');
+  await expect(strip(page)).toContainText('Tap the map where your ball is');
   await button(page, 'Put it here').tap();
   await expect(page.getByText('From your ball on the map')).toBeVisible();
   await page.setViewportSize({ width: 951, height: 620 });

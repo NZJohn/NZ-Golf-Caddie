@@ -59,6 +59,32 @@
   border: 2px solid #fff;
   border-bottom: 0;
 }
+/* The whole board leaves the map little enough, so there it is inside, beside the par. */
+.round:not([data-small]) .grab {
+  top: 8px;
+  right: 8px;
+  left: auto;
+  width: 90px;
+  height: 50px;
+  padding: 0;
+}
+.round:not([data-small]) .grab > span {
+  height: 46px;
+  padding: 0 8px 0 11px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: calc(14 * var(--px));
+  line-height: 1.1;
+  text-align: left;
+  white-space: normal;
+}
+[data-theme='outdoor'] .round:not([data-small]) .grab > span {
+  border: 2px solid #fff;
+  background: none;
+}
+.round:not([data-small], [data-side]) .hole-board > header {
+  padding-right: 88px;
+}
 /* The panel can be dragged by these as well, and the page mustn't go with it. */
 .round:not([data-side]) .hole-board > header,
 .round[data-small]:not([data-side]) .hole-scroll {

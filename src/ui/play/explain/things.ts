@@ -491,7 +491,7 @@ const UNDER: [RegExp, Said][] = [
 ];
 const STRIP: Thing[] = [
   { id: 'to-do', at: '.to-do', say: (t) => MESSAGES.find(([is]) => is.test(t))?.[1](t) ?? { name: 'What to do now', says: ['This line always says what to do next. The big button under it does it.'], more: 'mark' } },
-  { id: 'strip', at: '.strip-note', say: (t) => MESSAGES.find(([is]) => is.test(t))?.[1](t) ?? { name: 'A message', says: ['Something about what’s going on now. It goes away by itself.'] } },
+  { id: 'strip', at: '.strip-note', say: (t) => /^(?:no laser heights|no forecast|the temperature|no temperature)/i.test(t) ? missingWords(t) : MESSAGES.find(([is]) => is.test(t))?.[1](t) ?? { name: 'A message', says: ['Something about what’s going on now. It goes away by itself.'] } },
   { id: 'strip-button', at: '.round-strip .btn', say: (t) => STRIP_BUTTONS.find(([is]) => is.test(t))?.[1] ?? { name: t, says: ['Does what the words beside it are about.'] } },
 ];
 const STRIP_BUTTONS: [RegExp, Said][] = [

@@ -529,7 +529,7 @@ button.hole-sign {
   }
 }
 /* Or the length of the hole would be pushed out by "Par 4 or 5". */
-@media (max-width: 370px), (max-width: 699px) and (max-height: 420px) {
+@media (max-width: 519px), (max-width: 699px) and (max-height: 420px) {
   .gets .in-full {
     position: absolute;
     clip-path: inset(50%);

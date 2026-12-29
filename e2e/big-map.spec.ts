@@ -104,7 +104,11 @@ async function shrink(page: Page): Promise<void> {
   await small(page);
   await settled(page);
 }
-const ready = (page: Page) => expect(page.locator('button.advice-chance')).toBeAttached({ timeout: 10_000 });
+/** The last word on the club. The small board has no line about the chances to go by. */
+const ready = async (page: Page) => {
+  await expect(page.locator('button.advice-chance, .brief:not([aria-busy])').first()).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(400);
+};
 
 test.describe('every size', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
