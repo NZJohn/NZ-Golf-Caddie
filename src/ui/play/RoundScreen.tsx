@@ -386,11 +386,11 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, settings, scene });
 
-  /** Standing at a shot to hit, with nothing else going on. Not on the green, nor where the last one was marked: that ball has gone. */
+  /** Standing at a shot to hit, with nothing else going on. Not where the last one was marked: that ball has gone. Nor on the green, which in a competition goes by how near the flag is. */
   const lastFrom = shots.at(-1)?.from;
   const ready =
     !!from && (from.how === 'gps' || from.how === 'placed') && (!round.practice || gps.still) && !(lastFrom && distanceM(from.at, lastFrom) < 15) &&
-    lie !== 'green' && !done && !waiting && !open && !placing && !spot && !which && !practice?.instead && !practice?.holed;
+    lie !== 'green' && !(strict && flag && distanceM(from.at, flag) < 20) && !done && !waiting && !open && !placing && !spot && !which && !practice?.instead && !practice?.holed;
 
   // ---- What the buttons do ----
 
