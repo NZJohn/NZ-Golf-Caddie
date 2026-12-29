@@ -55,6 +55,7 @@ export function HomeScreen(_props: PlayProps) {
       )}
       {!strict && (
         <Group>
+          {past.some((r) => !r.practice) && <LinkRow href="#play/stats" icon="star" colour="#14763b" label="Your game" />}
           <LinkRow href="#play/practice" icon="phone" colour="#5856d6" label="Practise from a chair" />
         </Group>
       )}
