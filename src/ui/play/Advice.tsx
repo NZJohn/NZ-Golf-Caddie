@@ -68,6 +68,8 @@ export interface AdviceProps {
   competition: boolean;
   /** The ground round the hole, for the smart caddie. Null, and only the plain advice shows. */
   scene?: SceneNow;
+  /** Metres to go before the smart caddie is asked again, while they walk. */
+  strideM?: number;
   flag?: LngLat | null;
   /** For the slope of its green. */
   hole?: Hole | null;
@@ -145,7 +147,7 @@ export function Advice(p: AdviceProps) {
 
   // The plain club is up first, and the smart caddie is only asked after it.
   const plain = !competition && !short && advice?.kind === 'advice' ? advice : null;
-  const { answer: smart, asked: smartAsked, coming: thinking } = useSmart(plain && bag && p.flag ? { question, bag, clubs, scene: p.scene, flag: p.flag, picked: !!p.picked, settings } : null);
+  const { answer: smart, asked: smartAsked, coming: thinking } = useSmart(plain && bag && p.flag ? { question, bag, clubs, scene: p.scene, flag: p.flag, picked: !!p.picked, settings } : null, p.strideM);
   // With the flag out of reach there is nothing to aim at but where the club goes, so how far and "plays like" are for there.
   const goes = smart && smartAsked ? goesTo(smart, smartAsked, !!p.onTheWay) : null;
   const there = useMemo(() => (goes ? shotQuestion(course, terrain ?? null, { ...question.setup, target: goes, laserM: null }) : null), [question, goes?.[0], goes?.[1]]);

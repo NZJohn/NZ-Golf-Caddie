@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { averageSpot, freshness, isRough, positionFilter, type Fix, type Position, type Reading } from '../course/fix.ts';
 import { distanceM } from '../geo/geo.ts';
-import { rester, type Care } from '../round/rest.ts';
+import { rester } from '../round/rest.ts';
 import { isInstalled, isIPhone } from './phone.ts';
 
 export type { Fix } from '../course/fix.ts';
@@ -27,7 +27,7 @@ const OLD_MS = 30_000;
 /** Phones go quiet when they lie still, and iPhones sometimes after the app was in the background. Then ask again. */
 const QUIET_MS = 10_000;
 const FIND_MS = 20_000;
-/** A phone that hasn't answered this long after a rest has to be taken at its last word. */
+/** A phone that hasn't settled this long after a touch has to be taken at its last word. */
 const CATCH_MS = 5000;
 const OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: FIND_MS };
 
@@ -59,10 +59,13 @@ let timer = 0;
 let heard = 0;
 let began = 0;
 /** Says how far they can go before every reading counts. Null while no screen lets the GPS rest. */
-let resting: ((p: Position) => { roomM: number; care: Care }) | null = null;
+let resting: ((p: Position) => number) | null = null;
 let rest = rester();
 /** When the rest it is having is over. 0 while it is on. */
 let restUntil = 0;
+/** Readings to wait for after a touch. The first one after a rest isn't much to mark a shot by, unless it says that they haven't moved. */
+let owed = 0;
+let touchedAt = 0;
 
 const needed = (): boolean => screens.size + readings.size > 0;
 function show(next: Partial<Gps>): void {
@@ -85,18 +88,18 @@ function take({ coords, timestamp }: GeolocationPosition): void {
   lieDown(r, p);
   // Drawing takes battery, so the place only changes by an amount someone could see.
   const was = gps.fix;
+  owed = use === 'same' ? 0 : owed - 1;
   const same = was && distanceM(p.at, was.at) < 0.5 && Math.abs(p.accuracyM - was.accuracyM) < 1;
   if (same && !gps.old && !gps.problem && !gps.catching && p.still === gps.still && heard - was.time < QUIET_MS) return;
   // Stamped with the phone's own clock, so its age comes out right even when that clock is wrong.
   const fix = same ? { ...was, time: heard } : { at: p.at, accuracyM: p.accuracyM, time: heard };
-  show({ fix, still: p.still, problem: null, blocked: false, finding: false, old: false, catching: false });
+  show({ fix, still: p.still, problem: null, blocked: false, finding: false, old: false, catching: !!gps.catching && owed > 0 });
 }
 
 /** Has the GPS rest for a few seconds, if nobody could notice. */
 function lieDown(r: Reading, p: Position): void {
   if (!resting || readings.size) return;
-  const { roomM, care } = resting(p);
-  const ms = rest.heard(r, p, heard, roomM, care);
+  const ms = rest.heard(r, p, heard, resting(p));
   if (!ms || watch === null) return;
   navigator.geolocation.clearWatch(watch);
   watch = null;
@@ -113,6 +116,8 @@ function touched(): void {
   rest.wake(Date.now());
   if (!restUntil) return;
   getUp();
+  owed = 2;
+  touchedAt = Date.now();
   show({ catching: true });
 }
 
@@ -172,7 +177,7 @@ function check(): void {
   if (allowed !== 'yes') began = now;
   if (restUntil && now >= restUntil - 500) getUp();
   if (watch !== null && now - heard >= QUIET_MS && (now - heard) % QUIET_MS < 1000) again();
-  if (gps.catching && now - heard > CATCH_MS) show({ catching: false });
+  if (gps.catching && now - touchedAt > CATCH_MS) show({ catching: false });
   if (gps.fix && !gps.old && now - gps.fix.time > OLD_MS) show({ old: true });
   if (!gps.fix && !gps.problem && now - began > FIND_MS) show({ problem: NOT_YET });
 }
@@ -198,6 +203,9 @@ const listen = (f: () => void) => {
   };
 };
 const never = () => () => {};
+/** The same without React: turns the GPS on until what it returns is called. */
+export const watchGps = listen;
+export const gpsNow = (): Gps => gps;
 
 /**
  * Where the phone is, while `on` is true. Turning it off stops the GPS and saves battery. The first time, the phone asks the player.
@@ -209,7 +217,7 @@ export function useGps(on: boolean, practice = false): Gps {
 }
 
 /**
- * Lets the GPS rest between readings, going by what `rule` says about each position, until what this returns is called.
+ * Lets the GPS rest between readings, going by how far `rule` says they can go from each position, until what this returns is called.
  * Only a screen that knows the course and where the ball should be can say when that is safe. Nothing rests while a spot is being marked.
  */
 export function restGps(rule: NonNullable<typeof resting>): () => void {

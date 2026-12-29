@@ -1,5 +1,5 @@
 /** The smart caddie behind the club on the round screen: the ground it judges by, what it is asked, and how long an answer stays up. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Bag, Club, Settings } from '../../bag/model.ts';
 import type { CaddieAnswer, CaddieQuestion } from '../../caddie/caddie.ts';
 import { stillHolds } from '../../caddie/joined.ts';
@@ -7,7 +7,7 @@ import type { Scene } from '../../caddie/scene.ts';
 import type { ShotQuestion } from '../../caddie/shot.ts';
 import type { Course } from '../../course/mine.ts';
 import type { Terrain } from '../../course/terrain.ts';
-import type { LngLat } from '../../geo/geo.ts';
+import { distanceM, type LngLat } from '../../geo/geo.ts';
 import { ask, useAsk, type Before } from '../../worker/client.ts';
 
 /** Undefined while it is being made. Null where the map has too little for one, or it couldn't be made. */
@@ -61,9 +61,9 @@ const steady = (next: Before<'caddie'>['asked'], { reply: { best }, asked }: Bef
 
 /**
  * The smart caddie's answer for this shot, while it holds. Null asks nothing and answers nothing. Whatever goes wrong with
- * it, it only says that there is no answer, and the plain club stays up.
+ * it, it only says that there is no answer, and the plain club stays up. Until they have gone `strideM`, nothing new is asked.
  */
-export function useSmart(p: SmartAsk | null): SmartNow {
+export function useSmart(p: SmartAsk | null, strideM = 0): SmartNow {
   const scene = p?.scene;
   const now: CaddieQuestion | null = useMemo(
     () =>
@@ -72,9 +72,13 @@ export function useSmart(p: SmartAsk | null): SmartNow {
         : null,
     [p?.question, scene, p?.flag[0], p?.flag[1], p?.picked, p?.settings.strategy, p?.settings.strokes, p?.settings.favouriteM],
   );
+  /** The question before this one, while it will still do. */
+  const held = useRef<CaddieQuestion | null>(null);
+  if (!now || !held.current || !(distanceM(held.current.setup.from, now.setup.from) < strideM) || !stillHolds(held.current, now)) held.current = now;
+  const due = held.current;
   // One more go, in case the phone had only shut the worker down.
   const [tries, setTries] = useState(0);
-  const { reply, asked, failed } = useAsk<'caddie'>(now && p ? { kind: 'caddie', bag: p.bag, clubs: p.clubs, question: now, tries } : null, steady);
+  const { reply, asked, failed } = useAsk<'caddie'>(due && p ? { kind: 'caddie', bag: p.bag, clubs: p.clubs, question: due, tries } : null, steady);
   useEffect(() => {
     if (failed && tries < 2) setTries(tries + 1);
   }, [failed, tries]);

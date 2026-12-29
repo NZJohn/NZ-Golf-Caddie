@@ -81,6 +81,7 @@ function readSettings(v: unknown): Settings {
     // Not which voice: another phone has others, and one that sends words over the internet has to be picked there.
     ...(isObject(s.voice) && { voice: { on: s.voice.on === true, itself: s.voice.itself !== false, pick: null, speed: oneOf(s.voice.speed, ['slow', 'normal', 'fast'] as const) ? s.voice.speed : 'normal' } }),
     ...(typeof s.buzz === 'boolean' && { buzz: s.buzz }),
+    ...(oneOf(s.saveBattery, ['auto', 'on', 'off'] as const) && { saveBattery: s.saveBattery }),
     ...(isObject(s.noChange) && { noChange: Object.fromEntries(Object.entries(s.noChange).filter((e): e is [string, number] => isNumber(e[1]))) }),
   };
 }

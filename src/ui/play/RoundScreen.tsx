@@ -27,6 +27,7 @@ import { bounced } from '../bounce.ts';
 import { Estimate, Icon } from '../controls.tsx';
 import { Greens, Reading, sayShort, SIDE, Tool, useMedia, useOnline } from '../courses/board.tsx';
 import { onPosition, useGps, useLocationAllowed } from '../gps.ts';
+import { useSaving } from '../battery.ts';
 import { BackButton, Sheet } from '../layout.tsx';
 import { sayClimb } from '../map/HoleDetails.tsx';
 import { coursePath, go, swap } from '../route.ts';
@@ -36,7 +37,8 @@ import { Advice, type Shown } from './Advice.tsx';
 import { LockedScreen } from './Competition.tsx';
 import { HolePlanCard, usePlan, type HoleGlance } from './HolePlan.tsx';
 import { PracticeBar, usePractice } from './Practice.tsx';
-import { strideOf, useCalm } from './calm.ts';
+import { useBatteryLog } from './Battery.tsx';
+import { useCalm } from './calm.ts';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { RoundClock, sayRoundTime, useRoundTime } from './Clock.tsx';
 import { Grab, SizeTool, usePanel, WholeLines } from './panel.tsx';
@@ -234,7 +236,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const tee = useMemo(() => course && hole && teeAt(course, round, hole), [course, hole, round]);
   const lastShot = shots.findLast((s) => !s.dead && !s.provisional) ?? null;
   const spare = shots.some((s) => s.provisional && !s.dead);
-  const restRoom = useCalm(on && !round.practice, course, state, shots, tee, clubs, false);
+  const calm = useCalm({ on: on && !round.practice, saving: useSaving(settings), gps, course, state, shots, tee, clubs });
+  useBatteryLog(state);
 
   // Walking off lets go of a ball put on the map by hand.
   useEffect(() => {
@@ -264,7 +267,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // Small steps would have the caddie work everything out again for nothing.
   const held = useRef<Stand | null>(null);
   const was = held.current;
-  if (!was || !now || was.how !== now.how || Math.abs((was.accuracyM ?? 0) - (now.accuracyM ?? 0)) >= 1 || distanceM(was.at, now.at) >= (gps.still ? 0.5 : 1.5)) held.current = now;
+  if (!was || !now || was.how !== now.how || Math.abs((was.accuracyM ?? 0) - (now.accuracyM ?? 0)) >= 1 || distanceM(was.at, now.at) >= calm.stepM) held.current = now;
   const from = held.current;
   /** Where they were before the phone went into the pocket says nothing about the shot in front of them, and its club would be read as this one's. */
   const unsure = on && !round.practice && looking && !gps.problem && !next.ball && (!gps.fix || gps.old || gps.fix.time < back.current - STALE_MS);
@@ -732,7 +735,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   return (
     <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-small={small || undefined} data-tight={tight || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
-      <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
+      <div className="map-area" ref={area} data-dim={calm.dim || undefined} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
         {course && opened !== undefined && showMap && (
           <MapSafety
             onRetry={() => {
@@ -839,6 +842,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                   onClub={(club) => setNext({ club })}
                   competition={strict}
                   scene={scene}
+                  strideM={calm.strideM}
                   flag={flag}
                   picked={picked}
                   onAdvice={setAdvice}

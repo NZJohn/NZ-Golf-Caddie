@@ -128,6 +128,8 @@ export type EventBody =
   | { kind: 'pause' }
   | { kind: 'resume' }
   | { kind: 'finish' }
+  /** How full the battery is, 0 to 100. `charging` is left out when only the player says. */
+  | { kind: 'battery'; percent: number; by: 'phone' | 'player'; charging?: boolean }
   /** Takes back one earlier event. Undoing an undo brings it back. */
   | { kind: 'undo'; event: string };
 export type RoundEvent = EventBody & {
@@ -137,6 +139,13 @@ export type RoundEvent = EventBody & {
   n: number;
   at: number;
 };
+
+export interface BatteryLevel {
+  at: number;
+  percent: number;
+  by: 'phone' | 'player';
+  charging: boolean;
+}
 
 /** Everything the events add up to. */
 export interface RoundState {
@@ -163,6 +172,8 @@ export interface RoundState {
   moves?: { hole: string; at: number }[];
   /** `to` is null while still paused. */
   pauses?: { from: number; to: number | null }[];
+  /** How full the battery was, as the round went on. */
+  battery?: BatteryLevel[];
   /** What Undo would take back now. */
   lastEvent: RoundEvent | null;
 }

@@ -20,13 +20,13 @@ declare global {
 /**
  * A phone in real time that counts what costs battery: how long the GPS is on, how often the map is drawn and how much the
  * background workers are asked. Its GPS gives a reading a second, with the lasting kind of error, starting `wakesMs` after it is
- * turned on. Unlike `Outing` nothing is sped up, so the app does just the work that it would do on the course.
+ * turned on. With `noise` 0 a player who stands still gives the same reading every time. Unlike `Outing` nothing is sped up, so the app does just the work that it would do on the course.
  */
-export async function meter(page: Page, at: LngLat, { accuracyM = 5, wakesMs = 1200, speed = true } = {}): Promise<void> {
+export async function meter(page: Page, at: LngLat, { accuracyM = 5, wakesMs = 1200, speed = true, noise = 1 } = {}): Promise<void> {
   await page.context().grantPermissions(['geolocation']);
   await page.addInitScript(
-    ([first, accuracy, wakes, hasSpeed]) => {
-      const sigma = accuracy / 1.515;
+    ([first, accuracy, wakes, hasSpeed, noise]) => {
+      const sigma = (accuracy / 1.515) * noise;
       let seed = 11;
       const next = () => {
         seed = (seed + 0x6d2b79f5) | 0;
@@ -105,6 +105,6 @@ export async function meter(page: Page, at: LngLat, { accuracyM = 5, wakesMs = 1
       };
       clear();
     },
-    [at, accuracyM, wakesMs, speed] as const,
+    [at, accuracyM, wakesMs, speed, noise] as const,
   );
 }
