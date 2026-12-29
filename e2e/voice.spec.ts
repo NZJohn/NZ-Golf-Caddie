@@ -426,4 +426,31 @@ test.describe('every size', () => {
       await stop();
     });
   }
+
+  for (const [width, height] of [[320, 568], [393, 700], [852, 393]] as const) {
+    test(`${width}x${height}, with the bigger map: the longest things it has to sit beside`, async ({ page, context, watch }) => {
+      test.skip(test.info().project.name !== 'pixel', 'The size is set here');
+      test.setTimeout(90_000);
+      await forecast(context, watch, 'down');
+      await page.setViewportSize({ width, height });
+      await giveVoice(page);
+      await smartSays(page, { club: 'pw', name: 'Pitching wedge', aimM: 14 });
+      const go = async (metres: number, lie: string, name: string, more: Partial<Round> = {}) => {
+        const stop = await standAt(context, short(2, metres), 4);
+        await atBall(page, { voice: ON }, more);
+        if (lie) await button(page, lie).tap();
+        if (!more.competition && metres > 60) await sure(page);
+        await button(page, 'Bigger map').or(button(page, 'Smaller map')).first().waitFor();
+        if (await button(page, 'Bigger map').count()) await button(page, 'Bigger map').tap();
+        await page.waitForTimeout(500);
+        await fits(page, name);
+        await shot(page, `voice-beside-${width}-${name}`);
+        await stop();
+      };
+      // Something it went without, and a guess.
+      await go(98, 'Heavy rough', 'guess');
+      await go(24, 'Light rough', 'short');
+      await go(98, '', 'competition', { competition: true });
+    });
+  }
 });
