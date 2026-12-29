@@ -1,6 +1,7 @@
 import { changeIn, count, eachRound, scoreKinds, KINDS, summarise, type Measure, HOW } from '../../stats/summary.ts';
 import { AVERAGES, NAMES, sayChange, sayCount, sayOver } from '../../stats/statWords.ts';
 import { BackButton, Group, LinkRow, Screen } from '../layout.tsx';
+import { ShareAll } from '../share/ShareSheet.tsx';
 import { FigureRow, Share, Strip } from './charts.tsx';
 import type { StatsProps } from './props.ts';
 import { NoneFit, Which } from './Which.tsx';
@@ -28,7 +29,7 @@ export function GameScreen(p: StatsProps) {
           <LinkRow href="#play/stats/caddie" icon="bag" colour="#14763b" label="The caddie’s club or yours" />
           <LinkRow href="#play/stats/records" icon="star" colour="#8a5a00" label="Records" />
         </Group>
-        {/* "share" puts its own row here, below the others: share or save every round. */}
+        <ShareAll />
       </div>
     </Screen>
   );
@@ -70,7 +71,7 @@ function Scoring({ rounds }: { rounds: StatsProps['rounds'] }) {
   const { pickedUp } = summarise(rounds);
   const par = kinds.some((n) => n);
   return (
-    <Group title="Scoring" note={[par && pickedUp > 0 && `Not counting ${pickedUp === 1 ? 'a hole' : `${pickedUp} holes`} you picked up on.`, AVERAGES].filter(Boolean).join(' ')}>
+    <Group title="Scoring" note={[par && pickedUp > 0 && `Not counting ${pickedUp === 1 ? 'a hole' : `${pickedUp} holes`} you picked up on.`, par && AVERAGES].filter(Boolean).join(' ')}>
       <Figure measure="score" rounds={rounds} />
       {par && <Strip title="Holes by score" parts={KINDS.map((name, i) => ({ name, n: kinds[i]! }))} />}
       {pars.map((m) => (

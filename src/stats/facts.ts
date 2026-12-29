@@ -1,6 +1,7 @@
 /** One finished round, worked out into facts about shots and holes. Pure. */
 import { guessLie } from '../caddie/lies.ts';
 import { RING } from '../caddie/spread.ts';
+import { stanceFrom } from '../caddie/stance.ts';
 import { relativeWind, windParts } from '../caddie/wind.ts';
 import { climb, goodHeights } from '../course/measure.ts';
 import type { Course } from '../course/mine.ts';
@@ -288,6 +289,9 @@ function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
       unsureM: end && unsure(s.accuracyM, s.end || holed ? null : (next?.accuracyM ?? null), holed ? FLAG_M[on.flag] : BY_HAND_M),
       target: s.target && end && against(f.toXY(s.target), f.toXY(end)),
       climbM: rise === null ? null : tenth(rise),
+      landPct: rise === null ? null : landing(terrain, s.from, end!),
+      byTrees: end && underTrees(terrain, end),
+      stance: line === null ? null : stanceOf(terrain, s.from, line, lies[i]!, s.accuracyM),
       wind: w && { helpKmh: tenth(w.along * 3.6), acrossKmh: tenth(w.across * 3.6), source: s.wind!.source },
       tempC: s.tempC,
       altitudeM: Number.isNaN(high) ? null : Math.round(high),
@@ -298,6 +302,33 @@ function shotFacts(state: RoundState, h: RoundHole, on: On): ShotFact[] {
   });
 }
 
+/** The ground this far short of where the ball stopped, and past it, says what it came down on. */
+const [BEFORE_M, PAST_M] = [12, 4];
+function landing(terrain: Terrain | null, from: LngLat, end: LngLat): number | null {
+  const f = localFrame(end);
+  const [x, y] = f.toXY(from);
+  const far = Math.hypot(x, y);
+  if (far < BEFORE_M) return null;
+  const at = (m: number) => f.toLngLat([(x / far) * m, (y / far) * m]);
+  const up = climb(terrain, at(BEFORE_M), at(-PAST_M));
+  return up === null ? null : tenth((100 * up) / (BEFORE_M + PAST_M));
+}
+/** A ball that a tree stopped lies under it or beside it, and the phone is a few metres out. */
+const [TALL_M, BESIDE_M] = [3, 6];
+function underTrees(terrain: Terrain | null, end: LngLat): boolean | null {
+  if (!terrain?.canopy) return null;
+  const f = localFrame(end);
+  for (const m of [0, BESIDE_M / 2, BESIDE_M])
+    for (let a = 0; a < (m ? 360 : 1); a += 45) {
+      const p = f.toLngLat([m * Math.sin((a * Math.PI) / 180), m * Math.cos((a * Math.PI) / 180)]);
+      if (sampleTerrain(terrain, 'canopy', ...toNZTM(p)) >= TALL_M) return true;
+    }
+  return false;
+}
+function stanceOf(terrain: Terrain | null, from: LngLat, line: number, lie: Lie | null, accuracyM: number | null): ShotFact['stance'] {
+  const s = lie && stanceFrom(terrain, from, line, { lie, accuracyM });
+  return s && { upPct: tenth(s.upPct), rightPct: tenth(s.rightPct) };
+}
 /** Two times in three the length is no further out than this. A phone's accuracy is a ring, and only the way along the shot counts. */
 function unsure(a: number | null, b: number | null, byHand: number): number | null {
   return a === null && b === null ? null : tenth(Math.hypot(a ?? BY_HAND_M, b ?? byHand) / RING);

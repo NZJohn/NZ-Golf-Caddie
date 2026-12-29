@@ -8,6 +8,7 @@ import { useCourse } from '../../store/courses.ts';
 import { deleteRound, record, undeleteRound, useRound } from '../../store/rounds.ts';
 import { Alert, BackButton, Group, Screen } from '../layout.tsx';
 import { cameFrom, go, swap } from '../route.ts';
+import { ShareRound } from '../share/ShareSheet.tsx';
 import { toast } from '../toast.tsx';
 import { BackupPrompt } from './BackupPrompt.tsx';
 import { NoRound, Notes } from './CardScreen.tsx';
@@ -69,6 +70,7 @@ export default function SummaryScreen({ roundId, units, settings }: RoundProps) 
           </a>
         </div>
       )}
+      {finished && <ShareRound state={state} events={events} settings={settings} />}
       {/* The Rules don't let a player use figures worked out from a round while they are still in it. */}
       {(finished || !round.competition) && <Highlights state={state} me={me} />}
       <div className="far">

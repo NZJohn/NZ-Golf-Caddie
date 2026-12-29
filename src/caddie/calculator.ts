@@ -1,9 +1,10 @@
 import type { Bag, Club } from '../bag/model.ts';
-import { estimateSpread, measuredAir, type Spread } from '../bag/estimate.ts';
+import { measuredAir, type Spread } from '../bag/estimate.ts';
 import { speedToReach } from '../flight/clubs.ts';
 import { airDensity, pressureAt, simulate, type Air, type Flight, type Ground, type Launch, type SimOptions } from '../flight/physics.ts';
 import { FIRMNESS, roll, runOut, type Firmness } from '../flight/roll.ts';
 import { tuneClub, type SwingSize, type TunedSwing } from './calibrate.ts';
+import { spreadOf } from './spread.ts';
 import { windParts } from './wind.ts';
 
 export interface Conditions {
@@ -187,7 +188,7 @@ export function recommend(bag: Bag, whole: TunedBag, c: Conditions, ground?: Gro
     problem: null,
     verdict: furthest < -OUT_OF_RANGE ? 'too-far' : nearest > OUT_OF_RANGE ? 'too-close' : 'ok',
     best: best.o,
-    spread: estimateSpread(best.club.kind as Exclude<Club['kind'], 'putter'>, best.o.carry, bag.handicap),
+    spread: spreadOf(best.club, best.o.carry, bag.handicap),
     longer,
     shorter,
     playsLike: playsLike(options.map((x) => x.t), bag, c, air, ground, mown),

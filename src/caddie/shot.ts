@@ -218,7 +218,7 @@ export function adviseShot(q: ShotQuestion, bag: Bag, tuned: TunedBag): ShotAdvi
   if (answer.problem !== null) return { kind: 'problem', distanceM: distance, problem: answer.problem, climbM };
   if (answer.verdict === 'too-close') return { kind: 'short', distanceM: distance, climbM, where: s.lie === 'greensideBunker' || s.lie === 'fairwayBunker' ? 'bunker' : 'near' };
   const wider = (m: number) => Math.hypot(m * effect.spread, s.laserM === null ? (s.accuracyM ?? 0) : 0);
-  const spread = { depth: wider(answer.spread.depth), side: wider(answer.spread.side) };
+  const spread = { ...answer.spread, depth: wider(answer.spread.depth), side: wider(answer.spread.side) };
   return { kind: 'advice', distanceM: distance, climbM, answer: { ...answer, spread }, missing: missing(q) };
 }
 

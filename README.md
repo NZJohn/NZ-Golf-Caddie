@@ -128,12 +128,17 @@ To put a backup on a new phone, install the app, tap **Load a backup** at the bo
 
 On a phone that already has clubs, go to Settings, Backup, **Load a backup**. That adds what's missing and keeps the newer copy of anything you already have. It never replaces a distance you've confirmed with a guess, and it doesn't change your units or screen colours. A club, scorecard, round or change that you deleted after making the backup comes back. Older backups still load, but an older app can't read a newer one.
 
-After each round the app asks you to save a backup. To save rounds on their own:
+After each round the app asks you to save a backup.
 
-- **One round:** open it under **Play** and tap **Save only this round to a file**.
-- **All of them:** go to Settings, Backup, and tap **Save all rounds to a file**.
+## Share or save a round
 
-These files load the same way as a backup, on this phone or another. Only this app reads them. Files for a spreadsheet come in Phase 5.
+Open a finished round under **Play** and tap **Share or save**. You can get:
+
+- **A picture of the scorecard.** Send it with your phone's own share sheet, or save it. You can put your name on it and leave the other players' names off. It never shows a map or a photo.
+- **Holes or shots, for a spreadsheet.** These are CSV files for Excel, Google Sheets or Numbers. Practice rounds aren't in them.
+- **The round, for this app.** It loads the same way as a backup, on this phone or another, and has every player's name in it.
+
+For every round at once, tap **Share or save every round** in **Your game**, under **Play**. The app never sends anything by itself.
 
 ## Closer photos with a LINZ key
 

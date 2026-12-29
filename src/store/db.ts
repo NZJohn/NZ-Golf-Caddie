@@ -7,10 +7,12 @@ import { allowed } from '../round/competition.ts';
 import { replay } from '../round/replay.ts';
 import type { Round, RoundEvent } from '../round/types.ts';
 import type { Weather } from '../round/weather.ts';
+import { mergeSession } from '../range/session.ts';
 import type { RangeSession } from '../range/types.ts';
 import type { RoundFacts } from '../stats/types.ts';
 import { BACKUP_APP, BACKUP_VERSION, mergeClub, mergeEvents, mergeMyCourse, newerOnly, type Backup } from './backup.ts';
 import { withStuck } from './held.ts';
+import { withHeld } from './heldRange.ts';
 
 /** Ids of deleted records. Nothing reads them yet: a future sync would need them. */
 interface Deleted {
@@ -153,7 +155,7 @@ export const undeleteClub = async (club: Club): Promise<void> => {
 
 /** Everything the player has put in. Not the downloaded courses, and never the LINZ key. */
 export const makeBackup = (now: Date): Promise<Backup> =>
-  db.transaction('r', [db.bags, db.clubs, db.settings, db.scorecards, db.courseEdits, db.myCourses, db.rounds, db.roundEvents], async () => ({
+  db.transaction('r', [db.bags, db.clubs, db.settings, db.scorecards, db.courseEdits, db.myCourses, db.rounds, db.roundEvents, db.ranges], async () => ({
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     exportedAt: now.toISOString(),
@@ -164,6 +166,7 @@ export const makeBackup = (now: Date): Promise<Backup> =>
     courseEdits: await db.courseEdits.toArray(),
     myCourses: await db.myCourses.toArray(),
     ...(await savedRounds()),
+    ranges: (await db.ranges.toArray()).map(withHeld),
   }));
 /** One round, or all of them, in a file that loads like any other backup. */
 export const makeRoundsFile = async (now: Date, id?: string): Promise<Backup> => ({
@@ -177,6 +180,7 @@ export const makeRoundsFile = async (now: Date, id?: string): Promise<Backup> =>
   courseEdits: [],
   myCourses: [],
   ...(await db.transaction('r', db.rounds, db.roundEvents, () => savedRounds(id))),
+  ranges: [],
 });
 async function savedRounds(id?: string): Promise<Pick<Required<Backup>, 'rounds' | 'roundEvents'>> {
   const rounds = await (id === undefined ? db.rounds : db.rounds.where('id').equals(id)).toArray();
@@ -195,7 +199,7 @@ export const eventsOf = (roundId: string): Promise<RoundEvent[]> => db.roundEven
 
 /** Adds a backup to what is here and says how many records changed. On an empty phone it becomes everything. */
 export const loadBackup = (b: Backup): Promise<number> =>
-  db.transaction('rw', [db.bags, db.clubs, db.settings, db.deleted, db.scorecards, db.courseEdits, db.myCourses, db.rounds, db.roundEvents, db.roundFacts], async () => (await loadClubs(b)) + (await loadCourseWork(b)) + (await loadRounds(b)));
+  db.transaction('rw', [db.bags, db.clubs, db.settings, db.deleted, db.scorecards, db.courseEdits, db.myCourses, db.rounds, db.roundEvents, db.roundFacts, db.ranges], async () => (await loadClubs(b)) + (await loadCourseWork(b)) + (await loadRounds(b)) + (await loadRanges(b)));
 
 /** Records to write after merging each with the one already here. */
 function changed<T extends { id: string }>(here: T[], incoming: T[], merge: (mine: T, theirs: T) => T): T[] {
@@ -241,6 +245,13 @@ async function loadRounds({ rounds = [], roundEvents = [] }: Backup): Promise<nu
     count++;
   }
   return count;
+}
+
+async function loadRanges({ ranges = [] }: Backup): Promise<number> {
+  await db.deleted.bulkDelete(ranges.map((r) => r.id));
+  const sessions = changed(await db.ranges.toArray(), ranges, mergeSession);
+  await db.ranges.bulkPut(sessions);
+  return sessions.length;
 }
 
 async function loadClubs(b: Backup): Promise<number> {

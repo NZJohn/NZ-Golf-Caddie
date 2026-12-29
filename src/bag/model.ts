@@ -2,6 +2,7 @@ import type { StrokesTable, Strategy } from '../caddie/caddie.ts';
 import type { LieChanges } from '../caddie/lies.ts';
 import type { ClubKind, LaunchMonitor, Trajectory } from '../flight/clubs.ts';
 import type { Firmness } from '../flight/roll.ts';
+import type { LearnedSpread } from '../stats/learn.ts';
 
 export type BagKind = ClubKind | 'putter';
 export type Shape = 'straight' | 'draw' | 'fade';
@@ -33,6 +34,8 @@ export interface Club {
   threeQuarter: Distance | null;
   half: Distance | null;
   monitor: LaunchMonitor | null;
+  /** What the player's own shots say about how it scatters, for the caddie. Worked out each time the app opens, and never saved with the club. */
+  scatter?: LearnedSpread | undefined;
   enabled: boolean;
   updatedAt: number;
 }
@@ -74,6 +77,8 @@ export interface Settings {
   favouriteM?: number | null;
   /** The handicap that "Where you lose shots" is held against. Their own if they haven't said. */
   targetHandicap?: number | null;
+  /** The names on a picture of a scorecard: what they call themselves, and whether the others' are shown. */
+  onPicture?: { me: string; others: boolean };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
