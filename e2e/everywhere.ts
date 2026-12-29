@@ -39,10 +39,11 @@ export async function taps(page: Page): Promise<{ name: string; at: number }[]> 
   const seen = new Set<string>();
   return all.filter(({ name }) => name && !LEAVE.test(name) && !seen.has(sort(name)) && seen.add(sort(name)));
 }
-/** False when it isn't there to tap any more. */
-export async function tap(page: Page, name: string): Promise<boolean> {
+/** False when it isn't there to tap any more. With a key, it is worked from the keyboard. */
+export async function tap(page: Page, name: string, key?: 'Enter'): Promise<boolean> {
   const now = (await taps(page)).find((t) => sort(t.name) === sort(name));
-  if (now) await page.evaluate(([what, i]) => document.querySelectorAll<HTMLElement>(what)[i]?.click(), [TAPPABLE, now.at] as const);
+  if (now) await page.evaluate(([what, i, key]) => document.querySelectorAll<HTMLElement>(what)[i]?.[key ? 'focus' : 'click'](), [TAPPABLE, now.at, key] as const);
+  if (now && key) await page.keyboard.press(key);
   await page.waitForTimeout(250);
   return !!now;
 }

@@ -5,7 +5,7 @@
  */
 /*
  * Letters follow the text size set on the phone, up to twice the usual. `--px` is a pixel at the usual size: an Android phone
- * gives a factor, and an iPhone sets its body font by it, which is usually 17. Never smaller, because these sizes are for the sun.
+ * gives a factor (only with the text-scale tag in index.html), and an iPhone sets its body font by it, which is usually 17. Never smaller, because these sizes are for the sun.
  * Headings grow by as many pixels as the ordinary words, `--more`, not twofold, or they would fill the phone. What is 36 px and
  * up stays as it is. So write `font-size: calc(15 * var(--px))` up to 19, and `calc(22px + var(--more))` above that.
  */
@@ -222,6 +222,9 @@ h1:focus {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.shown {
+  display: contents;
+}
 .icon {
   width: 24px;
   height: 24px;
@@ -238,6 +241,9 @@ h1:focus {
   margin: 0 -5px 0 -4px;
   stroke-width: 2.8;
   color: var(--chevron);
+}
+.sign .icon-next {
+  color: inherit;
 }
 
 /* Screens */
@@ -1752,5 +1758,48 @@ a.row {
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--cell);
+  }
+}
+/* The phone's own setting for more contrast (Increase Contrast on an iPhone). Outdoor has all there is already. */
+@media (prefers-contrast: more) {
+  :root:not([data-theme='outdoor']) {
+    --soft: color-mix(in srgb, var(--ink) 82%, var(--cell));
+    --chevron: var(--soft);
+    --line: color-mix(in srgb, var(--ink) 55%, var(--cell));
+    --board-line: #fff;
+    --glass: var(--cell);
+    --glass-edge: var(--ink);
+    --hair: 1px;
+  }
+}
+/* A computer's high contrast mode takes the colours away, so edges and what is chosen are put back in its own colours. */
+@media (forced-colors: active) {
+  button:not(:focus-visible),
+  .btn:not(:focus-visible),
+  a.row:not(:focus-visible),
+  .segments,
+  .sign,
+  .switch i {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+  dialog,
+  .nav,
+  .tabs {
+    border: 1px solid;
+  }
+  [aria-pressed='true'],
+  [aria-current]:not([aria-current='false']),
+  .segments .on,
+  .switch :checked + i {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  :is([aria-pressed='true'], [aria-current]:not([aria-current='false'])) * {
+    color: HighlightText !important;
+  }
+  .switch i::after {
+    background: CanvasText;
   }
 }

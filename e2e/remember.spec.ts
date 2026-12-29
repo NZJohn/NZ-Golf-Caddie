@@ -12,7 +12,7 @@ test('the last shot and its answer are there after a reload, with no taps, withi
   await press(more(page, 'height'), 6);
   await press(more(page, 'wind'), 3);
   await tapRing(page, 60);
-  await expect(playsLine(page)).toContainText(/uphill 6 m and into the wind from the right/i);
+  await expect(playsLine(page)).toContainText(/uphill 6\sm and into the wind from the right/i);
   await expect(swingLine(page)).toContainText('right.');
   const answer = async (p: typeof page) => (await Promise.all([bestClub(p), swingLine(p), playsLine(p)].map((l) => l.innerText()))).join('\n');
   const before = await answer(page);

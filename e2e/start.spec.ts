@@ -260,7 +260,7 @@ test('the last forecast stays with no signal, says how old it is, and is replace
   }));
   await putCourse(page, WANAKA, { records: { weather: [{ courseId: WANAKA, fetchedAt: now - 45 * 60_000, hours }] } });
   await page.goto(`./#play/new/${WANAKA}`);
-  await expect(page.getByText(/^9 km\/h from the east\. 11 °C\. The forecast is 4[56] min old\.$/)).toBeVisible();
+  await expect(page.getByText(/^9\skm\/h from the east\. 11\s°C\. The forecast is 4[56]\smin old\.$/)).toBeVisible();
   await expect.poll(() => sky.asked.length, 'more than half an hour old, so it tried').toBe(1);
 
   sky.say({ kmh: 25, gust: 30, from: 180, tempC: 8 });

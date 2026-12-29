@@ -777,7 +777,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         <div className="map-tools">
           {side && <SizeTool small={small} onTap={toggle} />}
           {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
-          {course && <Tool icon="here" text="Centre" label="Show what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
+          {course && <Tool icon="here" text="Centre" label="Centre on what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
         </div>
         <Explain />
       </div>

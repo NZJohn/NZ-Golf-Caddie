@@ -29,8 +29,8 @@ test.describe('known answers on a calm, flat day', () => {
   test('the clubs either side are listed, estimates marked', async ({ page }) => {
     await landAtTarget(page);
     await typeDistance(page, 130);
-    await expect(optionRow(page, '6-iron')).toHaveText(/est\..*\d+ m past$/);
-    await expect(optionRow(page, '8-iron')).toHaveText(/est\..*\d+ m short$/);
+    await expect(optionRow(page, '6-iron')).toHaveText(/est\..*\d+\sm past$/);
+    await expect(optionRow(page, '8-iron')).toHaveText(/est\..*\d+\sm short$/);
   });
 
   test('an estimated club says so when it is the answer, and links to where you confirm it', async ({ page }) => {
@@ -85,7 +85,7 @@ test('a wind from the right says aim right, from the left says aim left', async 
   await press(more(page, 'wind'), 4);
   await tapRing(page, 90);
   await expect(playsLine(page)).toContainText('Across from the right.');
-  await expect(swingLine(page)).toHaveText(/Aim \d+ m right\.$/);
+  await expect(swingLine(page)).toHaveText(/Aim \d+\sm right\.$/);
   const right = await swingLine(page).innerText();
   await tapRing(page, 270);
   await expect(playsLine(page)).toContainText('Across from the left.');
@@ -105,7 +105,7 @@ test('out of reach in a crosswind still says where to aim', async ({ page }) => 
   await typeDistance(page, 300);
   await press(more(page, 'wind'), 4);
   await tapRing(page, 90);
-  await expect(page.getByText(/^Out of reach\. Aim \d+ m right\.$/)).toBeVisible();
+  await expect(page.getByText(/^Out of reach\. Aim \d+\sm right\.$/)).toBeVisible();
 });
 
 test('too short for any swing says so', async ({ page }) => {
@@ -266,7 +266,7 @@ test.describe('wind ring', () => {
 
 test('ground and air change the answer', async ({ page }) => {
   const past = async () => {
-    const [, n = '0', way = 'past'] = /(\d+) m (past|short)$/.exec(await optionRow(page, '7-iron').innerText()) ?? [];
+    const [, n = '0', way = 'past'] = /(\d+)\sm (past|short)$/.exec(await optionRow(page, '7-iron').innerText()) ?? [];
     return Number(n) * (way === 'past' ? 1 : -1);
   };
   const landsOn = async (ground: string) => {
@@ -302,7 +302,7 @@ test('the working adds up to the plays-like distance', async ({ page }) => {
   let sum = 0;
   for (const part of ['Distance', 'Uphill', 'Wind', 'Air temperature and altitude']) sum += await workingFigure(page, part);
   expect(sum).toBe(total);
-  await expect(page.getByRole('img', { name: /Side view of a .* 128 m away/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Side view of a .* 128\sm away/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await plays(page)).toBe(total);

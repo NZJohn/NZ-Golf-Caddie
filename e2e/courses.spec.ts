@@ -51,10 +51,10 @@ test.describe('the list', () => {
     const near = courseLinks(groupOf(page, 'Closest to you'));
     await expect(near).toHaveCount(5);
     await expect(near.first()).toContainText('Wanaka Golf Club');
-    await expect(near.first()).toContainText(/Under 1 km|1(\.\d)? km/);
-    await expect(near.nth(1)).toContainText(/Lake Hawea Golf Club.*1\d km/s);
+    await expect(near.first()).toContainText(/Under 1\skm|1(\.\d)?\skm/);
+    await expect(near.nth(1)).toContainText(/Lake Hawea Golf Club.*1\d\skm/s);
     // Every other row has its distance too.
-    await expect(courseLinks(page).filter({ hasText: /^Bluff/ })).toContainText(/2\d\d km/);
+    await expect(courseLinks(page).filter({ hasText: /^Bluff/ })).toContainText(/2\d\d\skm/);
     await shot(page, 'list-near');
   });
 
@@ -224,7 +224,7 @@ test.describe('one course', () => {
     await shot(page, 'course-before');
     await download(page);
     await expect(page.getByText('18 holes, par 70 for men and 72 for women')).toBeVisible();
-    await expect(holeRow(page, 1)).toHaveAccessibleName(/^Hole 1, par 4 for men, 5 for women, stroke index 4 for men, 15 for women, about 393 m on the map$/);
+    await expect(holeRow(page, 1)).toHaveAccessibleName(/^Hole 1, par 4 for men, 5 for women, stroke index 4 for men, 15 for women, about 393\sm on the map$/);
     await expect(page.getByRole('link', { name: /^Hole \d+,/ })).toHaveCount(18);
     await expect(page.getByRole('link', { name: /^Course website/ })).toHaveAttribute('target', '_blank');
     await expect(page.getByText('90 of 100')).toBeVisible();

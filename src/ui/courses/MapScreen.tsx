@@ -194,7 +194,7 @@ function OnTheMap({ course, photo, sub, settings, units }: CourseProps & { cours
         <div className="map-tools">
           {hole && !course.heightsHidden && <Tool icon="slope" text="Slopes" on={sloping} off={!hasSlopes(course)} onClick={changeSlopes} />}
           <Tool icon="layers" text={look === 'photo' ? 'Drawn' : 'Photo'} label={look === 'photo' ? 'Show the drawn map' : 'Show the aerial photo'} off={!photo && !sharper} onClick={changeLook} />
-          <Tool icon="here" text="Me" label="Show where I am" on={following} onClick={() => setFollowing(!following)} />
+          <Tool icon="here" text="Me" label="Me: show where I am" on={following} onClick={() => setFollowing(!following)} />
         </div>
       </div>
 

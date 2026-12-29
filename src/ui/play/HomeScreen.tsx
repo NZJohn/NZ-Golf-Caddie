@@ -97,7 +97,7 @@ function Going({ round }: { round: Round }) {
   const score = s && headline(s);
   const today = day(round.startedAt) === 'Today';
   return (
-    <section className="sign going" aria-label={`Round at ${round.courseName}`}>
+    <section className="sign going" aria-label={`${round.practice ? 'Practice' : 'Round'} at ${round.courseName}`}>
       <h2>{round.courseName}</h2>
       <p>
         {[done ? 'Every hole played' : hole && sayHole(hole), score?.big && `${score.big}${score.small ? ` ${score.small}` : ''}`, s?.paused && 'paused'].filter(Boolean).join(', ') || ' '}

@@ -1,5 +1,6 @@
 /** What makes a screen hard to see, hear or work, found by numbers. Each check gives the faults on the screen as it is now. */
 import type { Page } from '@playwright/test';
+import { goTo, sheet, sort, tap, taps } from './everywhere.ts';
 
 // ---- Contrast ----
 
@@ -14,12 +15,22 @@ interface Mark {
   /** What it needs: 4.5, or 3 for big letters and icons. */
   need: number;
   box: [x: number, y: number, w: number, h: number];
+  /** Which tenths of its height are in sight, from the top. */
+  rows: boolean[];
   /** A halo round letters in a drawing, which is what they are read against. */
   halo?: [number, number, number, number] | undefined;
 }
 
 /** Letters and icons that don't stand out enough from what is really behind them, photos and see-through bars included. */
 export async function faint(page: Page): Promise<string[]> {
+  const once = await look(page);
+  if (!once.length) return [];
+  // Something may have moved between reading the letters and the picture. A real fault is still there.
+  await page.waitForTimeout(400);
+  const again = new Set((await look(page)).map((f) => f.replace(/:.*/, '')));
+  return once.filter((f) => again.has(f.replace(/:.*/, '')));
+}
+async function look(page: Page): Promise<string[]> {
   const marks = await page.evaluate(() => {
     const root: Element = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
     const parse = (c: string): [number, number, number, number] => {
@@ -31,16 +42,25 @@ export async function faint(page: Page): Promise<string[]> {
     const seeThrough = (el: Element | null): number => (el ? Number(getComputedStyle(el).opacity) * seeThrough(el.parentElement) : 1);
     const marks: Mark[] = [];
     const add = (el: Element, r: DOMRect, colour: string, need: number, text: string, halo?: string) => {
-      if (r.width < 2 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return;
+      if (r.width < 2 || r.height < 4 || r.right < 0 || r.left > innerWidth) return;
       // Off means it can't be used now, and is meant to look it.
       if (el.closest(':disabled, [aria-disabled="true"], .sr') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
-      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
-      const on = document.elementFromPoint(x, y);
-      if (on && getComputedStyle(el).pointerEvents !== 'none' && !(el.contains(on) || on.contains(el) || on.closest('label') === el.closest('label'))) return;
+      // What lies under a bar isn't looked at until it has scrolled clear.
+      const through = getComputedStyle(el).pointerEvents === 'none';
+      const under = (x: number, y: number) => {
+        const on = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+        // Taps go through a label on the map, so what is found there is the map, or the board over it.
+        if (through) return !!on && !!el.closest('.map') && !el.closest('.map')!.contains(on);
+        return !!on && !(el.contains(on) || on.contains(el) || on.closest('label') === (el.closest('label') ?? 0));
+      };
+      const clear = Array.from({ length: 10 }, (_, i) => ![0.03, 0.5, 0.97].some((x) => under(x, (i + 0.5) / 10)));
+      // The edge of a bar can be over the next tenth.
+      const rows = clear.map((c, i) => c && clear[i - 1] !== false && clear[i + 1] !== false);
+      if (r.top < 0 || r.bottom > innerHeight || rows.filter(Boolean).length < 3) return;
       const c = parse(colour);
       c[3] *= seeThrough(el);
       if (c[3] < 0.05) return;
-      marks.push({ what: label(el, text), colour: c, need, box: [Math.max(0, r.left), Math.max(0, r.top), Math.min(r.width, innerWidth - Math.max(0, r.left)), Math.min(r.height, innerHeight - Math.max(0, r.top))], halo: halo ? parse(halo) : undefined });
+      marks.push({ what: label(el, text), colour: c, need, rows, box: [Math.max(0, r.left), Math.max(0, r.top), Math.min(r.width, innerWidth - Math.max(0, r.left)), Math.min(r.height, innerHeight - Math.max(0, r.top))], halo: halo ? parse(halo) : undefined });
     };
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -94,13 +114,14 @@ export async function faint(page: Page): Promise<string[]> {
           const { data } = g.getImageData(x, y, w, h);
           const step = Math.max(1, Math.floor((w * h) / 400));
           for (let i = 0; i < w * h; i += step) {
+            if (!m.rows[Math.floor((Math.floor(i / w) / h) * 10)]) continue;
             const behind = [...data.slice(i * 4, i * 4 + 3)];
             worst.push([against(m.colour, behind), behind]);
           }
           worst.sort((a, b) => a[0] - b[0]);
         }
         // A tenth of it may be over an edge. More than that is a fault.
-        const [ratio, behind] = worst[Math.floor(worst.length / 10)]!;
+        const [ratio, behind] = worst[Math.floor(worst.length / 10)] ?? [99, [0, 0, 0]];
         if (ratio < m.need - 0.01) out.push(`${m.what}: ${ratio.toFixed(2)}, needs ${m.need} (${hex(m.colour)}${m.colour[3] < 0.99 ? ` at ${m.colour[3].toFixed(2)}` : ''} on ${hex(behind)})`);
       }
       return [...new Set(out)];
@@ -125,6 +146,7 @@ const NEED_NAMES = /^(button|link|textbox|searchbox|combobox|checkbox|radio|swit
 
 /** What a screen reader is told: the browser's own list of names and roles, in the order it reads them. */
 export async function heard(page: Page): Promise<{ faults: string[]; order: string[] }> {
+  await page.waitForFunction(() => document.querySelector('h1, dialog[open]'), null, { timeout: 5000 }).catch(() => undefined);
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as unknown as { nodes: Node[] };
   await cdp.detach();
@@ -132,8 +154,12 @@ export async function heard(page: Page): Promise<{ faults: string[]; order: stri
   const faults: string[] = [];
   const order: string[] = [];
   let heading = 0;
+  let under = '';
   let firsts = 0;
   const mains: string[] = [];
+  /** The named parts of the page that hold what is being read. */
+  const within: string[] = [];
+  const told: string[] = [];
   const visit = (n: Node) => {
     const role = n.role?.value ?? '';
     const name = (n.name?.value ?? '').trim();
@@ -145,13 +171,19 @@ export async function heard(page: Page): Promise<{ faults: string[]; order: stri
         const level = Number(has('level'));
         if (level === 1) firsts++;
         if (heading && level > heading + 1) faults.push(`heading "${name}" goes from level ${heading} to ${level}`);
-        if (!heading && level !== 1) faults.push(`the first heading, "${name}", is level ${level}`);
+        // A sheet starts at the second level: the page behind it has the first.
+        if (!heading && level > (within.some((w) => /^(alert)?dialog/i.test(w)) ? 2 : 1)) faults.push(`the first heading, "${name}", is level ${level}`);
         if (!name) faults.push('a heading has no words');
         heading = level;
+        under = name;
       }
       if (/button|link|textbox|searchbox|slider|switch|radio|heading|image|img|dialog|region|main|navigation|status|alert|group|StaticText/i.test(role) && name) order.push(`${role}: ${name}`);
+      if (/^(button|link|textbox|switch)$/.test(role) && name) told.push(`${role}: ${name}${within.length ? `, in ${within.at(-1)}` : ''}${under ? `, under ${under}` : ''}`);
     } else if (has('focusable') && has('hidden') !== true) faults.push(`something that takes the focus is hidden from screen readers (${role})`);
+    const part = !n.ignored && !!name && /^(group|region|navigation|dialog|alertdialog|list|radiogroup)$/i.test(role);
+    if (part) within.push(`${role} "${name}"`);
     for (const id of n.childIds ?? []) if (by.has(id)) visit(by.get(id)!);
+    if (part) within.pop();
   };
   if (nodes[0]) visit(nodes[0]);
   if (!firsts && !nodes.some((n) => /dialog/i.test(n.role?.value ?? '') && !n.ignored)) faults.push('no first heading');
@@ -172,15 +204,16 @@ export async function heard(page: Page): Promise<{ faults: string[]; order: stri
         if (el.matches('div, span, p, i, b, small, li') && !el.getAttribute('role')) out.push(`${say(el)} has a label "${el.getAttribute('aria-label')}" and no role to go with it`);
         // Someone who works the phone by voice says the words they see.
         if (!el.matches('button, a')) continue;
-        const seen = [...el.querySelectorAll('*'), el].flatMap((e) => (e.closest('.sr, [aria-hidden]') ? [] : [...e.childNodes].filter((n) => n.nodeType === 3 && e.checkVisibility()).map((n) => flat(n.textContent!)))).filter((w) => w.length > 2);
-        const label = flat(el.getAttribute('aria-label')!);
-        if (seen.length && !seen.some((w) => label.includes(w))) out.push(`"${el.innerText.replace(/\s+/g, ' ')}" is called "${el.getAttribute('aria-label')}"`);
+        const seen = [...el.querySelectorAll('*'), el].flatMap((e) => (e.closest('.sr, [aria-hidden]') ? [] : [...e.childNodes].filter((n) => n.nodeType === 3 && e.checkVisibility()).flatMap((n) => flat(n.textContent!).split(' ')))).filter((w) => w.length > 1);
+        const label = flat(el.getAttribute('aria-label')!).split(' ');
+        // "7i" and "PW" are said as anyone would read them out.
+        if (seen.length && !seen.some((w) => label.includes(w) || /^(\d+[wih]|[agpls]w|\d\dw?)$/.test(w))) out.push(`"${el.innerText.replace(/\s+/g, ' ')}" is called "${el.getAttribute('aria-label')}"`);
       }
       return out;
     })),
   );
-  // The same words on two buttons that do different things.
-  const twice = order.filter((o, i) => /^(button|link|textbox|switch): /.test(o) && order.indexOf(o) !== i);
+  // The same words twice in one part of a screen: nothing says which is which.
+  const twice = told.filter((o, i) => told.indexOf(o) !== i);
   faults.push(...[...new Set(twice)].map((t) => `more than one ${t}`));
   return { faults: [...new Set(faults)], order };
 }
@@ -276,17 +309,21 @@ export const cut = (page: Page): Promise<string[]> =>
 export async function tabbing(page: Page): Promise<string[]> {
   const all = await page.evaluate(() => {
     const root: Element = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
-    (document.activeElement as HTMLElement | null)?.blur();
     const list = [...root.querySelectorAll<HTMLElement>('button, a[href], select, summary, input, textarea, [tabindex]')].filter(
-      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.checkVisibility({ visibilityProperty: true }) && !(el.matches('input[type="radio"]') && !(el as HTMLInputElement).checked && el.closest('fieldset')?.querySelector(':checked')),
+      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.checkVisibility({ visibilityProperty: true }) && !(el.matches('input[type="radio"]') && el !== (el.closest('fieldset')?.querySelector(':checked') ?? el.closest('fieldset')?.querySelector('input'))),
     );
     list.forEach((el, i) => el.setAttribute('data-tab-check', String(i)));
+    // From the top, wherever the last tap was.
+    const top = Object.assign(document.createElement('span'), { tabIndex: -1 });
+    root.prepend(top);
+    top.focus({ preventScroll: true });
+    top.remove();
     return list.map((el) => `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)}"`);
   });
   const faults: string[] = [];
   const seen = new Set<number>();
   let last = -1;
-  for (let i = 0; i < all.length + 3; i++) {
+  for (let i = 0; i < all.length * 1.5 + 5; i++) {
     await page.keyboard.press('Tab');
     const at = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
@@ -297,7 +334,7 @@ export async function tabbing(page: Page): Promise<string[]> {
         return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 && !/, 0\)$/.test(s.outlineColor);
       };
       const box = (el.matches('input[type="radio"], input[type="checkbox"]') ? el.closest('label')! : el).getBoundingClientRect();
-      const points = [0.5, 0.15, 0.85].map((p) => document.elementFromPoint(box.left + box.width / 2, box.top + box.height * p));
+      const points = [0.5, 0.15, 0.3, 0.7, 0.85].map((p) => document.elementFromPoint(box.left + box.width / 2, box.top + box.height * p));
       const mine = el.closest('label') ?? el;
       return {
         n: Number(el.getAttribute('data-tab-check') ?? -1),
@@ -317,6 +354,32 @@ export async function tabbing(page: Page): Promise<string[]> {
   all.forEach((name, i) => !seen.has(i) && faults.push(`Tab never reaches ${name}`));
   await page.evaluate(() => document.querySelectorAll('[data-tab-check]').forEach((el) => el.removeAttribute('data-tab-check')));
   return [...new Set(faults)];
+}
+
+/** Opens every sheet at an address from the keyboard. The focus has to go into it, and back to what opened it when it is shut. */
+export async function sheets(page: Page, place: string, done: Set<string>): Promise<string[]> {
+  const faults: string[] = [];
+  const kind = place.split('/').filter((_, i) => i !== 1).join('/');
+  const at = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return { name: (el?.getAttribute('aria-label') || (el as HTMLElement | null)?.innerText || '').replace(/\s+/g, ' ').trim(), on: el === document.body || !el ? 'nothing' : el.closest('dialog[open]') ? 'the sheet' : 'the page' };
+  });
+  await goTo(page, place);
+  for (const { name } of await taps(page)) {
+    if (done.has(`${kind} ${sort(name)}`)) continue;
+    done.add(`${kind} ${sort(name)}`);
+    await goTo(page, 'settings/about');
+    await goTo(page, place);
+    if (!(await tap(page, name, 'Enter')) || (await sheet(page)) === null) continue;
+    const title = await sheet(page);
+    if ((await at()).on !== 'the sheet') faults.push(`"${title}" opens, and the focus is on ${(await at()).on}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+    const back = await at();
+    if ((await sheet(page)) !== null) faults.push(`Escape doesn't shut "${title}"`);
+    else if (back.on === 'nothing' || sort(back.name) !== sort(name)) faults.push(`"${title}" shuts, and the focus goes from "${name}" to ${back.on === 'nothing' ? 'nothing' : `"${back.name.slice(0, 60)}"`}`);
+  }
+  return faults;
 }
 
 // ---- Large text ----
