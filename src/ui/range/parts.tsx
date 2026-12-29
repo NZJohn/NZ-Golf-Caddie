@@ -26,7 +26,9 @@ const NAMES = 70;
 export function ClubStrip({ n, units: u }: { n: ClubNumbers; units: Units }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const story = clubStory(n, u);
-  const drawn = n.balls.filter((b) => b.carryM > 0);
+  // One topped ball would squash all the good ones into a corner, so a mishit well away from them is left to the words.
+  const near = (b: RangeShot) => n.shortestM === null || (b.carryM > n.shortestM - 15 && b.carryM < n.longestM! + 15);
+  const drawn = n.balls.filter((b) => b.carryM > 0 && (!b.mishit || near(b)));
   const lanes = LANES.filter(([side]) => side !== null || drawn.some((b) => sideOf(b) === null)).filter(([side], _, all) => side === null || all.length < 4 || drawn.some((b) => sideOf(b) !== null));
   const plain = lanes.length === 1;
   const left = plain ? 14 : NAMES;

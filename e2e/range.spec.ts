@@ -230,6 +230,7 @@ test.describe('sizes', () => {
         test.setTimeout(60_000);
         await page.setViewportSize({ width, height });
         await putRange(page, [session('now', { finishedAt: null }), session('old', { startedAt: Date.now() - 9 * 86_400_000, note: 'New grips. Ball too far forward at first.' })], { theme });
+        await expect(page.getByRole('link', { name: 'Carry on' })).toBeVisible();
         await check(page, 'the list');
         if (width === 390 && theme === 'dark') await shot(page, 'range-list');
         await page.goto('./#bag/range/now');

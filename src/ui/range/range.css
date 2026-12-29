@@ -281,6 +281,9 @@
 .range-say p {
   font-size: 17px;
 }
+.range-say .sign-title {
+  text-wrap: balance;
+}
 .range-say p:last-child {
   padding-bottom: 12px;
 }
