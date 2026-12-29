@@ -208,7 +208,7 @@ export interface Row {
 /** The list on My bag as a golfer reads it. */
 export async function readBag(page: Page): Promise<Row[]> {
   await expect(heading(page, 'My bag')).toBeVisible();
-  const rows = await page.getByRole('main').first().getByRole('link').allInnerTexts();
+  const rows = await page.getByRole('main').first().locator('a.club').allInnerTexts();
   return rows.map((text) => {
     const carry = /(\d+)\s*(m|yd)\s*$/.exec(text);
     return {

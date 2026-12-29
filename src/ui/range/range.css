@@ -1,0 +1,317 @@
+/* At the range: one club, how far, which side. Everything for one ball fits a screen, with the last tap nearest the thumb. */
+.range .nav-btn {
+  flex: none;
+}
+.page.range {
+  padding-top: 10px;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+}
+.range-hit {
+  --key: clamp(46px, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 436px) / 4), 66px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.range-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 6px 18px 10px;
+  border-radius: 26px;
+}
+.range-club {
+  min-height: 62px;
+  text-align: left;
+}
+.range-club .sign-club {
+  display: block;
+  font-size: min(38px, calc((100cqw - 116px) / (var(--chars) * 0.56)));
+  line-height: 42px;
+}
+.range-club small {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+}
+.range-club small .icon {
+  width: 18px;
+  height: 18px;
+}
+.range-far {
+  min-width: 98px;
+  text-align: right;
+  font-size: 19px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.range-far b {
+  font-size: 50px;
+  font-weight: 700;
+  line-height: 58px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.range-far .none {
+  opacity: 0.6;
+}
+.range-story,
+.range-last {
+  grid-column: 1 / -1;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.range-story {
+  padding-top: 5px;
+  border-top: var(--hair) solid var(--board-line);
+}
+.range-keys {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 7px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.range-keys button {
+  grid-column: span 10;
+  display: grid;
+  place-items: center;
+  height: var(--key);
+  border-radius: 16px;
+  background: var(--cell);
+  box-shadow: 0 1px 0 var(--glass-edge);
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.range-keys .near {
+  grid-column: span 6;
+  height: 46px;
+  border-radius: 23px;
+  background: var(--fill);
+  box-shadow: none;
+  font-size: 19px;
+}
+.range-keys .tool {
+  background: var(--fill);
+  box-shadow: none;
+  font-size: 17px;
+}
+.range-keys .near[aria-pressed='true'] {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.range-side {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.range-side button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 66px;
+  border-radius: 24px;
+  background: var(--solid);
+  color: var(--on-solid);
+  font-size: 20px;
+  font-weight: 700;
+}
+.range-side .icon {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  color: inherit;
+  stroke-width: 3;
+}
+.range-side .plain {
+  min-height: 52px;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+.range-side button:disabled,
+.range-keys button:disabled {
+  opacity: 0.45;
+}
+:is(.range-side, .range-keys) button:active:not(:disabled) {
+  filter: brightness(1.15);
+}
+.range-keys button:active:not(:disabled) {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+[data-theme='outdoor'] .range-keys button,
+[data-theme='outdoor'] .range-side .plain {
+  box-shadow: inset 0 0 0 2px #000;
+}
+[data-theme='outdoor'] .range-keys button[aria-pressed='true'] {
+  background: #000;
+}
+/* Too short for the round numbers as well as the keys. */
+@media (max-height: 640px) {
+  .range-keys .near {
+    display: none;
+  }
+  .range-hit {
+    --key: clamp(46px, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 370px) / 4), 60px);
+  }
+  .range-far b {
+    font-size: 42px;
+    line-height: 46px;
+  }
+  .range-club {
+    min-height: 54px;
+  }
+  .range-club .sign-club {
+    font-size: min(32px, calc((100cqw - 116px) / (var(--chars) * 0.56)));
+    line-height: 34px;
+  }
+  .range-side button {
+    min-height: 56px;
+  }
+  .range-side .plain {
+    min-height: 46px;
+  }
+}
+@media (max-width: 370px) {
+  .range-side {
+    gap: 6px;
+  }
+  .range-side button {
+    gap: 2px;
+    font-size: 18px;
+  }
+  .range-side .plain {
+    font-size: 16px;
+  }
+}
+/* On its side: what there is to read on the left with the side below it, and the keys under the right thumb. */
+@media (max-height: 500px) {
+  .range-hit {
+    --key: clamp(46px, calc((100dvh - env(safe-area-inset-top) - 100px) / 4), 60px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 14px;
+  }
+  .range-keys {
+    grid-area: 1 / 2 / span 2 / 2;
+    align-content: start;
+  }
+  .range-side {
+    grid-area: 2 / 1;
+    align-content: start;
+  }
+  .page.split.range {
+    grid-template-rows: none;
+  }
+  .page.split.range > * {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+@media (min-width: 700px) and (max-height: 500px) {
+  .range-hit {
+    column-gap: 40px;
+  }
+  .page.split.range > .far {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 40px;
+  }
+}
+
+.range-clubs button {
+  min-height: 64px;
+}
+.range-clubs small {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.range-n {
+  min-width: 26px;
+  color: var(--soft);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.range-unset {
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.range-note {
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.range-note::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+[data-theme='outdoor'] .range-note {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #000;
+}
+.btn.range-start {
+  min-height: 72px;
+  border-radius: 36px;
+  font-size: 22px;
+}
+.range-going p,
+.range-say p {
+  font-size: 17px;
+}
+.range-say p:last-child {
+  padding-bottom: 12px;
+}
+
+/* The drawings */
+.range-strip {
+  padding: 10px 16px 14px;
+}
+.range-strip figcaption {
+  padding-top: 6px;
+  line-height: 1.35;
+}
+.range-lane {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.range-ball {
+  fill: var(--mark);
+  stroke: var(--cell);
+  stroke-width: 1.5;
+}
+.range-miss {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.range-band {
+  fill: var(--fill);
+}
+.range-middle {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.range-gaps .gap-row {
+  grid-template-columns: 50px minmax(0, 1fr) 40px;
+  height: 46px;
+}
+.range-gaps .gap-note {
+  margin-left: 62px;
+}
+.range-gaps .gaps + .row {
+  border-top: var(--hair) solid var(--line);
+}
