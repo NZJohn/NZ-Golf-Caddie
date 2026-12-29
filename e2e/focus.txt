@@ -1,1 +1,1 @@
-e2e/big-map.spec.ts
+e2e/explain.spec.ts

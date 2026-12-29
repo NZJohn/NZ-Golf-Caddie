@@ -142,7 +142,7 @@ export default function Layer({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <dialog ref={dialog} className="explain" data-board aria-label="What’s this?" onClose={onClose} onWheel={(e) => ((screen()?.querySelector('.hole-scroll') ?? e.currentTarget).scrollTop += e.deltaY)}>
+      <dialog ref={dialog} className="explain" data-board aria-label="What’s this?" onClose={(e) => !e.currentTarget.open && onClose()} onWheel={(e) => ((screen()?.querySelector('.hole-scroll') ?? e.currentTarget).scrollTop += e.deltaY)}>
         <div className="explain-bar">
           <p tabIndex={-1} autoFocus>
             {TITLE}

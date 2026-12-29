@@ -57,7 +57,9 @@ const unexplained = (page: Page): Promise<string[]> =>
     (known) => {
       const root = document.querySelector('main.round')!;
       const out: string[] = [];
-      const seen = (el: Element, r: DOMRect) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.width > 1 && r.height > 1 && !el.closest('.sr, .explain-btn');
+      const seen = (el: Element, r: DOMRect) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.width > 1 && r.height > 1 && !el.closest('.sr, .explain-btn') && !hidden(el);
+      // Only there to be heard: what the small board leaves out.
+      const hidden = (el: Element | null): boolean => !!el && el !== root && (getComputedStyle(el).clipPath !== 'none' || hidden(el.parentElement));
       const say = (el: Element, words: string) => `${words.trim().slice(0, 50)} <${el.tagName.toLowerCase()} class="${el.getAttribute('class') ?? ''}"> in <${el.parentElement?.getAttribute('class') ?? ''}>`;
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
@@ -103,6 +105,34 @@ async function askAll(page: Page, where: string): Promise<Map<string, string>> {
   return said;
 }
 
+/** Taps each thing in turn: its card has to be on the screen, whole, and clear of it. */
+const cards = (page: Page): Promise<string[]> =>
+  page.evaluate(async () => {
+    const out: string[] = [];
+    const wide = innerWidth >= 700;
+    for (const key of [...document.querySelectorAll<HTMLElement>('.explain-things [data-key]')].map((b) => b.dataset.key!)) {
+      const b = document.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+      b.click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const c = document.querySelector<HTMLElement>('.explain-card');
+      if (!c) {
+        out.push(`${key} has no card`);
+        continue;
+      }
+      const r = c.getBoundingClientRect();
+      const bar = document.querySelector('.explain-bar')!.getBoundingClientRect();
+      if (r.left < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.top < bar.bottom) out.push(`${key}: its card is off the screen, ${[r.left, r.top, r.right, r.bottom].map(Math.round).join()}`);
+      if (c.scrollHeight > c.clientHeight + 2) out.push(`${key}: its card has to be scrolled, ${c.scrollHeight} in ${c.clientHeight}`);
+      if (wide && r.left < innerWidth / 2 && r.right > innerWidth / 2) out.push(`${key}: its card is over the fold`);
+      for (const i of document.querySelectorAll('.explain-things [aria-pressed="true"] i')) {
+        const t = i.getBoundingClientRect();
+        if (t.left < r.right && t.right > r.left && t.top < r.bottom && t.bottom > r.top) out.push(`${key}: its card is over it`);
+      }
+      if (!document.querySelector('.explain-things [aria-pressed="true"] i')) out.push(`${key}: it can’t be seen`);
+    }
+    return out;
+  });
+
 for (const [width, height] of SIZES) {
   test(`${width}x${height}: the ? covers nothing, and each explanation is clear of what it explains`, async ({ page, context, watch }) => {
     test.setTimeout(60_000);
@@ -115,7 +145,7 @@ for (const [width, height] of SIZES) {
     const over = () =>
       page.evaluate(() => {
         const r = document.querySelector('.explain-btn')!.getBoundingClientRect();
-        const others = [...document.querySelectorAll('.map-top > *, .map-tools > *, .hole-panel, .map-credit, .maplibregl-marker > *:not(.bare)')];
+        const others = [...document.querySelectorAll('.map-top > *, .map-tools > *, .map-size, .grab, .hole-panel, .map-credit, .maplibregl-marker > *:not(.bare)')];
         return others.filter((o) => ((b) => b.width > 1 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)(o.getBoundingClientRect())).map((o) => o.className);
       });
     expect.soft(await over(), 'under the ?').toEqual([]);
@@ -124,37 +154,25 @@ for (const [width, height] of SIZES) {
     await ask(page).tap();
     await page.waitForTimeout(400);
     await shot(page, `explain-${width}x${height}-on`);
-    const faults = await page.evaluate(async () => {
-      const out: string[] = [];
-      const wide = innerWidth >= 700;
-      for (const key of [...document.querySelectorAll<HTMLElement>('.explain-things [data-key]')].map((b) => b.dataset.key!)) {
-        const b = document.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
-        b.click();
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
-        const c = document.querySelector<HTMLElement>('.explain-card');
-        if (!c) {
-          out.push(`${key} has no card`);
-          continue;
-        }
-        const r = c.getBoundingClientRect();
-        const bar = document.querySelector('.explain-bar')!.getBoundingClientRect();
-        if (r.left < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.top < bar.bottom) out.push(`${key}: its card is off the screen, ${[r.left, r.top, r.right, r.bottom].map(Math.round).join()}`);
-        if (c.scrollHeight > c.clientHeight + 2) out.push(`${key}: its card has to be scrolled, ${c.scrollHeight} in ${c.clientHeight}`);
-        if (wide && r.left < innerWidth / 2 && r.right > innerWidth / 2) out.push(`${key}: its card is over the fold`);
-        for (const i of document.querySelectorAll('.explain-things [aria-pressed="true"] i')) {
-          const t = i.getBoundingClientRect();
-          if (t.left < r.right && t.right > r.left && t.top < r.bottom && t.bottom > r.top) out.push(`${key}: its card is over it`);
-        }
-        if (!document.querySelector('.explain-things [aria-pressed="true"] i')) out.push(`${key}: it can’t be seen`);
-      }
-      return out;
-    });
-    expect.soft(faults).toEqual([]);
+    expect.soft(await cards(page)).toEqual([]);
     // The one the owner asked about first: how far, and what it plays like.
     const plays = (await page.locator('.sign-plays > b').boundingBox())!;
     await page.touchscreen.tap(plays.x + 20, plays.y + plays.height / 2);
     await expect(card(page)).toContainText(/\d+\s?m is how far it is to/);
     await shot(page, `explain-${width}x${height}-plays`);
+
+    // The same with the map big.
+    await button(page, 'Done').tap();
+    await page.waitForTimeout(600);
+    await button(page, 'Bigger map').tap();
+    await page.waitForTimeout(700);
+    await check(page, 'the big map, with the ? on it');
+    expect.soft(await over(), 'under the ?, with the map big').toEqual([]);
+    expect.soft(await unexplained(page), 'the big map').toEqual([]);
+    await ask(page).tap();
+    await page.waitForTimeout(400);
+    if ([393, 320, 951].includes(width)) await shot(page, `explain-${width}x${height}-big`);
+    expect.soft(await cards(page), 'the big map').toEqual([]);
     await stop();
   });
 }
