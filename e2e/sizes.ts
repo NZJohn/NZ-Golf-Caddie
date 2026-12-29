@@ -75,20 +75,22 @@ export const cutLines = (page: Page): Promise<string[]> =>
     const range = document.createRange();
     const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const out: string[] = [];
+    /** Only for a screen reader. */
+    const clipped = (x: Element | null): boolean => !!x && x !== el && (getComputedStyle(x).clipPath !== 'none' || x.matches('.sr') || clipped(x.parentElement));
     for (let n = words.nextNode(); n; n = words.nextNode()) {
       const p = n.parentElement!;
-      if (!n.nodeValue!.trim() || p.closest('.sr') || !p.checkVisibility()) continue;
+      if (!n.nodeValue!.trim() || !p.checkVisibility() || clipped(p)) continue;
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) {
         // The letters themselves are inside their line, with some air above and below.
-        const [top, bottom] = [r.top + r.height * 0.18, r.bottom - r.height * 0.18];
-        if (r.width < 2 || getComputedStyle(p).clipPath !== 'none') continue;
+        const [top, bottom] = [r.top + r.height * 0.17, r.bottom - r.height * 0.05];
+        if (r.width < 2) continue;
         const hidden = (y: number) => y < box.top || y > box.bottom || covers.some((c) => !(p.closest('.advice-lies') && c.top === lies?.getBoundingClientRect().top) && y > c.top && y < c.bottom);
         if (hidden(top) !== hidden(bottom)) out.push(`“${n.nodeValue!.trim().slice(0, 40)}” from ${Math.round(r.top)} to ${Math.round(r.bottom)}, board to ${Math.round(box.bottom)}`);
       }
     }
     // A bar for scrolling sideways goes over the last line on a phone.
-    if (el.scrollWidth > el.clientWidth) out.push(`${el.scrollWidth - el.clientWidth} px too wide: ${[...el.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > box.right + 0.1).map((x) => x.className || x.tagName).slice(0, 4).join(', ')}`);
+    if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) out.push(`${el.scrollWidth - el.clientWidth} px too wide: ${[...el.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > box.right + 0.1).map((x) => x.className || x.tagName).slice(0, 4).join(', ')}`);
     return out;
   });
 

@@ -158,15 +158,11 @@ export function usePanel(area: Ref, panel: Ref, side: boolean) {
 export const Grab = ({ small, onTap }: { small: boolean; onTap: () => void }) => <button className="grab" aria-label="Hole details" aria-expanded={!small} onClick={onTap} />;
 
 export const SizeTool = ({ small, onTap }: { small: boolean; onTap: () => void }) => (
-  <div className="map-size">
-    <Tool icon={small ? 'smaller' : 'bigger'} text={small ? 'Smaller' : 'Bigger'} label={small ? 'Smaller map' : 'Bigger map'} open={small} onClick={onTap} />
-  </div>
+  <Tool icon={small ? 'smaller' : 'bigger'} text={small ? 'Smaller' : 'Bigger'} label={small ? 'Smaller map' : 'Bigger map'} open={small} onClick={onTap} />
 );
 
 /** Room for the word that says there is more. */
 const SIGN_PX = 22;
-/** Letters have some air above and below them, and lines close together share it. */
-const AIR_PX = 3;
 
 /**
  * No line of the board is ever cut across its letters. One that doesn't fit is left out whole, and a word in its place says that
@@ -180,19 +176,22 @@ export function WholeLines({ scroller, moving, turns }: { scroller: RefObject<HT
     let scrolling = 0;
     const look = () => {
       if (moving.current || scrolling) return;
+      top.current!.hidden = bottom.current!.hidden = true;
+      if (el.scrollHeight <= el.clientHeight + 1) return;
       const box = el.getBoundingClientRect();
       const lies = el.querySelector('.advice-lies');
       // On a short phone the lies stay at the bottom, over the end of the words.
       const stuck = lies && getComputedStyle(lies).position === 'sticky' ? lies.getBoundingClientRect() : null;
       const foot = stuck && stuck.bottom > box.bottom - 2 ? stuck.top : box.bottom;
       const lines = linesOf(el, stuck && lies);
-      const end = lines.some((r) => r.bottom > foot + AIR_PX) ? whole(lines, foot - SIGN_PX, 'top') : foot;
+      const end = lines.some((r) => r.bottom > foot + 1) ? whole(lines, foot - SIGN_PX, 'top') : foot;
       const start = el.scrollTop > 1 ? whole(lines, box.top, 'bottom') : box.top;
       const { left, width } = el.firstElementChild!.getBoundingClientRect();
-      const panel = el.parentElement!.getBoundingClientRect();
+      const all = el.parentElement!;
+      const panel = all.getBoundingClientRect();
       const put = (cover: HTMLElement, from: number, to: number) => {
         cover.hidden = to - from < 1;
-        Object.assign(cover.style, { top: `${from - panel.top}px`, height: `${to - from}px`, left: `${left - panel.left}px`, width: `${width}px` });
+        Object.assign(cover.style, { top: `${from - panel.top - all.clientTop}px`, height: `${to - from}px`, left: `${left - panel.left - all.clientLeft}px`, width: `${width}px` });
       };
       put(bottom.current!, Math.max(box.top, end), foot);
       put(top.current!, box.top, start);
@@ -226,23 +225,28 @@ export function WholeLines({ scroller, moving, turns }: { scroller: RefObject<HT
   );
 }
 
-/** Where every line of words is, and every button, which is no good in half either. */
-function linesOf(el: HTMLElement, not: Element | null): DOMRect[] {
-  const out: DOMRect[] = [];
+interface Line {
+  top: number;
+  bottom: number;
+}
+/** Where the letters of every line are, and every button, which is no good in half either. */
+function linesOf(el: HTMLElement, not: Element | null): Line[] {
+  const out: Line[] = [];
   const range = document.createRange();
   const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = words.nextNode(); n; n = words.nextNode()) {
     if (!n.nodeValue!.trim() || n.parentElement!.closest('.sr') || not?.contains(n)) continue;
     range.selectNodeContents(n);
-    out.push(...range.getClientRects());
+    // A line has air above its tallest letters, and hardly any under a g.
+    for (const r of range.getClientRects()) if (r.width > 1) out.push({ top: r.top + r.height * 0.15, bottom: r.bottom - r.height * 0.02 });
   }
   for (const b of el.querySelectorAll('button, svg.short-side')) if (!not?.contains(b)) out.push(b.getBoundingClientRect());
-  return out.filter((r) => r.width > 1 && r.height > 1);
+  return out.filter((r) => r.bottom - r.top > 1);
 }
 /** Moves an edge until nothing lies across it: up to the top of what does, or down to its bottom. */
-function whole(lines: DOMRect[], edge: number, to: 'top' | 'bottom'): number {
+function whole(lines: Line[], edge: number, to: 'top' | 'bottom'): number {
   for (;;) {
-    const across = lines.find((r) => r.top < edge - AIR_PX && r.bottom > edge + AIR_PX);
+    const across = lines.find((r) => r.top < edge - 0.5 && r.bottom > edge + 0.5);
     if (!across) return edge;
     edge = across[to];
   }

@@ -1,1 +1,7 @@
 e2e/battery.spec.ts
+e2e/access.spec.ts
+e2e/layout.spec.ts
+e2e/play.spec.ts
+e2e/smart.spec.ts
+e2e/start.spec.ts
+e2e/score.spec.ts

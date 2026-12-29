@@ -97,8 +97,8 @@ export function Greens({ course, hole, from, units, title, aside }: { course: Co
  * How much of the map is under the buttons and the panel, so the hole can be fitted into what's left. While `hold` is on, the
  * panel is on its way to another size, and a new `turns` says it is there.
  */
-export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean, letters: number, hold?: RefObject<boolean>, turns = 0): Edges & { panel: number; board: number } {
-  const [edges, setEdges] = useState({ top: 72, right: 80, bottom: 280, left: 16, panel: 240, board: 240 });
+export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean, letters: number, hold?: RefObject<boolean>, turns = 0): Edges & { panel: number; board: number; clear: number } {
+  const [edges, setEdges] = useState({ top: 72, right: 80, bottom: 280, left: 16, panel: 240, board: 240, clear: 200 });
   useLayoutEffect(() => {
     const look = () => {
       if (hold?.current) return;
@@ -113,7 +113,7 @@ export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<H
       // Tools are down the right-hand side of a phone, and down the left of a wide screen, away from the fold.
       const tools = area.current!.querySelector('.map-tools')!.getBoundingClientRect();
       // Side by side the panel is beside the map, unless it is a card in the corner of it.
-      const next = { top, bottom, panel: under, board, ...(side ? { right: Math.max(0, Math.round(a.right - p.left)) + 28, left: Math.round(tools.right - a.left) + 16 } : { right: Math.round(a.right - tools.left) + 14, left: 20 }) };
+      const next = { top, bottom, panel: under, board, clear: Math.round(a.height - under - top), ...(side ? { right: Math.max(0, Math.round(a.right - p.left)) + 28, left: Math.round(tools.right - a.left) + 16 } : { right: Math.round(a.right - tools.left) + 14, left: 20 }) };
       setEdges((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };
     look();
