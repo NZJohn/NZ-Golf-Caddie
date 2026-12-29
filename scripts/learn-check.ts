@@ -20,7 +20,7 @@ for (let season = Number(first); season < Number(first) + Number(count); season+
   const carry = (id: string) => bag.clubs.find((c) => c.id === id)!.carry!.metres;
   const me = madePlayer(handicap, { really: Object.fromEntries(Object.entries(OUT).map(([id, share]) => [id, { carryM: carry(id) * share }])) });
   // Now and then a shot isn't marked, and hardly anyone marks putts. Facts are taken as they come, because whole rounds are big.
-  const facts: RoundFacts[] = madeRounds(me, Number(size), `check-${which}-${season}`, { courses: COURSES, forgets: 0.04, marks: 'none' }).map((r) => r.facts);
+  const facts: RoundFacts[] = madeRounds(me, Number(size), `proof-${which}-${season}`, { courses: COURSES, forgets: 0.04, marks: 'none' }).map((r) => r.facts);
   const said = new Set<string>();
   const words: string[] = [];
   let leans = 0;

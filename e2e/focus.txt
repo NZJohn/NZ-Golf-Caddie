@@ -1,4 +1,3 @@
 learn.spec.ts
 bag.spec.ts
-charts.spec.ts
-units-and-screen.spec.ts
+competition.spec.ts

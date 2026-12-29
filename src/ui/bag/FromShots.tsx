@@ -5,6 +5,7 @@ import { ovalOf } from '../../caddie/spread.ts';
 import { withDistance } from '../../range/numbers.ts';
 import { FEW, type ClubRecord, type Learned, type Suggestion } from '../../stats/learn.ts';
 import { clubWords, inBag, leftOutWords, lengthWords, shotsWords, sidesWords, suggestionWords } from '../../stats/learnWords.ts';
+import { useCompetition } from '../../store/competition.ts';
 import { announce } from '../announce.tsx';
 import { useWidth } from '../FlightChart.tsx';
 import { Fact, Group } from '../layout.tsx';
@@ -19,12 +20,13 @@ interface Props {
   onUse: (changed: Club) => void;
 }
 export function FromShots({ club, learned, units: u, onUse }: Props) {
-  if (!learned) return null;
-  const mine = learned.records.filter((r) => r.clubId === club.id);
+  if (useCompetition()) return null;
+  // Before anything has been worked out, this is as tall as it will be with no shots, so nothing below it moves.
+  const mine = learned?.records.filter((r) => r.clubId === club.id) ?? [];
   const full = mine.find((r) => r.size === 'full' && r.lie === null);
   const parts = mine.filter((r) => r.size !== 'full' && r.lie === null);
   const lies = mine.filter((r) => r.size === 'full' && r.lie !== null).sort((a, b) => b.shots - a.shots);
-  const suggestions = learned.suggestions.filter((s) => s.clubId === club.id);
+  const suggestions = learned?.suggestions.filter((s) => s.clubId === club.id) ?? [];
   const use = (s: Suggestion) => {
     onUse(withDistance(club, s.size, Math.round(s.toM)));
     announce(`${u.say(s.toM)} put in. Save to keep it.`);
@@ -48,7 +50,7 @@ export function FromShots({ club, learned, units: u, onUse }: Props) {
         <Group title="From your shots">
           <div className="row">
             <span className="row-text">
-              {full ? `${full.shots} good ${full.shots === 1 ? 'shot' : 'shots'} so far` : 'No shots yet'}
+              {full ? `${full.shots} good ${full.shots === 1 ? 'shot' : 'shots'} so far` : 'No shots to go by yet'}
               <small>{full ? `This shows how far it really goes from ${FEW}.` : 'Mark your shots in a round, and this shows how far it really goes.'}</small>
             </span>
           </div>

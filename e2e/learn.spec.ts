@@ -24,7 +24,7 @@ test.beforeAll(() => {
 });
 const project = () => test.info().project.name;
 const to = (id: string) => Math.round(says.suggestions.find((s) => s.clubId === id)!.toM);
-const row = (page: Page) => page.getByRole('main').getByRole('button', { name: /From your shots/ });
+const row = (page: Page) => page.getByRole('main').getByRole('button', { name: /^Your (shots say|.* is averaging)/ });
 const inBag = async (page: Page, id: string): Promise<Club> => (await rows<Club>(page, 'clubs')).find((c) => c.id === id)!;
 /** The rounds are worked out first, and then the clubs, both behind the scenes. */
 const SOON = { timeout: 45_000 };
@@ -39,6 +39,8 @@ test('a quiet row in My bag, and a sheet to take them one by one, leave them, or
   expect(says.suggestions.map((s) => s.clubId)).toEqual(['3w', '7i']);
   await start(page);
   await expect(row(page)).toContainText('Your shots say 2 distances are out', SOON);
+  // From the next time on, it is at the top.
+  await openAt(page, 'bag');
   await expect(page.getByRole('link', { name: /7-iron/ })).toContainText('135');
   await shot(page, `learn-bag-${project()}`);
   await row(page).tap();
@@ -48,14 +50,14 @@ test('a quiet row in My bag, and a sheet to take them one by one, leave them, or
   await settled(page);
   await shot(page, `learn-sheet-${project()}`);
 
-  await sheet.getByRole('button', { name: `Change 7-iron to ${to('7i')} m` }).tap();
+  await sheet.getByRole('button', { name: `Use ${to('7i')} m, 7-iron` }).tap();
   await expect(sheet).toContainText(`Changed to ${to('7i')} m.`);
   expect((await inBag(page, '7i')).carry).toEqual({ metres: to('7i'), estimate: false });
   await sheet.getByRole('button', { name: 'Undo, 7-iron' }).tap();
-  await expect(sheet.getByRole('button', { name: `Change 7-iron to ${to('7i')} m` })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: `Use ${to('7i')} m, 7-iron` })).toBeVisible();
   expect((await inBag(page, '7i')).carry).toEqual({ metres: 135, estimate: false });
 
-  await sheet.getByRole('button', { name: 'Keep 3-wood at 180 m' }).tap();
+  await sheet.getByRole('button', { name: 'Keep 180 m, 3-wood' }).tap();
   await expect(sheet).toContainText('Kept at 180 m.');
   await shot(page, `learn-kept-${project()}`);
   await sheet.getByRole('button', { name: 'Done' }).tap();
@@ -72,12 +74,12 @@ test('all at once, and then there is nothing more to say', async ({ page }) => {
   await expect(row(page)).toBeVisible(SOON);
   await row(page).tap();
   const sheet = page.getByRole('dialog', { name: 'From your shots' });
-  await sheet.getByRole('button', { name: 'Change all 2' }).tap();
+  await sheet.getByRole('button', { name: 'Use both' }).tap();
   await expect(sheet.getByRole('button', { name: /^Undo/ })).toHaveCount(2);
   await sheet.getByRole('button', { name: 'Undo, 3-wood' }).tap();
   await expect(sheet.getByRole('button', { name: /^Undo/ })).toHaveCount(1);
   expect([(await inBag(page, '3w')).carry!.metres, (await inBag(page, '7i')).carry!.metres]).toEqual([180, to('7i')]);
-  await sheet.getByRole('button', { name: /^Change 3-wood/ }).tap();
+  await sheet.getByRole('button', { name: /^Use .*3-wood/ }).tap();
   await expect.poll(async () => (await inBag(page, '3w')).carry!.metres).toBe(to('3w'));
   await sheet.getByRole('button', { name: 'Done' }).tap();
   await expect(row(page)).toHaveCount(0);
@@ -113,7 +115,7 @@ test('on the club’s own page: how far, how it scatters from above, which way i
   // A club with too few shots says so and makes nothing of them.
   await page.goto('./#bag/club/sw');
   await expect(heading(page, 'Sand wedge')).toBeVisible();
-  await expect(page.getByRole('main').last()).toContainText(/No shots yet|so far/);
+  await expect(page.getByRole('main').last()).toContainText(/No shots to go by yet|so far/);
 });
 
 test('the caddie’s scatter comes from those shots, and says so', async ({ page }) => {
@@ -124,6 +126,8 @@ test('the caddie’s scatter comes from those shots, and says so', async ({ page
   await button(page, 'Show the working').tap();
   await expect(page.getByRole('dialog')).toContainText(/It comes from \d+ of your shots/);
   expect(await workingFigure(page, 'Scatter, sideways')).toBeGreaterThan(0);
+  await settled(page);
+  await page.getByText('Scatter, sideways').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await shot(page, `learn-scatter-${project()}`);
 });
 
@@ -168,7 +172,7 @@ test.describe('every size', () => {
         await settled(page);
         await check(page, `${theme}, the sheet`);
         if (theme === 'outdoor' && width === 320) await shot(page, `learn-sheet-${width}x${height}-${theme}`);
-        await page.getByRole('button', { name: /^Keep 3-wood/ }).tap();
+        await page.getByRole('button', { name: /^Keep .*3-wood/ }).tap();
         await expect(page.getByRole('button', { name: 'Undo, 3-wood' })).toBeVisible();
         await check(page, `${theme}, the sheet with one kept`);
         await page.getByRole('button', { name: 'Undo, 3-wood' }).tap();

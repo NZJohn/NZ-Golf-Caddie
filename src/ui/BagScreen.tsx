@@ -32,9 +32,12 @@ export function BagScreen({ bag, bags, clubs, units: u, wide, current, learned }
   const view = wide ? 'clubs' : chosen;
   const { reply: flights } = useAsk<'flights'>({ kind: 'flights', bag, clubs });
   const drawn = useWithScatter(clubs, learned);
+  // Worked out while they are looking, it goes under the clubs, where it moves nothing from under a thumb.
+  const [early] = useState(!!learned?.suggestions.length);
   const inBag = clubs.filter((c) => c.enabled).length;
   const estimates = clubs.filter((c) => c.enabled && c.kind !== 'putter' && c.carry?.estimate).length;
   const [moving, setMoving] = useState(false);
+  const suggestions = view === 'clubs' && !moving && <SuggestionsRow bag={bag} clubs={clubs} learned={learned} units={u} />;
   return (
     <Screen
       title="My bag"
@@ -76,9 +79,10 @@ export function BagScreen({ bag, bags, clubs, units: u, wide, current, learned }
           <b>{inBag} clubs in the bag.</b> The rules allow {MAX_CLUBS}. Turn off {inBag - MAX_CLUBS} before a competition.
         </p>
       )}
-      {view === 'clubs' && !moving && <SuggestionsRow bag={bag} clubs={clubs} learned={learned} units={u} />}
+      {early && suggestions}
       {view === 'clubs' && clubs.length > 0 && !moving && <RangeRow />}
       {view === 'clubs' && <ClubList bag={bag} clubs={clubs} current={current} moving={moving} inBag={inBag} estimates={estimates} u={u} />}
+      {!early && suggestions}
       {view !== 'clubs' && flights && <Charts key={view} view={view} bag={bag} clubs={drawn} flights={flights} u={u} />}
     </Screen>
   );

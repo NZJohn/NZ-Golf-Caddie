@@ -39,7 +39,7 @@ export function SuggestionsRow(props: Props) {
             </span>
             <span className="row-text">
               {list.length === 1 ? suggestionWords(list[0]!.club, list[0]!.s, props.units) : `Your shots say ${list.length} distances are out`}
-              <small>From your shots. Have a look</small>
+              <small>{list.length === 1 ? shotsWords(list[0]!.s.shots, list[0]!.s.unsureM, props.units) : 'See them, and say yes or no'}</small>
             </span>
             <Icon name="next" />
           </button>
@@ -109,10 +109,10 @@ function List({ bag, units: u, start }: Props & { start: ReturnType<typeof stand
                 </div>
               ) : (
                 <div className="from-shots-pick">
-                  <button className="btn" aria-label={`Change ${name} to ${u.say(s.toM)}`} onClick={() => void take([{ club, s }])}>
-                    Change to {u.show(s.toM)}
+                  <button className="btn" aria-label={`Use ${u.say(s.toM)}, ${name}`} onClick={() => void take([{ club, s }])}>
+                    Use {u.show(s.toM)}
                   </button>
-                  <button className="btn grey" aria-label={`Keep ${name} at ${u.say(s.fromM)}`} onClick={() => void refuse(s)}>
+                  <button className="btn grey" aria-label={`Keep ${u.say(s.fromM)}, ${name}`} onClick={() => void refuse(s)}>
                     Keep {u.show(s.fromM)}
                   </button>
                 </div>
@@ -123,7 +123,7 @@ function List({ bag, units: u, start }: Props & { start: ReturnType<typeof stand
       })}
       {left.length > 1 && (
         <button className="btn" onClick={() => void take(left)}>
-          Change all {left.length}
+          {left.length === 2 ? 'Use both' : `Use all ${left.length}`}
         </button>
       )}
     </>

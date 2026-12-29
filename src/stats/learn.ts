@@ -98,11 +98,11 @@ const TOO_UNSURE_M = 15;
 /** A change worth making, */
 const [MATTERS_M, MATTERS] = [4, 0.03];
 /** good shots, from different days, since a day's wind is wrong for all of its shots, */
-const [ENOUGH, DAYS] = [12, 4];
+const [ENOUGH, DAYS] = [15, 5];
 /** a middle known this well, in metres or as a share of the carry, */
-const [KNOWN_TO_M, KNOWN_TO] = [2, 0.0125];
-/** and shots that speak this strongly against the number in the bag: see `against`. About one time in two thousand by chance. */
-const CERTAIN = 3.5;
+const [KNOWN_TO_M, KNOWN_TO] = [1.8, 0.011];
+/** and shots that speak this strongly against the number in the bag: see `against`. About one time in five thousand by chance. */
+const CERTAIN = 3.75;
 /** What no number of shots gets rid of, as a share of the carry: how soft or firm the ground was, and the flight worked back. */
 const NEVER_SURE = 0.01;
 /** Less than this against the bag's number and there is no saying whether there is a change at all. */
@@ -199,16 +199,19 @@ function gather(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: RangeSessi
   const full = (g: Group) => g.all.length >= NEWEST;
   // In an Ambrose the next shot is from the best ball of the team, so nothing says how far one's own went.
   for (const r of rounds.filter((x) => x.format !== 'ambrose').sort((a, b) => b.startedAt - a.startedAt))
-    for (const { s, two } of r.holes.flatMap((h) => h.shots.map((s) => ({ s, two: (h.unmarked ?? 0) > 0 && (s.after === 'green' || s.after === 'holed') }))).reverse()) {
-      // A chip isn't a swing of any size, and a bunker shot by the green or one from under trees isn't a usual one. With a
-      // stroke nobody marked, the one that ended on the green is most likely two.
-      if (!s.clubId || !s.size || two || s.part === 'putting' || (s.part === 'short' && s.size === 'full') || s.lie === 'green' || s.lie === 'greensideBunker' || s.lie === 'trees') continue;
-      const g = of(s.clubId, s.size, s.lengthM ?? s.target?.distanceM ?? 0);
-      if (!g || full(g)) continue;
-      const one = shotOf(s, r, g, more);
-      if (one) g.all.push(one);
-      else g.leftOut++;
-    }
+    for (const h of [...r.holes].reverse())
+      h.shots.map((s, i) => [s, h.shots[i - 1]] as const).reverse().forEach(([s, before]) => {
+        // A chip isn't a swing of any size, and a bunker shot by the green or one from under trees isn't a usual one. With a
+        // stroke nobody marked, the one that ended on the green is most likely two.
+        const two = (h.unmarked ?? 0) > 0 && (s.after === 'green' || s.after === 'holed');
+        if (!s.clubId || !s.size || two || s.part === 'putting' || (s.part === 'short' && s.size === 'full') || s.lie === 'green' || s.lie === 'greensideBunker' || s.lie === 'trees') return;
+        const g = of(s.clubId, s.size, s.lengthM ?? s.target?.distanceM ?? 0);
+        if (!g || full(g)) return;
+        // From beside trees it may have been held back, or have hit one.
+        const one = shotOf(s, r, g, more, !!before?.byTrees);
+        if (one) g.all.push(one);
+        else g.leftOut++;
+      });
   for (const session of [...range].sort((a, b) => b.startedAt - a.startedAt)) {
     const hits = new Map<string, RangeShot[]>();
     for (const x of session.shots) hits.set(swingKey(x.clubId, x.size), [...(hits.get(swingKey(x.clubId, x.size)) ?? []), x]);
@@ -228,7 +231,7 @@ function gather(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: RangeSessi
   return [...groups.values()];
 }
 
-function shotOf(s: ShotFact, r: RoundFacts, g: Group, more: LearnMore): One | null {
+function shotOf(s: ShotFact, r: RoundFacts, g: Group, more: LearnMore, fromTrees: boolean): One | null {
   const base = { at: s.at, day: r.id, lie: s.lie, range: false };
   // Nobody knows where it went, only that it went a long way from where it was meant to.
   if (s.after === 'lost' || s.after === 'outOfBounds') return { ...base, carryM: 0, fromLieM: 0, unsureM: 0, wide: { share: Infinity, unsure: 0, m: 0 }, target: null, clear: false, counts: false };
@@ -236,7 +239,7 @@ function shotOf(s: ShotFact, r: RoundFacts, g: Group, more: LearnMore): One | nu
   const got = level(s, g.swing, more);
   if (!got) return null;
   // Trees stop a ball short. It still says which way it went.
-  const clear = s.after !== 'trees' && !(s.byTrees && s.after !== 'green');
+  const clear = !fromTrees && s.after !== 'trees' && !(s.byTrees && s.after !== 'green');
   const { target } = s;
   const along = target && target.distanceM + target.longM;
   const wide = target && along! > 0.5 * g.swing.carryM && target.distanceM > 1
