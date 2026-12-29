@@ -1,7 +1,10 @@
 /**
  * How fast the app is, on phones four and six times slower than the machine this runs on: the first of those is about a mid-range
- * phone, and the second an old one. The figures go in the log. The limits only catch something going badly wrong, because the
- * machines these run on are not all the same.
+ * phone, and the second an old one. The figures go in the log. The limits are three times what was measured or more, because the
+ * machines these run on are not all the same and other tests run beside this. What can't change with the machine is checked exactly:
+ * what comes before what, and how many clubs come up.
+ *
+ * Named in e2e/focus.txt it measures everything, which takes a quarter of an hour. With the other tests it does the short way round.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -18,6 +21,10 @@ import { COURSE, putRounds, roundOf, rows } from './play-steps.ts';
 import { openAt, putSeason, scoresOnly, season } from './season.ts';
 import { memoryOf, slowPhone, timesOf, type Times } from './slow-phone.ts';
 
+const ALL = existsSync(new URL('./focus.txt', import.meta.url));
+const RATES = ALL ? [4, 6] : [4];
+// One after the other, or they would slow each other down.
+test.describe.configure({ mode: 'default' });
 test.beforeEach(() => test.skip(test.info().project.name !== 'pixel', 'One phone is enough'));
 
 const say = (what: string, x: unknown) => console.log(`${what}: ${JSON.stringify(x)}`);
@@ -56,6 +63,7 @@ test('opened on a round: the club, cold and warm', async ({ page, context, watch
   watch.expected.push(/GPU stall due to ReadPixels/);
   await forecast(context, watch);
   for (const [number, where] of [[1, 'on the first tee'], [4, 'in the fairway of the 4th']] as const) {
+    if (number !== 1 && !ALL) continue;
     const hole = holeOf(COURSE, number);
     const stop = await standAt(context, number === 1 ? hole.line[0]! : between(hole.line[0]!, hole.green.centre, 0.5), 4);
     const now = roundOf('now', { startedAt: Date.now() - 60_000, updatedAt: Date.now() });
@@ -64,14 +72,17 @@ test('opened on a round: the club, cold and warm', async ({ page, context, watch
       { kind: 'shot', id: 's', roundId: 'now', n: 2, at: Date.now() - 40_000, shot: shotAt('one', hole.id, hole.line[0]!, Date.now() - 40_000) },
     ];
     if (number === 1) await putRounds(page, [now], events);
-    else await page.evaluate(async (list) => {
+    else {
+      await page.goto('./#settings');
+      await page.evaluate(async (list) => {
       const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('golf-caddie'); r.onsuccess = () => ok(r.result); });
       await new Promise((ok) => { const t = db.transaction('roundEvents', 'readwrite'); for (const e of list) t.objectStore('roundEvents').put(e); t.oncomplete = ok; });
-      db.close();
-    }, events);
+        db.close();
+      }, events);
+    }
     await page.goto('about:blank');
-    for (const rate of [1, 4, 6]) {
-      for (let i = 0; i < 2; i++) {
+    for (const rate of ALL ? [1, 4, 6] : [4]) {
+      for (let i = 0; i < (ALL ? 3 : 1); i++) {
         const p = await openCold(context, rate);
         await expect(chance(p)).toBeVisible({ timeout: 40_000 });
         await p.locator('.map[data-ready]').waitFor({ timeout: 40_000 });
@@ -82,6 +93,13 @@ test('opened on a round: the club, cold and warm', async ({ page, context, watch
         const warm = await timesOf(p);
         say(`Opened ${where}, ${rate} times slower, cold`, brief(cold));
         say(`Opened ${where}, ${rate} times slower, warm`, brief(warm));
+        for (const t of [cold, warm]) {
+          // One club, the smart one. The plain one only where that is slow to come, and never two of those. And then the map.
+          expect(t.clubs.length, JSON.stringify(t.clubs)).toBeLessThanOrEqual(2);
+          expect(t.up.map!).toBeGreaterThan(t.up.plain!);
+          expect(t.up.plain!).toBeLessThan(1500 * rate);
+          expect(t.up.smart!).toBeLessThan(2000 * rate);
+        }
         await p.close();
       }
     }
@@ -96,12 +114,12 @@ test('on to the next hole: the plain club and the smart one', async ({ page, con
   await forecast(context, watch);
   await putRounds(page, [roundOf('now', { startedAt: Date.now() - 60_000, updatedAt: Date.now() })]);
   await page.goto('about:blank');
-  for (const rate of [4, 6]) {
+  for (const rate of RATES) {
     const p = await openCold(context, rate);
     await expect(chance(p)).toBeVisible({ timeout: 40_000 });
     await p.locator('.map[data-ready]').waitFor({ timeout: 40_000 });
     await p.waitForTimeout(1500);
-    for (const number of [2, 3, 5]) {
+    for (const number of ALL ? [2, 3, 5] : [3]) {
       await p.locator('.hole-sign').tap();
       await settled(p);
       const tapped = p.evaluate(() => new Promise<number>((ok) => window.addEventListener('click', () => {
@@ -115,6 +133,7 @@ test('on to the next hole: the plain club and the smart one', async ({ page, con
       await expect(chance(p)).toBeVisible({ timeout: 30_000 });
       await p.waitForTimeout(400 * rate);
       const t = await timesOf(p);
+      expect(t.clubs.filter((c) => c.at - from > 300).length, JSON.stringify(t.clubs)).toBeLessThanOrEqual(3);
       say(`On to hole ${number}, ${rate} times slower, from ${from}`, { clubs: t.clubs.map((c) => `${c.club}${c.smart ? '*' : ''} ${c.at - from}`).join(', '), asked: t.asked.map((a) => `${a.kind} ${a.at - from}+${a.ms}`).join(', ') });
     }
     await p.close();
@@ -139,7 +158,7 @@ test('every tab, and Your game', async ({ page, context }) => {
   await openAt(page, 'play/stats');
   await expect(page.locator('.sign.first')).toBeVisible({ timeout: 60_000 });
   await page.goto('about:blank');
-  for (const rate of [4, 6]) {
+  for (const rate of RATES) {
     const p = await openCold(context, rate, '#play');
     await expect(p.locator('a.row.past .row-value b').first()).toBeVisible({ timeout: 30_000 });
     await p.waitForTimeout(1500);
@@ -155,6 +174,7 @@ test('every tab, and Your game', async ({ page, context }) => {
       }
     }
     say(`Tabs, ms, first and second time, ${rate} times slower`, took);
+    for (const [name, ms] of Object.entries(took)) expect(Math.max(...ms), name).toBeLessThan(name === 'game' ? 4000 : 2500);
     await p.close();
   }
 });
@@ -196,7 +216,7 @@ test('a round with 600 events: opening it, marking, scoring and the card', async
   const stop = await standAt(context, holeOf(COURSE, 18).line[0]!, 4);
   await putRounds(page, [round], events);
   await page.goto('about:blank');
-  for (const rate of [4, 6]) {
+  for (const rate of RATES) {
     const p = await openCold(context, rate);
     await expect(chance(p)).toBeVisible({ timeout: 40_000 });
     await p.locator('.map[data-ready]').waitFor({ timeout: 40_000 });
@@ -221,6 +241,7 @@ test('a round with 600 events: opening it, marking, scoring and the card', async
     await button(p, 'Cancel').or(button(p, 'Close')).or(button(p, 'Done')).first().tap().catch(() => undefined);
     const card = await go(p, 'play/long/card', 'h1|Scorecard');
     say(`With ${events.length} events, ms, ${rate} times slower`, { mark, undo, score, card });
+    for (const ms of [mark, undo, score, card]) expect(ms).toBeLessThan(3000);
     await p.close();
   }
   await stop();
@@ -233,7 +254,7 @@ test('200 rounds on the list', async ({ page, context }) => {
   await openAt(page, 'play/stats');
   await expect.poll(async () => (await rows(page, 'roundFacts')).length, { timeout: 60_000 }).toBe(200);
   await page.goto('about:blank');
-  for (const rate of [4, 6]) {
+  for (const rate of RATES) {
     const p = await openCold(context, rate, '#play');
     await expect(p.locator('a.row.past .row-value b').first()).toBeVisible({ timeout: 30_000 });
     const { up } = await timesOf(p);
@@ -250,12 +271,14 @@ test('200 rounds on the list', async ({ page, context }) => {
     });
     const game = await go(p, 'play/stats', '.sign.first');
     say(`200 rounds, ms, ${rate} times slower`, { cold: up.list, play, all, game });
+    expect(up.list!).toBeLessThan(6000);
+    for (const ms of [play, all, game]) expect(ms).toBeLessThan(6000);
     await p.close();
   }
 });
 
 test('memory over a whole round', async ({ page, context, watch }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_200_000);
   page.setDefaultTimeout(10_000);
   watch.expected.push(/GPU stall due to ReadPixels/);
   await forecast(context, watch, { kmh: 14, from: 300 });
@@ -272,15 +295,21 @@ test('memory over a whole round', async ({ page, context, watch }) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Performance.enable');
   const g = new Golfer(page, outing, course, holes, 'memory');
-  const kept: object[] = [];
-  for (const [i, h] of holes.entries()) {
+  const kept: Awaited<ReturnType<typeof memoryOf>>[] = [];
+  for (const [i, h] of holes.slice(0, ALL ? 18 : 4).entries()) {
     const now = await g.playHole(h);
     const next = holes[i + 1];
     await g.leaveGreen(next ? tee(next.number) : outing.at);
     await g.checkScore(now);
     await button(page, next ? 'Save, next hole' : 'Save').tap();
     if (next) await g.showing(next);
-    kept.push({ hole: h.number, minutes: Math.round(outing.seconds / 60), ...(await memoryOf(cdp)) });
+    const held = await memoryOf(cdp);
+    kept.push(held);
+    say(`Memory after hole ${h.number}, ${Math.round(outing.seconds / 60)} minutes in`, held);
   }
-  say('Memory after each hole', kept);
+  // The first hole brings in the map and the course. After that a round should take next to nothing more.
+  const [first, last] = [kept[1]!, kept.at(-1)!];
+  expect(last.mb - first.mb).toBeLessThan(25);
+  expect(last.nodes).toBeLessThan(first.nodes * 2 + 2000);
+  expect(last.listeners).toBeLessThan(first.listeners * 2 + 500);
 });

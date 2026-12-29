@@ -3,7 +3,9 @@ import { HomeScreen } from './HomeScreen.tsx';
 import { NewRound } from './NewRound.tsx';
 import type { PlayProps } from './props.ts';
 
-const RoundScreen = lazy(() => import('./RoundScreen.tsx'));
+/** Asked for as soon as it is known that there is a round to open. */
+export const fetchRound = () => import('./RoundScreen.tsx');
+const RoundScreen = lazy(fetchRound);
 const CardScreen = lazy(() => import('./CardScreen.tsx'));
 const SummaryScreen = lazy(() => import('./SummaryScreen.tsx'));
 const StatsArea = lazy(() => import('../stats/StatsArea.tsx'));

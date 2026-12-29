@@ -75,6 +75,8 @@ export interface AdviceProps {
   hole?: Hole | null;
   /** The player chose the target. */
   picked?: boolean;
+  /** Whether a plain answer will move the target, so that another one is on its way. The first club of a hole waits for that, and doesn't come up twice. */
+  moves?: (advice: ShotAdvice) => boolean;
   /** Told each new plain answer. Null while there isn't one. */
   onAdvice?: (advice: ShotAdvice | null) => void;
   /** Told what is on the board, so that Mark shot can fill in the club and the map can show where it goes. */
@@ -97,6 +99,10 @@ export interface Shown {
   goes: LngLat | null;
 }
 
+/** The target rarely moves more than once, so this many answers in a row that weren't the last word is enough waiting. */
+const MOST_MOVES = 3;
+/** How long the first plain club of a hole waits for the smart one. On a phone in the middle of the range that comes about 0.4 s after it. */
+const FIRST_MS = 500;
 /** Share of shots into trees from which another way past them is worth a line. */
 const STUCK = 0.25;
 /** A forecast older than this is worth a word. */
@@ -138,14 +144,21 @@ export function Advice(p: AdviceProps) {
     const t = window.setTimeout(() => setTries(tries + 1), 400 * (tries + 1));
     return () => window.clearTimeout(t);
   }, [failed, tries]);
-  const advice: ShotAdvice | null = ask ? reply : competition || !bag ? { kind: 'distance', distanceM: question.distanceM } : null;
-  useEffect(() => p.onAdvice?.(advice), [advice?.kind, reply]);
+  const latest: ShotAdvice | null = ask ? reply : competition || !bag ? { kind: 'distance', distanceM: question.distanceM } : null;
+  useEffect(() => p.onAdvice?.(latest), [latest?.kind, reply]);
+  const passed = useRef(new Set<ShotAdvice>());
+  const settled = useRef(false);
+  if (latest && !settled.current) {
+    settled.current = passed.current.size >= MOST_MOVES || (!p.moves?.(latest) && Math.abs(latest.distanceM - question.distanceM) < 3);
+    if (!settled.current) passed.current.add(latest);
+  }
+  const advice = settled.current ? latest : null;
 
   // Close in, it is where to land it that matters, and the shorter swings have no say.
   const short = useShortGame({ ...p, wind });
   useEffect(() => p.onShort?.(short?.shot ?? null), [short?.shot]);
 
-  // The plain club is up first, and the smart caddie is only asked after it.
+  // The plain club is worked out first, and the smart caddie is only asked after it.
   const plain = !competition && !short && advice?.kind === 'advice' ? advice : null;
   const { answer: smart, asked: smartAsked, coming: thinking } = useSmart(plain && bag && p.flag ? { question, bag, clubs, scene: p.scene, flag: p.flag, picked: !!p.picked, settings } : null, p.strideM);
   // With the flag out of reach there is nothing to aim at but where the club goes, so how far and "plays like" are for there.
@@ -158,8 +171,19 @@ export function Advice(p: AdviceProps) {
   const base: Advised | null = !plain || !goes ? plain : measured || (up.current && there) ? to(plain, measured ?? { kind: 'distance', distanceM: there!.distanceM }) : null;
   const joined = smart && smartAsked && base ? withSmart(base, smart, smartAsked, goes) : null;
   up.current = !!joined;
-  const shown = joined ?? (short ? null : advice);
   const coming = thinking || (!!smart && !joined);
+  // The first club of a hole gives the smart caddie a moment, or a phone that takes one would show two clubs one after the other.
+  const [patient, setPatient] = useState(true);
+  const holding = patient && !!plain && !joined && coming;
+  const shown = holding ? null : (joined ?? (short ? null : advice));
+  useEffect(() => {
+    if (shown || short) setPatient(false);
+  }, [!shown, !short]);
+  useEffect(() => {
+    if (!holding) return;
+    const t = window.setTimeout(setPatient, FIRST_MS, false);
+    return () => window.clearTimeout(t);
+  }, [holding]);
   // Changing how to play it asks again, and the sheet it is changed on stays up with the last answer until the next.
   const why = useRef<{ smart: CaddieAnswer; asked: CaddieQuestion } | null>(null);
   if (joined && smart && smartAsked) why.current = { smart, asked: smartAsked };
@@ -198,7 +222,7 @@ export function Advice(p: AdviceProps) {
   const spoken = words && { ...words, settled: !coming };
 
   return (
-    <section className="sign advice" aria-busy={!advice || undefined} aria-label={competition ? 'Distance' : 'Club'}>
+    <section className="sign advice" aria-busy={!advice || holding || undefined} aria-label={competition ? 'Distance' : 'Club'}>
       <div className="advice-top">
         <Head advice={shown} name={short?.shot.clubName} units={u} distanceM={question.distanceM} />
         {talks && <SayIt settings={settings.voice!} spoken={spoken} accuracyM={p.accuracyM ?? null} moment={p.moment!} />}
@@ -208,7 +232,7 @@ export function Advice(p: AdviceProps) {
       </div>
       {short && <ShortGame now={short} distanceM={question.distanceM} units={u} />}
       {shown && <Body {...p} onTheWay={onTheWay} advice={shown} s={s} forecast={wind} smart={joined && smart} past={past} slope={slope} coming={coming} onWhy={() => setOpen('why')} />}
-      {!competition && advice && lie !== 'tee' && <Lies {...p} />}
+      {!competition && advice && !holding && lie !== 'tee' && <Lies {...p} />}
       {/* Out of the board, or its white letters would come along. */}
       {createPortal(
         <>

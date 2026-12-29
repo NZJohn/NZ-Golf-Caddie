@@ -30,6 +30,7 @@ interface PutAside {
   const IN_USE = 'golf-caddie-database';
   const ASIDE = 'golf-caddie-aside';
   const TAP = 'golf-caddie-tap-';
+  const RANGE_TAP = 'golf-caddie-range-tap-';
   /** The app isn't there after this long. On a weak signal the first visit can take that long too, so the words are calm. */
   const SLOW_MS = 12_000;
   /** After a file of the app's hasn't come, and after an error, which the app often gets over by itself. */
@@ -76,26 +77,23 @@ interface PutAside {
       return out;
     }
   }
-  /** Tapped, and not in the database yet. The same as `held.ts` and `asEvent` make of them. */
-  function addTaps(rounds: Row[], events: Row[]): void {
-    interface Tap {
-      id: string;
-      roundId: string;
-      at: number;
-      seq: number;
-      body: Row;
-    }
-    const taps: Tap[] = [];
+  /** Tapped, and not in the database yet. */
+  function tapsOf<T extends { at: number; seq: number }>(start: string): T[] {
+    const taps: T[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)!;
-      if (key.indexOf(TAP) !== 0) continue;
+      if (key.indexOf(start) !== 0) continue;
       try {
-        taps.push(JSON.parse(localStorage.getItem(key)!) as Tap);
+        taps.push(JSON.parse(localStorage.getItem(key)!) as T);
       } catch {
         // Cut short as the phone died.
       }
     }
-    for (const t of taps.sort((a, b) => a.at - b.at || a.seq - b.seq)) {
+    return taps.sort((a, b) => a.at - b.at || a.seq - b.seq);
+  }
+  /** The same as `held.ts` and `asEvent` make of them. */
+  function addTaps(rounds: Row[], events: Row[]): void {
+    for (const t of tapsOf<{ id: string; roundId: string; at: number; seq: number; body: Row }>(TAP)) {
       const mine = events.filter((e) => e.roundId === t.roundId);
       if (!rounds.some((r) => r.id === t.roundId) || mine.some((e) => e.id === t.id)) continue;
       const n = Math.max(0, ...mine.map((e) => Number(e.n))) + 1;
@@ -103,22 +101,32 @@ interface PutAside {
     }
   }
   async function file(name = inUse()): Promise<File> {
-    const ask = indexedDB.open(name);
-    // With nothing there yet, looking would make an empty one, and the app would then find it without its tables.
-    ask.onupgradeneeded = () => ask.transaction!.abort();
-    const db = await inTime(answer(ask));
+    let empty = false;
+    const db = await inTime(
+      new Promise<IDBDatabase>((ok, no) => {
+        const ask = indexedDB.open(name);
+        // With nothing there yet, looking would make an empty one, and the app would then find it without its tables.
+        ask.onupgradeneeded = () => ((empty = true), ask.transaction!.abort());
+        ask.onsuccess = () => ok(ask.result);
+        ask.onerror = () => no(ask.error);
+      }),
+    ).catch(() => {
+      throw new Error(empty ? 'Nothing has been saved on this phone yet.' : 'The phone can’t open what is saved. Turn it off and on, then try this again.');
+    });
     const got: Record<string, Row[]> = {};
     for (const table of LISTS) got[table] = await rowsOf(db, table).catch(() => []);
     const settings = (await rowsOf(db, 'settings').catch(() => []))[0] || {};
     db.close();
+    let rangeTaps: Row[] = [];
     if (name === inUse()) {
       try {
+        rangeTaps = tapsOf(RANGE_TAP);
         addTaps(got.rounds!, got.roundEvents!);
       } catch {
         // The small store is blocked, so there was nothing in it.
       }
     }
-    const all = { app: 'nz-golf-caddie', version: 4, rescued: true, exportedAt: new Date().toISOString(), ...got, settings: { ...settings, linzKey: null, linzKeyAt: null, linzKeyState: null } };
+    const all = { app: 'nz-golf-caddie', version: 4, rescued: true, exportedAt: new Date().toISOString(), ...got, rangeTaps, settings: { ...settings, linzKey: null, linzKeyAt: null, linzKeyState: null } };
     return new File([JSON.stringify(all)], `golf-caddie-rescue-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
   }
 
@@ -200,7 +208,7 @@ interface PutAside {
   const STYLE = `
     #rescue { position: fixed; inset: 0; z-index: 99; overflow: auto; padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); background: #f2f2f7; color: #000; font: 17px/1.4 -apple-system, 'Inter Variable', system-ui, sans-serif; }
     #rescue > div { max-width: 460px; margin: 0 auto; }
-    #rescue h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.15; }
+    #rescue h1 { margin: 0 0 8px; padding: 0; font-size: 30px; line-height: 1.15; }
     #rescue p { margin: 0 0 14px; }
     #rescue button { display: block; width: 100%; min-height: 56px; margin: 18px 0 6px; padding: 10px 16px; border: 0; border-radius: 14px; background: #14623a; color: #fff; font: inherit; font-weight: 600; }
     #rescue button.second { background: #dcdce3; color: #000; }
@@ -244,7 +252,7 @@ interface PutAside {
         try {
           says.textContent = (await run(b)) || '';
         } catch (e) {
-          says.textContent = `That didn’t work. ${(e as Error).message}`;
+          says.textContent = (e as Error).message;
         }
       };
     };

@@ -30,10 +30,13 @@ export async function getCourse(id: string): Promise<Course | null> {
   const course = buildCourse(saved.pack, edits, cards);
   return (await isLocked()) ? withoutHeights(course) : course;
 }
-/** Undefined while loading, null when the course isn't on this phone. Updates itself after every change. */
+/**
+ * Undefined while loading, null when the course isn't on this phone. Updates itself after every change. With no id yet it is still
+ * loading: an answer to that would stay up until the real one, and a round would open as if its course had gone.
+ */
 export function useCourse(id: string): Course | null | undefined {
   const locked = useCompetition();
-  const course = useLiveQuery(() => getCourse(id), [id, locked]);
+  const course = useLiveQuery(() => (id ? getCourse(id) : undefined), [id, locked]);
   // The last one stays up until the next is read, and mustn't show heights for that moment.
   return useMemo(() => (course && locked && !course.heightsHidden ? withoutHeights(course) : course), [course, locked]);
 }
