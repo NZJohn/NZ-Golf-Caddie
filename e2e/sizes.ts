@@ -6,6 +6,7 @@ export const SIZES = [
   [320, 568, 'the smallest phone'],
   [360, 640, 'a small Android phone'],
   [390, 844, 'an ordinary iPhone'],
+  [393, 700, 'the owner’s phone, in a browser with its bars showing'],
   [382, 600, 'an iPhone Duo closed, in Safari'],
   [466, 678, 'an iPhone Duo closed, full screen'],
   [669, 902, 'an iPhone Duo open, upright'],
@@ -19,7 +20,7 @@ export const WIDE = 700;
 /** Everything wrong with the layout of what is on screen now. */
 export const faults = (page: Page) =>
   page.evaluate(
-    ({ wide }) => {
+    async ({ wide }) => {
       const out: string[] = [];
       const name = (el: Element) => `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)}"`;
       const shown = (el: Element) => el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 1;
@@ -42,7 +43,12 @@ export const faults = (page: Page) =>
         const target = el.matches('input[type="radio"], input[type="checkbox"]') ? el.closest('label')! : el;
         // A link in the middle of a sentence is as tall as its line.
         const inSentence = el.matches('p a');
+        const at = scrollY;
+        const inside = target.closest('.hole-scroll');
+        const was = inside?.scrollTop;
         target.scrollIntoView({ block: 'center' });
+        // What says that there is more goes away as soon as it scrolls.
+        if (scrollY !== at || inside?.scrollTop !== was) await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         const r = target.getBoundingClientRect();
         if (!inSentence && (r.width < 43.5 || r.height < 43.5)) out.push(`${name(target)} is ${Math.round(r.width)}x${Math.round(r.height)}`);
         // The fold runs down the middle.
@@ -56,6 +62,35 @@ export const faults = (page: Page) =>
     },
     { wide: page.viewportSize()!.width >= WIDE },
   );
+
+/** Lines of the round's board that are cut across their letters, top or bottom, as it stands still. */
+export const cutLines = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const el = document.querySelector('.hole-scroll');
+    if (!el) return [];
+    const box = el.getBoundingClientRect();
+    const covers = [...document.querySelectorAll('.line-cover:not([hidden])')].map((c) => c.getBoundingClientRect());
+    const lies = el.querySelector('.advice-lies');
+    if (lies && getComputedStyle(lies).position === 'sticky') covers.push(lies.getBoundingClientRect());
+    const range = document.createRange();
+    const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const out: string[] = [];
+    for (let n = words.nextNode(); n; n = words.nextNode()) {
+      const p = n.parentElement!;
+      if (!n.nodeValue!.trim() || p.closest('.sr') || !p.checkVisibility()) continue;
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        // The letters themselves are inside their line, with some air above and below.
+        const [top, bottom] = [r.top + r.height * 0.18, r.bottom - r.height * 0.18];
+        if (r.width < 2 || getComputedStyle(p).clipPath !== 'none') continue;
+        const hidden = (y: number) => y < box.top || y > box.bottom || covers.some((c) => !(p.closest('.advice-lies') && c.top === lies?.getBoundingClientRect().top) && y > c.top && y < c.bottom);
+        if (hidden(top) !== hidden(bottom)) out.push(`“${n.nodeValue!.trim().slice(0, 40)}” from ${Math.round(r.top)} to ${Math.round(r.bottom)}, board to ${Math.round(box.bottom)}`);
+      }
+    }
+    // A bar for scrolling sideways goes over the last line on a phone.
+    if (el.scrollWidth > el.clientWidth) out.push(`${el.scrollWidth - el.clientWidth} px too wide: ${[...el.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > box.right + 0.1).map((x) => x.className || x.tagName).slice(0, 4).join(', ')}`);
+    return out;
+  });
 
 export async function check(page: Page, where: string): Promise<void> {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));

@@ -37,8 +37,8 @@ export const useOnline = (): boolean =>
     () => navigator.onLine,
   );
 
-export const Tool = ({ icon, text, label, on, off, onClick }: { icon: IconName; text: string; label?: string; on?: boolean; off?: boolean; onClick: () => void }) => (
-  <button className="tool" aria-label={label} aria-pressed={on} aria-disabled={off || undefined} onClick={onClick}>
+export const Tool = ({ icon, text, label, on, open, off, onClick }: { icon: IconName; text: string; label?: string; on?: boolean; open?: boolean; off?: boolean; onClick: () => void }) => (
+  <button className="tool" aria-label={label} aria-pressed={on} aria-expanded={open} aria-disabled={off || undefined} onClick={onClick}>
     <Icon name={icon} />
     <span>{text}</span>
   </button>
@@ -93,19 +93,27 @@ export function Greens({ course, hole, from, units, title, aside }: { course: Co
   );
 }
 
-/** How much of the map is under the buttons and the panel, so the hole can be fitted into what's left. */
-export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean, letters: number): Edges & { panel: number } {
-  const [edges, setEdges] = useState({ top: 72, right: 80, bottom: 280, left: 16, panel: 240 });
+/**
+ * How much of the map is under the buttons and the panel, so the hole can be fitted into what's left. While `hold` is on, the
+ * panel is on its way to another size, and a new `turns` says it is there.
+ */
+export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side: boolean, letters: number, hold?: RefObject<boolean>, turns = 0): Edges & { panel: number; board: number } {
+  const [edges, setEdges] = useState({ top: 72, right: 80, bottom: 280, left: 16, panel: 240, board: 240 });
   useLayoutEffect(() => {
     const look = () => {
+      if (hold?.current) return;
       const a = area.current!.getBoundingClientRect();
       const top = Math.ceil(area.current!.querySelector('.map-top')!.getBoundingClientRect().bottom - a.top) + 12;
-      const under = side ? 0 : Math.round(a.bottom - panel.current!.getBoundingClientRect().top);
+      const p = panel.current!.getBoundingClientRect();
+      const under = side ? 0 : Math.round(a.bottom - p.top);
+      // Up to where the figures start. What comes and goes above them doesn't move the map.
+      const board = side ? 0 : Math.round(a.bottom - (panel.current!.querySelector('.hole-scroll')?.getBoundingClientRect().top ?? p.top));
       // Room for the longest credit there will be, so changing look doesn't move the map.
       const bottom = under + 14 + 14 * Math.ceil(letters / ((a.width - 110) / 5.6));
       // Tools are down the right-hand side of a phone, and down the left of a wide screen, away from the fold.
       const tools = area.current!.querySelector('.map-tools')!.getBoundingClientRect();
-      const next = { top, bottom, panel: under, ...(side ? { right: 28, left: Math.round(tools.right - a.left) + 16 } : { right: Math.round(a.right - tools.left) + 14, left: 20 }) };
+      // Side by side the panel is beside the map, unless it is a card in the corner of it.
+      const next = { top, bottom, panel: under, board, ...(side ? { right: Math.max(0, Math.round(a.right - p.left)) + 28, left: Math.round(tools.right - a.left) + 16 } : { right: Math.round(a.right - tools.left) + 14, left: 20 }) };
       setEdges((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };
     look();
@@ -114,6 +122,6 @@ export function useEdges(area: RefObject<HTMLElement | null>, panel: RefObject<H
     o.observe(panel.current!);
     o.observe(area.current!.querySelector('.map-top')!);
     return () => o.disconnect();
-  }, [side, letters]);
+  }, [side, letters, turns]);
   return edges;
 }

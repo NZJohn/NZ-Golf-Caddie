@@ -293,6 +293,8 @@ const PATHS = {
   voice: 'M4 9.500v5h3.500L12 18.500v-13l-4.500 4zM15.300 9a4.200 4.200 0 0 1 0 6M18 6.300a8 8 0 0 1 0 11.400',
   quiet: 'M4 9.500v5h3.500L12 18.500v-13l-4.500 4zM15.800 9.700l4.600 4.600M20.400 9.700l-4.600 4.600',
   stop: 'M7.500 7.500h9v9h-9z',
+  bigger: 'M14 4.500h5.500V10M19.500 4.500L13.500 10.500M10 19.500H4.500V14M4.500 19.500l6-6',
+  smaller: 'M19 10.500h-5.500V5M13.500 10.500l6.500-6.500M5 13.500h5.500V19M10.500 13.500L4 20',
 } as const;
 export type IconName = keyof typeof PATHS;
 export const Icon = ({ name }: { name: IconName }) => (

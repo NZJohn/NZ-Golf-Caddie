@@ -503,23 +503,23 @@ button.hole-sign {
   .map-area > .map-broken {
     inset: 70px 16px 70px 84px;
   }
-  .round-strip[data-warn] > span {
+  .round:not([data-small]) .round-strip[data-warn] > span {
     color: var(--warn-ink);
     background: var(--warn-bg);
     padding: 6px 10px;
     border-radius: 12px;
   }
-  .round-strip .btn.on-board,
-  .round-do .mark {
+  .round:not([data-small]) .round-strip .btn.on-board,
+  .round:not([data-small]) .round-do .mark {
     background: var(--solid);
     color: var(--on-solid);
   }
-  .round-do .side-btn,
-  .round-do button:disabled {
+  .round:not([data-small]) .round-do .side-btn,
+  .round:not([data-small]) .round-do button:disabled {
     background: var(--fill);
     color: var(--ink);
   }
-  [data-theme='outdoor'] .round-do .side-btn {
+  [data-theme='outdoor'] .round:not([data-small]) .round-do .side-btn {
     background: #fff;
     border-color: #000;
   }
