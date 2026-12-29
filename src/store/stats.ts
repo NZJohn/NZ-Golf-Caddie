@@ -8,7 +8,7 @@ import type { RoundFacts } from '../stats/types.ts';
 import type { Word } from '../worker/stats.worker.ts';
 import { isLocked, useCompetition } from './competition.ts';
 import { db, unpack, type KeptFacts } from './db.ts';
-import { makeFacts, takeStock, type Source } from './makeFacts.ts';
+import { makeFacts, takeStock, type Source, type Stock } from './makeFacts.ts';
 
 export interface Facts {
   /** Latest first. While one is made again, it stays here as it was. */
@@ -23,23 +23,28 @@ interface Known {
 }
 /** What has been read, so that each is read once and not every time another is ready. */
 const read = new Map<string, Known>();
-/** Made, with no room on the phone to keep them. */
-const unkept = new Map<string, Known>();
+/** Made, with no room on the phone to keep them. They count before any that are kept, which are older. */
+const unkept = new Map<string, Known & { row: KeptFacts }>();
 const known = (row: KeptFacts): Known => ({ madeFrom: row.madeFrom, facts: unpack(row) });
 /** How often each couldn't be made, or not in full. After `TRIES` it is left until the app is next opened. */
 const failed = new Map<string, number>();
 const TRIES = 3;
 const nameOf = (s: Source): string => `${s.id} ${s.madeFrom}`;
 
-async function look(): Promise<Facts & { left: Source[] }> {
+/** What there is, and what is left to do. It reads no facts, so it can be asked in the middle of a round. */
+async function toDo(): Promise<Stock & { left: Source[] }> {
   const { rounds, have } = await takeStock();
-  // Deleted, or changed by a backup without a new time on it. What is made next can be marked just the same and say something else.
+  // Deleted, or changed by a backup.
   for (const id of read.keys()) if (!have.has(id)) read.delete(id);
+  for (const r of rounds) if (have.get(r.id) === r.madeFrom) unkept.delete(r.id);
+  const left = rounds.filter((r) => (unkept.get(r.id)?.madeFrom ?? have.get(r.id)) !== r.madeFrom && (failed.get(nameOf(r)) ?? 0) < TRIES);
+  return { rounds, have, left };
+}
+async function look(): Promise<Facts> {
+  const { rounds, have, left } = await toDo();
   const unread = rounds.filter((r) => have.has(r.id) && read.get(r.id)?.madeFrom !== have.get(r.id)).map((r) => r.id);
   for (const row of unread.length ? await db.roundFacts.bulkGet(unread) : []) if (row) read.set(row.id, known(row));
-  const now = (id: string): Known | undefined => (have.has(id) ? read.get(id) : unkept.get(id));
-  const left = rounds.filter((r) => now(r.id)?.madeFrom !== r.madeFrom && (failed.get(nameOf(r)) ?? 0) < TRIES);
-  return { rounds: rounds.flatMap((r) => now(r.id)?.facts ?? []), working: left.length, left };
+  return { rounds: rounds.flatMap((r) => (unkept.get(r.id) ?? read.get(r.id))?.facts ?? []), working: left.length };
 }
 
 // ---- Making them ----
@@ -53,10 +58,10 @@ export function makeAll(): Promise<void> {
   making ??= (async () => {
     for (;;) {
       if (await isLocked()) return;
-      const { left } = await look();
+      const { left } = await toDo();
       if (!left.length) return;
       const done = await inWorker(left);
-      const still = new Set((await look()).left.map(nameOf));
+      const still = new Set((await toDo()).left.map(nameOf));
       // One that the worker went through and couldn't do won't go better next time. One it never got to might.
       for (const s of left.map(nameOf)) if (still.has(s)) failed.set(s, done ? TRIES : (failed.get(s) ?? 0) + 1);
     }
@@ -71,7 +76,7 @@ export function makeAll(): Promise<void> {
 /** Whether it went through them all. */
 function inWorker(list: Source[]): Promise<boolean> {
   const hear = (rows: KeptFacts[]): void => {
-    for (const row of rows) unkept.set(row.id, known(row));
+    for (const row of rows) unkept.set(row.id, { ...known(row), row });
     if (rows.length) void again();
   };
   if (typeof Worker === 'undefined') return makeFacts(list, (_, noRoom) => hear(noRoom)).then(() => true);
@@ -101,6 +106,9 @@ export async function loadFacts(): Promise<RoundFacts[]> {
   await makeAll();
   return (await isLocked()) ? [] : (await look()).rounds;
 }
+
+/** Of these rounds, the facts that only this page has. A worker reads the rest itself. */
+export const onlyHere = (ids: string[]): KeptFacts[] => ids.flatMap((id) => unkept.get(id)?.row ?? []);
 
 let latest: Facts | null = null;
 const listeners = new Set<() => void>();

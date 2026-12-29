@@ -256,7 +256,9 @@ async function loadRounds({ rounds = [], roundEvents = [] }: Backup): Promise<nu
     await db.roundEvents.bulkDelete(changed.map((e) => e.id));
     await db.roundEvents.bulkAdd(changed);
     const newer = mine && mine.updatedAt >= r.updatedAt ? mine : r;
-    await db.rounds.put({ ...newer, competition, finishedAt: replay(newer, events).round.finishedAt });
+    // Whatever was worked out from it goes by its time, so that has to change. Two that both went on come to the same time on both phones.
+    const updatedAt = mine && (events.length > more.length || mine.updatedAt >= r.updatedAt) ? Math.max(mine.updatedAt, r.updatedAt) + 1 : r.updatedAt;
+    await db.rounds.put({ ...newer, competition, finishedAt: replay(newer, events).round.finishedAt, updatedAt });
     await db.roundFacts.delete(r.id);
     count++;
   }
