@@ -2,6 +2,7 @@
  * Everything that can leave the phone after a round, in one place: a picture of the card, tables for a spreadsheet, and the
  * round as a file. Nothing goes anywhere by itself. The phone's own share sheet asks who gets it, or it is saved here.
  */
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings } from '../../bag/model.ts';
 import { stamp } from '../../round/competition.ts';
@@ -10,7 +11,7 @@ import type { RoundEvent, RoundState } from '../../round/types.ts';
 import { holesCsv, shotsCsv } from '../../stats/csv.ts';
 import type { RoundFacts } from '../../stats/types.ts';
 import { useCompetition, useCompetitionKnown } from '../../store/competition.ts';
-import { saveSettings } from '../../store/db.ts';
+import { db, saveSettings } from '../../store/db.ts';
 import { isOf } from '../../store/makeFacts.ts';
 import { useFacts } from '../../store/stats.ts';
 import { Icon, Switch } from '../controls.tsx';
@@ -181,6 +182,8 @@ interface FilesProps {
 }
 function Files({ rounds, name, wait, app, note }: FilesProps) {
   const [said, setSaid] = useState<{ id: string; text: string; bad?: boolean } | null>(null);
+  // Read before the tap, not after: an iPhone opens its share sheet only straight after one.
+  const clubs = useLiveQuery(() => db.clubs.toArray(), []);
   const csv = (text: string, file: string) => give(new File([text], file, { type: 'text/csv' }));
   const row = (id: string, label: string, hint: string, save: () => Promise<boolean>, off = false) => {
     const now = said?.id === id ? said : null;
@@ -205,7 +208,7 @@ function Files({ rounds, name, wait, app, note }: FilesProps) {
   return (
     <Group title="Files" note={note || undefined}>
       {rounds && row('holes', 'Holes, for a spreadsheet', wait ?? 'Scores, putts, fairways and greens. One row to a hole', () => csv(holesCsv(rounds), name('holes')), !!wait)}
-      {rounds && row('shots', 'Shots, for a spreadsheet', wait ?? 'Clubs, distances, lies and wind. One row to a shot', () => csv(shotsCsv(rounds), name('shots')), !!wait)}
+      {rounds && row('shots', 'Shots, for a spreadsheet', wait ?? 'Clubs, distances, lies and wind. One row to a shot', () => csv(shotsCsv(rounds, clubs), name('shots')), !!wait || !clubs)}
       {row('app', app.label, app.hint, app.save)}
       <p className="sr" role="status">
         {said?.text}

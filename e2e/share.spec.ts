@@ -6,6 +6,7 @@ import type { EventBody, Player, Round, RoundEvent } from '../src/round/types.ts
 import { forecast } from './forecast.ts';
 import { button, expect, heading, loadBackup, settled, test, turn, wipePhone } from './golfer.ts';
 import { COURSE, putRounds, roundOf, rows } from './play-steps.ts';
+import { openAt, putSeason, season, type Season } from './season.ts';
 import { shot } from './shots.ts';
 import { check, SIZES } from './sizes.ts';
 
@@ -208,6 +209,114 @@ test('the round as a file loads on another phone', async ({ page }) => {
   expect([await rows(page, 'roundEvents'), await rows(page, 'rounds')]).toEqual(before);
 });
 
+/** Reads a table as a spreadsheet does, and gives each row by its headings. */
+async function table(d: Download): Promise<Record<string, string>[]> {
+  const file = readFileSync(await d.path());
+  expect([...file.subarray(0, 3)], 'the mark for UTF-8').toEqual([0xef, 0xbb, 0xbf]);
+  const lines = file.subarray(3).toString('utf8').split('\r\n');
+  expect(lines.pop()).toBe('');
+  const [headings, ...body] = lines.map((l) => [...l.matchAll(/(?<=^|,)(?:"((?:[^"]|"")*)"|([^",]*))(?=,|$)/g)].map((m) => m[1]?.replaceAll('""', '"') ?? m[2]!));
+  for (const r of body) expect(r).toHaveLength(headings!.length);
+  return body.map((r) => Object.fromEntries(headings!.map((h, i) => [h, r[i]!])));
+}
+/** Three rounds that count, one of them an Ambrose and one a competition, and one from a chair. */
+function four(): Season {
+  const s = season(4, 'share', { marks: 'none' });
+  const change = (i: number, over: Partial<Round>) => Object.assign(s.rounds[i]!, over);
+  change(0, { practice: true });
+  change(1, { format: 'ambrose', players: [s.rounds[1]!.players[0]!, player('Hinemoa', 20, { cardId: null })] });
+  change(2, { competition: true });
+  change(3, { courseName: 'Wānaka, the “hills”', cards: s.rounds[3]!.cards.map((c) => ({ ...c, tee: '=1+1, "Blue"' })) });
+  return s;
+}
+const hits = (s: Season, id: string) => s.events.flatMap((e) => (e.kind === 'shot' && e.roundId === id ? [e.shot] : []));
+const strokes = (s: Season, id: string) => {
+  const by = new Map(s.events.flatMap((e) => (e.kind === 'score' && e.roundId === id ? [[e.hole, String(e.score!.strokes)]] : [])));
+  return s.rounds.find((r) => r.id === id)!.holes.map((h) => by.get(h.key)!);
+};
+const kept = (t: string) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
+
+test('the tables for one round have its scores and shots, and what was put right since', async ({ page }) => {
+  await spy(page);
+  const s = four();
+  const r = s.rounds[3]!;
+  const date = kept(new Date(r.startedAt).toISOString());
+  await putSeason(page, s);
+  await openAt(page, `play/${r.id}/summary`);
+  await button(page, 'Share or save').tap();
+  const file = await saving(page, /^Holes, for a spreadsheet/);
+  expect(file.suggestedFilename()).toBe(`golf-holes-${date}-wanaka-golf-club.csv`);
+  const holes = await table(file);
+  expect(holes.map((h) => h.Score)).toEqual(strokes(s, r.id));
+  expect(holes.map((h) => h.Par)).toEqual(r.cards[0]!.holes.map((h) => String(h.par)));
+  expect(new Set(holes.map((h) => h.Date))).toEqual(new Set([date]));
+  expect(holes[0]).toMatchObject({ Course: r.courseName, Tees: `'=1+1, "Blue"`, Competition: 'No', Hole: '1' });
+
+  const shots = await saving(page, /^Shots, for a spreadsheet/);
+  expect(shots.suggestedFilename()).toBe(`golf-shots-${date}-wanaka-golf-club.csv`);
+  const hit = await table(shots);
+  expect(hit.map((h) => h.Club)).toEqual(hits(s, r.id).map((h) => h.clubName ?? ''));
+  expect(hit.filter((h) => Number(h['Length (m)']) > 100).length).toBeGreaterThan(10);
+
+  await button(page, 'Done').tap();
+  await page.getByRole('button', { name: /^Hole 1\. / }).tap();
+  const now = holes[0]!.Score === '4' ? '5' : '4';
+  await page.getByRole('group', { name: 'Score for You' }).getByRole('button', { name: now, exact: true }).tap();
+  await button(page, 'Done').tap();
+  await expect(page.getByRole('button', { name: new RegExp(`^Hole 1\\. .*You ${now}\\b`) })).toBeVisible();
+  await button(page, 'Share or save').tap();
+  expect((await table(await saving(page, /^Holes, for a spreadsheet/)))[0]!.Score).toBe(now);
+});
+
+test('Your game has every round: tables without practice, and a file for this app with all of it', async ({ page }) => {
+  await spy(page);
+  const s = four();
+  await putSeason(page, s);
+  await openAt(page, 'play/stats');
+  await button(page, 'Share or save every round').tap();
+  const sheet = page.getByRole('dialog', { name: 'Share or save' });
+  await expect(sheet).toContainText('The tables have 3 finished rounds in them. Practice rounds are left out.');
+  await settled(page);
+  await shot(page, `share-all-${test.info().project.name}`);
+  const today = kept(new Date().toISOString());
+  const file = await saving(page, /^Holes, for a spreadsheet/);
+  expect(file.suggestedFilename()).toBe(`golf-holes-${today}.csv`);
+  const holes = await table(file);
+  expect(holes.map((h) => h.Score)).toEqual(s.rounds.slice(1).flatMap((r) => strokes(s, r.id)));
+  expect([0, 18, 36].map((i) => [holes[i]!.Format, holes[i]!.Competition])).toEqual([['Ambrose', 'No'], ['Stroke play', 'Yes'], ['Stroke play', 'No']]);
+  const hit = await table(await saving(page, /^Shots, for a spreadsheet/));
+  expect(hit).toHaveLength(s.rounds.slice(1).flatMap((r) => hits(s, r.id)).length);
+
+  const all = await saving(page, /^Every round, for this app/);
+  expect(all.suggestedFilename()).toBe(`golf-rounds-${today}.json`);
+  const path = await all.path();
+  const before = [await rows(page, 'rounds'), await rows(page, 'roundEvents')];
+  await wipePhone(page);
+  await loadBackup(page, path);
+  await expect.poll(async () => (await rows(page, 'rounds')).length).toBe(4);
+  expect([await rows(page, 'rounds'), await rows(page, 'roundEvents')]).toEqual(before);
+});
+
+test('an iPhone gets each file through its own share sheet', async ({ page }, info) => {
+  test.skip(info.project.name !== 'iphone-size', 'Only an iPhone does this.');
+  await spy(page, 'yes');
+  const s = four();
+  await putSeason(page, s);
+  await openAt(page, `play/${s.rounds[3]!.id}/summary`);
+  await button(page, 'Share or save').tap();
+  for (const [i, what] of (['Holes, for a spreadsheet', 'Shots, for a spreadsheet', 'The round, for this app'] as const).entries()) {
+    await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${what}`) }).tap();
+    await expect.poll(async () => (await shared(page)).length).toBe(i + 1);
+    await expect(page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${what}`) })).toContainText('Done');
+    await page.waitForTimeout(600);
+  }
+  expect((await shared(page)).map((f) => [f.name.replace(/\d{4}-\d\d-\d\d/, 'day'), f.type, f.keys.join()])).toEqual([
+    ['golf-holes-day-wanaka-golf-club.csv', 'text/csv', 'files'],
+    ['golf-shots-day-wanaka-golf-club.csv', 'text/csv', 'files'],
+    ['golf-round-day-wanaka-golf-club.json', 'application/json', 'files'],
+  ]);
+});
+
 test('with no signal, the picture is still made', async ({ page, context }) => {
   await spy(page);
   const r = KINDS.stableford!;
@@ -264,5 +373,10 @@ test.describe('every size', () => {
       }
       await page.keyboard.press('Escape');
       await check(page, 'the summary');
+      if (![568, 844, 620].includes(height)) return;
+      await page.goto('./#play/stats');
+      await button(page, 'Share or save every round').tap();
+      await expect(page.getByRole('dialog').getByRole('button', { name: /^Holes, for a spreadsheet/ })).toBeEnabled();
+      await check(page, 'the sheet for every round');
     });
 });
