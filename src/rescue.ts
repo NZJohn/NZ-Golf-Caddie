@@ -208,7 +208,7 @@ interface PutAside {
   const STYLE = `
     #rescue { position: fixed; inset: 0; z-index: 99; overflow: auto; padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); background: #f2f2f7; color: #000; font: 17px/1.4 -apple-system, 'Inter Variable', system-ui, sans-serif; }
     #rescue > div { max-width: 460px; margin: 0 auto; }
-    #rescue h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.15; }
+    #rescue h1 { margin: 0 0 8px; padding: 0; font-size: 30px; line-height: 1.15; }
     #rescue p { margin: 0 0 14px; }
     #rescue button { display: block; width: 100%; min-height: 56px; margin: 18px 0 6px; padding: 10px 16px; border: 0; border-radius: 14px; background: #14623a; color: #fff; font: inherit; font-weight: 600; }
     #rescue button.second { background: #dcdce3; color: #000; }

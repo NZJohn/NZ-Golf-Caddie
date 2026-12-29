@@ -237,6 +237,7 @@ test('Settings says whether the phone will keep what is saved', async ({ page })
   await page.exposeFunction('saysYes', () => yes);
   await page.addInitScript(() => {
     const ask = () => (window as unknown as { saysYes(): Promise<boolean> }).saysYes();
+    if (!navigator.storage) return; // the empty page in between
     let kept = false;
     navigator.storage.persisted = async () => kept;
     navigator.storage.persist = async () => (kept = await ask());
