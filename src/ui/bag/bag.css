@@ -10,7 +10,7 @@
   display: block;
   margin-top: 3px;
   color: var(--soft);
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
 }
 .from-shots-pick {
   display: grid;
@@ -29,7 +29,7 @@
 }
 .from-shots-soft {
   color: var(--soft);
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
 }
 .from-above {
   padding: 8px 0 10px;

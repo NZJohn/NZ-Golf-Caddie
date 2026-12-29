@@ -60,7 +60,7 @@
   border-radius: 12px;
   background: var(--fill);
   color: var(--ink);
-  font: 500 17px/1 ui-monospace, Menlo, monospace;
+  font: 500 calc(17 * var(--px)) / 1 ui-monospace, Menlo, monospace;
 }
 [data-theme='outdoor'] .key-form input {
   box-shadow: inset 0 0 0 2px #000;

@@ -351,7 +351,7 @@ export function cardIssues(card: Scorecard, course?: Course | null): CardIssue[]
   const { holes } = card;
   const n = holes.length;
   const short = card.unit === 'yards' ? 'yd' : 'm';
-  const say = (metres: number): string => `${printed(card, metres)} ${short}`;
+  const say = (metres: number): string => `${printed(card, metres)}\u00a0${short}`;
 
   for (const [field, name] of [['par', 'par'], ['strokeIndex', 'stroke index'], ['lengthM', 'length']] as const) {
     const gone = holes.filter((h) => h[field] === null).map((h) => h.number);

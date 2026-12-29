@@ -85,10 +85,10 @@ export function teeWords(t: TeeFacts, reachM: number, u: Units): [label: string,
   const rows = t.hazards.map((h): [string, string] => {
     const [from, to] = [u.show(h.reachM), u.show(h.carryM)];
     const what = h.count > 1 && h.kind === 'bunker' ? `${h.count} bunkers` : NAMES[h.kind];
-    if (h.side === 'across') return h.carryM <= reachM ? [`Carry the ${h.count > 1 && h.kind === 'bunker' ? 'bunkers' : what}`, `${to} ${u.short}`] : [`${upper(what)} across, starts at`, `${from} ${u.short}`];
-    return [`${upper(what)} ${h.side}`, to - from < 2 ? `${to} ${u.short}` : `${from} to ${to} ${u.short}`];
+    if (h.side === 'across') return h.carryM <= reachM ? [`Carry the ${h.count > 1 && h.kind === 'bunker' ? 'bunkers' : what}`, `${to}\u00a0${u.short}`] : [`${upper(what)} across, starts at`, `${from}\u00a0${u.short}`];
+    return [`${upper(what)} ${h.side}`, to - from < 2 ? `${to}\u00a0${u.short}` : `${from} to ${to}\u00a0${u.short}`];
   });
-  if (t.fairway && !t.fairway.goesOn && t.fairway.toM < reachM + 25) rows.push([`Fairway runs out${t.fairway.then ? `, then ${NAMES[t.fairway.then]}` : ''}`, `${u.show(t.fairway.toM)} ${u.short}`]);
+  if (t.fairway && !t.fairway.goesOn && t.fairway.toM < reachM + 25) rows.push([`Fairway runs out${t.fairway.then ? `, then ${NAMES[t.fairway.then]}` : ''}`, `${u.show(t.fairway.toM)}\u00a0${u.short}`]);
   return rows;
 }
 const upper = (s: string): string => `${s[0]!.toUpperCase()}${s.slice(1)}`;

@@ -22,7 +22,7 @@ export function suggestionWords(club: Club, s: Suggestion, u: Units): string {
   const name = clubWords(club.name, s.size);
   return inBag(club, s.size)?.estimate ? `Your ${name} is averaging ${to}. The estimate was ${from}.` : `Your ${name} is averaging ${to}, not ${from}.`;
 }
-export const shotsWords = (n: number, unsureM: number, u: Units): string => `From ${n} good ${n === 1 ? 'shot' : 'shots'}. Give or take ${Math.max(1, u.show(unsureM))} ${u.short}.`;
+export const shotsWords = (n: number, unsureM: number, u: Units): string => `From ${n} good ${n === 1 ? 'shot' : 'shots'}. Give or take ${Math.max(1, u.show(unsureM))}\u00a0${u.short}.`;
 
 /** "Of 31 shots, 8 went left, 6 straight and 17 right." Null when nobody knows where any was aimed. */
 export function sidesWords({ tally: t }: ClubRecord): string | null {

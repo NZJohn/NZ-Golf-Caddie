@@ -32,7 +32,7 @@
 .figure .row-value b {
   display: block;
   color: var(--ink);
-  font-size: 22px;
+  font-size: calc(22px + var(--more));
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -40,7 +40,7 @@
 }
 .figure .row-value small {
   display: block;
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
 }
 .share-bar {
   display: block;
@@ -64,7 +64,7 @@
 }
 .row.fact b small {
   color: var(--soft);
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   font-weight: 400;
 }
 
@@ -178,25 +178,25 @@ button.hole-line:active {
 }
 .hole-line > :nth-child(n + 3) {
   text-align: right;
-  font-size: 19px;
+  font-size: calc(19 * var(--px));
 }
 .hole-line > :first-child b {
-  font-size: 19px;
+  font-size: calc(19 * var(--px));
 }
 .hole-line small {
   display: block;
   color: var(--soft);
-  font-size: 13px;
+  font-size: calc(13 * var(--px));
   line-height: 1.15;
 }
 .hole-line.head {
   min-height: 44px;
   color: var(--soft);
-  font-size: 13px;
+  font-size: calc(13 * var(--px));
   line-height: 1.15;
 }
 .hole-line.head > :nth-child(n) {
-  font-size: 13px;
+  font-size: calc(13 * var(--px));
 }
 .over-bar i {
   display: block;

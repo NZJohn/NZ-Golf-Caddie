@@ -54,7 +54,7 @@ export function ToolPanel(p: Props) {
         onStop={() => setMarking(false)}
         onFix={(f) => {
           const away = distanceM(f.at, course.pack.centre);
-          if (away > AWAY_M) return `You’re ${Math.round(away / 1000)} km from this course. Mark it when you’re there, or place it on the map.`;
+          if (away > AWAY_M) return `You’re ${Math.round(away / 1000)}\u00a0km from this course. Mark it when you’re there, or place it on the map.`;
           p.setStanding(f);
           setMarking(false);
           return null;

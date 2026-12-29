@@ -114,7 +114,7 @@ const when = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { we
 /** ". 3 h 52 min", without the time it was paused. Nothing for a round that was forgotten and finished the next day. */
 const took = (ms: number): string => {
   const min = Math.round(ms / 60_000);
-  return min < 1 || min > 600 ? '' : min < 60 ? `. ${min} min` : `. ${Math.floor(min / 60)} h ${min % 60} min`;
+  return min < 1 || min > 600 ? '' : min < 60 ? `. ${min}\u00a0min` : `. ${Math.floor(min / 60)}\u00a0h ${min % 60}\u00a0min`;
 };
 
 /** How the person with the phone got on, hole by hole. */

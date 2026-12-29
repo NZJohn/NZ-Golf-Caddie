@@ -75,7 +75,7 @@ export function pace(s: RoundState, now: number): Pace {
 /** "2 h 5 min", "45 min" */
 export function sayMinutes(m: number): string {
   const n = Math.max(0, Math.round(m));
-  return n < 60 ? `${n} min` : n % 60 ? `${Math.floor(n / 60)} h ${n % 60} min` : `${n / 60} h`;
+  return n < 60 ? `${n}\u00a0min` : n % 60 ? `${Math.floor(n / 60)}\u00a0h ${n % 60}\u00a0min` : `${n / 60}\u00a0h`;
 }
 /** "About on pace", "12 min behind" or "8 min ahead". The usual pace is an estimate, so a few minutes mean nothing. */
 export const sayPace = (p: Pick<Pace, 'behind'>): string =>

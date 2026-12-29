@@ -259,7 +259,7 @@ function Body({ advice, s, forecast, units: u, onTheWay, weatherAgeMs, competiti
     return (
       <>
         <p className="sign-swing">{laser ?? to}.</p>
-        {competition && <p className="advice-why">{forecast ? `Forecast wind ${Math.round(forecast.kmh)} km/h from the ${compassPoint(forecast.fromDeg)}, ${sayAge(weatherAgeMs ?? 0)}.` : 'No forecast.'}</p>}
+        {competition && <p className="advice-why">{forecast ? `Forecast wind ${Math.round(forecast.kmh)}\u00a0km/h from the ${compassPoint(forecast.fromDeg)}, ${sayAge(weatherAgeMs ?? 0)}.` : 'No forecast.'}</p>}
       </>
     );
   }

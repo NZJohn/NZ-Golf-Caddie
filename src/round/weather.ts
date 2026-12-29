@@ -104,9 +104,9 @@ export function weatherAt(w: Weather | null | undefined, time: number): WeatherH
 export function sayAge(ms: number): string {
   const min = Math.floor(ms / 60_000);
   if (min < 2) return 'just now';
-  if (min < 60) return `${min} min old`;
+  if (min < 60) return `${min}\u00a0min old`;
   const h = Math.round(min / 60);
-  return h < 48 ? `${h} h old` : `${Math.round(h / 24)} days old`;
+  return h < 48 ? `${h}\u00a0h old` : `${Math.round(h / 24)} days old`;
 }
 
 const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] as const;

@@ -310,7 +310,7 @@ function Day({ s, bag, units: u }: { s: RangeSession; bag: Bag | null; units: Un
           step={50}
           min={0}
           max={u.show(2000)}
-          show={(v) => (d.altitudeM === null ? unset : `${v} ${u.short}`)}
+          show={(v) => (d.altitudeM === null ? unset : `${v}\u00a0${u.short}`)}
           onChange={(v) => set({ altitudeM: u.metres(v) })}
         />
         {(d.wind || d.tempC !== null || d.altitudeM !== null) && (

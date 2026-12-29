@@ -19,7 +19,7 @@
 .practice-bar p {
   flex: 1 1 8em;
   margin: 4px 0;
-  font-size: 1rem;
+  font-size: calc(16 * var(--px));
   line-height: 1.25;
 }
 /* Beside its button, and not on a line of its own above it. The words are short then. */
@@ -30,7 +30,7 @@
 @media (max-width: 340px) {
   .practice-bar p {
     margin: 2px 0;
-    font-size: 15px;
+    font-size: calc(15 * var(--px));
     line-height: 1.2;
   }
 }

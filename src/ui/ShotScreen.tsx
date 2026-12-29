@@ -160,7 +160,7 @@ export function ShotScreen({ bag, clubs, settings, units: u, wide }: Props) {
 
 const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 const summary = (c: Conditions): string =>
-  `${{ soft: 'Soft', normal: 'Normal', firm: 'Firm' }[c.firmness]}, ${c.tempC}°C${c.altitudeM ? `, ${c.altitudeM} m high` : ''}${c.aimFor === 'land' ? ', landing' : ''}`;
+  `${{ soft: 'Soft', normal: 'Normal', firm: 'Firm' }[c.firmness]}, ${c.tempC}°C${c.altitudeM ? `, ${c.altitudeM}\u00a0m high` : ''}${c.aimFor === 'land' ? ', landing' : ''}`;
 
 function Sign({ result, failed, c, u }: { result: Result | null; failed: boolean; c: Conditions; u: Units }) {
   if (failed) return <Notice title="No answer" text="The calculator stopped. Change any number to try again." />;
@@ -287,7 +287,7 @@ function Working({ a, c, u }: { a: Answer; c: Conditions; u: Units }) {
             <Fact label={c.height < 0 ? 'Downhill' : c.height > 0 ? 'Uphill' : 'Height'} value={signed(p.height)} />
             <Fact label="Wind" value={signed(p.wind)} />
             <Fact label="Air temperature and altitude" value={signed(p.air)} />
-            <Fact strong label="Plays like" value={`${p.total} ${u.short}`} />
+            <Fact strong label="Plays like" value={`${p.total}\u00a0${u.short}`} />
           </>
         )}
       </Group>

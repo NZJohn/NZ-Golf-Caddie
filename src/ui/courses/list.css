@@ -99,7 +99,7 @@
   line-height: 1.25;
 }
 .course small {
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   color: var(--soft);
 }
 .course .lacks {
@@ -112,7 +112,7 @@
   padding: 3px 9px;
   border-radius: 12px;
   font-style: normal;
-  font-size: 14px;
+  font-size: calc(14 * var(--px));
   font-weight: 600;
   background: var(--warn-bg);
   color: var(--warn-ink);
@@ -145,7 +145,7 @@
 }
 .all h3 {
   padding: 4px 16px 0;
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   font-weight: 600;
   color: var(--soft);
 }
@@ -167,7 +167,7 @@
   font-variant-numeric: tabular-nums;
 }
 .getting .soft {
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   color: var(--soft);
 }
 .progress {
@@ -190,7 +190,7 @@
   border: 2px solid #000;
 }
 .score b {
-  font-size: 22px;
+  font-size: calc(22px + var(--more));
   font-weight: 700;
   color: var(--ink);
 }
@@ -216,7 +216,7 @@
 }
 .hole b {
   text-align: left;
-  font-size: 20px;
+  font-size: calc(20px + var(--more));
   font-weight: 700;
 }
 :is(.hole .rough, .hole .varies) {
@@ -224,7 +224,7 @@
 }
 .group > .hole.head {
   padding: 12px 16px 4px;
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   color: var(--soft);
 }
 .hole.head span:first-child {

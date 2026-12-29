@@ -51,7 +51,7 @@ export function WhereAmI({ gps: { fix, old }, units }: Props) {
   }, [map, at, note]);
 
   if (!fix || !at || !shape) return null;
-  const within = units ? units.say(accuracyM) : `${Math.round(accuracyM)} m`;
+  const within = units ? units.say(accuracyM) : `${Math.round(accuracyM)}\u00a0m`;
   return (
     <>
       <Shapes id="me" data={shape} layers={LAYERS} />

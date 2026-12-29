@@ -26,12 +26,12 @@
   min-height: 52px;
   padding: 6px 0 6px 14px;
   text-align: left;
-  font-size: 15px;
+  font-size: calc(15 * var(--px));
   line-height: 1.2;
 }
 .plan-open b {
   color: var(--letter);
-  font-size: 17px;
+  font-size: calc(17 * var(--px));
 }
 .plan-past {
   color: rgba(255, 255, 255, 0.86);
