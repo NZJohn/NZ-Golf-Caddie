@@ -34,7 +34,7 @@ export function WhySheet({ smart, asked, scene, settings, units: u, bag, clubs }
       <p className="lead">
         {smart.why.replace(/\.$/, '')}. {confidenceWords(smart.confidence, asked.setup)}.
       </p>
-      <SideView scene={scene} from={from} choice={best} flag={asked.flag} units={u} stance={stance} advice={trees} underTrees={lie === 'trees'} />
+      <SideView scene={scene} from={from} choice={best} flag={asked.flag} units={u} stance={stance} advice={trees} underTrees={lie === 'trees'} leftHanded={bag.leftHanded} />
       <Group
         title={
           <>

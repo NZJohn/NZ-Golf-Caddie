@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Bag, Settings } from '../bag/model.ts';
 import { useSavedCourses } from '../store/courses.ts';
@@ -187,6 +188,7 @@ function BagSettings({ bag, bags }: { bag: Bag; bags: Bag[] }) {
         </label>
         <NumberRow id="hcp" label="Handicap" hint="Used to guess your scatter" unit="" decimals min={0} max={54} value={bag.handicap} onChange={(handicap) => void saveBag(bag.id, { handicap })} />
       </Group>
+      <LeftHanded bag={bag} />
       <Group title="When you measured your distances" note="Cold or heavy air shortens every club. These let the app allow for the difference on the day.">
         <Stepper label="Temperature" value={bag.measuredTempC} min={-5} max={40} unit="°C" onChange={(measuredTempC) => void saveBag(bag.id, { measuredTempC })} />
         <Stepper label="Height above sea level" value={bag.measuredAltitudeM} step={50} min={0} max={1500} unit="m" onChange={(measuredAltitudeM) => void saveBag(bag.id, { measuredAltitudeM })} />
@@ -210,6 +212,16 @@ function BagSettings({ bag, bags }: { bag: Bag; bags: Bag[] }) {
         onAction={() => void deleteBag(bag)}
       />
     </SubPage>
+  );
+}
+
+function LeftHanded({ bag }: { bag: Bag }) {
+  // Before there was a switch, the app told left-handers to put a draw in as a fade.
+  const curved = useLiveQuery(() => db.clubs.where('bagId').equals(bag.id).filter((c) => c.shape !== 'straight').count(), [bag.id]);
+  return (
+    <Group note={bag.leftHanded && curved ? 'A draw now goes left to right. If you swapped draw and fade on your clubs to make up for that, swap them back.' : undefined}>
+      <Switch label="I play left-handed" hint="Turns round draws, fades and side slopes" value={!!bag.leftHanded} onChange={(leftHanded) => void saveBag(bag.id, { leftHanded })} />
+    </Group>
   );
 }
 

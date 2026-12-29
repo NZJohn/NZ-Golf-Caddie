@@ -353,7 +353,7 @@ function scaled(x: SwingHere, w: Air, d: Down, startDeg: number): Flown {
   const path: number[] = [];
   const add = (px: number, py: number, pz: number) => {
     const share = px / far;
-    path.push(share, py - side * share + (share < 1 ? curveAt(x.club.shape, far, share) : 0), pz - level * share);
+    path.push(share, py - side * share + (share < 1 ? curveAt(x.pattern.shape, far, share) : 0), pz - level * share);
   };
   // Close in, where a tree matters most, the ball covers a lot of ground between points. High up there is nothing to meet.
   for (let j = 0; j < p.length; j += j < 18 || p[j + 2]! < HIGH ? 3 : 6) {
@@ -610,7 +610,7 @@ export function range(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: TunedBag
 
   const swings: SwingHere[] = usable.map(({ club, t }) => {
     const carryM = t.carry * (t.lie ?? 1);
-    const pattern = patternOf({ club, size: t.size, carryM, handicap: bag.handicap, lieSpread: wild, accuracyM });
+    const pattern = patternOf({ club, size: t.size, carryM, handicap: bag.handicap, leftHanded: bag.leftHanded, lieSpread: wild, accuracyM });
     return { club, t, pattern, shots: scatter(pattern, SHOTS), usual: carryM + t.roll, goes: carryM + t.roll };
   });
 

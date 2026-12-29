@@ -6,7 +6,7 @@
  * `Club.scatter` has them.
  */
 import { estimateSpread, type Spread } from '../bag/estimate.ts';
-import type { Club } from '../bag/model.ts';
+import { curveOf, type Club, type Shape } from '../bag/model.ts';
 import type { SwingSize } from './calibrate.ts';
 
 export interface PatternQuestion {
@@ -15,6 +15,7 @@ export interface PatternQuestion {
   /** What this swing carries from this lie on a still day. */
   carryM: number;
   handicap: number | null;
+  leftHanded?: boolean | undefined;
   /** `LieEffect.spread`. */
   lieSpread: number;
   /** How far out the position could be. Null when it is known. */
@@ -31,8 +32,10 @@ export interface Pattern {
   pull: [long: number, right: number];
   /** Metres right (+) or left of the target that the player's own shots finish round. Missing when only the usual miss is known. */
   rightM?: number;
-  /** For a shot that curves: how much shorter one that finishes right is. */
+  /** For a shot that curves: how much shorter one that finishes right is, or left for a left-hander. */
   lean: number;
+  /** The way it curves, whichever hand the player is: see `curveOf`. */
+  shape: Shape;
 }
 
 /** Harder to judge than a full swing. */
@@ -60,7 +63,8 @@ export function patternOf(q: PatternQuestion): Pattern {
     bad: Math.min(MOST_BAD, (own?.bad ?? 0.06 + 0.006 * Math.max(0, clampHandicap(q.handicap))) * Math.sqrt(q.lieSpread)),
     pull: [miss[0]!, own ? 0 : miss[1]!],
     ...(own && { rightM: own.right * q.carryM }),
-    lean: club.shape === 'straight' ? 0 : 0.3,
+    lean: club.shape === 'straight' ? 0 : q.leftHanded ? -0.3 : 0.3,
+    shape: curveOf(club.shape, q.leftHanded),
   };
 }
 

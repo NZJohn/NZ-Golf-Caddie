@@ -26,15 +26,16 @@ interface Props {
   stance?: Stance | null;
   advice?: TreeAdvice | null;
   underTrees?: boolean;
+  leftHanded?: boolean | undefined;
 }
 
-export function SideView({ scene, from, choice, flag, units: u, stance, advice, underTrees }: Props) {
+export function SideView({ scene, from, choice, flag, units: u, stance, advice, underTrees, leftHanded }: Props) {
   const competition = useCompetition();
   const v = useMemo(() => (competition ? null : sideView(scene, from, choice, flag, underTrees)), [competition, scene, from[0], from[1], choice, flag[0], flag[1], underTrees]);
   if (!v) return null;
   const { option } = choice;
   const trees = treeWords(v.trees, u);
-  const slope = stance ? stanceWords(stance) : [];
+  const slope = stance ? stanceWords(stance, leftHanded) : [];
   const ways = v.trees.verdict === 'clear' ? [] : (advice?.ways ?? []);
   const scale = scaleOf(v);
   return (

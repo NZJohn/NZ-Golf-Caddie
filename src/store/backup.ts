@@ -37,6 +37,7 @@ const isDistance = (v: unknown): boolean => v === null || (isObject(v) && isNumb
 
 const isBag = (v: unknown): v is Bag =>
   isObject(v) && isText(v.id) && isText(v.name) && (v.handicap === null || isNumber(v.handicap, -20, 60)) &&
+  (v.leftHanded === undefined || typeof v.leftHanded === 'boolean') &&
   isNumber(v.measuredTempC, -40, 60) && isNumber(v.measuredAltitudeM, -500, 5000) && isNumber(v.updatedAt);
 
 const isMonitor = (v: unknown): boolean =>

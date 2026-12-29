@@ -170,7 +170,7 @@ export function ClubEditor({ club, clubs, bag, units: u, learned }: { club: Club
       {hits && <FromShots club={c} learned={learned} units={u} onUse={({ carry, total, monitor, threeQuarter, half }) => set({ carry, total, monitor, threeQuarter, half })} />}
 
       {hits && (
-        <Group title="Ball flight" note="How much these change a shot is an estimate. Shape and miss count on a course, and not on the Shot tab. Draw is right to left here and fade left to right, so swap them if you play left-handed.">
+        <Group title="Ball flight" note={`How much these change a shot is an estimate. Shape and miss count on a course, and not on the Shot tab. A draw goes ${bag.leftHanded ? 'left to right, and a fade right to left, because you play left-handed' : 'right to left, and a fade left to right. If you play left-handed, say so in Settings, Player and bag, and they swap'}.`}>
           <div className="row stack">
             <Choice label="Height" value={c.trajectory} options={[['low', 'Low'], ['normal', 'Normal'], ['high', 'High']]} onChange={(trajectory) => set({ trajectory })} />
           </div>

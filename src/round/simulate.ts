@@ -227,7 +227,8 @@ export function finish(shot: Pick<Shot, 'id' | 'hole' | 'from' | 'target' | 'clu
     };
     // A ball on a slope comes out higher or lower, and off to one side.
     const slopes = (scene && stanceAt(scene, shot.from, line, { lie: lying })) ?? LEVEL;
-    const [long, side] = oneShot(patternOf({ club, size: t.size, carryM: reach, handicap: bag.handicap, lieSpread: lie.spread * slopeSpread(slopes), accuracyM: null }), next);
+    const pattern = patternOf({ club, size: t.size, carryM: reach, handicap: bag.handicap, leftHanded: bag.leftHanded, lieSpread: lie.spread * slopeSpread(slopes), accuracyM: null });
+    const [long, side] = oneShot(pattern, next);
     const carry = Math.max(5, reach + long);
     const swing = (v: number) => ({ ...t.launch, ballSpeedMph: v });
     const speed = speedForCarry(swing, carry, measuredAir(bag)) ?? (t.launch.ballSpeedMph * carry) / reach;
@@ -242,7 +243,7 @@ export function finish(shot: Pick<Shot, 'id' | 'hole' | 'from' | 'target' | 'clu
       return cellAt(scene, ...localFrame(scene.origin).toXY(place(x, y)));
     };
     const kind = (x: number): number => (at(x, down[1]) < 0 ? ON.rough : scene!.surface[at(x, down[1])]!);
-    const caught = scene && treeHit(scene, at, path, club.shape, lying === 'trees', next());
+    const caught = scene && treeHit(scene, at, path, pattern.shape, lying === 'trees', next());
     if (caught) [down, tree] = [caught, true];
     const slope = (ground(down[0] + 2, down[1]) - ground(down[0] - 2, down[1])) / 4;
     const run = landing && !landing.hitWhileRising && !tree ? roll({ base: t.roll, baseLandingDeg: t.landingDeg, landingDeg: landing.landingDeg, firmness: s.firmness, slope }) : 0;

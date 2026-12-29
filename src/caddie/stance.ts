@@ -145,12 +145,13 @@ const named = (pct: number, what: string): string => {
   return `${word}${word ? what : what[0]!.toUpperCase() + what.slice(1)}, about ${Math.round(Math.abs(pct))}%`;
 };
 /** What a golfer would say about the lie, and what to expect. Empty on level ground. "Uphill lie, about 8%. It comes out higher and stops sooner." */
-export function stanceWords(s: Stance): string[] {
+export function stanceWords(s: Stance, leftHanded = false): string[] {
   const out: string[] = [];
   if (s.upPct) out.push(`${named(s.upPct, s.upPct > 0 ? 'uphill lie' : 'downhill lie')}. ${s.upPct > 0 ? 'The ball comes out higher and stops sooner' : 'The ball comes out lower and runs on'}.`);
   if (s.rightPct) {
-    const [high, low] = s.rightPct > 0 ? ['above', 'left'] : ['below', 'right'];
-    out.push(`${named(s.rightPct, 'side slope')}. The ball is ${high} your feet if you’re right-handed, and tends to go ${low}.`);
+    const low = s.rightPct > 0 ? 'left' : 'right';
+    const high = (s.rightPct > 0) === leftHanded ? 'below' : 'above';
+    out.push(`${named(s.rightPct, 'side slope')}. The ball is ${high} your feet${leftHanded ? '' : ' if you’re right-handed'}, and tends to go ${low}.`);
   }
   return out;
 }

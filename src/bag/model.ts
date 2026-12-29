@@ -48,6 +48,8 @@ export interface Bag {
   id: string;
   name: string;
   handicap: number | null;
+  /** Missing means right-handed, or that nobody has said. */
+  leftHanded?: boolean;
   /** The conditions the distances were measured in. */
   measuredTempC: number;
   measuredAltitudeM: number;
@@ -85,6 +87,9 @@ export interface Settings {
   /** When they said no to a change that their shots suggested, by club and swing: see `swingKey` in ../stats/learn.ts. */
   noChange?: Record<string, number>;
 }
+
+/** The way a shape curves, in a right-hander's words: a draw from right to left. A left-hander's goes the other way. */
+export const curveOf = (shape: Shape, leftHanded = false): Shape => (!leftHanded || shape === 'straight' ? shape : shape === 'draw' ? 'fade' : 'draw');
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'app',
