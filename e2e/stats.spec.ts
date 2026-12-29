@@ -1,9 +1,12 @@
 /** "Your game": the numbers from finished rounds, how they go over time, records, and a hole's past while playing it. */
 import type { Page } from '@playwright/test';
+import { sayFirst } from '../src/stats/first.ts';
 import { courseRecords, topRecords } from '../src/stats/records.ts';
 import { count, holeHistory, type Measure } from '../src/stats/summary.ts';
 import { sayCount, sayHistory, sayHistoryShort, sayOver } from '../src/stats/statWords.ts';
 import type { Round } from '../src/round/types.ts';
+import { UNITS } from '../src/ui/units.ts';
+import { madePlayer } from '../tests/madeRounds.ts';
 import { forecast } from './forecast.ts';
 import { button, choose, expect, heading, settled, test, turn } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
@@ -32,7 +35,8 @@ test('from the Play screen: the numbers, one over time, a round behind it, and b
   for (const [m, name] of [['fairways', 'Fairways hit'], ['greens', 'Greens hit'], ['putts', 'Putts'], ['upAndDowns', 'Up and downs'], ['par4', 'Par 4s'], ['score', 'Score']] as [Measure, string][]) {
     await expect(row(page, name), name).toContainText(sayCount(m, count(m, twelve.facts)).big);
   }
-  await expect(board(page)).toContainText('par on average');
+  const first = sayFirst([...twelve.facts].reverse(), 18, UNITS.metres);
+  await expect(board(page)).toHaveText(first.title + first.text);
   await settled(page);
   await shot(page, `stats-game-${project()}`);
 
@@ -57,6 +61,21 @@ test('from the Play screen: the numbers, one over time, a round behind it, and b
   await expect(heading(page, 'Your game')).toBeVisible();
   await button(page, 'Back').tap();
   await expect(heading(page, 'Play')).toBeVisible();
+});
+
+test('where shots go comes first, once that is clear, and it opens the page about it', async ({ page }) => {
+  const s = season(14, 'chipper', { courses: [WANAKA], player: madePlayer(18, { skill: { short: 54 } }) });
+  const said = sayFirst([...s.facts].reverse(), 18, UNITS.metres);
+  expect(said).toMatchObject({ lost: true, title: expect.stringContaining('round the green') });
+  await putSeason(page, s);
+  await openAt(page, 'play/stats');
+  await ready(page, 14);
+  await expect(board(page)).toHaveText(said.title + said.text);
+  await settled(page);
+  await shot(page, `stats-first-${project()}`);
+  await board(page).tap();
+  await expect(heading(page, 'Where you lose shots')).toBeVisible();
+  await expect(board(page)).toHaveText(said.title + said.text);
 });
 
 test('the drawing: by round and by month, and a tap reads one', async ({ page }) => {

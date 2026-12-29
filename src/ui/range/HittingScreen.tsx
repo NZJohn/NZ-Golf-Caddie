@@ -21,12 +21,14 @@ interface Now {
   size: SwingSize;
   /** The distance so far, as typed. */
   typed: string;
+  /** It came in one go, from a round number or an undone ball, so the next digit starts a new one. */
+  whole: boolean;
 }
 const KEY = 'golf-caddie-range-now';
 /** What isn't saved with a ball yet, and mustn't go with a reload either. */
 function useNow(session: string): [Now, (change: Partial<Now>) => void] {
   const [now, setNow] = useState<Now>(() => {
-    const fresh: Now = { session, clubId: null, size: 'full', typed: '' };
+    const fresh: Now = { session, clubId: null, size: 'full', typed: '', whole: false };
     try {
       const was = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Now | null;
       return was?.session === session ? { ...fresh, ...was } : fresh;
@@ -78,13 +80,14 @@ export function HittingScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
   const middle = n && n.good >= 3 && Math.abs((n.middleM ?? expect) - expect) > 10 ? n.middleM! : expect;
   const near = middle > 0 ? [-10, -5, 0, 5, 10].map((d) => Math.round(u.show(middle) / 5) * 5 + d).filter((d) => d > 0) : [];
 
-  const key = (digit: string) => setNow({ typed: (now.typed + digit).replace(/^0+/, '').slice(0, 3) });
+  const type = (typed: string, whole = false) => setNow({ typed, whole });
+  const key = (digit: string) => type(((now.whole ? '' : now.typed) + digit).replace(/^0+/, '').slice(0, 3));
   const save = async (e: React.MouseEvent, how: { side?: Side; mishit?: boolean }) => {
     if (!swing || busy.current || bounced(e)) return;
     busy.current = true;
     const { typed } = now;
     const ball = { ...swing, carryM: ready ? u.metres(far) : 0, rightM: null, mishit: false, ...how };
-    setNow({ typed: '', clubId: swing.clubId, size });
+    setNow({ typed: '', whole: false, clubId: swing.clubId, size });
     try {
       await addBall(s.id, ball);
       navigator.vibrate?.(60);
@@ -103,7 +106,7 @@ export function HittingScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
     try {
       const b = await takeLast(s.id);
       if (!b) return;
-      setNow({ typed: b.carryM > 0 ? String(u.show(b.carryM)) : '', clubId: b.clubId, size: b.size });
+      setNow({ typed: b.carryM > 0 ? String(u.show(b.carryM)) : '', whole: true, clubId: b.clubId, size: b.size });
       announce(`Ball taken out. ${ballWords(b, u)}`);
     } catch {
       toast('That didn’t save. Try again.');
@@ -172,11 +175,11 @@ export function HittingScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
                 <b className={now.typed ? '' : 'none'}>{now.typed || '–'}</b> {u.short}
               </p>
               <p className="range-story">{soFar(n, u)}</p>
-              <p className="range-last">{last ? `Last ball ${ballWords(last, u)}.` : 'Type how far it landed, then tap which side.'}</p>
+              <p className="range-last">{far > MAX_FAR ? `Nobody hits it ${far} ${u.short}. Check the number.` : last ? `Last ball ${ballWords(last, u)}.` : 'Type how far it landed, then tap which side.'}</p>
             </div>
             <div className="range-keys" role="group" aria-label={`How far it landed, ${u.long}`}>
               {near.map((d) => (
-                <button key={`near ${d}`} className="near" aria-label={`About ${d}`} aria-pressed={now.typed === String(d)} onClick={() => setNow({ typed: String(d) })}>
+                <button key={`near ${d}`} className="near" aria-label={`About ${d}`} aria-pressed={now.typed === String(d)} onClick={() => type(String(d), true)}>
                   {d}
                 </button>
               ))}
@@ -185,14 +188,14 @@ export function HittingScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
                   {k}
                 </button>
               ))}
-              <button className="digit tool" disabled={!now.typed} onClick={() => setNow({ typed: '' })}>
+              <button className="digit tool" disabled={!now.typed} onClick={() => type('')}>
                 Clear
               </button>
               <button className="digit" onClick={() => key('0')}>
                 0
               </button>
-              <button className="digit tool" aria-label="Delete the last digit" disabled={!now.typed} onClick={() => setNow({ typed: now.typed.slice(0, -1) })}>
-                <Icon name="back" />
+              <button className="digit tool" aria-label="Delete the last digit" disabled={!now.typed} onClick={() => type(now.typed.slice(0, -1))}>
+                <Icon name="rub" />
               </button>
             </div>
             <div className="range-side">

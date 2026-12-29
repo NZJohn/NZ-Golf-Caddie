@@ -25,9 +25,9 @@ const lostTo = (s: Season, target: number) => whereLost(newestFirst(s.facts), ta
 test('someone who chips badly is told so, with the numbers behind it and what to do', async ({ page }) => {
   await putSeason(page, chipper);
   await openAt(page, 'play/stats');
-  const way = main(page).getByRole('link', { name: /^Where you lose shots/ });
-  await expect(way).toContainText('You lose shots round the green', { timeout: 30_000 });
-  await way.tap();
+  // The board on "Your game" says it first, and there is a row further down as well.
+  await expect(board(page)).toContainText('You lose shots round the green', { timeout: 30_000 });
+  await main(page).getByRole('link', { name: /^Where you lose shots/ }).tap();
   await expect(heading(page, 'Where you lose shots')).toBeVisible();
   const w = lostTo(chipper, 18);
   expect(w.worst).toContain('short');

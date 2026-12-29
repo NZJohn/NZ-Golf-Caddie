@@ -27,33 +27,33 @@ export function session(id: string, more: Partial<RangeSession> = {}): RangeSess
     ...more,
   };
 }
+/** Straight into the database, behind the app's back. */
+export const put = (page: Page, records: Record<string, object[]>): Promise<void> =>
+  page.evaluate(async (all) => {
+    const db = await new Promise<IDBDatabase>((ok, no) => {
+      const r = indexedDB.open('golf-caddie');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+    await new Promise<void>((ok, no) => {
+      const t = db.transaction(Object.keys(all), 'readwrite');
+      for (const [table, list] of Object.entries(all)) for (const row of list) t.objectStore(table).put(row);
+      t.oncomplete = () => ok();
+      t.onerror = () => no(t.error);
+    });
+    db.close();
+  }, records);
 /** A golfer with a full bag, and these on the phone. */
 export async function putRange(page: Page, ranges: RangeSession[], settings: object = {}): Promise<void> {
   await page.goto('./');
   await page.getByRole('heading', { level: 1 }).first().waitFor();
   const clubs = courseBag().map((c) => (c.id === 'sw' ? { ...c, threeQuarter: { metres: 62, estimate: true }, half: { metres: 49, estimate: true } } : c));
-  await page.evaluate(
-    async (records) => {
-      const db = await new Promise<IDBDatabase>((ok, no) => {
-        const r = indexedDB.open('golf-caddie');
-        r.onsuccess = () => ok(r.result);
-        r.onerror = () => no(r.error);
-      });
-      await new Promise<void>((ok, no) => {
-        const t = db.transaction(Object.keys(records), 'readwrite');
-        for (const [table, list] of Object.entries(records)) for (const row of list) t.objectStore(table).put(row);
-        t.oncomplete = () => ok();
-        t.onerror = () => no(t.error);
-      });
-      db.close();
-    },
-    {
-      bags: [{ id: 'bag', name: 'My bag', handicap: 18, measuredTempC: 15, measuredAltitudeM: 0, updatedAt: 1 }],
-      clubs,
-      settings: [{ id: 'app', activeBagId: 'bag', ...settings }],
-      ranges,
-    } as Record<string, object[]>,
-  );
+  await put(page, {
+    bags: [{ id: 'bag', name: 'My bag', handicap: 18, measuredTempC: 15, measuredAltitudeM: 0, updatedAt: 1 }],
+    clubs,
+    settings: [{ id: 'app', activeBagId: 'bag', ...settings }],
+    ranges,
+  });
   await page.goto('./#bag/range');
   await page.reload();
 }

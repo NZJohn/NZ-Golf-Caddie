@@ -8,7 +8,8 @@ import { Estimate, Icon, Stepper } from '../controls.tsx';
 import { useWidth } from '../FlightChart.tsx';
 import { BackButton, Group, Screen, Sheet } from '../layout.tsx';
 import { Share } from './charts.tsx';
-import { ownHandicap, targetOf, type StatsProps } from './props.ts';
+import { ownHandicap, targetHandicap } from './handicap.ts';
+import type { StatsProps } from './props.ts';
 import { NoneFit, Which } from './Which.tsx';
 import './stats.css';
 import './lost.css';
@@ -16,7 +17,7 @@ import './lost.css';
 export default function LostScreen(p: StatsProps) {
   const { all, rounds, working, settings, units } = p;
   const mine = ownHandicap(p);
-  const target = targetOf(p);
+  const target = targetHandicap(p);
   const w = useMemo(() => whereLost(rounds, target, units), [rounds, target, units]);
   const said = w && sayWhereLost(w);
   return (

@@ -75,6 +75,13 @@ describe('a session on the phone', () => {
     expect(await db.ranges.get(id)).toMatchObject({ note: 'Off the mat', shots: [{ carryM: 120 }, { carryM: 131 }] });
     expect(store.length).toBe(0);
   });
+  it('Finish still finishes after the phone’s clock is put back', async () => {
+    const id = await startSession('b');
+    await addBall(id, ball(120));
+    await db.ranges.update(id, { detailsAt: Date.now() + 3_600_000 });
+    await changeRange(id, { set: { finishedAt: 7 } });
+    expect(await the(id)).toMatchObject({ finishedAt: 7 });
+  });
   it('says so when there is no room anywhere', async () => {
     const id = await startSession('b');
     store.full = true;

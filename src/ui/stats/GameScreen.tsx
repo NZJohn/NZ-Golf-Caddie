@@ -1,9 +1,11 @@
-import { changeIn, count, eachRound, scoreKinds, KINDS, summarise, type Measure, HOW } from '../../stats/summary.ts';
-import { AVERAGES, NAMES, sayChange, sayCount, sayOver } from '../../stats/statWords.ts';
+import { useMemo } from 'react';
+import { sayFirst } from '../../stats/first.ts';
+import { count, HOW, KINDS, scoreKinds, summarise, type Measure } from '../../stats/summary.ts';
+import { AVERAGES, NAMES, sayCount } from '../../stats/statWords.ts';
 import { BackButton, Group, LinkRow, Screen } from '../layout.tsx';
 import { ShareAll } from '../share/ShareSheet.tsx';
 import { FigureRow, Share, Strip } from './charts.tsx';
-import { LostRow } from './LostRow.tsx';
+import { targetHandicap } from './handicap.ts';
 import type { StatsProps } from './props.ts';
 import { NoneFit, Which } from './Which.tsx';
 import './stats.css';
@@ -26,7 +28,7 @@ export function GameScreen(p: StatsProps) {
       <div className="far">
         {rounds.length > 0 && <Rest rounds={rounds} />}
         <Group>
-          <LostRow {...p} />
+          <LinkRow href="#play/stats/lost" icon="slope" colour="#b3261e" label="Where you lose shots" />
           <LinkRow href="#play/stats/caddie" icon="bag" colour="#14763b" label="The caddie’s club or yours" />
           <LinkRow href="#play/stats/records" icon="star" colour="#8a5a00" label="Records" />
         </Group>
@@ -38,20 +40,23 @@ export function GameScreen(p: StatsProps) {
 
 const where = (m: Measure): string => `#play/stats/trends/${m}`;
 
-function First({ rounds }: StatsProps) {
-  const { overPar } = summarise(rounds);
-  const points = eachRound('score', rounds);
-  const only = rounds.length === 1 ? rounds[0]! : null;
-  return (
+function First(p: StatsProps) {
+  const { rounds, units } = p;
+  const target = targetHandicap(p);
+  const { title, text, lost } = useMemo(() => sayFirst(rounds, target, units), [rounds, target, units]);
+  const said = (
+    <>
+      <h2 className="sign-title">{title}</h2>
+      <p>{text}</p>
+    </>
+  );
+  return lost ? (
+    <a className="sign first" href="#play/stats/lost">
+      {said}
+    </a>
+  ) : (
     <section className="sign first" aria-label="Your game in short">
-      <h2 className="sign-title">{only ? 'One round so far' : overPar === null ? `${rounds.length} rounds` : `${sayOver(overPar)} on average`}</h2>
-      <p>
-        {only
-          ? `${only.strokes === null ? 'It' : `${only.strokes} at ${only.courseName}. It`} takes about five rounds before the numbers here say much about your game.`
-          : overPar === null
-            ? 'The cards you played from have no par, so your scores can’t be compared with it. You can add par on the course’s own page.'
-            : `For 18 holes. ${sayChange('score', changeIn('score', points), points.length)}`}
-      </p>
+      {said}
     </section>
   );
 }
