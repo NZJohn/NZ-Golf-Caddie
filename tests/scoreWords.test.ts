@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bestAndWorst, cardNotes, headline, holeLabel, holesLabel, sayAgainstPar, sayResult, sayStrokes, sayTally, standings } from '../src/round/scoreWords.ts';
-import { fromMarks, onEdge } from '../src/round/marks.ts';
+import { countWords, fromMarks, movedSince, onEdge, withPutts } from '../src/round/marks.ts';
 import { scoreRound } from '../src/round/scoring.ts';
 import type { RoundState } from '../src/round/types.ts';
 import { card, INDEX, PARS, played, player, round, twice } from './roundHelp.ts';
@@ -98,34 +98,88 @@ describe('words for a hole', () => {
 });
 
 describe('a score from the marked shots', () => {
-  const from = (add: (d: ReturnType<typeof diary>) => void) => {
+  type Last = { moved?: boolean; wentIn?: boolean };
+  const from = (add: (d: ReturnType<typeof diary>) => void, last?: Last) => {
     const d = diary();
     add(d);
-    return fromMarks(replay(aRound(), d.events), 'h1');
+    return fromMarks(replay(aRound(), d.events), 'h1', last);
   };
-  it('puts in two putts when none were marked, and says so', () => {
+  const putt = (id: string, more = {}) => ({ kind: 'shot' as const, shot: aShot(id, 'h1', { lie: 'green', ...more }) });
+  const far = (id: string) => ({ kind: 'shot' as const, shot: aShot(id) });
+  /** What the sheet says after "In the hole", with this many putts tapped where it asks. */
+  const says = (m: ReturnType<typeof from>, more = 0) => m && countWords(withPutts(m, more));
+
+  it('asks how many putts when none were marked, and guesses nothing', () => {
     expect(from(() => undefined)).toBeNull();
-    const three = from((d) => ['a', 'b', 'c'].forEach((id) => d.add({ kind: 'shot', shot: aShot(id) })));
-    expect(three).toEqual({ score: { strokes: 5, putts: 2, penalties: 0, pickedUp: false }, shots: 3, puttsGuessed: true });
+    const three = from((d) => ['a', 'b', 'c'].forEach((id) => d.add(far(id))), { moved: false });
+    expect(three).toEqual({ shots: 3, putts: 0, penalties: 0, asks: true });
+    expect([0, 1, 2].map((n) => says(three, n))).toEqual(['3 shots and no putts: 3.', '3 shots to the green and 1 putt: 4.', '3 shots to the green and 2 putts: 5.']);
+    expect(withPutts(three!, 2)).toEqual({ strokes: 5, putts: 2, penalties: 0, pickedUp: false });
   });
-  it('counts putts and penalties that were marked', () => {
+  it('counts the last putt marked as the one that went in, once', () => {
+    const all = (d: ReturnType<typeof diary>) => (d.add(far('a')), d.add(putt('b')), d.add(putt('c')));
+    expect(from(all, { moved: false })).toEqual({ shots: 1, putts: 2, penalties: 0, asks: false });
+    expect(says(from(all, { moved: false }))).toBe('1 shot to the green and 2 putts: 3.');
+  });
+  it('asks how many more when only the first was marked and the ball has moved since', () => {
+    const first = from((d) => (d.add(far('a')), d.add(far('b')), d.add(putt('c'))), { moved: true });
+    expect(first).toEqual({ shots: 2, putts: 1, penalties: 0, asks: true });
+    expect([0, 1].map((n) => says(first, n))).toEqual(['2 shots to the green and 1 putt: 3.', '2 shots to the green and 2 putts: 4.']);
+  });
+  it('counts two marks at the same spot as two putts, and an undone one not at all', () => {
+    const twice = (d: ReturnType<typeof diary>) => (d.add(far('a')), d.add(putt('b')), d.add(putt('c')));
+    expect(from(twice, { moved: false })).toMatchObject({ shots: 1, putts: 2, asks: false });
+    const undone = (d: ReturnType<typeof diary>) => (twice(d), d.add({ kind: 'undo', event: 'e3' }));
+    expect(from(undone, { moved: false })).toMatchObject({ shots: 1, putts: 1, asks: false });
+    // With every putt taken back, the last mark is from off the green again.
+    expect(from((d) => (d.add(far('a')), d.add(putt('b')), d.add({ kind: 'undo', event: 'e2' })), { moved: false })).toMatchObject({ shots: 1, putts: 0, asks: true });
+  });
+  it('takes a long one that went in for the last, wherever they are now', () => {
+    const two = from((d) => (d.add(far('a')), d.add(far('b'))), { moved: true, wentIn: true });
+    expect(two).toMatchObject({ shots: 2, putts: 0, asks: false });
+    expect(says(two)).toBe('2 shots and no putts: 2.');
+  });
+  it('counts penalties that were marked', () => {
     const s = from((d) => {
       d.add({ kind: 'shot', shot: aShot('a', 'h1', { lie: 'tee' }) });
       d.add({ kind: 'penalty', hole: 'h1', why: 'water', strokes: 1, at: null });
-      d.add({ kind: 'shot', shot: aShot('b') });
-      d.add({ kind: 'shot', shot: aShot('c', 'h1', { lie: 'green' }) });
-    });
-    expect(s).toEqual({ score: { strokes: 4, putts: 1, penalties: 1, pickedUp: false }, shots: 2, puttsGuessed: false });
+      d.add(far('b'));
+      d.add(putt('c'));
+    }, { moved: false });
+    expect(s).toEqual({ shots: 2, putts: 1, penalties: 1, asks: false });
+    expect(says(s)).toBe('2 shots to the green, 1 penalty stroke and 1 putt: 4.');
+  });
+  it('waits for the word on two balls', () => {
+    const two = (d: ReturnType<typeof diary>) => (d.add(far('a')), d.add({ kind: 'shot', shot: aShot('b', 'h1', { provisional: true }) }));
+    expect(from(two, { moved: false })).toBeNull();
+    expect(from((d) => (two(d), d.add({ kind: 'provisional', hole: 'h1', use: 'keep' })))).toMatchObject({ shots: 2, penalties: 1 });
   });
   it('takes one mark on the edge of the green for a chip, but two marks there for putts', () => {
-    const chip = (id: string) => ({ kind: 'shot' as const, shot: aShot(id, 'h1', { lie: 'green', edge: true }) });
-    const one = from((d) => (d.add({ kind: 'shot', shot: aShot('a') }), d.add(chip('b'))));
-    expect(one).toEqual({ score: { strokes: 4, putts: 2, penalties: 0, pickedUp: false }, shots: 2, puttsGuessed: true });
-    const two = from((d) => (d.add({ kind: 'shot', shot: aShot('a') }), d.add(chip('b')), d.add({ kind: 'shot', shot: aShot('c', 'h1', { lie: 'green' }) })));
-    expect(two).toEqual({ score: { strokes: 3, putts: 2, penalties: 0, pickedUp: false }, shots: 1, puttsGuessed: false });
+    const one = from((d) => (d.add(far('a')), d.add(putt('b', { edge: true }))));
+    expect(one).toMatchObject({ shots: 2, putts: 0, asks: true });
+    const two = from((d) => (d.add(far('a')), d.add(putt('b', { edge: true })), d.add(putt('c'))));
+    expect(two).toMatchObject({ shots: 1, putts: 2 });
     // The player says it really was a putt.
-    const putt = from((d) => (d.add({ kind: 'shot', shot: aShot('a') }), d.add(chip('b')), d.add({ kind: 'shotChange', shot: 'b', change: { lie: 'green', edge: false } })));
-    expect(putt).toMatchObject({ score: { strokes: 2, putts: 1 }, puttsGuessed: false });
+    const really = from((d) => (d.add(far('a')), d.add(putt('b', { edge: true })), d.add({ kind: 'shotChange', shot: 'b', change: { lie: 'green', edge: false } })));
+    expect(really).toMatchObject({ shots: 1, putts: 1 });
+    // Whatever it was, it is one stroke when it went in.
+    expect(withPutts(from((d) => (d.add(far('a')), d.add(putt('b', { edge: true }))), { moved: false })!, 0).strokes).toBe(2);
+  });
+  it('knows whether the ball can have been hit again since the last mark', () => {
+    const flag: [number, number] = [169, -45];
+    const at = (m: number): [number, number] => [169, -45 + m / 111_200];
+    const mark = (m: number, accuracyM: number | null = 4) => ({ from: at(m), accuracyM });
+    const now = (m: number, accuracyM: number | null = 4) => ({ at: at(m), accuracyM });
+    expect(movedSince(mark(10), flag, null)).toBe(false);
+    expect(movedSince(mark(10), flag, now(9))).toBe(false);
+    expect(movedSince(mark(10), flag, now(1))).toBe(true);
+    // From two metres, going to pick the ball out looks the same as a tap-in.
+    expect(movedSince(mark(2), flag, now(0))).toBe(false);
+    // A rough GPS can't tell, so the player is asked.
+    expect(movedSince(mark(10), flag, now(9, 20))).toBe(true);
+    // Put on the map by hand.
+    expect(movedSince(mark(2, null), flag, now(1, null))).toBe(true);
+    expect(movedSince(mark(2, null), flag, now(2, null))).toBe(false);
   });
   it('knows the edge of a green from the middle of it', () => {
     const pack = readPack('wanaka-golf-club');

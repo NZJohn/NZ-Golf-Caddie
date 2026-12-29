@@ -5,10 +5,15 @@
   left: max(10px, env(safe-area-inset-left));
   bottom: calc(var(--panel) + 12px);
 }
-/* Over the credit, where that is down here. */
+/* Over the credit, where that is down here. That keeps to its own side of the tab on the board, on short lines. */
 .round[data-practice] .map-menu,
 .round:has(.plan-card) .map-menu {
-  bottom: calc(var(--panel) + 28px);
+  bottom: calc(var(--panel) + 40px);
+}
+.round[data-practice]:not([data-side]) .map-credit,
+.round:has(.plan-card):not([data-side]) .map-credit {
+  max-width: calc(50% - 62px);
+  text-wrap: balance;
 }
 
 .round[data-tight] .flag-pin:not(.loose) {
@@ -108,7 +113,7 @@
 }
 
 /* ---- The small board, and what else is said in the same few words: paused, something being put on the map, a hole that is done ---- */
-.brief {
+.round .sign.advice.brief {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-content: start;
@@ -237,6 +242,7 @@
 /* Still there to be heard. */
 .round[data-small] .hole-facts {
   position: absolute;
+  display: block;
   width: 1px;
   height: 1px;
   overflow: hidden;

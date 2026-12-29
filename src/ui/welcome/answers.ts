@@ -17,10 +17,19 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         id: 'mark',
         question: 'How do I mark a shot?',
         says: [
-          'Stand at your ball and tap *Mark shot* before you hit it. That saves the place, the club and the lie. Its length is measured when you mark the next one.',
-          'Hit a different club? Tap *Change* straight after. Forgot one? Tap *•••*, *Shots on this hole*, then *Add a shot I forgot*.',
+          'Stand at your ball and tap *Mark shot* before you hit it. That counts the shot and saves the place. How far it went is measured when you mark the next one.',
+          'Hit a different club? Tap *Change* straight after. Forgot one? Tap *Menu*, *Shots on this hole*, then *Add a shot I forgot*.',
         ],
         also: 'marking save ball club wrong forgotten missed distance length',
+      },
+      {
+        id: 'holed',
+        question: 'The ball is in the hole. What now?',
+        says: [
+          'Tap *In the hole*. It’s beside *Mark putt* once your ball is on the green. The app adds up the shots you marked and says what it counted. If it can’t tell how many putts you had, it asks.',
+          'Then *Save, next hole*. You needn’t mark putts at all. Did a long one go straight in? Tap *Menu*, *It went in*.',
+        ],
+        also: 'finish hole in holed out putt putts sunk done next score gimme chip in',
       },
       {
         id: 'flag',
@@ -38,8 +47,8 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         id: 'map',
         question: 'Can I make the map bigger?',
         says: [
-          'Yes. Tap *Bigger* beside it, or drag the green panel down. The panel shrinks to the main figures and the map takes the rest.',
-          'Tap *Smaller*, or drag the panel up, for the rest, such as *•••* and the button for the wind. The app remembers which size you like.',
+          'It starts big. If the green panel is over most of it, tap *Bigger map* on the panel, or drag the panel down.',
+          'Tap *More*, or drag the panel up, for the front and back of the green, the wind and other clubs. The app remembers which you like.',
         ],
         also: 'larger big full screen small panel board size zoom hide shrink normal',
       },
@@ -64,19 +73,19 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
       {
         id: 'lost',
         question: 'I lost my ball, or need a drop',
-        says: ['Tap *•••*. *Look for a ball* starts the 3 minutes, *Hit a provisional ball* is for playing another one first, and *Penalty or drop* adds the stroke.', 'Then mark your next shot from where you drop.'],
+        says: ['Tap *Menu*. *Look for a ball* starts the 3 minutes, *Hit a provisional ball* is for playing another one first, and *Penalty or drop* adds the stroke.', 'Then mark your next shot from where you drop.'],
         also: 'penalty provisional water out of bounds unplayable lost search',
       },
       {
         id: 'score',
         question: 'How do I fix a score?',
-        says: ['Tap *Score* for the hole you’re on. For any other hole, tap *•••*, *Scorecard*, then the hole. After the round, open it from the Play list.'],
+        says: ['Tap *Score* for the hole you’re on. For any other hole, tap *Menu*, *Scorecard*, then the hole. After the round, open it from the Play list.'],
         also: 'change card putts edit wrong strokes',
       },
       {
         id: 'finish',
         question: 'How do I finish, or stop early?',
-        says: ['Tap *•••*, *Finish the round*. Holes with no score are listed there, and you can leave them empty. To get rid of a round, open it from the Play list and tap *Delete this round*.'],
+        says: ['Tap *Menu*, *Finish the round*. Holes with no score are listed there, and you can leave them empty. To get rid of a round, open it from the Play list and tap *Delete this round*.'],
         also: 'end stop early quit give up nine holes delete remove last summary',
       },
       {
@@ -89,7 +98,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         id: 'battery',
         question: 'Will my battery last?',
         says: [
-          'GPS and a bright screen use a lot. Start with a full battery, and bring a power bank for 18 holes. *•••*, *Pause the round* turns the GPS off while you stop for a break.',
+          'GPS and a bright screen use a lot. Start with a full battery, and bring a power bank for 18 holes. *Menu*, *Pause the round* turns the GPS off while you stop for a break.',
           '*Save battery*, in *Settings*, dims the map until you touch it and rests the GPS between shots. On *Auto* it starts by itself when the battery gets low, if your browser says how full it is.',
         ],
         also: 'power flat charge low bank save dim map dark percent',
@@ -104,7 +113,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         question: 'The GPS is poor, or in the wrong place',
         says: [
           'The figure after *From you*, such as ±5 m, is how far out it could be. Trees, banks and buildings make it worse. Stand still in the open for a few seconds.',
-          'Still wrong? Tap *•••*, then *Put my ball on the map*. You can play a whole round that way.',
+          'Still wrong? Tap *Menu*, then *Put my ball on the map*. You can play a whole round that way.',
         ],
         also: 'location accuracy jumping wrong position rough bad poor finding',
       },
@@ -128,7 +137,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         question: 'Does it work with no signal?',
         says: [
           'Yes, once the course is on your phone. Do that at home: *Courses*, your course, *Download*. To check, look in *Settings*, *Phone check*.',
-          'Only the wind forecast needs a signal. Without one, type the wind in with the button beside the club.',
+          'Only the wind forecast needs a signal. Without one, type the wind in with *Club, wind* under *More*.',
         ],
         also: 'offline reception internet data download mobile no signal coverage',
       },
@@ -173,7 +182,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
       {
         id: 'wind',
         question: 'Where does the wind come from?',
-        says: ['A forecast for the area, not a reading at the course, and trees and hills can shelter a hole. If it feels different, change it with the button beside the club.'],
+        says: ['A forecast for the area, not a reading at the course, and trees and hills can shelter a hole. If it feels different, change it with *Club, wind* under *More*.'],
         also: 'weather forecast gust rain temperature change',
       },
       {

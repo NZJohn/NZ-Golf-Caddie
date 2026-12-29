@@ -9,9 +9,9 @@ export type HintId = 'explain' | 'measure' | 'why' | 'change' | 'more';
 const HINTS: [HintId, string][] = [
   ['explain', 'Not sure what something means? Tap ?, then tap it.'],
   ['measure', 'Tap any spot on the map to see how far it is.'],
-  ['why', 'Why this club? Tap the line with the %.'],
-  ['change', 'Wind not right? Change it with the button beside the club.'],
-  ['more', 'Lost ball, penalty or a break? Tap the three dots.'],
+  ['why', 'Why this club? Open More, and tap the line with the %.'],
+  ['change', 'Wind not right? Open More, and tap Club, wind.'],
+  ['more', 'Lost ball, penalty or a break? Tap Menu.'],
 ];
 /** What a place is called once its hint has been put away, so that no other takes over there. */
 const done = (where: string): string => `${where} done`;

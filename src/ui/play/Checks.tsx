@@ -153,7 +153,7 @@ function useBatteryLine(): Line | null {
   const b = usePhoneBattery();
   const line = { id: 'battery', name: 'Battery' };
   if (b === undefined) return null;
-  if (!b) return { ...line, ok: true, text: 'This browser doesn’t say how full it is, so look at the top of your screen. To see what a round uses, type it in on the course: •••, then Battery.' };
+  if (!b) return { ...line, ok: true, text: 'This browser doesn’t say how full it is, so look at the top of your screen. To see what a round uses, type it in on the course: Menu, then Battery.' };
   const low = b.percent < 60 && !b.charging;
   return { ...line, ok: !low, text: low ? `${b.percent}%. A round keeps the screen and GPS on for hours, so charge it or bring a power bank.` : `${b.percent}%${b.charging ? ' and charging' : ''}.` };
 }

@@ -112,13 +112,6 @@ const SHORT: Record<string, Said> = {
   'Bunker shot': { name: 'Bunker shot', says: ['Hit the sand just behind the ball, and the sand throws the ball out.'] },
   Putt: { name: 'Putt', says: ['Use your putter here. The app doesn’t read greens, so the line is up to you.'] },
 };
-/** "1, 3-wood, light rough" on the big button. */
-function onButton(small: string): string {
-  const [shot, ...rest] = bare(small).split(/,\s*/);
-  if (!/^\d+$/.test(shot ?? '')) return '';
-  return rest.length ? `The small words are what gets saved: shot ${shot}, ${rest.join(', ')}.` : `${shot} is the shot you’re on.`;
-}
-
 const TOP: Thing[] = [
   { id: 'back', at: '.map-top > .back', say: () => ({ name: 'Back', says: ['Goes to the Play screen. Your round is saved, and you can open it again from there.'] }) },
   {
@@ -148,6 +141,8 @@ const TOP: Thing[] = [
       ],
     }),
   },
+  { id: 'first-steps', at: '.first-steps li', say: (t) => ({ name: 'How a hole goes', says: [`${bare(t)}.`, 'These steps are only here once. The line above the big button always says what to do next.'], more: 'mark' }) },
+  { id: 'first-steps-done', at: '.first-steps .btn', say: () => ({ name: 'Got it', says: ['Puts these steps away for good.'] }) },
   { id: 'plan-hide', at: '.plan-hide', say: () => ({ name: 'Hide the plan', says: ['Puts the plan away, so you can see more of the map.'] }) },
   {
     id: 'search', at: '.search-clock b',
@@ -164,12 +159,14 @@ const TOP: Thing[] = [
 
 const TOOLS: Thing[] = [
   {
-    id: 'tool', at: '.map-tools .tool, .map-size .tool',
+    id: 'tool', at: '.map-tools .tool, .map-menu .tool',
     say: (t, n) =>
       /flag/i.test(t)
         ? { name: 'Flag', says: ['Tells the app where the flag is on the green today: front, middle, back, or a spot you pick.', n.strict ? 'The distance to the flag goes by it.' : 'The distance and the club go by it.'], more: 'flag' }
-        : /smaller/i.test(t)
-          ? { name: 'Smaller map', says: [n.strict ? 'Brings back the whole board.' : 'Brings back the whole board, with the reasons for the club and what your ball is lying on.'], more: 'map' }
+        : /menu/i.test(t)
+          ? { name: 'Menu', says: ['Everything else: a ball that went in from a long way off, your shots on this hole, the scorecard, a lost ball or a penalty, a note, a break, and finishing the round.'] }
+        : /more/i.test(t)
+          ? { name: 'More', says: [n.strict ? 'Brings back the whole board.' : 'Brings back the whole board, with the reasons for the club and what your ball is lying on.'], more: 'map' }
           : /bigger/i.test(t)
             ? { name: 'Bigger map', says: [`Gives the map most of the screen. ${n.strict ? 'How' : 'The club, how'} far it is and the big button stay under it.`], more: 'map' }
             : { name: 'Centre', says: ['Brings the map back to what’s left of this hole, if you’ve moved it.'] },
@@ -228,7 +225,13 @@ const MAP: Thing[] = [
 ];
 
 const HOLE: Thing[] = [
-  { id: 'grab', at: '.grab', say: () => ({ name: 'The bar on the board', says: ['Drag it down for a bigger map, and up for the whole board. A tap on it does the same.'], more: 'map' }) },
+  {
+    id: 'grab', at: '.grab',
+    say: (t, n) =>
+      /more/i.test(t)
+        ? { name: 'More', says: [n.strict ? 'Opens the whole board, with the front and back of the green.' : 'Opens the whole board: the front and back of the green, other clubs, the wind, and why it’s this club.', 'Tap it, or drag it up.'], more: 'map' }
+        : { name: 'Bigger map', says: ['Makes the board small again, so the map gets most of the screen. Tap it, or drag it down.'], more: 'map' },
+  },
   { id: 'more-below', at: '.more-below', say: () => ({ name: 'More of the board', says: ['There’s more than fits here. Drag the board up to read the rest.'] }) },
   { id: 'hole', at: '.hole-sign', say: (t) => ({ name: 'The hole you’re on', says: [`You’re on hole ${t}. Tap it to go to another hole.`], more: 'hole' }) },
   {
@@ -239,10 +242,6 @@ const HOLE: Thing[] = [
         ? { name: 'Par', says: [`How many strokes a good golfer should take on this hole, putts and all. Here it’s ${par}.`] }
         : { name: 'Par not known', says: ['Nobody has put this hole’s par on the map. Add the course’s scorecard and it shows here.'], more: 'mapped' };
     },
-  },
-  {
-    id: 'from-map', at: '.hole-facts .est',
-    say: () => ({ name: 'From map', says: ['The app doesn’t have a scorecard for this length, so it was measured off the map. It can be a bit different from the sign on the tee.'], more: 'estimate' }),
   },
   {
     id: 'gets', at: '.hole-facts > .gets',
@@ -259,11 +258,7 @@ const HOLE: Thing[] = [
     say: (t) =>
       /index/i.test(t)
         ? { name: 'Stroke index', says: ['How hard this hole is next to the others: 1 is the hardest and 18 the easiest. It decides where you get your handicap strokes.'], more: 'handicap' }
-        : { name: 'Length of the hole', says: [`It’s ${far(t) ?? t} from the tee to the middle of the green, going the way the hole is played.`] },
-  },
-  {
-    id: 'more', at: '.hole-board header .round-btn',
-    say: () => ({ name: 'More', says: ['Everything else: your shots on this hole, the scorecard, a lost ball or a penalty, a note, a break, and finishing the round.'] }),
+        : { name: 'Length of the hole', says: [`It’s ${/^about/i.test(t) ? 'about ' : ''}${far(t) ?? t} from the tee to the middle of the green, going the way the hole is played.`, ...(/^about/i.test(t) ? ['The app has no scorecard for it, so it was measured off the map. The sign on the tee can say something else.'] : [])], ...(/^about/i.test(t) && { more: 'estimate' }) },
   },
 ];
 
@@ -301,13 +296,43 @@ const READING: Thing[] = [
   },
 ];
 
+/** What stands in place of the club when there isn't one to hit. */
+const BIG: [RegExp, Said][] = [
+  [/^paused$/i, { name: 'Paused', says: ['You’re having a break, so the GPS and the clock are off. Tap Carry on when you’re ready.'], more: 'battery' }],
+  [/^in the hole$/i, { name: 'In the hole', says: ['You’ve finished this hole, and your score is beside it. To change it, tap Score.'], more: 'score' }],
+  [/^picked up$/i, { name: 'Picked up', says: ['You stopped before the ball was in, so there’s no score for this hole. To change that, tap Score.'], more: 'score' }],
+  [/^skipped$/i, { name: 'Skipped', says: ['You didn’t play this hole. To give it a score after all, tap Score.'] }],
+  [/^hole \d+$/i, { name: 'No distances', says: ['This hole isn’t on the map, so there’s nothing to measure to. You can still mark shots and keep score.'], more: 'mapped' }],
+  [/^your ball$/i, { name: 'Your ball', says: ['You’re showing the app where your ball is. The figure beside it is how far that is from the flag.'] }],
+  [/^the flag$/i, { name: 'The flag', says: ['You’re showing the app where the flag is today. The figure beside it is how far that is.'], more: 'flag' }],
+  [/^that shot$/i, { name: 'That shot', says: ['You’re showing the app where a shot was hit from.'], more: 'mark' }],
+  [/^putt$/i, { name: 'Putt', says: ['Your ball is on the green, so use your putter. The app doesn’t read greens, so the line is up to you.'] }],
+  [/^(?:chip or pitch|bunker shot)$/i, { name: 'A short shot', says: ['It’s closer than any swing in My bag goes, so there’s no club to give. Play it by feel.'] }],
+  [/^no club$/i, { name: 'No club to give', says: ['None of the clubs in My bag suits this one. The words under it say why.'] }],
+  [/^…$/, { name: 'One moment', says: ['The app is working out which club to hit.'] }],
+];
 const CLUB: Thing[] = [
+  {
+    id: 'brief-far', at: '.brief-far',
+    say: (t) => {
+      if (/^score/i.test(t)) return { name: 'Your score', says: [`You took ${/\d+/.exec(t)?.[0] ?? 'this many'} on this hole, putts and penalties too.`], more: 'score' };
+      const ring = /ring/i.test(t);
+      return {
+        name: 'How far',
+        says: [`It’s ${/under/i.test(t) ? 'under ' : ''}${far(t) ?? 'this far'} to ${ring ? 'the yellow ring on the map' : 'the flag'}, in a straight line.`, ...(ring ? [] : ['The app takes the flag to be in the middle of the green until you tell it, with Flag beside the map.'])],
+        more: ring ? 'aim' : 'flag',
+      };
+    },
+  },
+  { id: 'brief-plays', at: '.brief-plays', say: (t) => ({ name: 'Plays like', says: [`Hit it as if it were ${far(t) ?? 'this far'}. Hills and wind make up the difference, and the club allows for it.`, 'Open More to see why.'], more: 'plays' }) },
   {
     id: 'club', at: '.sign-club',
     say: (t, n) => {
+      const known = BIG.find(([is]) => is.test(t))?.[1];
+      if (known) return known;
       if (/finding you/i.test(t)) return { name: 'Finding you', says: ['The app is waiting for the GPS to say where you are. Stand still in the open for a few seconds.'], more: 'gps' };
       if (FAR.test(t)) return { name: 'How far', says: [`It’s ${far(t)} to ${goal(n)}.`, ...(n.strict ? ['In a competition the app says how far, and the club is up to you.'] : [])], ...(n.strict && { more: 'competition' }) };
-      return { name: 'The club to hit', says: [`${/^(?:driver|putter)$/i.test(t) ? `Your ${lower(t)}` : `Your ${/^[A-Z]{2}|^\d/.test(t) ? t : lower(t)}`} should take you the fewest strokes from here, going by the distances in My bag.`, 'If you hit something else, change it with the button beside it.'], more: 'why' };
+      return { name: 'The club to hit', says: [`${/^(?:driver|putter)$/i.test(t) ? `Your ${lower(t)}` : `Your ${/^[A-Z]{2}|^\d/.test(t) ? t : lower(t)}`} should take you the fewest strokes from here, going by the distances in My bag.`, 'If you’d rather hit something else, open More and tap Club, wind.'], more: 'why' };
     },
   },
   {
@@ -328,6 +353,8 @@ const CLUB: Thing[] = [
       if (/^full swing/i.test(s)) return { name: 'Full swing', says: ['Hit it with your normal, full swing.'] };
       if (/^¾/.test(s)) return { name: '¾ swing', says: ['Swing about three quarters of the way back. The ball goes less far than with a full one.'] };
       if (/^half/i.test(s)) return { name: 'Half swing', says: ['Swing only about halfway back. The ball goes a lot less far than with a full one.'] };
+      const known = UNDER.find(([is]) => is.test(s))?.[1];
+      if (known) return known;
       if (/^to the/i.test(s)) return { name: 'What it’s measured to', says: [/ring/.test(s) ? 'The distance is to the yellow ring on the map, and not the flag.' : 'The distance is to the flag, or the middle of the green if you haven’t said where the flag is.'], more: /ring/.test(s) ? 'aim' : 'flag' };
       if (/^laser/i.test(s)) return LASER;
       const short = Object.entries(SHORT).find(([k]) => s.startsWith(k))?.[1];
@@ -392,8 +419,11 @@ const CLUB: Thing[] = [
     },
   },
   {
-    id: 'lie', at: '.advice-lies button',
-    say: (t) => ({ name: t, says: [`Tap this when your ball is ${LIES[t] ? `on ${LIES[t]}`.replace(/^on under/, 'under') : 'there'}.`.replace('on sand', 'in sand').replace('on longer grass', 'in longer grass').replace('on long grass', 'in long grass'), 'The club changes to suit, and it’s saved with the shot.'] }),
+    id: 'lie', at: '.lie-now',
+    say: (t) => {
+      const is = Object.entries(LIES).find(([k]) => new RegExp(k, 'i').test(t));
+      return { name: 'What your ball is on', says: [is ? `The map says it’s ${lower(t.replace(/\s*Change$/, ''))}: ${is[1]}.` : 'The app can’t tell from the map.', 'If that’s wrong, tap it and pick another. The club changes to suit, and it’s saved with the shot.'] };
+    },
   },
   { id: 'side', at: '.short-side', say: () => ({ name: 'The shot from the side', says: ['The solid line is the ball in the air, and the dots are it running along the ground.', 'The small ring is where to land it, and the thick line under it is the green.'] }) },
   {
@@ -451,8 +481,17 @@ function missingWords(t: string): Said {
   return { name: /wind you set/.test(s) && says.length === 1 ? 'The wind you set' : 'What isn’t counted', says: says.length ? says : ['Something the app doesn’t know about this shot, so allow for it yourself.'], more: /wind|forecast/.test(s) ? 'wind' : 'mapped' };
 }
 
+/** Under the big words, where those aren't a club. */
+const UNDER: [RegExp, Said][] = [
+  [/^the gps is off/i, { name: 'Paused', says: ['Nothing is measured or timed until you carry on. It saves the battery as well.'], more: 'battery' }],
+  [/^no distances/i, { name: 'No distances', says: ['This hole isn’t on the map, so there’s nothing to measure to.'], more: 'mapped' }],
+  [/^hold still/i, { name: 'Hold still', says: ['The GPS finds you sooner if you stand still in the open.'], more: 'gps' }],
+  [/^to there/i, { name: 'To there', says: ['How far it is to the spot you tapped on the map, in a straight line.'], more: 'aim' }],
+  [/^then \d/i, { name: 'On to the flag', says: ['How far is left to the flag from the spot you tapped.'], more: 'aim' }],
+];
 const STRIP: Thing[] = [
-  { id: 'strip', at: '.round-strip > span', say: (t) => MESSAGES.find(([is]) => is.test(t))?.[1](t) ?? { name: 'A message', says: ['Something about what’s going on now. It goes away by itself.'] } },
+  { id: 'to-do', at: '.to-do', say: (t) => MESSAGES.find(([is]) => is.test(t))?.[1](t) ?? { name: 'What to do now', says: ['This line always says what to do next. The big button under it does it.'], more: 'mark' } },
+  { id: 'strip', at: '.strip-note', say: (t) => MESSAGES.find(([is]) => is.test(t))?.[1](t) ?? { name: 'A message', says: ['Something about what’s going on now. It goes away by itself.'] } },
   { id: 'strip-button', at: '.round-strip .btn', say: (t) => STRIP_BUTTONS.find(([is]) => is.test(t))?.[1] ?? { name: t, says: ['Does what the words beside it are about.'] } },
 ];
 const STRIP_BUTTONS: [RegExp, Said][] = [
@@ -483,23 +522,28 @@ const DO: Thing[] = [
     },
   },
   { id: 'score', at: '.round-do .side-btn:last-child', say: () => ({ name: 'Score', says: ['Opens the score for this hole. Put in your strokes and putts when you’re done here.'], more: 'score' }) },
-  { id: 'mark', at: '.round-do .mark', say: (t, n) => markWords(t, n) },
-  { id: 'paused', at: '.paused-words', say: () => ({ name: 'Paused', says: ['You’re having a break, so the GPS and the clock are off. Tap Carry on when you’re ready.'], more: 'battery' }) },
+  { id: 'mark', at: '.round-do .mark:not(.holed)', say: (t, n) => markWords(t, n) },
+  { id: 'holed', at: '.round-do .holed', say: () => ({ name: 'In the hole', says: ['Tap it when your ball drops. It counts up the shots you marked, asks how many putts if it doesn’t know, and takes you to the next hole.'], more: 'holed' }) },
   { id: 'map-broken', at: '.map-area .map-broken', say: () => ({ name: 'The map stopped', says: ['Only the map is lost. Distances, marking and scoring still work, and you can try the map again.'] }) },
 ];
 function markWords(t: string, n: Now): Said {
-  const [, main = t, small = ''] = /^(\D*?(?:hole \d+)?)\s*(\d+(?:,.*)?|one moment|tap again.*)?$/i.exec(t) ?? [];
-  const saved = onButton(small);
-  const club = bare(small).split(/,\s*/)[1];
-  if (/^hit it/i.test(main)) return { name: 'Hit it', says: [`Hits the ball. It goes where your ${club ?? 'club'} would send it, with your usual misses.`, ...(saved ? [saved] : [])], more: 'practise' };
+  const [, main = t, small = ''] = /^(mark shot \d+|hit it|mark provisional|mark putt(?! here)|finding you…|put ball on map)\s*(.*)$/i.exec(t) ?? [];
+  const n1 = /\d+/.exec(main)?.[0];
+  const what = /^(?:when|before|shot \d|for shot)/i.test(small) ? '' : bare(small);
+  const saved = n1 && what ? `The small words are what gets saved with it: ${lower(what)}.` : '';
+  const club = what.split(/,\s*/)[0];
+  if (/^hit it/i.test(main)) return { name: 'Hit it', says: [`Hits the ball. It goes where your ${club ? lower(club) : 'club'} would send it, with your usual misses.`, ...(saved ? [saved] : [])], more: 'practise' };
   if (/^mark provisional/i.test(main)) return { name: 'Mark provisional', says: ['Tap it at the ball you’re about to hit in case the first one is lost.', ...(saved ? [saved] : [])], more: 'lost' };
+  if (/^put ball on map/i.test(main)) return { name: 'Put ball on map', says: ['There’s no GPS to say where your ball went, so you show the app on the map. Then it knows how far is left.'] };
+  if (/^mark putt here/i.test(main)) return { name: 'Mark putt here', says: ['Counts a putt from where you put the dot on the map.'], more: 'mark' };
+  if (/^mark putt/i.test(main)) return { name: 'Mark putt', says: ['Counts a putt. Tap it before you hit each one, or don’t mark putts at all: In the hole asks how many there were.'], more: 'holed' };
   if (/^mark shot here/i.test(main)) return { name: 'Mark shot here', says: ['Saves the shot from where you put the dot on the map.'], more: 'mark' };
-  if (/^mark shot/i.test(main)) return { name: 'Mark shot', says: ['Tap it at your ball, just before you hit. It saves where you are, the club and the lie.', ...(saved ? [saved] : [])], more: 'mark' };
+  if (/^mark shot/i.test(main)) return { name: 'Mark shot', says: ['Tap it at your ball, just before you hit. It counts the shot, and saves where you are and the club.', ...(saved ? [saved] : [])], more: 'mark' };
   if (/^finding you/i.test(main)) return { name: 'Finding you', says: ['The app is waiting for the GPS before it saves the shot.', ...(/map/i.test(small) ? ['Tap it again to put your ball on the map by hand.'] : [])], more: 'gps' };
   if (/^take a drop/i.test(main)) return { name: 'Take a drop', says: ['Your ball went into the water. This adds 1 penalty stroke and puts another ball down beside it.'] };
   if (/^play it again/i.test(main)) return { name: 'Play it again', says: ['Your ball went off the course. This adds 1 penalty stroke, and you hit again from the same place.'] };
   if (/^putt out/i.test(main)) return { name: 'Putt out', says: ['Putts the ball into the hole for you, with about as many putts as you’d take, and fills in the score.'] };
-  if (/^hole/i.test(main)) return { name: 'On to the next hole', says: [`You’re done here. This takes you to ${lower(bare(t))}.`] };
+  if (/^go to hole/i.test(main)) return { name: 'On to the next hole', says: [`You’re done here. This takes you to ${lower(bare(t)).replace(/^go to /, '')}.`] };
   if (/^finish/i.test(main)) return { name: 'Finish', says: ['That was the last hole. This ends the round and shows your card.'] };
   if (/^carry on/i.test(main)) return { name: 'Carry on', says: ['Ends your break. The GPS and the clock start again.'] };
   if (/^put it here/i.test(main)) return { name: 'Put it here', says: ['Leaves it where it is on the map now.'] };

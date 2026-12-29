@@ -332,6 +332,63 @@ button.hole-sign {
   color: #fff;
 }
 
+/* The first tee of the first round. */
+.first-steps {
+  flex: 0 1 420px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 10px;
+  padding: 11px 12px 12px;
+  border-radius: 20px;
+  background: var(--board);
+  color: var(--board-text);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+  font-size: calc(16 * var(--px));
+  line-height: 1.25;
+}
+.practice-bar ~ .first-steps {
+  flex: 1 1 100%;
+  margin: 6px 0 0 58px;
+}
+.map-top:has(.first-steps) {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.map-top:has(.practice-bar) .first-steps {
+  flex-wrap: nowrap;
+}
+.first-steps ol {
+  display: grid;
+  gap: 6px;
+  counter-reset: step;
+  list-style: none;
+}
+.first-steps li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  counter-increment: step;
+}
+.first-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--letter);
+  color: #000;
+  font-size: 15px;
+  font-weight: 700;
+}
+.first-steps b {
+  color: var(--letter);
+}
+[data-theme='outdoor'] .first-steps {
+  border: 2px solid #fff;
+}
+
 /* Sheets */
 .two {
   display: grid;

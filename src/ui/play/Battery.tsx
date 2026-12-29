@@ -56,7 +56,7 @@ export function SaveBattery({ settings }: { settings: Settings }) {
   );
 }
 
-/** In the round, under •••. */
+/** In the round, under Menu. */
 export function BatterySheet({ state }: { state: RoundState }) {
   const settings = useLiveQuery(getSettings, []);
   return (

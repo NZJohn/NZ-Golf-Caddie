@@ -41,6 +41,7 @@ import { PracticeBar, usePractice } from './Practice.tsx';
 import { useBatteryLog } from './Battery.tsx';
 import { useCalm } from './calm.ts';
 import { FAR_M, FarAway } from './FarAway.tsx';
+import { FirstSteps, useFirstSteps } from './FirstSteps.tsx';
 import { forget, NOTHING, useKept, type Next } from './kept.ts';
 import { useKnows } from './knows.ts';
 import { Brief, sayFar } from './Brief.tsx';
@@ -56,6 +57,7 @@ import { useScene } from './smart.ts';
 import { useWakeLock } from './wakelock.ts';
 import { Explain } from './explain/Explain.tsx';
 import { useHint } from '../welcome/hints.ts';
+import { noteHint } from '../welcome/progress.ts';
 
 /** Browsers remember a file that didn't arrive and won't ask for it again, so only opening the app again helps. The round is all saved. */
 let missing = false;
@@ -413,6 +415,12 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   /** It waits for the plan, unless there won't be one. */
   const planUp = !!glance && !!shown && (!!plan || scene === null) && lie === 'tee' && !shots.length && !placing && !spot && !state.paused && !unsure && !kept.later.includes(planKey);
 
+  const steps = useFirstSteps(!state.shots.length && rh === round.holes[0] && !done && !placing && !state.paused, round.practice);
+  // Marking one shows they know, so it doesn't come back with an Undo.
+  useEffect(() => {
+    if (state.shots.length) noteHint(round.practice ? 'steps-practice' : 'steps', 'done');
+  }, [!state.shots.length]);
+
   const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, settings, scene });
 
   /** Standing at a shot to hit, with nothing else going on. Not where the last one was marked: that ball has gone. Nor on the green, which in a competition goes by how near the flag is. */
@@ -613,7 +621,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // The flag stands up from the green, so it needs more room than the green under whatever is at the top of the map. The credits
   // are up beside Back, so the hole can start just over the board. Over the small one there has to be room for a word of warning
   // as well, or the map would move each time there is one.
-  const overIt = round.practice || planUp || kept.searching !== null;
+  const overIt = round.practice || planUp || !!steps || kept.searching !== null;
   /** Hardly any map between the two. The flag is drawn smaller then, or it wouldn't fit. */
   const tight = !side && !small && overIt && edges.clear < 130;
   const room = useMemo(() => {
@@ -715,7 +723,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (screenOff && !shots.length && rh === round.holes[0]) notes.push({ text: `Screen may turn off: ${/Low power/.test(screenOff) ? 'check low power mode' : 'set auto-lock to never'}.`, warn: true }); // all of it is under More
   if (wrote && !shots.length) notes.push({ text: `Your note: ${wrote.length > 110 ? `${wrote.slice(0, 100)}…` : wrote}` });
   const fromLast = here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15 ? `${units.say(distanceM(here.at, lastShot.from))} from your last shot` : null;
-  if (fromLast && !next.ball) notes.push({ text: `${fromLast}.`, quiet: true });
+  if (fromLast && !next.ball && !round.practice && !done) notes.push({ text: `${fromLast}.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   // For someone new, and only on a tee with nothing else to say. The first tee has its own.
   // Only what is on the screen: the small panel has no chance line, wind button or three dots.
@@ -831,18 +839,19 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
         <div className="map-top">
           <BackButton to="play" />
           {round.practice && <PracticeBar practice={practice} units={units} />}
-          {planUp && <HolePlanCard {...glance!} onOpen={() => setOpen('plan')} onHide={() => keep((k) => ({ later: [...k.later, planKey] }))} />}
+          {steps && <FirstSteps practice={round.practice} onDone={steps} />}
+          {planUp && !steps && <HolePlanCard {...glance!} onOpen={() => setOpen('plan')} onHide={() => keep((k) => ({ later: [...k.later, planKey] }))} />}
           {kept.searching !== null && <Search since={kept.searching} onDone={(lost) => (keep(() => ({ searching: null })), spare ? void save({ kind: 'provisional', hole: rh.key, use: lost ? 'keep' : 'leave' }) : lost && setOpen('penalty'))} />}
         </div>
         {!side && (
           <div className="map-menu">
-            <Tool icon="more" text="Menu" label="Menu: lost ball, penalty, scorecard and more" onClick={() => setOpen('more')} />
+            <Tool icon="menu" text="Menu" label="Menu: lost ball, penalty, scorecard and more" onClick={() => setOpen('more')} />
           </div>
         )}
         <div className="map-tools">
           {side && <SizeTool small={small} onTap={toggle} />}
           {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
-          {side && <Tool icon="more" text="Menu" label="Menu: lost ball, penalty, scorecard and more" onClick={() => setOpen('more')} />}
+          {side && <Tool icon="menu" text="Menu" label="Menu: lost ball, penalty, scorecard and more" onClick={() => setOpen('more')} />}
           {course && <Tool icon="here" text="Centre" label="Centre on what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
         </div>
         <Explain />

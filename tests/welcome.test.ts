@@ -34,7 +34,7 @@ describe('help', () => {
   it.each([
     ['mark', 'mark'], ['marking shots', 'mark'], ['move the flag', 'flag'], ['pin', 'flag'], ['competition', 'competition'], ['offline', 'signal'], ['no signal', 'signal'],
     ['gps', 'gps'], ['backup', 'backup'], ['new phone', 'backup'], ['estimate', 'estimate'], ['what leaves', 'leaves'], ['privacy', 'leaves'], ['lost ball', 'lost'], ['wrong hole', 'hole'],
-    ['battery', 'battery'], ['install', 'install'], ['left handed', 'left'], ['how do i undo', 'undo'], ['wānaka', ''], ['the', 'flag'],
+    ['battery', 'battery'], ['install', 'install'], ['left handed', 'left'], ['how do i undo', 'undo'], ['wānaka', ''], ['the', 'holed'], ['in the hole', 'holed'], ['how do i finish the hole', 'holed'], ['putts', 'holed'],
     ['bigger map', 'map'], ['full screen', 'map'], ['?', 'explain'], ['question mark', 'explain'], ['what does this mean', 'explain'], ['voice', 'voice'], ['metres', 'units'], ['north island', 'missing'], ['finish', 'finish'], ['map is dim', 'battery'], ['vibrate', 'voice'],
   ])('“%s”', (text, id) => expect(findAnswers(text)[0]?.id ?? '').toBe(id));
   it('says nothing for nothing', () => expect(findAnswers(' … ')).toEqual([]));

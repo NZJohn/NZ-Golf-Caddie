@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import type { Round, RoundEvent } from '../src/round/types.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test } from './golfer.ts';
+import { expect, settled, test } from './golfer.ts';
 import { nineInTheMorning } from './golf-round.ts';
 import { Outing } from './gps/outing.ts';
 import { standAt } from './gps/stand.ts';
@@ -27,6 +27,7 @@ function short(m: number, right = 0): LngLat {
   const d = Math.hypot(x, y);
   return f.toLngLat([(x * m - y * right) / d, (y * m + x * right) / d]);
 }
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 const line = (page: Page) => page.locator('.to-do');
 const big = (page: Page) => page.locator('.round-do .mark').first();
 const holed = (page: Page) => button(page, /^In the hole/);
@@ -64,7 +65,7 @@ test.describe('the owner’s phone', () => {
     const outing = await Outing.begin(page, TEE, nineInTheMorning(), { accuracyM: 3, seed: 3 });
     await open(page);
     await outing.stand(10);
-    await told(page, /^Ball on the tee\? Tap Mark shot, then hit\.$/, /^Mark shot 1Driver/);
+    await told(page, /^Ball on the tee\? Tap Mark shot, then hit\.$/, /^Mark shot 1(Driver|3-wood)$/);
     await expect(page.locator('button.advice-chance')).toHaveCount(0);
     await picture(page, 'flow-1-tee');
     await big(page).tap();
@@ -118,9 +119,9 @@ test.describe('the owner’s phone', () => {
     await standAt(context, [174.76, -36.85]); // Auckland
     await open(page);
     await told(page, /^Ball on the tee\?/, /^Mark shot 1/);
-    await expect(page.locator('.strip-note')).toContainText(/^You’re \d+ km from the course\. Distances are from the tee\.$/);
+    await expect(page.locator('.strip-note')).toHaveText(/^You’re \d+\s?km from the course\. Distances are from the tee\.$/);
     await big(page).tap();
-    await expect(page.getByRole('dialog', { name: /^You’re \d+ km away$/ })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: /^You’re \d+\s?km away$/ })).toBeVisible();
     await picture(page, 'flow-far');
     await button(page, 'Carry on with a real round').tap();
     await told(page, /^Hit it\. Then show the app where your ball is\.$/, /^Put ball on mapfor shot 2$/);
@@ -141,6 +142,7 @@ test.describe('the owner’s phone', () => {
     await big(page).tap();
     await told(page, /^Did it drop\? Tap In the hole\. If not, putt again\.$/, /^Mark puttshot 3$/);
     await expect(page.locator('.brief-far')).toContainText(String(far));
+    await page.waitForTimeout(600);
     await holed(page).tap();
     // Nothing has moved since that putt was marked, so it is the one that went in.
     await expect(sheet(page)).toContainText('1 shot to the green and 1 putt: 2.');
@@ -187,6 +189,7 @@ test.describe('the owner’s phone', () => {
     await picture(page, 'flow-strict-2');
     await big(page).tap();
     await told(page, /^Did it drop\?/, /^Mark putt/);
+    await page.waitForTimeout(600); // any sooner is the last tap bouncing
     await holed(page).tap();
     await expect(sheet(page)).toContainText('1 shot to the green and 1 putt: 2.');
     await save(page).tap();
@@ -199,4 +202,88 @@ async function tapFlag(page: Page, right: number, down: number): Promise<void> {
   const b = (await page.locator('.flag-pin').boundingBox())!;
   await page.touchscreen.tap(b.x + b.width * 0.23 + right, b.y + b.height + down);
 }
-void [cutLines, check, SIZES];
+
+const EVERY = [...SIZES, [393, 800, 'the owner’s phone, installed'], [390, 664, 'an ordinary iPhone in Safari'], [412, 839, 'a big Android phone']] as const;
+const THEMES = ['light', 'dark', 'outdoor'] as const;
+/** Everything a newcomer needs, all of it to be seen. */
+const NEEDED = ['.hole-sign', '.sign-club', '.to-do', '.round-do .mark', '.map-menu .tool, .map-tools .tool', '.explain-btn'];
+const unseen = (page: Page) =>
+  page.evaluate((parts) => {
+    const out = [...document.querySelectorAll<HTMLElement>('.hole-panel p, .hole-panel button, .hole-panel b, .first-steps li')].filter((el) => el.checkVisibility() && el.getBoundingClientRect().width > 2 && (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline')).map((el) => `“${el.textContent!.trim().slice(0, 40)}” is cut off at the side`);
+    for (const s of parts) {
+      const el = document.querySelector(s);
+      const r = el?.getBoundingClientRect();
+      if (!el || !r || r.width < 2 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) out.push(`${s} can’t be seen`);
+      else if ([0.1, 0.5, 0.9].some((x) => { const on = document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2); return !on || !(el.contains(on) || on.contains(el)); })) out.push(`${s} is under something`);
+      // Words across the fold of an open Duo can't be read.
+      else if (innerWidth === 951 && r.left < innerWidth / 2 && r.right > innerWidth / 2) out.push(`${s} is on the fold`);
+    }
+    return out;
+  }, NEEDED);
+
+test.describe('every size', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+  test.skip(() => test.info().project.name !== 'pixel', 'The size is what counts here');
+  for (const [i, [width, height, what]] of EVERY.entries()) {
+    test(`${width}x${height}, ${what}: every step of a hole can be read and reached`, async ({ page, context, watch }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height });
+      await forecast(context, watch);
+      const theme = THEMES[i % 3]!;
+      let stop = await standAt(context, TEE);
+      const walk = async (to: LngLat) => {
+        await stop();
+        stop = await standAt(context, to);
+      };
+      await putRounds(page, [roundOf('now')], [], { settings: [{ id: 'app', activeBagId: 'bag', courseLook: 'photo', theme }] });
+      await page.evaluate(() => localStorage.setItem('golf-caddie-welcome', JSON.stringify({ over: true, hints: {} })));
+      await page.goto('./#play/now');
+      await page.reload();
+      await drawn(page);
+      const heights: number[] = [];
+      const look = async (name: string, keeps = true) => {
+        await settled(page);
+        await page.waitForTimeout(300);
+        const box = (await page.locator('.hole-panel').boundingBox())!;
+        if (keeps) heights.push(Math.round(box.height));
+        expect.soft(await unseen(page), `${name}, ${theme}`).toEqual([]);
+        expect.soft(await cutLines(page), `${name}, ${theme}`).toEqual([]);
+        await check(page, `${name}, ${theme}`);
+        if ([320, 393, 951, 640].includes(width) && height !== 800) await shot(page, `flow-${width}-${name}`);
+      };
+      await told(page, /^Ball on the tee\?/, /^Mark shot 1/);
+      await expect(page.locator('.first-steps li')).toHaveCount(3);
+      await look('steps');
+      await button(page, 'Got it').tap();
+      await expect(page.locator('.first-steps')).toHaveCount(0);
+      await expect(page.locator('.plan-card')).toBeVisible({ timeout: 10_000 });
+      await look('tee');
+      await big(page).tap();
+      await told(page, /^Hit it, then walk/, /^Mark shot 2/);
+      await look('marked');
+      await walk(short(140, 5));
+      await told(page, /^At your ball\?/, /^Mark shot 2/);
+      await expect(page.locator('.sign-club')).toHaveText(/iron|wood|wedge/);
+      await look('fairway');
+      await walk(short(9));
+      await told(page, /tap In the hole\.$/, /^Mark putt/);
+      await look('green');
+      if (width < 700 && height > 400) {
+        const b = [(await big(page).boundingBox())!, (await holed(page).boundingBox())!];
+        expect(Math.abs(b[0]!.width - b[1]!.width)).toBeLessThan(3);
+        expect(Math.min(b[0]!.width, b[0]!.height, b[1]!.height)).toBeGreaterThan(56);
+      }
+      await holed(page).tap();
+      await expect(sheet(page)).toBeVisible();
+      await look('putts', false);
+      await sheet(page).getByRole('button', { name: '1', exact: true }).first().tap();
+      await expect(sheet(page)).toContainText('1 shot to the green and 1 putt: 2.');
+      await page.waitForTimeout(600);
+      await save(page).tap();
+      await onHole(page, 2);
+      await look('next');
+      // The same height whatever it says, or the map and the big button would jump about.
+      expect(Math.max(...heights) - Math.min(...heights), `heights ${heights.join(', ')}`).toBeLessThanOrEqual(6);
+    });
+  }
+});

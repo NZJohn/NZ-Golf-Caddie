@@ -41,11 +41,13 @@ describe('what is on the board', () => {
     expect(all(say('unmapped', 'Not mapped here: water and trees.'))).toContain('Nobody has drawn the water and trees on this map');
   });
   it('explains the big button in each of its states', () => {
-    const seen = ['Hit it 1, 3-wood', 'Mark shot 2, 7-iron, light rough', 'Mark shot', 'Mark provisional 3, Driver', 'Mark shot here', 'Finding you… One moment', 'Finding you… Tap again to use the map', 'Take a drop', 'Play it again', 'Putt out', 'Hole 5', 'Finish', 'Carry on', 'Put it here'].map((t) => say('mark', t));
+    const seen = ['Hit it 3-wood', 'Mark shot 2 7-iron, light rough', 'Mark shot 3 when you’re at your ball', 'Mark provisional Driver', 'Mark shot here', 'Mark putt shot 4', 'Mark putt here', 'Put ball on map for shot 2', 'Finding you… One moment', 'Finding you… Tap again to use the map', 'Take a drop', 'Play it again', 'Putt out', 'Go to hole 5', 'Finish the round', 'Carry on', 'Put it here'].map((t) => say('mark', t));
     expect(new Set(seen.map((s) => s.name)).size).toBe(seen.length - 2); // Mark shot and Finding you are there twice
-    expect(all(seen[0]!)).toBe('Hits the ball. It goes where your 3-wood would send it, with your usual misses. The small words are what gets saved: shot 1, 3-wood.');
-    expect(all(seen[1]!)).toContain('shot 2, 7-iron, light rough');
-    expect(all(seen[10]!)).toContain('hole 5');
+    expect(all(seen[0]!)).toBe('Hits the ball. It goes where your 3-wood would send it, with your usual misses.');
+    expect(all(seen[1]!)).toContain('saved with it: 7-iron, light rough');
+    expect(all(seen[2]!)).not.toContain('small words');
+    expect(all(seen[13]!)).toContain('takes you to hole 5');
+    expect(all(say('holed', 'In the hole finish hole 1'))).toContain('asks how many putts');
   });
   it('explains the figures and where they are from', () => {
     expect(say('figure', 'Front 301 m').name).toBe('Front of the green');
@@ -57,16 +59,28 @@ describe('what is on the board', () => {
   });
 });
 
+describe('the small board', () => {
+  it('explains the one distance, the lie and what stands in place of a club', () => {
+    expect(all(say('brief-far', 'To the flag 135 m'))).toContain('It’s 135\u00a0m to the flag');
+    expect(all(say('brief-far', 'To the flag Under 1 m'))).toContain('under 1\u00a0m to the flag');
+    expect(all(say('brief-far', 'To the ring 180 m'))).toContain('the yellow ring');
+    expect(all(say('brief-far', 'Score 5'))).toContain('You took 5');
+    expect(all(say('lie', 'On the fairway Change'))).toContain('The map says it’s on the fairway: the short, mown grass');
+    expect(all(say('lie', 'What’s it on? Choose'))).toContain('can’t tell');
+    for (const big of ['Paused', 'In the hole', 'Picked up', 'Skipped', 'Hole 3', 'Your ball', 'The flag', 'That shot', 'Putt', 'Chip or pitch', 'Bunker shot', 'No club']) expect(say('club', big).name, big).not.toBe('The club to hit');
+  });
+});
+
 describe('the messages above the button', () => {
   it.each([
-    ['Tap Hit it, and see where the ball goes.', 'What to do now'], ['Tap Mark shot at your ball, before you hit it.', 'What to do now'], ['You look to be on hole 5.', 'Another hole'],
-    ['Hole 4 has no score yet.', 'No score yet'], ['You have a score for hole 4.', 'This hole is done'], ['Shot 2 saved: 7-iron from the fairway. The one before went 180\u00a0m.', 'Your shot is saved'],
+    ['Tap Hit it, and see where the ball goes.', 'What to do now'], ['Ball on the tee? Tap Mark shot, then hit.', 'What to do now'], ['At your ball? Tap Mark shot, then hit.', 'What to do now'], ['Hit it, then walk to your ball.', 'What to do now'], ['Putt until it drops, then tap In the hole.', 'What to do now'], ['You look to be on hole 5.', 'Another hole'],
+    ['Hole 4 has no score yet.', 'No score yet'], ['Hole 4 is done. Now walk to the 5th tee.', 'This hole is done'], ['You skipped hole 4. Now walk to the 5th tee.', 'You skipped this hole'], ['Shot 2 saved: 7-iron from the fairway. The one before went 180\u00a0m.', 'Your shot is saved'],
     ['This phone looks full. Your round is safe so far, but free some space soon.', 'This phone looks full'], ['Is the first ball found?', 'Is the first ball found?'], ['This course isn’t on this phone any more, so there are no distances.', 'The course is missing'],
-    ['Hole 4 isn’t on the map. You can still mark shots and keep score.', 'This hole isn’t on the map'], ['Finding you…', 'Finding you'], ['Where is your ball now?', 'Where is your ball?'], ['Turn on location for distances from where you stand.', 'Location is off'],
-    ['Location is off for this app, so put your ball on the map by hand.', 'Location is off'], ['You’re 12\u00a0km from the course, so distances are from the tee.', 'You’re not at the course'], ['No GPS for a while. Distances are from where you were.', 'No GPS'],
-    ['GPS is rough here: up to 30\u00a0m out.', 'GPS is rough'], ['The tee is 40\u00a0m, to your left.', 'The way to the tee'], ['At this pace you finish about 6:10 pm. The sun sets at 5:20 pm.', 'Running out of light'], ['Screen may turn off: set auto-lock to never.', 'The screen may turn off'],
+    ['Hole 4 isn’t on the map. You can still mark shots and keep score.', 'This hole isn’t on the map'], ['Finding you…', 'Finding you'], ['Hit it. Then show the app where your ball is.', 'What to do now'], ['Turn on location for distances from where you stand.', 'Location is off'],
+    ['Location is off for this app, so put your ball on the map by hand.', 'Location is off'], ['You’re 12\u00a0km from the course. Distances are from the tee.', 'You’re not at the course'], ['No GPS for a while. Distances are from where you were.', 'No GPS'],
+    ['GPS is rough here: up to 30\u00a0m out.', 'GPS is rough'], ['Walk to the tee. It’s 40\u00a0m, to your left.', 'The way to the tee'], ['At this pace you finish about 6:10 pm. The sun sets at 5:20 pm.', 'Running out of light'], ['Screen may turn off: set auto-lock to never.', 'The screen may turn off'],
     ['Your note: aim at the pine', 'Your note'], ['150\u00a0m from your last shot.', 'From your last shot'], ['Your ball was put on the map by hand.', 'Your ball is where you put it'], ['Tap the green where the flag is, or drag the flag there.', 'What to do now'],
-    ['Tap where your ball is, or drag the dot there.', 'What to do now'], ['About on pace, 1 h 10 min so far. Done about 4:35 pm.', 'Your pace'], ['Tap any spot on the map to see how far it is.', 'A tip'], ['New here? Tap ? and then anything, to see what it means.', 'A tip'], ['Wind not right? Change it with the button beside the club.', 'A tip'], ['Lost ball, penalty or a break? Tap the three dots.', 'A tip'],
+    ['Tap where your ball is, or drag the dot there.', 'What to do now'], ['About on pace, 1 h 10 min so far. Done about 4:35 pm.', 'Your pace'], ['Tap any spot on the map to see how far it is.', 'A tip'], ['New here? Tap ? and then anything, to see what it means.', 'A tip'], ['Wind not right? Open More, and tap Club, wind.', 'A tip'], ['Lost ball, penalty or a break? Tap Menu.', 'A tip'],
   ])('“%s”', (text, name) => expect(say('strip', text).name).toBe(name));
   it('each has words of its own', () => expect(MESSAGES.length).toBeGreaterThan(20));
 });
