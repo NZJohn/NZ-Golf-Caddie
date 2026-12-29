@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import type { Round } from '../src/round/types.ts';
 import { forecast } from './forecast.ts';
-import { button, expect, settled, test, turn } from './golfer.ts';
+import { button, choose, expect, settled, test, turn } from './golfer.ts';
 import { standAt } from './gps/stand.ts';
 import { smartSays, type Says } from './made-up.ts';
 import { drawn, holeOf } from './on-course.ts';
@@ -292,7 +292,7 @@ test('picking a voice and how fast, and turning it off', async ({ page }) => {
   await pick(/^Karen/).tap();
   await expect(pick(/^Karen/)).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await said(page)).at(-1)?.voice).toBe('Karen');
-  await page.getByText('Slow', { exact: true }).tap();
+  await choose(page, 'Speed', 'Slow');
   await turn(page, 'Speak without a tap', false);
   await expect.poll(() => page.evaluate(() => new Promise((ok) => {
     const r = indexedDB.open('golf-caddie');
