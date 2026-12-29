@@ -104,10 +104,10 @@ const TOO_UNSURE_M = 15;
 const [MATTERS_M, MATTERS] = [4, 0.03];
 /** good shots, from different days, since a day's wind is wrong for all of its shots, */
 const [ENOUGH, DAYS] = [15, 5];
-/** a middle known this well, in metres or as a share of the carry, */
-const [KNOWN_TO_M, KNOWN_TO] = [2.1, 0.013];
-/** and shots that speak this strongly against the number in the bag: see `against`. About one time in five thousand by chance. */
-const CERTAIN = 3.75;
+/** a middle known this well, in metres, as a share of the carry or of the change, */
+const [KNOWN_TO_M, KNOWN_TO, KNOWN_TO_CHANGE] = [2.2, 0.0135, 0.15];
+/** and shots that speak this strongly against the number in the bag: see `against`. About one time in two thousand by chance. */
+const CERTAIN = 3.5;
 /** What no number of shots gets rid of, as a share of the carry: how soft or firm the ground was, and the flight worked back. */
 const NEVER_SURE = 0.01;
 /** Less than this against the bag's number and there is no saying whether there is a change at all. */
@@ -362,7 +362,7 @@ function suggest(g: Group, known: One[], m: Middle | null, shift: number, usual:
   const days = new Set(good.map((x) => x.day)).size;
   const least = NEVER_SURE * toM;
   const sure = against(asSeen(known), usual, m, m.m - Math.sign(toM - fromM) * (change - least));
-  const knownTo = Math.max(KNOWN_TO_M, KNOWN_TO * toM);
+  const knownTo = Math.max(KNOWN_TO_M, KNOWN_TO * toM, KNOWN_TO_CHANGE * change);
   if (good.length >= ENOUGH && days >= DAYS && m.unsureM <= knownTo && sure > CERTAIN)
     return { clubId: g.club.id, size: g.size, fromM, toM, shots: good.length, unsureM: Math.hypot(m.unsureM, least) };
   if (sure < HINT) return null;
