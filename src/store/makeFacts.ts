@@ -1,57 +1,74 @@
-/** Works out what finished rounds came to and keeps it. Run in a background worker, so nothing here may touch the screen. */
+/** Works out what finished rounds came to and keeps it. The work is done in a background worker, so nothing here may touch the screen. */
 import { buildCourse } from '../course/edits.ts';
 import type { Course } from '../course/mine.ts';
 import { decodeTerrain, type Terrain } from '../course/terrain.ts';
 import { gunzip } from '../course/unzip.ts';
 import { replay } from '../round/replay.ts';
+import type { Round } from '../round/types.ts';
 import { factsOf } from '../stats/facts.ts';
 import { FACTS_VERSION } from '../stats/types.ts';
 import { db, eventsOf, type KeptFacts } from './db.ts';
 
-/** A round whose facts are missing or out of date, and what they will be made from. */
-export interface ToMake {
+/** What a round's facts come from. When it isn't what they were made from, they are made again. */
+export interface Source {
   id: string;
   courseId: string;
   madeFrom: string;
 }
+/** Everything but the course and what the player did to it. */
+const ofRound = (r: Pick<Round, 'updatedAt'>): string => `${FACTS_VERSION}/${r.updatedAt}/`;
+/** Added when the heights are on the phone and couldn't be read, so that they are tried again another day. */
+const NO_HEIGHTS = '?';
+
 export interface Stock {
-  /** Every finished round that counts, latest first, with what its facts should be made from. */
-  rounds: ToMake[];
-  /** What the facts that are here were made from. */
+  /** Every finished round that counts, latest first. */
+  rounds: Source[];
+  /** What the facts that are kept were made from, by round. */
   have: Map<string, string>;
 }
-
-/** Takes no facts out of the database, so it is quick however many rounds there are. */
+/** Reads no facts, so it is quick however many rounds there are. */
 export async function takeStock(): Promise<Stock> {
   const [rounds, saved, edits, cards, keys] = await Promise.all([
-    // A round that isn't over has no place in this index.
+    // One that isn't over has no place in this index, so a round being played doesn't start all this again at every shot.
     db.rounds.orderBy('finishedAt').toArray(),
     db.downloads.toArray(),
     db.courseEdits.toArray(),
     db.scorecards.toArray(),
-    db.roundFacts.orderBy('[id+madeFrom]').keys() as unknown as Promise<[string, string][]>,
+    db.roundFacts.orderBy('[id+madeFrom]').keys() as unknown as Promise<[id: string, madeFrom: string][]>,
   ]);
-  const newest = new Map<string, string>();
-  const stamp = (courseId: string): string => {
-    let s = newest.get(courseId);
-    if (s === undefined) {
-      const mine = [edits, cards].map((rows) => rows.filter((r) => r.courseId === courseId));
-      s = [saved.find((d) => d.id === courseId)?.version ?? '', ...mine.map((rows) => `${rows.length}-${Math.max(0, ...rows.map((r) => r.updatedAt))}`)].join('/');
-      newest.set(courseId, s);
-    }
-    return s;
+  const have = new Map(keys);
+  const newest = (rows: { courseId: string; updatedAt: number }[], id: string): string => {
+    const mine = rows.filter((r) => r.courseId === id);
+    return `${mine.length}-${Math.max(0, ...mine.map((r) => r.updatedAt))}`;
   };
+  const courses = new Map<string, string | null>();
+  for (const { courseId: id } of rounds) {
+    if (courses.has(id)) continue;
+    const version = saved.find((d) => d.id === id)?.version;
+    courses.set(id, version === undefined ? null : [version, newest(edits, id), newest(cards, id)].join('/'));
+  }
   return {
     rounds: rounds
       .filter((r) => !r.practice)
       .sort((a, b) => b.startedAt - a.startedAt)
-      .map((r) => ({ id: r.id, courseId: r.courseId, madeFrom: `${FACTS_VERSION}/${r.updatedAt}/${stamp(r.courseId)}` })),
-    have: new Map(keys),
+      .map((r): Source => {
+        const course = courses.get(r.courseId);
+        const old = have.get(r.id);
+        // With the course gone from the phone, what was worked out while it was here is all there will be.
+        const madeFrom = course == null && old?.startsWith(ofRound(r)) ? old : ofRound(r) + (course ?? '');
+        return { id: r.id, courseId: r.courseId, madeFrom };
+      }),
+    have,
   };
 }
 
-let open: { id: string; course: Course | null; terrain: Terrain | null } | null = null;
-async function courseFor(id: string): Promise<NonNullable<typeof open>> {
+interface Opened {
+  id: string;
+  course: Course | null;
+  terrain: Terrain | null;
+  broken: boolean;
+}
+async function openCourse(id: string): Promise<Opened> {
   // Read together: an update between the two would put new heights on the old scale.
   const [saved, edits, cards, file] = await db.transaction('r', db.packs, db.courseEdits, db.scorecards, db.packFiles, () =>
     Promise.all([
@@ -60,28 +77,46 @@ async function courseFor(id: string): Promise<NonNullable<typeof open>> {
       db.scorecards.where('courseId').equals(id).toArray(),
       db.packFiles.get(`${id}/terrain`),
     ]));
-  if (!saved) return { id, course: null, terrain: null };
+  if (!saved) return { id, course: null, terrain: null, broken: false };
   const meta = saved.pack.terrain;
   const terrain = meta && file ? await gunzip(file.bytes).then((b) => decodeTerrain(b, meta)).catch(() => null) : null;
-  return { id, course: buildCourse(saved.pack, edits, cards), terrain };
+  return { id, course: buildCourse(saved.pack, edits, cards), terrain, broken: !!meta && !terrain };
 }
 
-/** `list` in order of course, or each one's heights are unpacked again and again. */
-export async function makeFacts(list: ToMake[], said: (id: string) => void): Promise<void> {
-  for (const { id, courseId, madeFrom } of list) {
+/** Written down this many at a time. Every time it is, screens read what is new. */
+const AT_ONCE = 12;
+/**
+ * Works them out, a course at a time because of the heights. `said` hears which are kept, and gets any that the phone had no
+ * room for.
+ */
+export async function makeFacts(list: Source[], said: (kept: string[], noRoom: KeptFacts[]) => void = () => undefined): Promise<void> {
+  const ready: KeptFacts[] = [];
+  const keep = async (): Promise<void> => {
+    const rows = ready.splice(0);
+    try {
+      await db.transaction('rw', db.rounds, db.roundFacts, async () => {
+        const there = await db.rounds.bulkGet(rows.map((r) => r.id)); // it may have been deleted since
+        await db.roundFacts.bulkPut(rows.filter((_, i) => there[i]));
+      });
+      said(rows.map((r) => r.id), []);
+    } catch {
+      said([], rows);
+    }
+  };
+  let on: Opened | null = null;
+  for (const { id, courseId, madeFrom } of [...list].sort((a, b) => (a.courseId < b.courseId ? -1 : a.courseId > b.courseId ? 1 : 0))) {
     const round = await db.rounds.get(id);
     if (!round) continue;
-    if (open?.id !== courseId) open = await courseFor(courseId);
+    if (on?.id !== courseId) on = await openCourse(courseId);
+    const from = on.broken ? madeFrom + NO_HEIGHTS : madeFrom;
     let facts: KeptFacts['facts'] = null;
     try {
-      facts = factsOf(replay(round, await eventsOf(id)), open.course, open.terrain);
+      facts = factsOf(replay(round, await eventsOf(id)), on.course, on.terrain);
     } catch (why) {
       console.error(why); // one odd round mustn't cost the others
     }
-    await db.transaction('rw', db.rounds, db.roundFacts, async () => {
-      if (await db.rounds.get(id)) await db.roundFacts.put({ id, madeFrom, facts: facts && { ...facts, madeFrom } });
-    });
-    said(id);
+    ready.push({ id, madeFrom: from, facts: facts && { ...facts, madeFrom: from } });
+    if (ready.length >= AT_ONCE) await keep();
   }
-  open = null;
+  if (ready.length) await keep();
 }
