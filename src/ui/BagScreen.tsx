@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { estimateSpread } from '../bag/estimate.ts';
 import { MAX_CLUBS, shortName, type Bag, type Club } from '../bag/model.ts';
 import type { ClubFlight } from '../caddie/calibrate.ts';
+import { spreadOf } from '../caddie/spread.ts';
+import { OWN_SCATTER } from '../caddie/words.ts';
+import type { Learned } from '../stats/learn.ts';
 import { db, saveClubs, saveSettings } from '../store/db.ts';
+import { useWithScatter } from '../store/learned.ts';
 import { useAsk } from '../worker/client.ts';
+import { SuggestionsRow } from './bag/Suggestions.tsx';
 import { Choice, Estimate, Icon, Select } from './controls.tsx';
 import { FlightChart } from './FlightChart.tsx';
 import { Group, Screen } from './layout.tsx';
@@ -20,12 +24,14 @@ interface Props {
   wide: boolean;
   /** Club open alongside. */
   current?: string;
+  learned: Learned | null;
 }
 
-export function BagScreen({ bag, bags, clubs, units: u, wide, current }: Props) {
+export function BagScreen({ bag, bags, clubs, units: u, wide, current, learned }: Props) {
   const [chosen, setView] = useState<View>('clubs');
   const view = wide ? 'clubs' : chosen;
   const { reply: flights } = useAsk<'flights'>({ kind: 'flights', bag, clubs });
+  const drawn = useWithScatter(clubs, learned);
   const inBag = clubs.filter((c) => c.enabled).length;
   const estimates = clubs.filter((c) => c.enabled && c.kind !== 'putter' && c.carry?.estimate).length;
   const [moving, setMoving] = useState(false);
@@ -70,9 +76,10 @@ export function BagScreen({ bag, bags, clubs, units: u, wide, current }: Props) 
           <b>{inBag} clubs in the bag.</b> The rules allow {MAX_CLUBS}. Turn off {inBag - MAX_CLUBS} before a competition.
         </p>
       )}
+      {view === 'clubs' && !moving && <SuggestionsRow bag={bag} clubs={clubs} learned={learned} units={u} />}
       {view === 'clubs' && clubs.length > 0 && !moving && <RangeRow />}
       {view === 'clubs' && <ClubList bag={bag} clubs={clubs} current={current} moving={moving} inBag={inBag} estimates={estimates} u={u} />}
-      {view !== 'clubs' && flights && <Charts key={view} view={view} bag={bag} clubs={clubs} flights={flights} u={u} />}
+      {view !== 'clubs' && flights && <Charts key={view} view={view} bag={bag} clubs={drawn} flights={flights} u={u} />}
     </Screen>
   );
 }
@@ -227,7 +234,8 @@ function Charts({ view, bag, clubs, flights, u }: { view: 'gaps' | 'flights'; ba
 }
 
 function Facts({ f, club, bag, u }: { f: ClubFlight; club: Club; bag: Bag; u: Units }) {
-  const s = estimateSpread(club.kind === 'putter' ? 'iron' : club.kind, f.carry, bag.handicap);
+  const s = spreadOf(club, f.carry, bag.handicap);
+  const own = (s.shots ?? 0) >= OWN_SCATTER;
   return (
     <section className="group facts" aria-live="polite">
       <h2>
@@ -238,8 +246,8 @@ function Facts({ f, club, bag, u }: { f: ClubFlight; club: Club; bag: Bag; u: Un
         <div><dt>Total</dt><dd>{u.say(f.total)}</dd></div>
         <div><dt>High point</dt><dd>{u.say(f.apex)}</dd></div>
         <div><dt>Comes down at</dt><dd>{Math.round(f.landingDeg)}°</dd></div>
-        <div><dt>Usual scatter, long or short <Estimate /></dt><dd>±{u.say(s.depth)}</dd></div>
-        <div><dt>Usual scatter, sideways <Estimate /></dt><dd>±{u.say(s.side)}</dd></div>
+        <div><dt>Usual scatter, long or short {!own && <Estimate />}</dt><dd>±{u.say(s.depth)}</dd></div>
+        <div><dt>Usual scatter, sideways {!own && <Estimate />}</dt><dd>±{u.say(s.side)}</dd></div>
       </dl>
       <a className="btn grey" href={`#bag/club/${club.id}`}>
         Edit {club.name}
@@ -249,7 +257,7 @@ function Facts({ f, club, bag, u }: { f: ClubFlight; club: Club; bag: Bag; u: Un
 }
 
 function GapChart({ rows, bag, picked, onPick, u }: { rows: { f: ClubFlight; club: Club }[]; bag: Bag; picked: string; onPick: (id: string) => void; u: Units }) {
-  const spread = (r: (typeof rows)[number]) => estimateSpread(r.club.kind === 'putter' ? 'iron' : r.club.kind, r.f.carry, bag.handicap).depth;
+  const spread = (r: (typeof rows)[number]) => spreadOf(r.club, r.f.carry, bag.handicap).depth;
   const lo = Math.min(...rows.map((r) => r.f.carry - spread(r)));
   const hi = Math.max(...rows.map((r) => r.f.carry + spread(r)));
   const step = 50;
@@ -262,7 +270,7 @@ function GapChart({ rows, bag, picked, onPick, u }: { rows: { f: ClubFlight; clu
       <ul className="legend">
         <li><i className="dot" /> Your carry</li>
         <li><i className="dot est-dot" /> Estimated carry</li>
-        <li><i className="bar" /> Usual scatter, an estimate</li>
+        <li><i className="bar" /> Usual scatter, {rows.some((r) => (r.club.scatter?.shots ?? 0) >= OWN_SCATTER) ? 'from your shots where there are enough' : 'an estimate'}</li>
       </ul>
       <div className="gaps">
         <div className="gap-axis" aria-hidden>

@@ -73,6 +73,7 @@ function readSettings(v: unknown): Settings {
     ...(oneOf(s.strategy, STRATEGIES) && { strategy: s.strategy }),
     ...(isStrokes(s.strokes) && { strokes: s.strokes }),
     ...(isNumber(s.favouriteM, 1, 500) && { favouriteM: s.favouriteM }),
+    ...(isObject(s.noChange) && { noChange: Object.fromEntries(Object.entries(s.noChange).filter((e): e is [string, number] => isNumber(e[1]))) }),
   };
 }
 /** All of it or none: a table with a place missing would leave the caddie nothing to go by. */

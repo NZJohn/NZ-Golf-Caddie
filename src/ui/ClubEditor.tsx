@@ -3,7 +3,9 @@ import { carryFromSpeed, estimateCarry, HALF, measuredAir, startingPartSwings, T
 import { CATALOGUE, newClub, usesPartSwings, type Bag, type BagKind, type CatalogueClub, type Club, type Distance } from '../bag/model.ts';
 import { tooFar } from '../caddie/calibrate.ts';
 import { naturalShot } from '../flight/clubs.ts';
+import type { Learned } from '../stats/learn.ts';
 import { db, deleteClub, newId, saveClubs, undeleteClub } from '../store/db.ts';
+import { FromShots } from './bag/FromShots.tsx';
 import { Choice, Estimate, Icon, NumberInput, Select, Stepper, Switch } from './controls.tsx';
 import { BackButton, Group, Screen } from './layout.tsx';
 import { back, go, swap } from './route.ts';
@@ -51,7 +53,7 @@ export function AddClub({ bag, clubs }: { bag: Bag; clubs: Club[] }) {
   );
 }
 
-export function ClubEditor({ club, clubs, bag, units: u }: { club: Club; clubs: Club[]; bag: Bag; units: Units }) {
+export function ClubEditor({ club, clubs, bag, units: u, learned }: { club: Club; clubs: Club[]; bag: Bag; units: Units; learned: Learned | null }) {
   // Only the edits are kept here, over the club as stored. A change made elsewhere while this is
   // open, such as a new place in the list, then shows up here and isn't undone by Save.
   const [edits, setEdits] = useState<Partial<Club>>({});
@@ -164,6 +166,8 @@ export function ClubEditor({ club, clubs, bag, units: u }: { club: Club; clubs: 
           <PartSwing label="Half swing" value={c.half} full={carry} share={HALF} u={u} onChange={(half) => set({ half })} />
         </Group>
       )}
+
+      {hits && <FromShots club={c} learned={learned} units={u} onUse={({ carry, total, monitor, threeQuarter, half }) => set({ carry, total, monitor, threeQuarter, half })} />}
 
       {hits && (
         <Group title="Ball flight" note="How much these change a shot is an estimate. Shape and miss count on a course, and not on the Shot tab. Draw is right to left here and fade left to right, so swap them if you play left-handed.">

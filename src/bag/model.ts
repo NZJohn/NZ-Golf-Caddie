@@ -75,6 +75,8 @@ export interface Settings {
   strokes?: StrokesTable | null;
   /** What the player likes to have left after a lay-up, metres. */
   favouriteM?: number | null;
+  /** When they said no to a change that their shots suggested, by club and swing: see `swingKey` in ../stats/learn.ts. */
+  noChange?: Record<string, number>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

@@ -122,6 +122,7 @@ export const saveClubs = async (bagId: string, changed: Club[]): Promise<void> =
     if (!(await db.bags.get(bagId))) return; // the bag was deleted while a message still offered to save this
     const now = Date.now();
     const here = new Map((await bagClubs(bagId)).map((c) => [c.id, c]));
+    changed = changed.map(({ scatter: _, ...c }) => c); // it belongs to the shots
     // Shuffling the list moves every club along. That alone mustn't make them all look newer than a backup.
     const onlyMoved = (c: Club) => JSON.stringify({ ...here.get(c.id), order: 0 }) === JSON.stringify({ ...c, order: 0 });
     await db.clubs.bulkPut(changed.map((c) => (onlyMoved(c) ? c : { ...c, updatedAt: now })));

@@ -345,6 +345,7 @@ function suggest(g: Group, known: One[], m: Middle | null, shift: number, usual:
 
 // ---- In words ----
 
+const tenth = (m: number): number => Math.round(m * 10) / 10;
 /** Within this of the line, metres, is straight, and of the target, neither short nor long. */
 const [STRAIGHT_M, THERE_M] = [2, 2];
 /** A target the club can reach is within this share of what it does. */
@@ -360,7 +361,7 @@ function recordOf(g: Group, known: One[], m: Middle, s: Sides, lie: Lie | null, 
     clubId: g.club.id, size: g.size, lie, shots: good.length, leftOut: g.leftOut + from.length + (lie === null ? g.all.filter((x) => x.range).length : 0) - good.length, range: good.filter((x) => x.range).length,
     totalM: m.m * (1 + g.swing.run), carryM: m.m, unsureM: Math.hypot(m.unsureM, NEVER_SURE * m.m),
     depthM: m.scatterM / goodShare(m.bad), sideM: s.side * m.m, rightM: s.shots ? s.right * m.m : 0,
-    miss: missWords(tally, s), tally, points: lie === null ? good.flatMap((x) => (x.wide ? [[x.carryM - m.m, x.wide.share * m.m] as [number, number]] : [])) : [], more,
+    miss: missWords(tally, s), tally, points: lie === null ? good.flatMap((x) => (x.wide ? [[tenth(x.carryM - m.m), tenth(x.wide.share * m.m)] as [number, number]] : [])) : [], more,
   };
 }
 /** More than chance would do about one time in a thousand, because it is asked of every club. */
