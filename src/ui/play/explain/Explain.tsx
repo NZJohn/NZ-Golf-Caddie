@@ -23,7 +23,7 @@ export function Explain() {
   };
   return (
     <>
-      <button className="nav-btn explain-btn" aria-label="What’s this? Then tap anything to see what it means" onClick={() => void start()}>
+      <button className="nav-btn explain-btn" aria-label="What’s this? Tap anything to see what it means" onClick={() => void start()}>
         <Icon name="help" />
       </button>
       {on && Layer && createPortal(<Layer onClose={() => setOn(false)} />, document.body)}

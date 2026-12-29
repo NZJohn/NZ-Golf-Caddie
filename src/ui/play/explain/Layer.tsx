@@ -84,6 +84,14 @@ export default function Layer({ onClose }: { onClose: () => void }) {
       window.removeEventListener('resize', look);
     };
   }, [look]);
+  // Taken out of a pocket at the next shot, the phone has to be ready to mark it.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const away = () => document.hidden && close.current();
+    document.addEventListener('visibilitychange', away);
+    return () => document.removeEventListener('visibilitychange', away);
+  }, []);
 
   // What was picked can go, such as a message. Its words stay up until something else is tapped.
   const kept = useRef<Said | null>(null);

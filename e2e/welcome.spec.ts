@@ -281,14 +281,17 @@ test('someone new gets one hint a hole on their first few tees, each of them onc
   await expect(button(page, 'Got it')).toHaveCount(0);
 
   await toHole(2);
-  await expect(strip).toContainText('Tap any spot on the map');
+  await expect(strip).toContainText('Tap ? and then anything');
   // The club is all there to read, with the hint up.
   await expect(page.locator('.sign.advice .sign-club')).toBeInViewport({ ratio: 1 });
   await picture(page, 'hint');
   await page.reload();
-  await expect(strip).toContainText('Tap any spot on the map'); // not read yet, and the same one
+  await expect(strip).toContainText('Tap ? and then anything'); // not read yet, and the same one
   await button(page, 'Got it').tap();
   await expect(button(page, 'Got it')).toHaveCount(0);
+
+  await toHole(3);
+  await expect(strip).toContainText('Tap any spot on the map');
 
   await toHole(4);
   await expect(strip).toContainText('Why this club?');
