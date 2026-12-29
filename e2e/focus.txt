@@ -1,6 +1,0 @@
-stats.spec.ts
-lost.spec.ts
-learn.spec.ts
-range.spec.ts
-competition.spec.ts
-share.spec.ts
