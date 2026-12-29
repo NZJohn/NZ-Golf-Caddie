@@ -11,6 +11,11 @@
   bottom: calc(var(--panel) + 28px);
 }
 
+.round[data-tight] .flag-pin:not(.loose) {
+  transform: scale(0.65);
+  transform-origin: 23% 100%;
+}
+
 /* 44 px to catch a thumb, half of it over the map. */
 .grab {
   position: absolute;
@@ -158,11 +163,11 @@
 }
 .round[data-small] .reading dt {
   font-size: calc(14 * var(--px));
-  line-height: calc(14 * var(--px));
+  line-height: calc(15 * var(--px));
 }
 .round[data-small] .reading dd {
-  font-size: 32px;
-  line-height: 32px;
+  font-size: 31px;
+  line-height: 30px;
 }
 .round[data-small]:not([data-placing]) .reading dl > div:not(:only-child):not(:nth-child(2)) {
   display: none;
@@ -277,12 +282,6 @@
 /* Side by side: a card in the corner of the half that has the board, and the map over both. Nothing to tap is near the fold, and
    the hole stays in the other half, clear of it. */
 @media (min-width: 700px), (min-width: 520px) and (orientation: landscape) {
-  .map-size,
-  .round[data-practice] .map-size,
-  .round:has(.plan-card) .map-size {
-    top: calc(env(safe-area-inset-top) + 66px);
-    bottom: auto;
-  }
   .round[data-small] .map-area {
     right: 0;
   }
