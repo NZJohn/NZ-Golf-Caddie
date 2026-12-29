@@ -126,6 +126,19 @@ describe('how much there is to go by', () => {
     const w = whereLost([round(1, (i) => (i < 5 ? { shots: hole(i).shots.slice(0, 3) } : {}))], 18)!;
     expect(w).toMatchObject({ holesUsed: 13, holesPlayed: 18, noPutt: 5 });
   });
+  it('says nothing for someone who never marks a chip, whose holes that count are the ones that went well', () => {
+    const all = pile(null, 18, 40);
+    const noChips = all.map((r) => ({ ...r, holes: r.holes.map((h) => (h.shots.some((s) => s.part === 'short') ? { ...h, whole: false, toGreen: false, shots: h.shots.filter((s) => s.part !== 'short') } : h)) }));
+    const w = whereLost(noChips, 18)!;
+    expect(w.holesUsed).toBeGreaterThan(3 * FEWEST_HOLES);
+    // What it would have said: shots to the green far better than they are.
+    expect(w.parts[1]!.lost).toBeLessThan(whereLost(all, 18)!.parts[1]!.lost - 3);
+    expect(w).toMatchObject({ worst: [], practise: [], self: null });
+    expect(w.unlike).toBeGreaterThan(3);
+    // Now and then a hole with one forgotten changes nothing.
+    expect(whereLost(all, 18)!.unlike).toBe(0);
+    for (const s of seasonsOf(all, 12, 60, 'unlike')) expect(whereLost(s, 18)!.unlike).toBe(0);
+  });
   it('leaves an Ambrose out', () => {
     expect(whereLost([{ ...round(1), format: 'ambrose' }], 18)).toBeNull();
   });

@@ -6,7 +6,7 @@ import { PARTS, type Part } from '../src/stats/types.ts';
 
 const loss = (part: Part, lost: number, more: Partial<PartLoss> = {}): PartLoss => ({ part, lost, luck: 1, stands: false, againstSelf: null, changed: null, shots: 100, ...more });
 const where = (lost: number[], more: Partial<WhereLost> = {}): WhereLost => ({
-  target: 18, parts: PARTS.map((p, i) => loss(p, lost[i]!)), worst: [], most: false, practise: [], holesUsed: 180, holesPlayed: 180, noPutt: 0, holesNeeded: 0, needsToBe: { least: 1, most: 3 }, self: null, ...more,
+  target: 18, parts: PARTS.map((p, i) => loss(p, lost[i]!)), worst: [], most: false, practise: [], holesUsed: 180, holesPlayed: 180, noPutt: 0, holesNeeded: 0, unlike: 0, needsToBe: { least: 1, most: 3 }, self: null, ...more,
 });
 const side = (well: number, shots: number) => ({ well, shots, lost: 0 });
 const check = (more: Partial<CaddieCheck>): CaddieCheck => ({ parts: [{ part: 'driving', followed: side(40, 80), own: side(20, 40) }], followed: 80, own: 40, saves: 0, says: 'close', needed: 0, ...more });
@@ -26,6 +26,11 @@ describe('where shots are lost, in words', () => {
     expect(sayWhereLost(where([2, 0, 0, 2.1], { worst: ['putting', 'driving'] })).text).toContain('too close to say which is worse');
     const all = sayWhereLost(where([4, 6, 3, 3], { worst: ['driving', 'approach', 'short', 'putting'], target: 0 }));
     expect(all).toEqual({ title: 'You lose shots in most parts', text: 'Off the tee, on the way to the green, round the green and with the putter, it takes you clearly more shots than a scratch player. No one of them is clearly the worst.' });
+  });
+  it('says so when the holes that count aren’t like the rest', () => {
+    const said = sayWhereLost(where([0, -7, 0, 1], { holesUsed: 90, unlike: 6.2 }));
+    expect(said.title).toBe('Not enough of your holes count');
+    expect(said.text).toContain('The 90 that do went about 6 shots a round better than your usual, so they can’t say where your shots go.');
   });
   it('says so when nothing stands out', () => {
     expect(sayWhereLost(where([-1, 0.1, -0.4, 0.2]))).toEqual({ title: 'No part stands out', text: 'Nothing costs you more than it costs an 18 handicapper.' });

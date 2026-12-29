@@ -8,7 +8,7 @@
 import { UNITS, type Units } from '../ui/units.ts';
 import { costOf, own, partCost, playerOff, toldOf, type Hit, type Told } from './cost.ts';
 import { practise } from './practise.ts';
-import { PARTS, type Part, type RoundFacts } from './types.ts';
+import { PARTS, type HoleFact, type Part, type RoundFacts } from './types.ts';
 
 export interface PartLoss {
   part: Part;
@@ -49,6 +49,11 @@ export interface WhereLost {
   noPutt: number;
   /** Holes still needed before anything is said. */
   holesNeeded: number;
+  /**
+   * How many shots a round better (+) or worse the holes that count went than all of them. 0 unless that is too much to be luck. Someone who
+   * never marks their chips is left with the holes that needed none, and those would say that they hit every green.
+   */
+  unlike: number;
   /** About how many shots a round a part would have to cost to stand out, over these holes: the part that needs least, and the one that needs most. */
   needsToBe: { least: number; most: number };
   /** Rounds on each side of `againstSelf`. */
@@ -83,6 +88,21 @@ function courseShare(told: Told[], against: Told[] = []): number {
   return Math.hypot(...share.values());
 }
 
+/** More than this a round, and by more than luck, and the holes that count aren't like the rest. */
+const [UNLIKE, SURE_UNLIKE] = [2, 2.5];
+function unlikeRest(rounds: RoundFacts[], told: Told[]): number {
+  const over = (list: HoleFact[]) => list.flatMap((h) => (h.strokes === null || h.par === null ? [] : [h.strokes - h.par]));
+  const used = new Set(told.map((t) => t.hole));
+  const all = rounds.flatMap((r) => r.holes);
+  const [a, b] = [over(all.filter((h) => used.has(h))), over(all.filter((h) => !used.has(h)))];
+  if (a.length < 2 || b.length < 2) return 0;
+  const mean = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length;
+  const about = (v: number[]) => v.reduce((x, y) => x + (y - mean(v)) ** 2, 0) / (v.length - 1) / v.length;
+  const gap = mean(b) - mean(a);
+  const better = (18 * gap * b.length) / (a.length + b.length);
+  return Math.abs(better) > UNLIKE && Math.abs(gap) > SURE_UNLIKE * Math.sqrt(about(a) + about(b)) ? better : 0;
+}
+
 const isPart = (part: Part) => (h: Hit) => h.part === part;
 
 /** `target` is the handicap to be held against. What that takes is ours to estimate, whatever strokes table the player typed for themselves. */
@@ -97,11 +117,13 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
   const costs = new Map(PARTS.map((p) => [p, partCost(told, p)]));
   /** What a part has to cost for 18 holes to stand out from luck and from the courses played. */
   const enough = (part: Part): number => Math.max(LEAST, SURE * Math.hypot(costs.get(part)!.se, COURSE[part] * share));
-  const lately = holesNeeded ? null : againstSelf(mine, told);
+  const unlike = holesNeeded ? 0 : unlikeRest(mine, told);
+  const silent = holesNeeded > 0 || unlike !== 0;
+  const lately = silent ? null : againstSelf(mine, told);
   const parts = PARTS.map((part): PartLoss => {
     const { lost, se, shots } = costs.get(part)!;
     const { by = null, changed = null } = lately?.parts.get(part) ?? {};
-    return { part, lost, luck: NINE_IN_TEN * se, stands: !holesNeeded && lost > enough(part), againstSelf: by, changed, shots };
+    return { part, lost, luck: NINE_IN_TEN * se, stands: !silent && lost > enough(part), againstSelf: by, changed, shots };
   });
   const standing = parts.filter((p) => p.stands).sort((a, b) => b.lost - a.lost);
   const top = standing[0];
@@ -126,6 +148,7 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
     holesPlayed,
     noPutt: mine.reduce((n, r) => n + r.holes.filter((h) => h.toGreen && !h.whole && !h.shots.some((x) => x.part === 'putting')).length, 0),
     holesNeeded,
+    unlike,
     needsToBe: { least: Math.min(...PARTS.map(enough)), most: Math.max(...PARTS.map(enough)) },
     self: lately && { lately: lately.lately, before: lately.before },
   };
@@ -134,7 +157,7 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
     ...w,
     // Worked out when it is asked for, because "Your game" only wants to know which part it is.
     get practise() {
-      return (toDo ??= holesNeeded ? [] : practise(w, told, (part) => COURSE[part] * share, units));
+      return (toDo ??= silent ? [] : practise(w, told, (part) => COURSE[part] * share, units));
     },
   };
 }
