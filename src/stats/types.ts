@@ -69,7 +69,10 @@ export interface HoleFact {
   gets: number;
   /** On the green with two putts left for par. Null when it can't be told. */
   gir: boolean | null;
-  /** The tee shot on a par 4 or 5. Null for a par 3, or when no fairway is mapped and the player hasn't said. */
+  /**
+   * The tee shot on a par 4 or 5. 'missed' is short, long or a lost ball. Null for a par 3, for a hole with no fairway on the map, which is
+   * most courses, or when nobody marked where the ball was found.
+   */
   fairway: 'hit' | 'left' | 'right' | 'missed' | null;
   /** Missed the green and still took no more than two from close by. Null when there was no such chance, or it can't be told. */
   upAndDown: boolean | null;
