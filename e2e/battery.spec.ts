@@ -170,3 +170,20 @@ test('Auto starts to save when the phone says that it is low', async ({ page, co
   await page.waitForTimeout(16_000);
   await expect(map(page)).not.toHaveAttribute('data-dim', 'true');
 });
+
+test('the check before a round says how full the battery is, or that this browser can’t', async ({ page, context, watch }) => {
+  await forecast(context, watch);
+  await meter(page, out(2));
+  const line = page.locator('.checks');
+  await battery(page, 45);
+  await putRounds(page, []);
+  await page.goto(`./#play/new/${COURSE}`);
+  await page.reload();
+  await expect(line).toContainText('45%. A round keeps the screen and GPS on for hours, so charge it or bring a power bank.');
+  await drain(page, 80);
+  await expect(line).toContainText(/80%\./);
+  await expect(line).not.toContainText('power bank');
+  await battery(page, null);
+  await page.reload();
+  await expect(line).toContainText('This browser doesn’t say how full it is');
+});
