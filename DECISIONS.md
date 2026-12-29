@@ -242,3 +242,50 @@ Newest last. Each one can be changed. Say so if you disagree.
 158. **Both background workers start while the course is opening.** The map waits up to 1.2 seconds for the smart club, so it doesn't slow the answer down. On a phone six times slower than the test machine, the first smart answer on a hole takes about 1.2 seconds and later ones about half a second. The plain club is there before that.
 159. **A ball put on the map by hand more than 15 m from the last place gets no club, lie or target from there.** The app asks afresh.
 160. **The surveyed trees left out in front of a tee are mentioned in the side view.** They still don't count in the advice, as 131 says.
+
+## Phase 5
+
+### Facts about your rounds
+
+161. **Your statistics are worked out from the rounds themselves, in the background, and kept only on the phone.** They can always be made again, so no backup holds them. If you take a course off the phone, what was worked out while it was there stays.
+162. **Practice rounds never count, and competition rounds count once they are finished.** An Ambrose round isn't in Your game, because its score is the team's. While a competition is being played, none of Phase 5 shows.
+163. **Fairways count only where the map has one.** 103 of the 164 courses have none, so most of them give no figure. You can draw a fairway under Courses.
+164. **An up and down is two strokes or fewer from within 50 m of the flag, or 60 m from sand beside the green.** A green hit is one with two putts left for par, which golfers call a green in regulation.
+165. **A percentage shows only from 20 chances up.** Below that it is "7 of 14". An average for 18 holes needs nine holes with a score.
+166. **"Getting better" or "Not going as well" needs ten rounds, and a change much bigger than your rounds usually differ by.** A game that hasn't changed should look changed about one time in a hundred.
+167. **Best rounds and nines are kept apart for each set of tees.** The longest drive is marked "about". It counts only from a hole with every shot to the green marked and a good position at both ends.
+168. **Your game is a row on the Play screen, not a sixth tab.** With more than 60 rounds, where you lose shots comes a moment after the rest.
+
+### Distances learned from your shots
+
+169. **Each shot is worked back to a calm day on level ground before it counts,** in the air your bag was measured in, with the same flight engine. Shots from heavy rough, sand or trees don't count towards how far a club goes, and nor do chips, shots with a penalty, and shots hit at something much nearer than the club goes.
+170. **Poor strikes are weighed, not cut off at a line.** Each shot counts by how likely it is to have been a good one. The start is what is usual for your handicap, and that matters less with every shot. Only the newest 80 shots with a club are used, and the newest 80 from the range.
+171. **A change to your bag is suggested only when all of these hold:** 15 good shots or more, from five different rounds or range sessions, a change of over 4 m and over 3%, a middle known to about 2 m (a little less exactly for a long club or a big change), and shots that speak strongly against the number you have. It was tried on hundreds of made-up seasons, not on a real one.
+172. **Nothing in the bag changes without your yes.** A yes marks the distance as confirmed, and Undo puts the old one back. After a no it stays quiet until shots hit since then say the same by themselves.
+173. **The caddie mixes your own scatter with the guess from your handicap.** Your shots start to count from six good ones with a club, and count for more with each one. The guess is still marked "Estimate" until there are ten. Balls hit at the range don't count for scatter, because a mat and one ball after another flatter it.
+
+### Where you lose shots
+
+174. **A hole counts only when every shot to the green is marked, and the first putt.** Nothing is said before 54 such holes.
+175. **It all goes by the caddie's own strokes table, so it is approximate.** You are held against the handicap in My bag unless you pick another. If the app doesn't know your handicap, it uses 20 and says that it's a guess.
+176. **A part of your game is called weak only when it costs more than luck and the courses you played could explain,** and at least half a shot a round. If all your rounds are on one course, it takes more, because a hard course looks like a weak player.
+177. **At most three things to practise.** Each has its reason in your own numbers. With no reason to give, it says so and sends nobody off to practise.
+178. **The caddie's club is compared with yours only after 30 shots of each,** and only between shots of the same kind. It says so just as plainly when your own choice did better.
+
+### At the range
+
+179. **Range balls count as 5% short.** That is an estimate, and you can change it. Wind, temperature and height are optional. What you set is taken out before a distance goes near your bag.
+180. **A middle distance needs five good balls. How they scatter, or a change to the bag, needs eight.** A distance you confirmed is questioned only when the balls differ from it by more than 4 m, more than 3%, and more than they could be out by themselves.
+181. **Using a range distance marks it as confirmed,** moves the total by the same amount and clears a ball speed you typed in, which would have set the old carry again.
+182. **If two phones have the same session, every ball on either is kept,** unless one of them took it out.
+183. **There is no GPS mode for the range.** You type in or tap how far each ball went.
+
+### Sharing and files
+
+184. **Backups are now version 4, because they hold range sessions.** Older backups still load. A round saved as a file is version 4 too, so an older app turns it down and says to update.
+185. **On the picture of a scorecard you are "Me" until you type a name.** Other players' names show unless you switch them off. The round saved for this app always has everyone's name in it, and says so.
+186. **Spreadsheets are always in metres and oldest first.** They leave out practice rounds. Ambrose rounds are in them.
+
+### Found in the review
+
+187. **A round of nine holes is said as it was.** In the drawings its dot stands for 18 holes, so that it can sit beside the others, and tapping it says both.

@@ -8,9 +8,9 @@
 | 1. Flight engine, bag and calculator | Built, tested in a browser and published. Not yet tried on a real phone |
 | 2. Courses, map, editor, scorecards | Built, tested in a browser and published on 29 December 2026 (commit `54e7a48`). Not yet tried on a real phone |
 | 3. Playable round | Built, tested in a browser and published on 29 December 2026. Not yet tried on a real phone or a real course |
-| 4. Smart caddie | Built and tested in a browser. Not yet tried on a real phone or a real course |
-| 5. Stats and learning | Not started. Next, on the branch `phase-5` |
-| 6. Polish | Not started |
+| 4. Smart caddie | Built, tested in a browser and published on 29 December 2026. Not yet tried on a real phone or a real course |
+| 5. Stats and learning | Built, on the branch `phase-5`, and tried only on made-up seasons of golf. Not yet tried on a real phone or with real shots |
+| 6. Polish | Not started. Next |
 
 On 28 December 2026 you said that each stage can be published once all its tests pass, and that Phases 3 to 6 can be built straight on. The brief asked for a stop after every phase so you could test it on your phone. That no longer applies.
 
@@ -56,17 +56,30 @@ Everything the brief lists for Phase 3 is in: GPS, moving from hole to hole, gre
 
 These wait for later phases:
 
-- **Statistics, learned distances, how you've played a hole before, CSV files and a picture of the card.** A round can be saved to a file now, but only this app reads it. Phase 5.
+- **Statistics, learned distances, how you've played a hole before, CSV files and a picture of the card.** Done in Phase 5.
 - **Slower GPS between shots, a way to measure the battery, and the voice.** Phase 6.
 
 ## What Phase 4 has and hasn't
 
 Everything the brief lists for Phase 4 is in: your scatter and the hazards in the choice of club, how much risk to take, lay-ups, trees, the view from the side, sloping lies, chips and pitches, and a plan for each hole.
 
-- **Your scatter is a guess from your handicap.** So are the strokes table, what a slope does and how a chip runs. Your own shots replace the first of these in Phase 5. The app marks them all as estimates.
-- **How you've played a hole before isn't in its plan yet.** Phase 5.
+- **Your scatter is a guess from your handicap.** So are the strokes table, what a slope does and how a chip runs. Since Phase 5 your own shots take over from the first of these, club by club, once there are enough. The app marks the rest as estimates.
+- **How you've played a hole before** went into its plan in Phase 5.
 - **Checked by eye:** 42 shots on 18 courses, against a drawing of each hole. The list is in `docs/caddie-check.md`. Nobody has tried the advice on a course.
 - **What the maps and the laser can't show:** gaps under branches, trees that have grown or gone since the survey, bunkers nobody has drawn, and how deep the rough is. The app says what isn't mapped.
+
+## What Phase 5 has and hasn't
+
+Everything in section 9 of the brief is in: fairways, greens, putts, penalties, up and downs, sand saves, scoring by par and by hole, what your shots say about each club, changes suggested to your bag, where you lose shots and what to practise, trends, records, the caddie's club against your own, range mode, spreadsheets, and a picture of the card. How you've played a hole before is in its plan.
+
+Left for later, or left out:
+
+- **No GPS mode at the range.** You type in how far each ball went. Measuring one by walking to it would need a field.
+- **Fairways hit need a fairway on the map.** 103 of the 164 courses have none.
+- **The strokes behind "Where you lose shots" are our own estimates,** and so is how much one course differs from another. They were tried on made-up golfers with a known weak spot, and with none.
+- **Learned distances have never seen a real shot.** They were tried on hundreds of made-up seasons, where a right bag was left alone and a wrong one was mostly put within 3 m of the truth. A real golfer's GPS, wind and forgotten marks may be rougher than those.
+- **Up to 80 shots with a club are used,** the newest first, so an old swing fades. There is no way yet to say "I've bought new clubs, start again" other than adding the club afresh.
+- **Text size, the voice, battery and first steps for a new player.** Phase 6.
 
 ## Proposed changes to the brief
 
@@ -86,8 +99,8 @@ Phases otherwise stay as written.
 Build time (your PC)                             Phone (static site, no server)
 OpenStreetMap ─┐                                 UI (React, MapLibre)
 LINZ heights ──┼─ scripts ─ packs, photos ─ web ─┼─ course on the phone + your changes
-LINZ photos ───┘     └─ audit reports            ├─ workers (caddie, unpacking heights)
-                                                 ├─ Dexie (bag, courses, scorecards, changes, rounds)
+LINZ photos ───┘     └─ audit reports            ├─ workers (caddie, heights, statistics, learning)
+                                                 ├─ Dexie (bag, courses, cards, changes, rounds, range)
                                                  └─ round engine (GPS, holes, scoring)
                                                  Live, if there's signal: the forecast from
                                                  Open-Meteo, and closer LINZ photos with your own key
@@ -100,10 +113,12 @@ LINZ photos ───┘     └─ audit reports            ├─ workers (cad
 | `src/bag` | Clubs, bags, settings, and estimates for what you haven't entered | flight |
 | `src/course` | Pack format, heights and photos, merging your changes, scorecards, search, the score out of 100, green slopes, distances, sharing, and steadying the GPS position | geo |
 | `src/caddie` | Tuning clubs to your distances, plays-like, the club to hit over real ground, lies, bunkers and water ahead. The smart caddie: scatter, hazards, trees, slopes, strokes to finish, the short game and hole plans | flight, bag, course, the round's types, and the unit names in `ui/units.ts` |
-| `src/worker` | Runs the caddie, and unpacks a course's heights, in the background so the screen never stutters | caddie, bag, course |
+| `src/stats` | What finished rounds say: the facts of each round, the usual numbers and records, where shots are lost, what to practise, how far each club really goes, and the spreadsheets | round, course, caddie, bag, flight, range, and the unit names |
+| `src/range` | A session at the range: what each tap does, the middle and scatter of each club, and what that means for the bag | bag, caddie, flight |
+| `src/worker` | Runs the caddie, unpacks a course's heights, and works out statistics and learned distances, in the background so the screen never stutters | caddie, bag, course, stats |
 | `src/round` | What has happened in a round, which hole you're on, scoring, pace, sunset, the forecast, practice shots, competition mode | course, caddie, bag, flight |
-| `src/store` | Dexie, downloads, backups, rounds and the forecast | bag, course, round, worker |
-| `src/ui` | Screens. `ui/play` has the round, `ui/courses` the course screens, `ui/map` the map and slopes, `ui/settings` the newer settings pages | everything above |
+| `src/store` | Dexie, downloads, backups, rounds, the forecast, range sessions, and keeping the statistics and learned distances up to date | bag, course, round, range, stats, worker |
+| `src/ui` | Screens. `ui/play` has the round, `ui/courses` the course screens, `ui/map` the map and slopes, `ui/stats` Your game, `ui/bag` what your shots say, `ui/range` the range, `ui/share` the picture and files, `ui/settings` the newer settings pages | everything above |
 
 - Everything except `ui`, `store` and `worker` is plain TypeScript, so the simulator and tests drive the same code as a real round. In `course`, only `shipped.ts` (downloads) and `linz.ts` (the key check) use the network.
 - **A course is a pack plus your changes.** `buildCourse` puts the changes on top and works out which bunkers and tees go with which hole, by the same rules as the build scripts (`src/course/link.ts`). The pack itself is never altered.
@@ -121,21 +136,24 @@ LINZ photos ───┘     └─ audit reports            ├─ workers (cad
 |---|---|
 | `bags` | Name, handicap, and the temperature and altitude the distances were measured at. A mate gets their own bag |
 | `clubs` | Clubs with carry, total, part swings, trajectory, shape and miss. Each carry is marked confirmed or estimated |
-| `settings` | Units, theme, wind setting, how firm the ground is, your own figures for lies, how much risk to take, your strokes table, the distance you like to leave, bag in use, last backup, photo or drawn map, and your LINZ key if you have one |
+| `settings` | Units, theme, wind setting, how firm the ground is, your own figures for lies, how much risk to take, your strokes table, the distance you like to leave, the handicap to compare with, changes to your bag you said no to, whose names go on a shared card, bag in use, last backup, photo or drawn map, and your LINZ key if you have one |
 | `scorecards` | One for each set of tees, for men or for women: par, stroke index and length for each hole, rating and slope |
 | `courseEdits` | Your changes to a course, one for each thing changed, tied to that thing's id on the map |
 | `myCourses` | Starred courses, and when you last opened each one |
 | `rounds` | How each round was set up: course, holes in playing order, players with their tees and handicaps, copies of the scorecards, format, bag, and whether it is a competition or practice. A competition round also keeps the list of what was hidden |
 | `roundEvents` | Everything that happened, numbered 1, 2, 3 in each round: shots, changes to them, penalties, provisionals, scores, hole changes, flag, wind, notes, changes to the players, breaks, finish and undo |
+| `ranges` | Range sessions: each ball with its club, distance and side, how short the balls fly, the weather, a note, and which balls were taken out |
+| `roundFacts` | What each finished round came to: every hole and shot worked out, and what it was made from, so that it's made again when that changes. Not in backups, because it can be made again |
 | `weather` | The last forecast for each course. Not in backups |
 | `downloads` | Which courses are on the phone, their versions, size and date. Not in backups |
 | `packs`, `packFiles` | The downloaded courses, with their heights and photos. Not in backups, because they can be downloaded again |
-| `deleted` | Ids of deleted bags, clubs, scorecards, course changes and rounds, for a future sync. Not in backups |
+| `deleted` | Ids of deleted bags, clubs, scorecards, course changes, rounds and range sessions, for a future sync. Not in backups |
 
-What you're in the middle of is kept apart, in the browser's small storage, so a reload loses nothing: the last shot typed in, a half-typed scorecard, the editor's undo list, a round being set up, what you've set for the next shot, and any tap in a round that the database doesn't have yet. It isn't in backups, except that last one.
+What you're in the middle of is kept apart, in the browser's small storage, so a reload loses nothing: the last shot typed in, a half-typed scorecard, the editor's undo list, a round being set up, what you've set for the next shot, and any tap in a round or at the range that the database doesn't have yet. It isn't in backups, except that last one. What your shots say about your clubs is kept there too, because it can be made again.
 
 - **A round is a list of events that is only ever added to.** Each tap goes into the small storage at once and then into the database. Undo adds one more event. The state of the round is worked out from the list each time, so a reload comes back to the same place.
-- **Backup files are version 3.** Version 2 added scorecards, course changes and stars, and 3 added `rounds` and `roundEvents`. Files from versions 1 and 2 still load. A file of one round, or of all of them, is the same kind of file with only rounds in it.
+- **Backup files are version 4.** Version 2 added scorecards, course changes and stars, 3 added `rounds` and `roundEvents`, and 4 added `ranges`. Files from versions 1 to 3 still load. A file of one round, or of all of them, is the same kind of file with only rounds in it.
+- **Statistics never touch a round.** `roundFacts` is worked out from the events and the course, and holds what it was made from. When either changes, or the app works it out differently, it's made again in the background.
 - **A backup only adds to a round.** If two phones carried on with the same one, the events from both are kept, in the order of their times. A backup can't switch competition mode off.
 - **Edits sit on top of the pack.** Rebuilding a course from newer map data keeps them. Each one remembers what the map showed at the time, so if that thing has since changed or gone, the app asks you.
 - Every bag, club, scorecard, round and event has a random id and a time stamp, so sync could be added. A course change is named after the thing it changes, so the same change on two phones is one record.
@@ -159,6 +177,10 @@ What you're in the middle of is kept apart, in the browser's small storage, so a
 | Knowing which hole you're on | Simulated walks with GPS error like a phone's. The tests walk 16 real courses each time. In a bigger check on 156 courses, no shot in a normal round was saved on the wrong hole. With two holes missed out, 12 shots in 7,135 were. When it isn't sure, it asks |
 | Club advice over real ground | On 12 holes of real courses, carries came within half a metre of a separate calculation. On level ground it agrees with the calculator to within a metre |
 | The smart caddie's club | Read by eye for 42 shots on 18 courses, in `docs/caddie-check.md`. Not tried on a course |
+| Statistics | Holes worked out by hand, and made-up seasons where every shot's truth is known |
+| Learned distances | On made-up seasons only. See `scripts/learn-check.ts` |
+| Where shots are lost | On made-up golfers with one weak part, and with none. See `scripts/lost-check.ts` |
+| Spreadsheets | Read back by tests. **Not opened** in Excel, Google Sheets or Numbers |
 | Sunset | Within a minute of 56 times published by LINZ |
 | Club within 3 seconds | In a browser slowed to a quarter of its speed, the club came up 2 to 4 seconds after a reload. Not timed on a phone |
 | Battery over a round | **Not checked** |
@@ -168,13 +190,15 @@ What you're in the middle of is kept apart, in the browser's small storage, so a
 
 ## Open questions
 
-None of these holds up Phase 5. Your first rounds will answer most of them.
+None of these holds up Phase 6. Your first rounds will answer most of them.
 
 1. **Are the estimates about right for you?** How far your shots scatter, what each lie and slope does, how far a ball runs, and the usual time for a round. You can change the lies and the strokes table in Settings.
 2. **Does the app follow you from hole to hole on your own course?** It was tuned on simulated walks. The hole number is always on the screen, so watch whether it asks too often or gets one wrong, most of all if you miss out some holes.
 3. **Does a plays-like number that goes by where the ball stops feel right up a steep hill?** That is where it differs most from the version before.
 4. **Does the caddie pick clubs that make sense to you?** If it seems too careful or too bold, try Aggressive or Safe in Settings, Caddie. If one club is plainly wrong, a screenshot shows what it was thinking.
 5. **Is the screen readable in full sun?** The "Bright sun" theme has only been seen on a computer.
+
+6. **Do the learned distances ring true?** The first suggestion comes after about five rounds. If one looks wrong, tap Keep, and open the club in My bag to see the shots behind it.
 
 ## Risks now
 

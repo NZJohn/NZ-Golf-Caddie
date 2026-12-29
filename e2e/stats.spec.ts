@@ -97,6 +97,39 @@ test('the drawing: by round and by month, and a tap reads one', async ({ page })
   await expect(page.locator('.picked')).toContainText(/over par in \w+ \d{4}, over \d rounds?/);
 });
 
+test('rounds of nine holes: a dot says what was on the card, not twice that', async ({ page }) => {
+  const s = season(6, 'nines', { holes: [1, 2, 3, 4, 5, 6, 7, 8, 9] });
+  await putSeason(page, s);
+  await openAt(page, 'play/stats/trends/putts');
+  await ready(page, 6);
+  const { sum } = count('putts', [s.facts.at(-1)!]);
+  await expect(page.locator('a.row.past').first()).toContainText(`${sum}on 9 holes`);
+  const chart = page.getByRole('img', { name: /^Putts, 6 rounds/ });
+  await chart.scrollIntoViewIfNeeded();
+  await chart.tap({ position: { x: (await chart.boundingBox())!.width - 50, y: 90 } });
+  await expect(page.locator('.picked')).toContainText(`${sum} on 9 holes on `);
+  await expect(page.locator('.picked')).toContainText(`Drawn as ${sum * 2} for 18.`);
+  await settled(page);
+  await shot(page, `stats-nines-${project()}`);
+  await openAt(page, 'play/stats');
+  await ready(page, 6);
+  await settled(page);
+  await shot(page, `stats-nines-game-${project()}`);
+});
+
+test('two rounds stopped early: it says how few holes there are, and doesn’t blame the card', async ({ page }) => {
+  const s = season(2, 'stopped');
+  const kept = new Set(s.rounds.flatMap((r) => r.holes.slice(0, 3).map((h) => `${r.id} ${h.key}`)));
+  await putSeason(page, { ...s, events: s.events.filter((e) => e.kind !== 'score' || kept.has(`${e.roundId} ${e.hole}`)) });
+  await openAt(page, 'play/stats');
+  await ready(page, 2);
+  await expect(board(page)).toContainText('on 6 holes');
+  await expect(board(page)).toContainText('It takes 9 holes with a score');
+  await expect(page.getByRole('main')).not.toContainText('have no par');
+  await settled(page);
+  await shot(page, `stats-early-${project()}`);
+});
+
 test('picking which rounds, and it holds from page to page', async ({ page }) => {
   await putSeason(page, twelve);
   await openAt(page, 'play/stats');

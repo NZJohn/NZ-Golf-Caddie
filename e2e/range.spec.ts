@@ -20,6 +20,9 @@ test('from My bag to a distance in the bag: pick a club, hit eight, finish, use 
   await expect(page.locator('.range-club')).toContainText('7-iron');
   await expect(page.getByText('No balls yet with this one.')).toBeVisible();
   for (const side of ['Left', 'Straight', 'Right', 'Just save']) await expect(key(page, side)).toBeDisabled();
+  // The keys stay where they are when there is more to say above them, or a thumb would hit the wrong one.
+  const five = async () => (await key(page, '5').boundingBox())!.y;
+  const at = await five();
   const eight = [110, 113, 115, 111, 112, 114, 109, 112];
   for (const [i, m] of eight.entries()) {
     if (i === 3) await hit(page, 0, 'Mishit');
@@ -28,6 +31,7 @@ test('from My bag to a distance in the bag: pick a club, hit eight, finish, use 
   }
   await expect(page.locator('.range-story')).toHaveText(/^Middle 112 m from 8 good balls\. Two in three within \d m\.$/);
   await expect(page.locator('.range-last')).toHaveText('Last ball 112 m, straight.');
+  expect(Math.abs((await five()) - at), 'the keys moved').toBeLessThan(1);
   await pickClub(page, 'Sand wedge ¾');
   await hit(page, 48, 'Just save');
   await shot(page, `range-hitting-${on()}`);

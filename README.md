@@ -1,22 +1,23 @@
 # NZ golf caddie
 
-A golf caddie that runs in your phone's browser. Tell it how far you hit two or three clubs, and it estimates the rest. On the course it finds you by GPS and tells you which club to hit, where to aim and why. It works this out by simulating the flight of the ball with each club a few hundred times, over the real ground and in the forecast wind, and seeing what your misses would run into. It keeps the score too.
+A golf caddie that runs in your phone's browser. Tell it how far you hit two or three clubs, and it estimates the rest. On the course it finds you by GPS and tells you which club to hit, where to aim and why. It works this out by simulating the flight of the ball with each club a few hundred times, over the real ground and in the forecast wind, and seeing what your misses would run into. It keeps the score, and learns from your shots how far you really hit each club.
 
-**Where it's up to:** Phases 1 to 4 are built.
+**Where it's up to:** Phases 1 to 5 are built.
 
 - **Phase 1:** your bag, and a calculator for any shot you type in.
 - **Phase 2:** 164 South Island courses to download, with a map, aerial photos, green slopes, scorecards and a map editor.
 - **Phase 3:** playing a round, practising one from a chair, and competition mode.
 - **Phase 4:** a smarter caddie. It weighs up bunkers, water and trees, allows for the slope you stand on, helps with chips and pitches, and plans each hole.
+- **Phase 5:** your statistics and records, where you lose shots, distances learned from your own shots, range mode, and sharing a round.
 
-Phase 5 comes next: statistics, and distances learned from your own shots. Until then, how far your shots scatter is a guess from your handicap.
+Phase 6 comes last: the voice, saving battery, and polish.
 
 **What has been tested:** the calculations, and the app in Chromium at phone screen sizes, on GitHub's computers. That includes whole rounds with made-up GPS, one of them with no signal from the 6th hole on.
 
 **What has not been tested:**
 
 - a real iPhone or Android phone, or Safari
-- a round on a real course
+- a round on a real course, so the statistics and learned distances have only seen made-up golfers
 - how long the battery lasts over a round
 - a Windows PC, or a real LINZ key in the app
 
@@ -84,7 +85,7 @@ Other things you may need:
 - **Around the green,** it says which club, where to land the ball and how far it runs. It never reads a putt.
 - **"Not mapped here"** means that the caddie can't see those things, so look before you hit.
 
-Your scatter, the strokes and what a slope does are all estimates. The trees come from a laser survey that can be a few years old.
+The strokes and what a slope does are estimates. So is your scatter, until you've marked enough shots with a club. The trees come from a laser survey that can be a few years old.
 
 A round can be stroke play, Stableford, match play, skins or Ambrose, for up to four players. Handicaps are worked out by the app and aren't official.
 
@@ -95,6 +96,28 @@ A downloaded course needs no signal. The app keeps the screen on during a round,
 The wind is a forecast from Open-Meteo for the area, not a measurement at the course, and trees and hills can shelter a hole. To change it, tap the button with two sliders. You can type in a laser distance there too.
 
 The app looks for a new forecast once the last one is half an hour old, if there's a signal. With no forecast, it leaves wind out and says so. It sends Open-Meteo only the course's place, to about a kilometre.
+
+## Your game
+
+Tap **Play**, then **Your game**. It appears once you've finished a round. The green board says the one thing worth knowing first. Under it are your score, fairways, greens, putts, up and downs, sand saves and penalties. Tap a number to see how it has gone over time and the rounds behind it. **Change** picks which rounds count: a time, a course, or competitions only.
+
+- **Where you lose shots** compares your tee shots, shots to the green, shots round the green and putting with a handicap you pick, and gives you up to three things to practise. It needs 54 holes with every shot to the green marked, and your first putt.
+- **The caddie's club or yours** shows how often each one worked out.
+- **Records** has your best rounds, nines and holes on each course.
+
+Practice rounds don't count. The app says when there's too little to go by, and a number marked "about" is approximate.
+
+### Distances from your own shots
+
+Mark your shots in a round, and the app works out how far each club really goes on a calm day and flat ground. After about 15 good shots over five rounds, it may say "Your 7-iron is averaging 127, not 135" in **My bag**. Tap **Use** or **Keep**. Nothing in your bag changes unless you say so. To see all your shots with a club, open the club in My bag and find **From your shots**.
+
+### At the range
+
+1. Tap **My bag**, **At the range**, then **Start a session**.
+2. Pick the club, type how far the ball landed or tap a round number, then tap **Left**, **Straight** or **Right**. A bad one is a **Mishit**.
+3. Tap **Finish**. After eight good balls with a club, you can put its distance in My bag.
+
+Range balls fly shorter than good ones, so the app counts them as 5% short. That's an estimate. Change it under **Balls and weather**, or set it to 0 if you hit your own balls.
 
 ## Practise from a chair
 
@@ -111,6 +134,7 @@ Turn on **Competition round** when you set up the round. Until the round is fini
 - plays-like distances, heights, climbs and slopes
 - which club to hit, where to aim, the plan for the hole and help around the green
 - the shot calculator, practice rounds, and what was suggested in earlier rounds
+- Your game, how you've played a hole before, what your shots say about your clubs, and the range
 
 You still get distances, the forecast wind and the score, and you can note the club you hit.
 
@@ -122,7 +146,7 @@ It follows our reading of Rule 4.3a on the R&A's website in December 2026. No ru
 
 Everything you put in is stored only on your phone. Go to Settings, Backup, and tap **Save a backup**. Keep the file somewhere other than the phone.
 
-A backup holds your rounds, your bags, clubs and settings, your scorecards, your changes to courses and your favourite courses. It leaves out two things: downloaded courses, because you can download them again, and your LINZ key.
+A backup holds your rounds, your range sessions, your bags, clubs and settings, your scorecards, your changes to courses and your favourite courses. It leaves out two things: downloaded courses, because you can download them again, and your LINZ key. Your statistics aren't in it either, because the app works them out again from your rounds.
 
 To put a backup on a new phone, install the app, tap **Load a backup** at the bottom of the first screen and pick the file. Then download your courses again.
 
@@ -180,7 +204,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 |---|---|
 | `npm run dev` | Runs the app on your PC and updates it as files change |
 | `npm run typecheck` | Checks the code for type mistakes |
-| `npm test` | Tests the ball flight, club choice, scoring, rounds, backup and course code |
+| `npm test` | Tests the ball flight, club choice, scoring, rounds, statistics, backup and course code |
 | `npm run e2e` | Builds the app and tests it in Chromium at phone screen sizes. It isn't a test of Safari |
 | `npm run build` | Checks for type mistakes, then builds the finished app into `dist`, with the courses and any photos you have |
 | `npm run preview` | Shows that build at http://localhost:4173. Run `npm run build` first |

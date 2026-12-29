@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addUp, changeIn, count, eachMonth, eachRound, HOW, isMeasure, KINDS, lastRounds, missedFairways, puttKinds, running, RUN, scoreKinds, valueOf, type Count, type Measure, type Point } from '../../stats/summary.ts';
+import { changeIn, count, eachMonth, eachRound, HOW, isMeasure, KINDS, lastRounds, missedFairways, puttKinds, running, RUN, scoreKinds, valueOf, type Count, type Measure, type Point } from '../../stats/summary.ts';
 import { NAMES, sayChange, sayCount, sayFigure, sayLeftOut, sayOver, sayRound } from '../../stats/statWords.ts';
 import type { RoundFacts } from '../../stats/types.ts';
 import { Choice, Icon } from '../controls.tsx';
@@ -37,7 +37,7 @@ export default function TrendsScreen(p: StatsProps) {
       <Which {...p} />
       {points.length > 1 && <OverTime key={measure} measure={measure} rounds={rounds} points={points} />}
       <Kinds measure={measure} rounds={rounds} />
-      {c.of > 0 && <Windows measure={measure} points={points} all={c} />}
+      {points.length > RUN && <Windows measure={measure} points={points} all={c} />}
       <div className="far">
         {points.length > 0 && <Behind measure={measure} rounds={rounds} points={points} />}
         {left && rounds.length > 0 && <p className="lead">{left}</p>}
@@ -132,7 +132,7 @@ function Kinds({ measure, rounds }: { measure: Measure; rounds: RoundFacts[] }) 
 }
 
 function Windows({ measure, points, all }: { measure: Measure; points: Point[]; all: Count }) {
-  const rows = [...lastRounds(points).map((w) => ({ name: `Last ${w.last} rounds`, c: w.count })), { name: points.length === 1 ? 'The one round' : `All ${points.length} rounds`, c: all }];
+  const rows = [...lastRounds(points).map((w) => ({ name: `Last ${w.last} rounds`, c: w.count })), { name: `All ${points.length} rounds`, c: all }];
   return (
     <Group title="So far">
       {rows.map(({ name, c }) => {
@@ -156,7 +156,7 @@ function Behind({ measure, rounds, points }: { measure: Measure; rounds: RoundFa
   const list = [...points].reverse();
   const byId = new Map(rounds.map((r) => [r.id, r]));
   return (
-    <Group title="The rounds behind it" note={points.length < rounds.length ? undefined : `Added up, ${sayFigure(measure, addUp(points))}.`}>
+    <Group title="The rounds behind it">
       {(all ? list : list.slice(0, FIRST)).map((q) => {
         const r = byId.get(q.id)!;
         return (
