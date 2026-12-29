@@ -67,7 +67,7 @@ Every line of `docs/BRIEF.md`, sections 2 to 11 and 13, as it stood on 30 Decemb
 | The brief asks for | State | Tested in | Only a phone or a course can show |
 |---|---|---|---|
 | Wind, gusts, temperature, pressure, humidity and rain from Open-Meteo | Partly. Wind, temperature and pressure count towards the club. Gusts are shown. **Humidity and rain are fetched and shown nowhere** | weather, weatherStore | Whether the forecast is anything like the wind where you stand |
-| Refresh with a signal, use the forecast hour without | Done. Every half hour at most | weatherStore, start.spec, full-round.spec | |
+| Refresh with a signal, use the forecast hour without | Done. It asks again after half an hour | weatherStore, start.spec, full-round.spec | |
 | Always show how old it is | Partly. The sheet behind the club always says. **The board says it only once the forecast is over three hours old** | start.spec, advice.spec | |
 | Wind direction is where it comes from, with a test | Done | caddie, weather, calculator.spec | |
 | Fast scorecard entry, 18 holes in 2 minutes | Partly. The screen is there and a card takes 100 taps. **Nobody has been timed doing it** | scorecard.spec, scorecard | How long it takes you |
@@ -269,6 +269,6 @@ Most of what a round uses is likely the screen, and no test can measure that.
 | All South Island courses | Done. 164 of them |
 | A bigger map in a round, on ordinary phones and the Duo | Built and tested in a browser. Being worked into the new round screen now. big-map.spec |
 | A ? button: tap anything on the round screen to see what it means | Built and tested in a browser. Being brought up to date with the new round screen now. explain.spec |
-| Averages that say they are averages, so that "0.1 over par" makes sense | Done. summary, statWords, stats.spec |
+| Averages that say they are averages, so that "0.1 over par" makes sense | Done. statWords, stats.spec |
 | A way to say that the ball is in the hole | In work, with the new round screen |
 | A round screen that is easier for someone new | In work now: one clear next step, less on the screen, plainer words |
