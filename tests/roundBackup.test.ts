@@ -168,7 +168,7 @@ describe('rounds in a backup', () => {
 describe('a damaged file', () => {
   const r = round();
   const e = { ...hit(), id: 'e1', roundId: 'r', n: 1, at: 5 } as RoundEvent & { kind: 'shot' };
-  const good: Backup = { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: '', bags: [], clubs: [], settings: DEFAULT_SETTINGS, scorecards: [], courseEdits: [], myCourses: [], rounds: [r], roundEvents: [e] };
+  const good: Backup = { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: '', bags: [], clubs: [], settings: DEFAULT_SETTINGS, scorecards: [], courseEdits: [], myCourses: [], rounds: [r], roundEvents: [e], ranges: [] };
   const read = (b: unknown) => parseBackup(JSON.stringify(b));
   const ev = (x: object) => ({ roundEvents: [e, { id: 'e2', roundId: 'r', n: 2, at: 6, ...x }] });
   it('a good one loads', () => expect(read(good)).toEqual(good));

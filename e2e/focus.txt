@@ -1,1 +1,2 @@
-share.spec.ts
+stats.spec.ts
+competition.spec.ts

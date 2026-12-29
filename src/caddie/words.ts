@@ -10,6 +10,11 @@ import { windWords } from './wind.ts';
 
 export const SWING_WORDS: Record<SwingSize, string> = { full: 'Full swing', threeQuarter: '¾ swing', half: 'Half swing' };
 
+/** With fewer of the player's own shots than this, a scatter is still mostly the guess from the handicap. */
+export const OWN_SCATTER = 10;
+export const scatterNote = (shots = 0): string =>
+  `Roughly two shots in three finish inside the scatter. It comes from ${shots >= OWN_SCATTER ? `${shots} of your shots` : shots ? `your handicap and ${shots} of your shots` : 'your handicap for now'}.`;
+
 /** Drift is where the wind takes the ball, so aim goes the other way. */
 export function aimWords(drift: number, u: Units): string {
   if (u.show(Math.abs(drift)) < 1) return 'Aim straight at it';

@@ -9,7 +9,7 @@ import type { SwingSize } from './calibrate.ts';
 import { canHit, effectOf } from './lies.ts';
 import { cellAt, groundAlong, ON, type Scene } from './scene.ts';
 import { fromHere, lineOf } from './shot.ts';
-import { estimateSpread } from '../bag/estimate.ts';
+import { spreadOf } from './spread.ts';
 import { fromSlope, LEVEL, slopeSpread, stanceAt } from './stance.ts';
 import { checkTrees, skyline, trackOf, treesOf, underTo, type Track, type TreeLook } from './trees.ts';
 import { relativeWind } from './wind.ts';
@@ -102,7 +102,7 @@ export function treeAdvice(q: CaddieQuestion, scene: Scene, bag: Bag, tuned: Tun
     const track = trackOf(flight.path);
     const lean = l.carry > 0 ? l.side / l.carry : 0;
     track.side.forEach((y, i) => (track.side[i] = y - lean * i * 2));
-    const { depth, side } = estimateSpread(club.kind as Exclude<typeof club.kind, 'putter'>, 100, bag.handicap);
+    const { depth, side } = spreadOf(club, 100, bag.handicap);
     const wild = effect.spread * slopeSpread(slope);
     const vary = { reach: (depth * wild) / 100, sideDeg: Math.atan((side * wild * (low ? PUNCH_SIDE : 1)) / 100) / DEG, accuracyM, low };
     return { track, finish: l.carry + run, look: checkTrees(sky, track, turn, vary) };

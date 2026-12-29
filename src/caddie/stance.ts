@@ -5,8 +5,10 @@
  * towards the low side, whichever hand the player is. How much of that a golfer really gets is an estimate.
  */
 import { TOO_SMALL_PCT } from '../course/slope.ts';
+import { sampleTerrain, type Terrain } from '../course/terrain.ts';
 import type { Launch } from '../flight/physics.ts';
 import { localFrame, type LngLat } from '../geo/geo.ts';
+import { toNZTM } from '../geo/nztm.ts';
 import type { Lie } from '../round/types.ts';
 import type { TunedSwing } from './calibrate.ts';
 import type { Scene } from './scene.ts';
@@ -30,11 +32,13 @@ const STEADY = 1.5;
 /** Steeper than this and it is a wall, a ditch or the lip of something, and nobody is standing on it. */
 const WALL_PCT = 60;
 
+/** As much of a scene as this needs. */
+type Heights = Pick<Scene, 'origin' | 'ground' | 'west' | 'south' | 'stepM' | 'columns' | 'rows'>;
 /**
  * How the ground lies where the ball is, for a shot on this bearing. Null when it isn't known: no laser heights, or sand, where
  * the survey saw another day's rakings. Tees are built flat, and one beside a bank would only read the bank.
  */
-export function stanceAt(scene: Scene, from: LngLat, bearing: number, { lie = 'fairway', accuracyM = null }: { lie?: Lie; accuracyM?: number | null } = {}): Stance | null {
+export function stanceAt(scene: Heights, from: LngLat, bearing: number, { lie = 'fairway', accuracyM = null }: { lie?: Lie; accuracyM?: number | null } = {}): Stance | null {
   if (lie === 'tee' || lie === 'green') return LEVEL;
   if (!scene.ground || lie === 'fairwayBunker' || lie === 'greensideBunker') return null;
   const [x, y] = localFrame(scene.origin).toXY(from);
@@ -56,8 +60,27 @@ export function stanceAt(scene: Scene, from: LngLat, bearing: number, { lie = 'f
   };
   return { upPct: part(ux, uy), rightPct: part(uy, -ux) };
 }
+/** Far enough round the ball for `stanceAt`, metres. */
+const PATCH_M = 11;
+/** The same for a shot looked at afterwards, straight from the heights, when nobody has made the scene of its hole. */
+export function stanceFrom(terrain: Terrain | null, from: LngLat, bearing: number, about: { lie: Lie; accuracyM: number | null }): Stance | null {
+  if (about.lie === 'tee' || about.lie === 'green') return LEVEL;
+  if (terrain?.meta.ground.source !== 'lidar-1m') return null;
+  const f = localFrame(from);
+  // Over a few metres the two sets of coordinates differ by a turn and nothing else.
+  const [e, n] = toNZTM(from);
+  const [east, north] = [toNZTM(f.toLngLat([100, 0])), toNZTM(f.toLngLat([0, 100]))];
+  const across = 2 * PATCH_M;
+  const ground = new Float32Array(across * across);
+  for (let r = 0; r < across; r++)
+    for (let c = 0; c < across; c++) {
+      const [x, y] = [(c + 0.5 - PATCH_M) / 100, (r + 0.5 - PATCH_M) / 100];
+      ground[r * across + c] = sampleTerrain(terrain, 'ground', e + x * (east[0] - e) + y * (north[0] - e), n + x * (east[1] - n) + y * (north[1] - n));
+    }
+  return stanceAt({ origin: from, ground, west: -PATCH_M, south: -PATCH_M, stepM: 1, columns: across, rows: across }, from, bearing, about);
+}
 /** Rise in metres for each metre east and north, from a flat plate laid on the heights around a spot. */
-function plate({ ground, west, south, stepM, columns, rows }: Scene, x: number, y: number): [east: number, north: number] | null {
+function plate({ ground, west, south, stepM, columns, rows }: Heights, x: number, y: number): [east: number, north: number] | null {
   const reach = 2.5 * SMOOTH_M;
   const [c0, c1] = [Math.max(0, Math.ceil((x - reach - west) / stepM - 0.5)), Math.min(columns - 1, Math.floor((x + reach - west) / stepM - 0.5))];
   const [r0, r1] = [Math.max(0, Math.ceil((y - reach - south) / stepM - 0.5)), Math.min(rows - 1, Math.floor((y + reach - south) / stepM - 0.5))];

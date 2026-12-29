@@ -71,6 +71,8 @@ export interface Spread {
   depth: number;
   /** The same, left or right. */
   side: number;
+  /** How many of the player's own shots are in it. Missing when it is only a guess from the handicap. */
+  shots?: number;
 }
 
 /**
