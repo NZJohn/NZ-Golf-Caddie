@@ -49,8 +49,8 @@ export interface WhereLost {
   noPutt: number;
   /** Holes still needed before anything is said. */
   holesNeeded: number;
-  /** About how many shots a round a part would have to cost to stand out, over this many holes. */
-  needsToBe: number;
+  /** About how many shots a round a part would have to cost to stand out, over these holes: the part that needs least, and the one that needs most. */
+  needsToBe: { least: number; most: number };
   /** Rounds on each side of `againstSelf`. */
   self: { lately: number; before: number } | null;
 }
@@ -61,7 +61,7 @@ export const FEWEST_HOLES = 54;
  * How much one course differs from another in what it costs the same golfer, for 18 holes: tight fairways and small greens cost
  * shots without anyone being weak at anything. A standard deviation, from the practice engine on 53 of our courses.
  */
-const COURSE: Record<Part, number> = { driving: 1.1, approach: 2.6, short: 0.75, putting: 0.7 };
+const COURSE: Record<Part, number> = { driving: 1.2, approach: 3, short: 0.8, putting: 0.7 };
 /** Less than this a round isn't worth anyone's practice. */
 const LEAST = 0.5;
 /** Normal scores: one time in 20 any of the four parts would be called weak by luck, and the range that holds nine times in ten. */
@@ -126,7 +126,7 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
     holesPlayed,
     noPutt: mine.reduce((n, r) => n + r.holes.filter((h) => h.toGreen && !h.whole && !h.shots.some((x) => x.part === 'putting')).length, 0),
     holesNeeded,
-    needsToBe: Math.max(...PARTS.map(enough)),
+    needsToBe: { least: Math.min(...PARTS.map(enough)), most: Math.max(...PARTS.map(enough)) },
     self: lately && { lately: lately.lately, before: lately.before },
   };
   return { ...w, practise: holesNeeded ? [] : practise(w, told, (part) => COURSE[part] * share, units) };

@@ -12,6 +12,7 @@ import type { HoleFact, Part, RoundFacts, ShotFact } from './types.ts';
 export interface Hit {
   shot: ShotFact;
   part: Part;
+  kind: Kind;
   lost: number;
   /** Strokes it took to finish from here, this one and any penalty with it. */
   toGo: number;
@@ -121,13 +122,14 @@ function longer(putts: Putt[]): number {
 
 /** From further than this most people can't get there. */
 const LONG_M = 200;
-type Kind = 'drive' | 'approach' | 'long' | 'trouble' | 'short' | 'putts';
+export type Kind = 'drive' | 'approach' | 'long' | 'trouble' | 'short' | 'putts';
 const kindOf = (shot: ShotFact, place: Place): Kind =>
   shot.part === 'driving' ? 'drive' : shot.part === 'short' ? 'short' : shot.part === 'putting' ? 'putts' : place === 'recovery' ? 'trouble' : (shot.leftM ?? 0) >= LONG_M ? 'long' : 'approach';
 /**
  * The table and the scatter are two estimates of ours and don't quite agree. This is what a shot of each kind cost by the table
  * when the practice engine played 400 rounds over 53 of our courses, for a scratch player and a 20 handicapper. It is taken off,
  * so that someone who is no better at one part than at another comes out level, and isn't sent to practise our own mistake.
+ * `scripts/lost-check.ts` works it out again. Do that after changing the table, the scatter or the practice engine.
  */
 const OURS: Record<Kind, [scratch: number, twenty: number]> = {
   drive: [0.08, 0.1], approach: [0.085, 0], long: [0.1, 0.15], trouble: [0.265, 0.17], short: [0.11, -0.045], putts: [-0.01, -0.035],
@@ -144,7 +146,8 @@ function judge({ hole, shots, places, putts, putt }: Whole, { strokes: s, ours }
   return shots.map((shot, i): Hit => {
     const putting = !!putt && i === shots.length - 1;
     const took = putting ? putts : 1 + shot.penalties;
-    const hit: Hit = { shot, part: putting ? 'putting' : shot.part, lost: took + (worth[i + 1] ?? 0) - worth[i]! - ours[putting ? 'putts' : kindOf(shot, places[i]!)], toGo: left };
+    const kind = putting ? 'putts' : kindOf(shot, places[i]!);
+    const hit: Hit = { shot, part: putting ? 'putting' : shot.part, kind, lost: took + (worth[i + 1] ?? 0) - worth[i]! - ours[kind], toGo: left };
     left -= took;
     return hit;
   });

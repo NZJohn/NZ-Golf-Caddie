@@ -6,7 +6,7 @@ import { PARTS, type Part } from '../src/stats/types.ts';
 
 const loss = (part: Part, lost: number, more: Partial<PartLoss> = {}): PartLoss => ({ part, lost, luck: 1, stands: false, againstSelf: null, changed: null, shots: 100, ...more });
 const where = (lost: number[], more: Partial<WhereLost> = {}): WhereLost => ({
-  target: 18, parts: PARTS.map((p, i) => loss(p, lost[i]!)), worst: [], most: false, practise: [], holesUsed: 180, holesPlayed: 180, noPutt: 0, holesNeeded: 0, needsToBe: 3, self: null, ...more,
+  target: 18, parts: PARTS.map((p, i) => loss(p, lost[i]!)), worst: [], most: false, practise: [], holesUsed: 180, holesPlayed: 180, noPutt: 0, holesNeeded: 0, needsToBe: { least: 1, most: 3 }, self: null, ...more,
 });
 const side = (well: number, shots: number) => ({ well, shots, lost: 0 });
 const check = (more: Partial<CaddieCheck>): CaddieCheck => ({ parts: [{ part: 'driving', followed: side(40, 80), own: side(20, 40) }], followed: 80, own: 40, saves: 0, says: 'close', needed: 0, ...more });

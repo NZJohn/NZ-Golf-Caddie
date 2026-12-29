@@ -133,7 +133,8 @@ describe('how much there is to go by', () => {
     const rounds = pile(null, 18, 40);
     const spread = whereLost(rounds, 18)!;
     const home = whereLost(rounds.map((r) => ({ ...r, courseId: 'home' })), 18)!;
-    expect(home.needsToBe).toBeGreaterThan(spread.needsToBe + 1);
+    expect(home.needsToBe.most).toBeGreaterThan(spread.needsToBe.most + 1);
+    expect(home.needsToBe.least).toBeGreaterThan(spread.needsToBe.least);
     expect(home.parts.map((p) => p.lost)).toEqual(spread.parts.map((p) => p.lost));
   });
 });

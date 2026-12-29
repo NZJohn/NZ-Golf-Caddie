@@ -73,6 +73,22 @@ test('picking another handicap to compare with: it holds, and goes back to their
   await expect(row).toContainText('Against an 18 handicapper');
 });
 
+test('no weak part: it says so, sends nobody off to practise, and owns up to it all being one course', async ({ page }) => {
+  const level = season(5, 'level', { marks: 'first' });
+  const w = lostTo(level, 18);
+  expect(w).toMatchObject({ worst: [], practise: [], holesNeeded: 0 });
+  await putSeason(page, level);
+  await openAt(page, 'play/stats/lost');
+  await expect(board(page)).toHaveText(`No part stands out${sayWhereLost(w).text}`, { timeout: 30_000 });
+  await expect(page.locator('.row.lost')).toHaveCount(4);
+  await expect(main(page)).toContainText('These rounds are all on one course');
+  await expect(main(page)).toContainText('practise what you enjoy');
+  await expect(page.locator('.practise')).toHaveCount(0);
+  await page.getByText('What to practise').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await settled(page);
+  await shot(page, `lost-level-${project()}`);
+});
+
 test('two rounds are too few: it says how many holes are still to go, and nothing else', async ({ page }) => {
   const two = season(2, 'two', { marks: 'none' });
   const some = season(2, 'some', { marks: 'first' });

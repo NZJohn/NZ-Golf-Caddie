@@ -96,12 +96,13 @@ function Bar({ part: { lost, luck }, most }: { part: PartLoss; most: number }) {
   );
 }
 
+const upHalf = (n: number): number => Math.ceil(n * 2) / 2;
 function ToPractise({ w }: { w: WhereLost }) {
   if (!w.practise.length) {
     return (
       <Group title="What to practise">
         <p className="row prose">
-          Nothing in your numbers asks for it yet, so practise what you enjoy. Over {plural(w.holesUsed, 'hole')}, a part of your game would have to cost up to {Math.ceil(w.needsToBe * 2) / 2} shots a round more to stand out from luck. More rounds bring that down.
+          Nothing in your numbers asks for it yet, so practise what you enjoy. Over {plural(w.holesUsed, 'hole')}, a part has to cost {upHalf(w.needsToBe.least)} to {upHalf(w.needsToBe.most)} shots a round more before it stands out from luck, depending on the part. More rounds bring that down.
         </p>
       </Group>
     );
