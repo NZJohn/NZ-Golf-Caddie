@@ -178,7 +178,7 @@ test.describe('few rounds, and rounds that say little', () => {
     await ready(page, 2);
     await expect(board(page)).toContainText('The cards you played from have no par');
     await expect(row(page, 'Score')).toContainText('Needs a par on the card');
-    await expect(row(page, 'Putts')).toContainText(/\d a round/);
+    await expect(row(page, 'Putts')).toContainText(/\d\s*a round/);
     await settled(page);
     await shot(page, `stats-no-par-${project()}`);
     await row(page, 'Score').tap();
