@@ -34,7 +34,7 @@ const barOf = (el: Element): Box => {
   return { left: x - 30, right: x + 30, top: y - 6, bottom: y + 11 };
 };
 /** What the panel, the buttons and the bars leave of the map. */
-const OVER_MAP = '.hole-panel, .map-top > *, .map-tools > *, .map-size, .explain-btn';
+const OVER_MAP = '.hole-panel, .map-top > *, .map-tools > *, .map-size';
 
 /** The words that can be seen in it, apart from those in another thing inside it. */
 function wordsIn(el: Element, inner: Element[]): { text: string; at: { node: Text; from: number }[] } {

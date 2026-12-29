@@ -145,7 +145,8 @@ const cards = (page: Page): Promise<string[]> =>
         const t = i.getBoundingClientRect();
         if (t.left < r.right && t.right > r.left && t.top < r.bottom && t.bottom > r.top) out.push(`${key}: its card is over it`);
       }
-      if (!document.querySelector('.explain-things [aria-pressed="true"] i')) out.push(`${key}: it can’t be seen`);
+      // The word that there is more goes once it has been reached.
+      if (!key.startsWith('more-below') && !document.querySelector('.explain-things [aria-pressed="true"] i')) out.push(`${key}: it can’t be seen`);
     }
     return out;
   });
@@ -213,8 +214,8 @@ test('a tap on anything explains it and does nothing, and each way out works', a
   }
   expect(JSON.stringify(await eventsOf(page))).toBe(before);
   await expect(page.locator('dialog[open]')).toHaveCount(1);
-  // The same tap that opened it ends it.
-  await page.touchscreen.tap(...(await centre('.explain-btn')));
+  // The ? again ends it, and it is about where it was.
+  await button(page, 'Stop explaining').tap();
   await expect(layer(page)).toBeHidden();
   await expect(page.locator('main.round')).toBeVisible();
 
@@ -263,10 +264,8 @@ for (const look of ['photo', 'drawn'] as const) {
       return { left: m.left + 4, right: m.right - 4, top: document.querySelector('.explain-bar')!.getBoundingClientRect().bottom + 6, bottom: document.querySelector('.hole-panel')!.getBoundingClientRect().top - 6 };
     });
     const names = new Map<string, number>();
-    const off = (await page.locator('.explain-off').boundingBox())!;
     for (let y = box.top; y < box.bottom; y += 17) {
       for (let x = box.left; x < box.right; x += 23) {
-        if (x > off.x - 4 && x < off.x + off.width + 4 && y > off.y - 4 && y < off.y + off.height + 4) continue;
         // On what is there, and not on the last answer.
         await page.evaluate(() => document.querySelector<HTMLElement>('.explain-card [aria-label="Close this"]')?.click());
         await page.evaluate(([x, y]) => document.querySelector('.explain-things')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: x, clientY: y })), [x, y] as const);
@@ -326,9 +325,10 @@ test('a real round: everything has words, from the tee to the green', async ({ p
     stop = await standAt(context, back(5, metres), accuracy);
     await open(page, startingOn(5, mine), [drive(5, 50)], VOICE);
     await page.waitForTimeout(metres > 40 ? 2500 : 4000);
+    if (metres === 22) await page.setViewportSize({ width: 412, height: 915 }); // room for the picture of the shot
     if (metres === 22) await shot(page, 'explain-short');
     const said = await askAll(page, `${metres} m from the flag, to ${accuracy} m`);
-    if (metres === 22) expect([...said.keys()]).toEqual(expect.arrayContaining(['The shot from the side', 'Where to land it', 'In the air, then along the ground']));
+    if (metres === 22) expect([...said.keys()]).toEqual(expect.arrayContaining(['The shot from the side', 'The small ring', 'Where to land it', 'In the air, then along the ground']));
     await stop();
   }
 });

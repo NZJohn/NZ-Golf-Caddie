@@ -14,8 +14,7 @@
 }
 /* Between Back and the button for a bigger map. On a short phone all three only just fit. */
 @media (max-width: 519px) and (max-height: 700px) {
-  .explain-btn,
-  .explain-off {
+  .explain-btn {
     top: calc(env(safe-area-inset-top) + 59px);
     left: calc(max(10px, env(safe-area-inset-left)) + 2px);
     min-width: 44px;
@@ -33,11 +32,14 @@
   }
 }
 
-/* Room for the bar, so that it covers nothing anyone might ask about. */
+/* Room for the bar, so that it covers nothing anyone might ask about. The ? itself is on the bar meanwhile. */
 :root:has(dialog.explain[open]) .round {
-  top: 56px;
+  top: 48px;
 }
-/* The room for it comes off the board, which scrolls, and the map keeps all of its own. */
+:root:has(dialog.explain[open]) .explain-btn {
+  visibility: hidden;
+}
+/* Half of it comes off the board, which scrolls, and half off the map. */
 :root:has(dialog.explain[data-board][open]) .round:not([data-small], [data-side]) .hole-panel[data-full] {
   height: var(--explain-board);
 }
@@ -62,8 +64,8 @@ dialog.explain::backdrop {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: calc(env(safe-area-inset-top) + 56px);
-  padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+  height: calc(env(safe-area-inset-top) + 48px);
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
   background: var(--page);
   border-bottom: 1px solid var(--line);
 }
@@ -78,7 +80,14 @@ dialog.explain::backdrop {
 }
 .explain-bar .nav-btn {
   flex: none;
-  min-height: 46px;
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 379px) {
+  .explain-bar h1 span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
 }
 .explain-things {
   position: absolute;
@@ -121,11 +130,8 @@ dialog.explain::backdrop {
   outline: 4px solid var(--focus);
   outline-offset: 4px;
 }
-.explain-off {
-  position: absolute;
-  z-index: 2;
+.explain-bar .explain-off {
   background: var(--solid);
-  border: 2px solid var(--on-solid);
   color: var(--on-solid);
 }
 .explain-card {

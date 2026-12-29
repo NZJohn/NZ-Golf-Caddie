@@ -20,7 +20,7 @@ describe('what is on the board', () => {
   it('explains each kind of reason', () => {
     const why = (t: string, n: Partial<Now> = { board: t }) => all(say('why', t, n));
     expect(why('Downhill 1\u00a0m and downwind from the right.')).toBe('The flag is 1\u00a0m lower than you, so the ball goes a bit further. The wind is behind you, and from the right, so the ball goes further.');
-    expect(why('Uphill 6\u00a0yd, across from the left and off a side slope.')).toMatch(/6\u00a0yd higher than you.*from the left, so it pushes.*standing on a slope/);
+    expect(why('Uphill 6\u00a0yd, across from the left and off a side slope.')).toMatch(/6\u00a0yd higher than you.*from the left pushes the ball.*standing on a slope/);
     expect(why('Short of trouble, leaves about 56\u00a0m.')).toContain('about 56\u00a0m left');
     expect(why('Out of reach, leaves about 40\u00a0m.')).toContain('about 40\u00a0m to the flag');
     for (const t of ['Into the wind.', 'From light rough.', 'Out of sand.', 'Off bare ground.', 'Under trees.', 'In heavy, cold air.', 'In warm or thin air.', 'Off an uphill lie.', 'Level.']) {

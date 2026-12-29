@@ -15,16 +15,13 @@ import type { Now, Said } from './things.ts';
 
 /** How often to look at the screen again. */
 const LOOK_MS = 300;
-/** How tall the bar is, as in explain.css. */
-const BAR = 56;
-const TITLE = 'Tap anything to see what it means';
+/** How much of the room for the bar comes off the board. The rest comes off the map. */
+const OFF_BOARD = 24;
 
 interface Seen {
   things: Found[];
   now: Now;
   map: Box | null;
-  /** The ? itself, which ends this as well as Done. */
-  button: Box | null;
   /** Two halves, the map and the board. */
   side: boolean;
 }
@@ -35,7 +32,7 @@ type Picked = { x: number; y: number; also: Drawn[] } & ({ key: string } | { dra
 function namesOf(things: Found[], now: Now): string[] {
   const names = things.map((f) => f.thing.say(f.text, now).name);
   const twice = (all: string[], n: string, more: string) => (all.indexOf(n) !== all.lastIndexOf(n) ? `${n}${more}` : n);
-  const longer = names.map((n, i) => twice(names, n, `: ${things[i]!.text}`));
+  const longer = names.map((n, i) => twice(names, n, things[i]!.text && `: ${things[i]!.text}`));
   return longer.map((n, i) => twice(longer, n, ` ${i + 1}`));
 }
 const screen = (): HTMLElement | null => document.querySelector<HTMLElement>('main.round');
@@ -55,9 +52,8 @@ export default function Layer({ onClose }: { onClose: () => void }) {
   const look = useCallback((): Seen | null => {
     const root = screen();
     if (!root) return null;
-    const ask = root.querySelector('.explain-btn')?.getBoundingClientRect();
-    const next: Seen = { things: find(root), now: nowOf(root, strict), map: mapBox(root), button: ask ? { left: ask.left, top: ask.top, right: ask.right, bottom: ask.bottom } : null, side: root.dataset.side !== undefined };
-    const said = JSON.stringify([next.things.map((t) => [t.key, t.text, t.boxes]), next.now, next.map, next.button, next.side]);
+    const next: Seen = { things: find(root), now: nowOf(root, strict), map: mapBox(root), side: root.dataset.side !== undefined };
+    const said = JSON.stringify([next.things.map((t) => [t.key, t.text, t.boxes]), next.now, next.map, next.side]);
     if (said !== last.current) {
       last.current = said;
       setSeen(next);
@@ -67,7 +63,7 @@ export default function Layer({ onClose }: { onClose: () => void }) {
   useLayoutEffect(() => {
     const d = dialog.current!;
     const { style } = document.documentElement;
-    style.setProperty('--explain-board', `${(screen()?.querySelector<HTMLElement>('.hole-panel')?.offsetHeight ?? 0) - BAR}px`);
+    style.setProperty('--explain-board', `${(screen()?.querySelector<HTMLElement>('.hole-panel')?.offsetHeight ?? 0) - OFF_BOARD}px`);
     if (!d.open) d.showModal();
     // Turned on its side or folded, the board has another height.
     const turned = () => d.removeAttribute('data-board');
@@ -118,7 +114,6 @@ export default function Layer({ onClose }: { onClose: () => void }) {
   const tapped = (x: number, y: number) => {
     const at = look();
     if (!at) return;
-    if (at.button && holds(at.button, x, y, 2)) return onClose();
     const onMap = !!at.map && holds(at.map, x, y);
     // On the map, a little way off something is likely to be the ground. On the board it's a near miss.
     const hit = under(at.things, x, y, onMap ? 10 : 90);
@@ -151,7 +146,7 @@ export default function Layer({ onClose }: { onClose: () => void }) {
   /** For what is off the end of the board, reached with the keyboard or a screen reader. */
   const bring = (f: Found) => {
     if (f.boxes.length) return;
-    f.el.scrollIntoView({ block: 'center' });
+    f.el.scrollIntoView({ block: 'start' });
     look();
   };
   const now = seen?.now;
@@ -161,8 +156,12 @@ export default function Layer({ onClose }: { onClose: () => void }) {
     <>
       <dialog ref={dialog} className="explain" data-board aria-label="What’s this?" onClose={(e) => !e.currentTarget.open && onClose()} onWheel={(e) => ((screen()?.querySelector('.hole-scroll') ?? e.currentTarget).scrollTop += e.deltaY)}>
         <div className="explain-bar">
+          {/* Up here it is where the one that began this was, or near enough. */}
+          <button className="nav-btn explain-off" aria-label="Stop explaining" onClick={onClose}>
+            <Icon name="help" />
+          </button>
           <h1 tabIndex={-1} autoFocus>
-            {TITLE}
+            Tap anything<span> to see what it means</span>
           </h1>
           <button className="nav-btn" aria-label="Everything on this screen, as a list" onClick={() => setList(true)}>
             List
@@ -196,11 +195,6 @@ export default function Layer({ onClose }: { onClose: () => void }) {
           })}
           {picked && 'drawn' in picked && <i className="explain-spot" style={place(boxes[0]!)} />}
         </div>
-        {seen?.button && (
-          <button className="nav-btn explain-off" aria-label="Stop explaining" style={{ left: seen.button.left, top: seen.button.top }} onClick={onClose}>
-            <Icon name="help" />
-          </button>
-        )}
         {said && now && (
           <Card
             said={said}
@@ -238,7 +232,6 @@ interface CardProps {
 }
 function Card({ said, boxes, side, also, near, onHide, onMore }: CardProps) {
   const ref = useRef<HTMLElement>(null);
-  const [at, setAt] = useState<CSSProperties>({ visibility: 'hidden' });
   const all = boxes.length ? around(boxes) : null;
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -263,11 +256,10 @@ function Card({ said, boxes, side, also, near, onHide, onMore }: CardProps) {
       space = Math.max(up ? over : below, 90);
       top = up ? all.top - GAP - Math.min(height, space) : all.bottom + GAP;
     }
-    const next = { left, top: Math.max(bar, Math.min(top, end - Math.min(height, space))), width, maxHeight: Math.min(height, space) };
-    setAt((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+    Object.assign(el.style, { left: `${left}px`, top: `${Math.max(bar, Math.min(top, end - Math.min(height, space)))}px`, maxHeight: `${Math.min(height, space)}px` });
   });
   return (
-    <section ref={ref} className="explain-card" style={at} aria-label={said.name}>
+    <section ref={ref} className="explain-card" aria-label={said.name}>
       <header>
         <h2>{said.name}</h2>
         <button className="nav-btn" aria-label="Close this" onClick={onHide}>

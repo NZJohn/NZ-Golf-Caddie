@@ -81,15 +81,15 @@ function reasons(t: string, n: Now): string[] {
   const side = /(?:wind|across) from the (left|right)/.exec(s)?.[1];
   const there = `${at[0]!.toUpperCase()}${at.slice(1)}`;
   return [
-    climb && `${there} is ${climb[2]}\u00a0${climb[3]} ${climb[1] === 'uphill' ? 'higher than you, so the ball needs more club' : 'lower than you, so the ball goes a bit further'}.`,
+    climb && `${there} is ${climb[2]}\u00a0${climb[3]} ${climb[1] === 'uphill' ? 'higher than you, so it needs more club' : 'lower than you, so the ball goes a bit further'}.`,
     /into the wind/.test(s) && `The wind is against you${side ? `, and from the ${side}` : ''}, so the ball won’t go as far.`,
     /\bdownwind/.test(s) && `The wind is behind you${side ? `, and from the ${side}` : ''}, so the ball goes further.`,
-    /across from/.test(s) && `The wind is from the ${side}, so it pushes the ball sideways more than it changes how far it goes.`,
-    /(?:light|heavy) rough/.test(s) && 'Grass gets between the club and the ball in the rough, so it comes out differently.',
+    /across from/.test(s) && `The wind from the ${side} pushes the ball sideways, and hardly changes how far it goes.`,
+    /(?:light|heavy) rough/.test(s) && 'The rough gets between the club and the ball, so it comes out differently.',
     /out of sand/.test(s) && 'The ball doesn’t go as far out of sand.',
     /bare ground/.test(s) && 'There’s no grass under the ball, so it’s harder to hit cleanly.',
     /under trees/.test(s) && 'Trees leave you less room for the shot.',
-    /off an? (?:uphill|downhill|side)/.test(s) && 'You’re standing on a slope, which changes how high the ball goes and which way it curves.',
+    /off an? (?:uphill|downhill|side)/.test(s) && 'You’re standing on a slope, so the ball won’t fly quite as usual.',
     /cold air/.test(s) && 'Cold air is heavier, so the ball won’t go as far.',
     /thin air/.test(s) && 'The ball goes further in warm air, or high up.',
   ].filter((x) => !!x) as string[];
@@ -224,7 +224,7 @@ const MAP: Thing[] = [
     },
   },
   { id: 'later', at: '.plan-dot', say: () => ({ name: 'Where a later shot starts', says: ['The plan has you hitting your next shot from about here.'] }) },
-  { id: 'land', at: '.land-spot', say: () => ({ name: 'Where to land it', says: ['Land the ball in this small ring and let it run to the flag. It’s an estimate, so look at the ground as well.'], more: 'estimate' }) },
+  { id: 'land', at: '.land-spot', say: () => ({ name: 'The small ring', says: ['Land the ball here and let it run to the flag. It’s an estimate, so look at the ground as well.'], more: 'estimate' }) },
 ];
 
 const HOLE: Thing[] = [
