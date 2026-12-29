@@ -215,9 +215,9 @@ function shotOf(s: ShotFact, r: RoundFacts, g: Group, more: LearnMore): One | nu
   const wide = target && along! > 0.5 * g.swing.carryM && target.distanceM > 1
     ? { share: target.rightM / along!, unsure: Math.hypot((s.unsureM ?? 5) / along!, 0.35 * WIND_SHARE * Math.abs(s.wind?.acrossKmh ?? 0)), m: target.rightM }
     : null;
-  return { ...base, ...got, wide, target: target && { carryM: (target.distanceM * got.carryM) / s.lengthM!, longM: target.longM }, 
+  return { ...base, ...got, wide, target: target && { carryM: (target.distanceM * got.carryM) / s.lengthM!, longM: target.longM },
     // Trees stop a ball short, so it says which way it went and not how far it would have gone.
-    counts: FAIR.has(s.lie) && s.after !== 'trees',
+    counts: FAIR.has(s.lie) && s.after !== 'trees' && !(s.byTrees && s.after !== 'green'),
   };
 }
 

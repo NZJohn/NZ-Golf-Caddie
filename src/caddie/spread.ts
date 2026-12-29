@@ -44,7 +44,7 @@ const MOST_BAD = 0.35;
 
 /** Two shots in three from a good lie finish within this, long or short and to the side. From the player's own shots with the club once there are some. */
 export const spreadOf = ({ kind, scatter: own }: Pick<Club, 'kind' | 'scatter'>, carryM: number, handicap: number | null): Spread =>
-  own ? { depth: own.depth * carryM, side: own.side * carryM } : estimateSpread(kind === 'putter' ? 'wedge' : kind, carryM, handicap);
+  own ? { depth: own.depth * carryM, side: own.side * carryM, shots: own.shots } : estimateSpread(kind === 'putter' ? 'wedge' : kind, carryM, handicap);
 
 export function patternOf(q: PatternQuestion): Pattern {
   const { club } = q;
