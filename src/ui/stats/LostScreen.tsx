@@ -8,18 +8,15 @@ import { Estimate, Icon, Stepper } from '../controls.tsx';
 import { useWidth } from '../FlightChart.tsx';
 import { BackButton, Group, Screen, Sheet } from '../layout.tsx';
 import { Share } from './charts.tsx';
-import type { StatsProps } from './props.ts';
+import { ownHandicap, targetOf, type StatsProps } from './props.ts';
 import { NoneFit, Which } from './Which.tsx';
 import './stats.css';
 import './lost.css';
 
-/** The player's own handicap: the one in My bag, or the one they last played off. */
-export const ownHandicap = ({ bag, all }: StatsProps): number | null => bag?.handicap ?? all.find((r) => r.handicapIndex !== null)?.handicapIndex ?? null;
-
 export default function LostScreen(p: StatsProps) {
   const { all, rounds, working, settings, units } = p;
   const mine = ownHandicap(p);
-  const target = settings.targetHandicap ?? mine ?? 20;
+  const target = targetOf(p);
   const w = useMemo(() => whereLost(rounds, target, units), [rounds, target, units]);
   const said = w && sayWhereLost(w);
   return (
@@ -53,7 +50,7 @@ function Parts({ w }: { w: WhereLost }) {
   return (
     <section className="section">
       <h2>
-        For 18 holes, against {sayPlayer(w.target)} <Estimate>About</Estimate>
+        Shots lost over 18 holes <Estimate>About</Estimate>
       </h2>
       <div className="group">
         <p className="lost-ends" aria-hidden>
@@ -126,8 +123,9 @@ function ToPractise({ w }: { w: WhereLost }) {
 function Lately({ w: { self, parts } }: { w: WhereLost }) {
   if (!self) return null;
   return (
-    <Group title="Against your own rounds before" note={`For 18 holes, your last ${plural(self.lately, 'round')} against the ${self.before} before. It says so only where the change is more than luck.`}>
-      {parts.map((p) => (
+    <Group title="Against your own rounds before" note={`Your last ${plural(self.lately, 'round')} against the ${self.before} before ${self.before === 1 ? 'it' : 'them'}, for 18 holes.`}>
+      {!parts.some((p) => p.changed) && <p className="row prose">No part has changed by more than luck.</p>}
+      {parts.some((p) => p.changed) && parts.map((p) => (
         <div key={p.part} className="row fact">
           <span className="row-text">{PART_NAMES[p.part]}</span>
           <b>
@@ -167,7 +165,7 @@ function Target({ target, mine, picked }: { target: number; mine: number | null;
       <div className="group">
         <button className="row which" onClick={() => setOpen(true)}>
           <span className="row-text">
-            Compared with {sayPlayer(target)}
+            Against {sayPlayer(target)}
             <small>{about}</small>
           </span>
           <span className="change">Change</span>

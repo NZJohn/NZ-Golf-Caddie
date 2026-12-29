@@ -1,11 +1,10 @@
 /** How the caddie's club has worked out against the player's own choice. Plain about it either way, and quiet until there is something to say. */
 import { useMemo } from 'react';
 import { caddieCheck, type Side } from '../../stats/lost.ts';
-import { plural, sayCaddieCheck } from '../../stats/lostWords.ts';
+import { PART_NAMES, sayCaddieCheck } from '../../stats/lostWords.ts';
 import { BackButton, Group, Screen } from '../layout.tsx';
 import { Share } from './charts.tsx';
-import { ownHandicap } from './LostScreen.tsx';
-import type { StatsProps } from './props.ts';
+import { ownHandicap, type StatsProps } from './props.ts';
 import { NoneFit, Which } from './Which.tsx';
 import './stats.css';
 import './lost.css';
@@ -27,14 +26,19 @@ export default function CaddieCheckScreen(p: StatsProps) {
       )}
       {all.length > 0 && <Which {...p} />}
       {c && (
-        <Group title="Shots that worked out" note="A shot worked out if it left you at least as well off as you usually are from there, by our own estimate for your handicap.">
-          <Row label="With the caddie’s club" side={c.followed} />
-          <Row label="With a club you chose" side={c.own} />
+        <Group title="Shots that worked out" note="A shot worked out if it left you at least as well off as someone off your handicap usually is from there, by our own estimate.">
+          {c.parts.map((x) => (
+            <div key={x.part} className="row practise">
+              <h3>{PART_NAMES[x.part]}</h3>
+              <Row label="The caddie’s club" side={x.followed} />
+              <Row label="A club you chose" side={x.own} />
+            </div>
+          ))}
         </Group>
       )}
       <div className="far">
         <Group title="What this goes by">
-          <p className="row prose">Every shot but putts, on holes where every shot was marked. Drives are compared with drives, and short shots with short shots.</p>
+          <p className="row prose">Every shot but putts, on holes where every shot was marked. Only shots of the same kind are compared.</p>
           <p className="row prose">If you mark a shot without changing the club on the screen, it counts as the caddie’s. So change it when you hit something else.</p>
           <p className="row prose">Competition rounds aren’t here, because the caddie says nothing in them.</p>
         </Group>
@@ -44,14 +48,9 @@ export default function CaddieCheckScreen(p: StatsProps) {
 }
 
 const Row = ({ label, side: { shots, well } }: { label: string; side: Side }) => (
-  <div className="row figure">
-    <span className="row-text">
-      {label}
-      {shots > 0 && <Share made={well} of={shots} />}
-    </span>
-    <span className="row-value">
-      <b>{shots ? `${well} of ${shots}` : '–'}</b>
-      <small>{shots ? (shots < 20 ? plural(shots, 'shot') : `${Math.round((well / shots) * 100)}%`) : 'No shots yet'}</small>
-    </span>
-  </div>
+  <p className="worked">
+    <span>{label}</span>
+    <b>{shots ? `${well} of ${shots}` : 'None yet'}</b>
+    <Share made={well} of={shots} />
+  </p>
 );

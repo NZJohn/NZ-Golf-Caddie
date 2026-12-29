@@ -20,12 +20,14 @@ const [LEAST_EACH, LEAST] = [0.1, 0.5];
 interface Kind {
   part: Part;
   title: (u: Units) => string;
-  is: (h: Hit) => boolean;
+  is: (h: Hit, u: Units) => boolean;
   why: (hits: Hit[], told: Told[], u: Units) => string;
   how: (hits: Hit[], u: Units) => string;
 }
 const from = (h: Hit): number => h.shot.leftM ?? 0;
-const [NEAR, FAR, LONG_PUTT] = [100, 150, 8];
+const LONG_PUTT = 8;
+/** Round numbers in the player's own units, and what they are in metres. */
+const [NEAR, FAR] = [100, 150];
 /** Whether chance alone would hardly ever split `n` as unevenly as this. */
 const lopsided = (of: number, n: number): boolean => n >= 12 && of / n >= 0.6 && of - n / 2 > 0.98 * Math.sqrt(n);
 
@@ -75,22 +77,22 @@ const KINDS: Record<string, Kind> = {
   },
   far: {
     part: 'approach',
-    title: (u) => `Shots from over ${u.say(FAR)}`,
-    is: (h) => h.part === 'approach' && from(h) >= FAR,
+    title: (u) => `Shots from over ${FAR} ${u.short}`,
+    is: (h, u) => h.part === 'approach' && from(h) >= u.metres(FAR),
     why: onGreens,
     how: (hits) => clubUp(hits, 'Hit ten at one target with the club you use most from there, and count how many would have finished on or near a green.'),
   },
   middle: {
     part: 'approach',
-    title: (u) => `Shots from ${u.show(NEAR)} to ${u.say(FAR)}`,
-    is: (h) => h.part === 'approach' && from(h) >= NEAR && from(h) < FAR,
+    title: (u) => `Shots from ${NEAR} to ${FAR} ${u.short}`,
+    is: (h, u) => h.part === 'approach' && from(h) >= u.metres(NEAR) && from(h) < u.metres(FAR),
     why: onGreens,
     how: (hits) => clubUp(hits, 'Pick one target on the range, hit ten with the club for it, and count how many would have found a green.'),
   },
   near: {
     part: 'approach',
-    title: (u) => `Shots from inside ${u.say(NEAR)}`,
-    is: (h) => h.part === 'approach' && from(h) < NEAR,
+    title: (u) => `Shots from inside ${NEAR} ${u.short}`,
+    is: (h, u) => h.part === 'approach' && from(h) < u.metres(NEAR),
     why: onGreens,
     how: (hits) => clubUp(hits, 'Learn how far a full and a three-quarter swing go with each wedge. Hit ten of each and write the middle ones down.'),
   },
@@ -162,7 +164,7 @@ export function sayShots(n: number): string {
 
 /** `courseOut` is how much the courses alone could move a part, for 18 holes. */
 export function practise(w: Omit<WhereLost, 'practise'>, told: Told[], courseOut: (part: Part) => number, u: Units): Practise[] {
-  const kinds = Object.values(KINDS).map((kind) => ({ kind, ...costOf(told, kind.is) })).filter((k) => k.shots >= FEWEST);
+  const kinds = Object.values(KINDS).map((kind) => ({ kind, ...costOf(told, (h) => kind.is(h, u)) })).filter((k) => k.shots >= FEWEST);
   /** The parts named first on the screen come first here too. */
   const rank = (part: Part) => (w.worst.includes(part) ? w.worst.indexOf(part) : w.worst.length);
   const list = w.parts.flatMap((p) => {
@@ -175,7 +177,7 @@ export function practise(w: Omit<WhereLost, 'practise'>, told: Told[], courseOut
     return p.lost > 0 ? here.filter((k) => k.lost > Math.max(LEAST, (LEAST_EACH * 18 * k.shots) / told.length, SURE * Math.hypot(k.se, out(k.shots)))) : [];
   }).sort((a, b) => rank(a.kind.part) - rank(b.kind.part) || b.lost - a.lost);
   const out = list.slice(0, MOST).map(({ kind, lost }): Practise => {
-    const hits = told.flatMap((t) => t.hits).filter(kind.is);
+    const hits = told.flatMap((t) => t.hits).filter((h) => kind.is(h, u));
     const cost = `That costs about ${sayShots(lost)} a round more than it costs ${sayPlayer(w.target)}.`;
     return { part: kind.part, title: kind.title(u), why: [kind.why(hits, told, u), cost].filter(Boolean).join(' '), how: kind.how(hits, u) };
   });

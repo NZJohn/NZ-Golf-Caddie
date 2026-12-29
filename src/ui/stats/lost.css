@@ -75,3 +75,15 @@
   margin-right: 6px;
   vertical-align: -4px;
 }
+
+.worked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.worked b {
+  font-variant-numeric: tabular-nums;
+}
+.worked .share-bar {
+  grid-column: 1 / 3;
+}

@@ -170,8 +170,11 @@ export interface Side {
 }
 /** Shots where the player hit the caddie's club against those where they chose another, by strokes lost on average. */
 export interface CaddieCheck {
-  followed: Side;
-  own: Side;
+  /** Drives, shots to the green and short shots, where there are any. Added together they would mislead: a chip goes well more often than a drive. */
+  parts: { part: Part; followed: Side; own: Side }[];
+  /** All of them, in number. */
+  followed: number;
+  own: number;
   /** Strokes a shot saved by the caddie's club (+) or by their own (−), like against like: drives with drives. Null when no kind of shot has both. */
   saves: number | null;
   /** 'few' until both sides have enough shots, and 'close' when luck could explain it. */
@@ -193,8 +196,10 @@ export function caddieCheck(rounds: RoundFacts[], handicap: number): CaddieCheck
   const mean = (list: Hit[]) => (list.length ? list.reduce((a, h) => a + h.lost, 0) / list.length : 0);
   const side = (list: Hit[]): Side => ({ shots: list.length, well: list.filter((h) => h.lost <= 0).length, lost: mean(list) });
   let [sum, weight, variance] = [0, 0, 0];
+  const parts: CaddieCheck['parts'] = [];
   for (const part of PARTS) {
     const [a, b] = [with_.filter(isPart(part)), without.filter(isPart(part))];
+    if (a.length + b.length) parts.push({ part, followed: side(a), own: side(b) });
     if (!a.length || !b.length) continue;
     const w = (a.length * b.length) / (a.length + b.length);
     const [ma, mb] = [mean(a), mean(b)];
@@ -207,5 +212,5 @@ export function caddieCheck(rounds: RoundFacts[], handicap: number): CaddieCheck
   const saves = weight ? sum / weight : null;
   const needed = Math.max(0, FEWEST_SHOTS - Math.min(with_.length, without.length));
   const clear = saves !== null && Math.abs(saves) > Math.max(LEAST_SAVED, 2 * (Math.sqrt(variance) / weight));
-  return { followed: side(with_), own: side(without), saves, says: needed || saves === null ? 'few' : !clear ? 'close' : saves > 0 ? 'caddie' : 'own', needed };
+  return { parts, followed: with_.length, own: without.length, saves, says: needed || saves === null ? 'few' : !clear ? 'close' : saves > 0 ? 'caddie' : 'own', needed };
 }

@@ -247,8 +247,10 @@ function playHole(p: Playing): RealHole {
   let at = hole.line[0]!;
   for (;;) {
     const strokes = out.from.length + out.penalties;
-    const lie = guessLie(course, hole.id, at, terrain, out.from.length === 0 || at === hole.line[0]).lie;
+    const guess = guessLie(course, hole.id, at, terrain, out.from.length === 0 || at === hole.line[0]).lie;
     const green = onGreen(course, hole, at);
+    // On another hole's green they drop beside it, as the rules have it.
+    const lie = guess === 'green' && !green ? 'fairway' : guess;
     if (!green && strokes >= ENOUGH) {
       add({ kind: 'score', hole: h.key, player: 'me', score: { strokes: null, putts: null, penalties: out.penalties, pickedUp: true } });
       return { ...out, strokes: null };

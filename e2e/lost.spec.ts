@@ -25,7 +25,9 @@ const lostTo = (s: Season, target: number) => whereLost(newestFirst(s.facts), ta
 test('someone who chips badly is told so, with the numbers behind it and what to do', async ({ page }) => {
   await putSeason(page, chipper);
   await openAt(page, 'play/stats');
-  await main(page).getByRole('link', { name: /^Where you lose shots/ }).tap();
+  const way = main(page).getByRole('link', { name: /^Where you lose shots/ });
+  await expect(way).toContainText('You lose shots round the green', { timeout: 30_000 });
+  await way.tap();
   await expect(heading(page, 'Where you lose shots')).toBeVisible();
   const w = lostTo(chipper, 18);
   expect(w.worst).toContain('short');
@@ -49,8 +51,8 @@ test('someone who chips badly is told so, with the numbers behind it and what to
 test('picking another handicap to compare with: it holds, and goes back to their own', async ({ page }) => {
   await putSeason(page, chipper);
   await openAt(page, 'play/stats/lost');
-  const row = page.getByRole('button', { name: /^Compared with/ });
-  await expect(row).toContainText('Compared with an 18 handicapper');
+  const row = page.getByRole('button', { name: /^Against an? / });
+  await expect(row).toContainText('Against an 18 handicapper');
   await expect(row).toContainText('Your own handicap');
   await row.tap();
   await page.getByRole('textbox', { name: 'Handicap' }).fill('4');
@@ -59,16 +61,16 @@ test('picking another handicap to compare with: it holds, and goes back to their
   await settled(page);
   await shot(page, `lost-target-${project()}`);
   await button(page, 'Done').tap();
-  await expect(row).toContainText('Compared with a 5 handicapper');
+  await expect(row).toContainText('Against a 5 handicapper');
   await expect(board(page)).toHaveText(sayWhereLost(lostTo(chipper, 5)).title + sayWhereLost(lostTo(chipper, 5)).text, { timeout: 30_000 });
   await page.reload();
-  await expect(row).toContainText('Compared with a 5 handicapper');
+  await expect(row).toContainText('Against a 5 handicapper');
   await expect(row).toContainText('The handicap you picked');
   await row.tap();
   await button(page, 'Use my own, 18').tap();
   await expect(button(page, 'Use my own, 18')).toHaveCount(0);
   await button(page, 'Done').tap();
-  await expect(row).toContainText('Compared with an 18 handicapper');
+  await expect(row).toContainText('Against an 18 handicapper');
 });
 
 test('two rounds are too few: it says how many holes are still to go, and nothing else', async ({ page }) => {
@@ -104,8 +106,7 @@ test('the caddie’s club or theirs, in plain numbers', async ({ page }) => {
   await expect(heading(page, 'The caddie’s club or yours')).toBeVisible();
   const c = caddieCheck(newestFirst(chipper.facts), 18)!;
   await expect(board(page)).toHaveText(sayCaddieCheck(c).title + sayCaddieCheck(c).text, { timeout: 30_000 });
-  await expect(page.locator('.row.figure', { hasText: 'With the caddie’s club' })).toContainText(`${c.followed.well} of ${c.followed.shots}`);
-  await expect(page.locator('.row.figure', { hasText: 'With a club you chose' })).toContainText(`${c.own.well} of ${c.own.shots}`);
+  await expect(page.locator('.worked')).toHaveText(c.parts.flatMap(({ followed, own }) => [`The caddie’s club${followed.well} of ${followed.shots}`, `A club you chose${own.shots ? `${own.well} of ${own.shots}` : 'None yet'}`]));
   await settled(page);
   await shot(page, `lost-caddie-${project()}`);
 });
@@ -124,11 +125,11 @@ test.describe('every size', () => {
         await expect(page.locator('.which').first()).toContainText('14 rounds', { timeout: 30_000 });
         await check(page, `${theme}, where shots are lost`);
         if ([320, 951, 852].includes(width)) await shot(page, `lost-${width}x${height}-${theme}`);
-        await page.getByRole('button', { name: /^Compared with/ }).tap();
+        await page.getByRole('button', { name: /^Against an? / }).tap();
         await settled(page);
         await check(page, `${theme}, the handicap to compare with`);
         await openAt(page, 'play/stats/caddie');
-        await expect(page.locator('.row.figure')).toHaveCount(2, { timeout: 30_000 });
+        await expect(page.locator('.worked')).toHaveCount(6, { timeout: 30_000 });
         await check(page, `${theme}, the caddie’s club`);
       }
     });

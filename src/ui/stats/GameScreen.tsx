@@ -3,6 +3,7 @@ import { AVERAGES, NAMES, sayChange, sayCount, sayOver } from '../../stats/statW
 import { BackButton, Group, LinkRow, Screen } from '../layout.tsx';
 import { ShareAll } from '../share/ShareSheet.tsx';
 import { FigureRow, Share, Strip } from './charts.tsx';
+import { LostRow } from './LostRow.tsx';
 import type { StatsProps } from './props.ts';
 import { NoneFit, Which } from './Which.tsx';
 import './stats.css';
@@ -25,7 +26,7 @@ export function GameScreen(p: StatsProps) {
       <div className="far">
         {rounds.length > 0 && <Rest rounds={rounds} />}
         <Group>
-          <LinkRow href="#play/stats/lost" icon="slope" colour="#b3261e" label="Where you lose shots" />
+          <LostRow {...p} />
           <LinkRow href="#play/stats/caddie" icon="bag" colour="#14763b" label="The caddie’s club or yours" />
           <LinkRow href="#play/stats/records" icon="star" colour="#8a5a00" label="Records" />
         </Group>

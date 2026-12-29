@@ -36,20 +36,22 @@ const FLAG_OUT = { placed: 2, part: 3.5, guess: 4.5 } as const;
 const BALL_OUT = 2.7;
 /** First putts are spread round the usual length by this, as a share of it, with the long ones further out (a log-normal). An estimate. */
 const SPREAD = 0.7;
-const memo = new WeakMap<Strokes, Map<string, number>>();
+const memo = new WeakMap<Strokes, Map<number, number>>();
 /**
  * Strokes from a first putt that measures `m`. Neither the ball nor the flag is known to better than a few metres, and that
  * makes short putts measure long: one from 2 m looks like 6. Taken as measured, every chip would look poor and every putt
  * good. So it is what a putt takes on average over the lengths it could really be, when they are usually about `usual`.
  */
-export function firstPutt(s: Strokes, m: number, out: number, usual: number): number {
-  const key = `${Math.round(m * 2)}/${Math.round(out * 2)}/${Math.round(usual * 4)}`;
+export function firstPutt(s: Strokes, measured: number, wide: number, about: number): number {
+  // To the nearest half a metre, so that a phone with hundreds of rounds works each out once.
+  const [m, out, usual] = [measured, wide, about].map((v) => Math.max(0.5, Math.round(v * 2) / 2)) as [number, number, number];
+  const key = (m * 200 + out) * 200 + usual;
   let had = memo.get(s);
   if (!had) memo.set(s, (had = new Map()));
   const got = had.get(key);
   if (got !== undefined) return got;
   let [sum, weight] = [0, 0];
-  for (let d = 0.25; d < 45; d *= 1.12) {
+  for (let d = 0.25; d < 45; d *= 1.2) {
     const w = Math.exp(-(Math.log(d / usual) ** 2) / (2 * SPREAD ** 2)) * ringed(m, d, out);
     sum += w * strokesAt(s, 'green', d);
     weight += w;
