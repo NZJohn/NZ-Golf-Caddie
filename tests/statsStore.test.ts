@@ -90,6 +90,14 @@ describe('facts kept on the phone', () => {
     await putCourse();
     expect((await find()).holes[0]!.shots[0]!.leftM).toBeGreaterThan(100);
   });
+  it('have their distances once the course is back, if it was taken off just as they were being made', async () => {
+    const list = (await takeStock()).rounds;
+    await Promise.all([db.downloads.delete(COURSE), db.packs.delete(COURSE), db.packFiles.delete(`${COURSE}/terrain`)]);
+    await makeFacts(list);
+    expect((await loadFacts())[0]!.holes[0]!.shots[0]!.leftM).toBeNull();
+    await putCourse();
+    expect((await loadFacts())[0]!.holes[0]!.shots[0]!.leftM).toBeGreaterThan(100);
+  });
   it('do without heights that can’t be read, and say so', async () => {
     await putCourse(new Uint8Array([1, 2, 3]));
     const [f] = await loadFacts();

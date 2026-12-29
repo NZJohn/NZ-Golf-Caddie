@@ -110,6 +110,8 @@ export async function makeFacts(list: Source[], said: (kept: string[], noRoom: K
     const round = await db.rounds.get(id);
     if (!round) continue;
     if (on?.id !== courseId) on = await openCourse(courseId);
+    // The course has been taken off since the list was made. Marked as made with it, they would never be made again.
+    if (!on.course && madeFrom !== ofRound(round)) continue;
     const from = on.broken ? madeFrom + NO_HEIGHTS : madeFrom;
     const events = await eventsOf(id);
     let facts: RoundFacts | null = null;
