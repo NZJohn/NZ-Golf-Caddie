@@ -36,10 +36,8 @@ test.beforeEach(async ({ watch, context }) => {
   await forecast(context, watch, { kmh: 25, from: 200 });
 });
 
-const log = (kind: string, found: Map<string, string>) => {
-  for (const [fault, where] of found) console.log(`FAULT|${kind}|${where}|${fault}`);
-  console.log(`COUNT|${kind}|${found.size}`);
-};
+/** Fails with every fault there is, and where each was first seen. */
+const none = (kind: string, found: Map<string, string>) => expect.soft([...found].map(([fault, where]) => `${where || '(start)'}: ${fault}`), kind).toEqual([]);
 for (const [area, places] of Object.entries(PLACES)) {
   for (const theme of ['light', 'dark', 'outdoor'] as const) {
     test(`${area}, ${theme}: letters and icons stand out`, async ({ page }) => {
@@ -47,8 +45,8 @@ for (const [area, places] of Object.entries(PLACES)) {
       await wellUsed(page, { theme });
       const found = new Map<string, string>();
       const steps = await walk(page, places, false, (where) => down(page, async () => (await faint(page)).forEach((f) => found.has(f) || found.set(f, where))));
-      log(`contrast ${theme} ${area}`, found);
-      expect(steps.length).toBeGreaterThan(0);
+      none('faint', found);
+      expect(steps.length).toBeGreaterThanOrEqual(places.length);
     });
   }
   test(`${area}: what a screen reader is told, and words that break`, async ({ page }) => {
@@ -57,20 +55,19 @@ for (const [area, places] of Object.entries(PLACES)) {
     const names = new Map<string, string>();
     const breaks = new Map<string, string>();
     await walk(page, places, true, async (where) => {
-      const { faults, order } = await heard(page);
+      const { faults } = await heard(page);
       faults.forEach((f) => names.has(f) || names.set(f, where));
-      if (!where.includes('>')) console.log(`HEARD|${where}|${order.join(' / ').slice(0, 6000)}`);
       (await loose(page)).forEach((f) => breaks.has(f) || breaks.set(f, where));
     });
-    log(`names ${area}`, names);
-    log(`breaks ${area}`, breaks);
+    none('names, roles and order', names);
+    none('numbers that can lose their unit', breaks);
   });
   test(`${area}: the keyboard`, async ({ page }) => {
     test.setTimeout(600_000);
     await wellUsed(page);
     const found = new Map<string, string>();
     await walk(page, places, false, async (where) => (await tabbing(page)).forEach((f) => found.has(f) || found.set(f, where)));
-    log(`keyboard ${area}`, found);
+    none('keyboard', found);
   });
   test(`${area}: sheets take the focus and give it back`, async ({ page }) => {
     test.setTimeout(600_000);
@@ -78,7 +75,7 @@ for (const [area, places] of Object.entries(PLACES)) {
     const found = new Map<string, string>();
     const done = new Set<string>();
     for (const place of places) (await sheets(page, place, done)).forEach((f) => found.has(f) || found.set(f, place));
-    log(`sheets ${area}`, found);
+    none('sheets', found);
   });
   test(`${area}: twice the text`, async ({ page }) => {
     test.setTimeout(600_000);
@@ -87,7 +84,7 @@ for (const [area, places] of Object.entries(PLACES)) {
     await textSize(page, 2);
     await expect(page.locator('body')).toHaveCSS('font-size', '34px');
     await walk(page, places, false, async (where) => [...(await cut(page)), ...(await faults(page))].forEach((f) => found.has(f) || found.set(f, where)));
-    log(`large ${area}`, found);
+    none('cut off, lying over each other, or too small', found);
   });
 }
 

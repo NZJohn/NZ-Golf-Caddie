@@ -219,7 +219,7 @@ test('help is found by a word or two, and opens at an answer', async ({ page }) 
     await box.fill(words);
     await expect(questions.first(), words).toHaveText(first);
   }
-  await box.fill('what leaves');
+  await box.fill('leaves phone');
   await expect(questions).toHaveCount(1);
   await expect(page.getByText('no tracking')).toBeVisible(); // the only one is open already
   // The answer is under its question and as wide.

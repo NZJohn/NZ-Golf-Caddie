@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ANSWERS, findAnswers } from '../src/ui/welcome/answers.ts';
 import { hintFor } from '../src/ui/welcome/hints.ts';
@@ -44,6 +45,12 @@ describe('help', () => {
       expect(a.says.length > 0 || a.id === 'install', a.id).toBe(true);
       for (const s of a.says) expect(s.split('*').length % 2, s).toBe(1);
     }
+  });
+  it('every button and setting it names is on a screen, by that name', () => {
+    const screens = globSync('src/ui/**/*.{ts,tsx}').filter((f) => !/answers|install|hints/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
+    // How to turn the location on is in the phone's own settings, and the dots are an icon.
+    const names = all.filter((a) => a.id !== 'location').flatMap((a) => a.says.flatMap((s) => s.split('*').filter((_, i) => i % 2))).filter((n) => n !== '•••');
+    expect([...new Set(names)].filter((n) => !screens.includes(n))).toEqual([]);
   });
 });
 

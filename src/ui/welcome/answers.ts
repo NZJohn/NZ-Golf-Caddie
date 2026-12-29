@@ -179,7 +179,7 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
       {
         id: 'learn',
         question: 'Does it learn how far I hit?',
-        says: ['Yes, from the shots you mark. Once a club has enough good ones, *My bag* asks if you want its distance changed. Nothing changes until you say yes. *My bag*, *Range* does the same at a driving range.'],
+        says: ['Yes, from the shots you mark. Once a club has enough good ones, *My bag* asks if you want its distance changed. Nothing changes until you say yes. *At the range*, under *My bag*, does the same at a driving range.'],
         also: 'distances own shots change bag range practice learning',
       },
       {

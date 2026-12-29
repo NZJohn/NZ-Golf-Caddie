@@ -253,7 +253,7 @@ test('a handicap and a name put right part way, and a player who joins', async (
   // Off scratch, Ben's 4 and 5 stay as they are. Your 5 and 6 are a net 4 and 5.
   await expect(board(page)).toContainText('Ben');
   await expect(board(page)).toContainText('Aroha');
-  await expect(row(page, 1)).toHaveAccessibleName(/You 5, bogey\. Ben 4, par\. Aroha no score$/);
+  await expect(row(page, 1)).toHaveAccessibleName(/You 5, bogey, net 4\. Ben 4, par\. Aroha no score$/);
   await expect(board(page)).toContainText('Net 9');
 });
 

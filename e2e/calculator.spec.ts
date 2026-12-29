@@ -112,7 +112,7 @@ test('too short for any swing says so', async ({ page }) => {
   await typeDistance(page, 15);
   await expect(tooClose(page)).toBeVisible();
   await expect(bestClub(page)).toHaveText('Sand wedge');
-  await expect(optionRow(page, 'Sand wedge, half swing')).toHaveText(/ m past$/);
+  await expect(optionRow(page, 'Sand wedge, half swing')).toHaveText(/\sm past$/);
 });
 
 test('a target too high up says so', async ({ page }) => {
