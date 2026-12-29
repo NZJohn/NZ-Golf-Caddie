@@ -109,8 +109,8 @@ function Course({ course: c, all, units }: { course: CourseRecords; all: RoundFa
         </Group>
       ))}
       <Group title="On this course" note={judged ? undefined : `After ${TIMES_TO_JUDGE} times round, this names your best hole and your hardest.`}>
-        {judged && <Fact label="Your best hole" value={`${judged.best.number}, ${sayOver(judged.best.over!)}`} />}
-        {judged && <Fact label="Your hardest" value={`${judged.hardest.number}, ${sayOver(judged.hardest.over!)}`} />}
+        {judged && <Fact label="Your best hole" value={`Hole ${judged.best.number}, ${sayOver(judged.best.over!)}`} />}
+        {judged && <Fact label="Your hardest" value={`Hole ${judged.hardest.number}, ${sayOver(judged.hardest.over!)}`} />}
         <Fact label="Birdies or better" value={String(c.birdies)} />
         {c.drive && <FigureRow href={to(c.drive.round.id)} label={<>Longest drive <Estimate>About</Estimate></>} hint={`Hole ${c.drive.hole}, ${day(c.drive.round.at)}`} big={units.say(c.drive.metres)} />}
         {each !== null && c.rounds > 1 && <Fact label="Best score on every hole, added up" value={String(each)} />}
