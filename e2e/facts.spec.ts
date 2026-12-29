@@ -52,7 +52,7 @@ function copies(s: Season, count: number): Pick<Season, 'rounds' | 'events'> {
     const by = -Math.floor(i / s.rounds.length) * s.rounds.length * 7 * 86_400_000;
     const id = `${r.id}~${i}`;
     rounds.push({ ...r, id, startedAt: r.startedAt + by, finishedAt: r.finishedAt! + by, updatedAt: r.updatedAt + by });
-    for (const e of s.events) if (e.roundId === r.id) events.push({ ...e, id: `${e.id}~${i}`, roundId: id, at: e.at + by });
+    for (const e of s.events) if (e.roundId === r.id) events.push({ ...e, id: `${e.id}~${i}`, roundId: id, at: e.at + by } as RoundEvent);
   }
   return { rounds, events };
 }
