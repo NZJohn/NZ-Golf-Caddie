@@ -1,3 +1,0 @@
-e2e/look.spec.ts
-e2e/access.spec.ts
-e2e/welcome.spec.ts

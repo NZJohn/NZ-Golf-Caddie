@@ -54,8 +54,8 @@ async function look(page: Page): Promise<string[]> {
         return !!on && !(el.contains(on) || on.contains(el) || on.closest('label') === (el.closest('label') ?? 0));
       };
       const clear = Array.from({ length: 10 }, (_, i) => ![0.03, 0.5, 0.97].some((x) => under(x, (i + 0.5) / 10)));
-      // The edge of a bar can be over the next tenth.
-      const rows = clear.map((c, i) => c && clear[i - 1] !== false && clear[i + 1] !== false);
+      // The line along the edge of a bar isn't part of it, and can be over the next two tenths.
+      const rows = clear.map((c, i) => c && ![-2, -1, 1, 2].some((d) => clear[i + d] === false));
       if (r.top < 0 || r.bottom > innerHeight || rows.filter(Boolean).length < 3) return;
       const c = parse(colour);
       c[3] *= seeThrough(el);
@@ -146,6 +146,13 @@ const NEED_NAMES = /^(button|link|textbox|searchbox|combobox|checkbox|radio|swit
 
 /** What a screen reader is told: the browser's own list of names and roles, in the order it reads them. */
 export async function heard(page: Page): Promise<{ faults: string[]; order: string[] }> {
+  const once = await listen(page);
+  if (!once.faults.length) return once;
+  // One screen may have been giving way to the next. A real fault is still there.
+  await page.waitForTimeout(600);
+  return listen(page);
+}
+async function listen(page: Page): Promise<{ faults: string[]; order: string[] }> {
   await page.waitForFunction(() => document.querySelector('h1, dialog[open]'), null, { timeout: 5000 }).catch(() => undefined);
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as unknown as { nodes: Node[] };
@@ -368,6 +375,16 @@ export async function sheets(page: Page, place: string, done: Set<string>): Prom
     return { name: (el?.getAttribute('aria-label') || (el as HTMLElement | null)?.innerText || '').replace(/\s+/g, ' ').trim(), on: el === document.body || !el ? 'nothing' : el.closest('dialog[open]') ? 'the sheet' : 'the page' };
   });
   await goTo(page, place);
+  await page.waitForTimeout(500);
+  const up = await sheet(page);
+  if (up !== null) {
+    // This address is a sheet, so there is nothing behind it that opened it.
+    if ((await at()).on !== 'the sheet') faults.push(`"${up}" opens, and the focus is on ${(await at()).on}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    if ((await at()).on === 'nothing') faults.push(`"${up}" shuts, and the focus goes to nothing`);
+    return faults;
+  }
   for (const { name } of await taps(page)) {
     if (done.has(`${kind} ${sort(name)}`)) continue;
     done.add(`${kind} ${sort(name)}`);

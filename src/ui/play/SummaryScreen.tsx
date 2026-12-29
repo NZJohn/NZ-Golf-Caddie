@@ -112,7 +112,7 @@ export default function SummaryScreen({ roundId, units, settings }: RoundProps) 
   );
 }
 
-const when = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const when = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replaceAll(' ', '\u00a0');
 /** ". 3 h 52 min", without the time it was paused. Nothing for a round that was forgotten and finished the next day. */
 const took = (ms: number): string => {
   const min = Math.round(ms / 60_000);

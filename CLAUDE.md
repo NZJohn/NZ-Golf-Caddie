@@ -122,6 +122,7 @@ The user wants every South Island course covered. Rebuild the region after chang
 - A worker's first answers are slow because the browser is still tuning the code, and it starts again if the functions or the kind of object change. So the hot part of `caddie.ts` stands outside `range` and takes a `Here`, and `ON` is written out. `node --trace-deopt` shows what is thrown away.
 - Tests tap faster than people. A second tap on one spot within half a second is a bounce to the app, so wait 600 ms where the last button was in the same place.
 - What changes when the smart answer arrives goes under the lies on the board. Anything above them that moves puts them out from under a thumb.
+- Every style file ends up on every screen, so a class with an everyday name reaches further than its own screen. `.two` in `round.css` put the double marks on the scorecard out of shape, and `.tool` in `map.css` made two keys at the range half as wide. Write `.sheet .two`, or give it a name of its own.
 - Something sticky with a solid background, inside the board, left a strip of the map undrawn in Chromium. Give it a background that is partly clear, as `.advice-lies` has.
 - How far a practice ball goes is up to chance, so the words about it can be one line or four. `clear-view.spec.ts` puts the longest ones in, at every size, to check that they cover nothing.
 - A test that wants the smart club has to wait for `button.advice-chance`. Before that the plain one is up. `e2e/made-up.ts` makes the smart caddie slow, silent or broken.

@@ -192,6 +192,9 @@
 .hole-panel:has(> .hole-scroll > h1) {
   max-height: 60%;
 }
+.hole-scroll > .hole-count {
+  padding-top: 5px;
+}
 .hole-count .est {
   margin-left: 4px;
 }

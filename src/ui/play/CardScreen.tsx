@@ -31,7 +31,7 @@ export default function CardScreen({ roundId, sub, units }: RoundProps) {
   return (
     <Screen title="Scorecard" pushed split left={<BackButton to={state.finished ? `${path}/summary` : path} />}>
       <p className="lead">
-        {round.courseName}, {new Date(round.startedAt).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+        {round.courseName}, {new Date(round.startedAt).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replaceAll(' ', '\u00a0')}
       </p>
       <Standings state={state} score={score} />
       <div className="far">

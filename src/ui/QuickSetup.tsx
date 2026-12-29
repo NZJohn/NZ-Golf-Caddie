@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { estimateCarry, startingPartSwings, type KnownClub } from '../bag/estimate.ts';
 import { CATALOGUE, MAX_CLUBS, newClub, type Bag, type CatalogueClub } from '../bag/model.ts';
 import { tooFar } from '../caddie/calibrate.ts';
@@ -22,6 +22,8 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
   /** Someone new, on their way through the first few screens. */
   const onWay = !!first && !!progress && !progress.over;
   const [step, setStep] = useState<'pick' | 'distances'>('pick');
+  // The screen before may have been scrolled down, and the address is the same.
+  useEffect(() => void window.scrollTo(0, 0), [step]);
   const [have, setHave] = useState(() => new Set(CATALOGUE.filter((c) => c.common).map((c) => c.key)));
   const [typed, setTyped] = useState<Record<string, number>>({});
   const [handicap, setHandicap] = useState<number | null>(bag?.handicap ?? null);
@@ -139,7 +141,7 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
       ) : (
         <>
           <p className="lead">
-            Fill in two or three, far apart, like driver, 7-iron and pitching wedge. The rest are estimated and marked until you confirm them.
+            Fill in two or three, far apart, like driver, <span className="whole">7-iron</span> and pitching wedge. The rest are estimated and marked until you confirm them.
           </p>
           {wrong.length > 0 && (
             <p className="warn" role="alert">

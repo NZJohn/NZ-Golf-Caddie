@@ -110,10 +110,12 @@ export function App() {
       void window.scrollTo(0, 0);
       document.querySelectorAll('.panes > div')[1]?.scrollTo(0, 0);
     }
-    // What was tapped has gone from the screen, so a screen reader starts again from the new title.
+  }, [tab, sub, id, !data]);
+  useEffect(() => {
+    // What was tapped has gone from the screen, so a screen reader starts again from the new title. The same when a sheet with an address of its own shuts.
     if (arrived.current && document.activeElement === document.body) [...document.querySelectorAll('h1')].pop()?.focus({ preventScroll: true });
     arrived.current = !!data;
-  }, [tab, sub, id, !data]);
+  }, [tab, sub, id, route.length, !data]);
 
   const ready = !!data && known && opened;
   useEffect(() => {

@@ -637,6 +637,10 @@ details[open] > summary .icon {
 }
 
 /* Controls */
+/* Never broken over two lines. */
+.whole {
+  white-space: nowrap;
+}
 .label {
   color: var(--soft);
   font-size: calc(15 * var(--px));
@@ -735,6 +739,7 @@ details[open] > summary .icon {
 .switch i::after {
   content: '';
   position: absolute;
+  box-sizing: border-box;
   left: 3px;
   top: 3px;
   width: 38px;

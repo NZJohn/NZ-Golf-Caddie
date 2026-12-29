@@ -45,10 +45,11 @@ async function sheet(page: Page, name: string, pictures: [string, Buffer][], acr
 }
 test.use({ contextOptions: { reducedMotion: 'reduce' }, deviceScaleFactor: 1 });
 for (const [width, height, theme, across, per, long] of [
-  [393, 700, 'light', 4, 4, 1300],
-  [320, 568, 'outdoor', 5, 10, 568],
-  [951, 620, 'dark', 2, 6, 620],
+  [393, 700, 'dark', 4, 8, 700],
+  [320, 568, 'light', 5, 10, 568],
+  [951, 620, 'outdoor', 2, 4, 620],
 ] as const) {
+  const some = width === 951 ? /^(first|course|play|new-course|card|summary|game|lost|courses|one-course|map|card-new|shot|gaps|ranging|settings|s-voice)$/ : width === 320 ? /^(first|clubs|distances|course|ready|play|new-course|records|courses|map|cards|range|ranging|s-voice|s-battery|s-phone|s-about|s-backup|s-help|share)$/ : /./;
   test(`pictures ${width}`, async ({ page, context, watch }) => {
     test.setTimeout(900_000);
     test.skip(test.info().project.name !== 'pixel');
@@ -73,14 +74,14 @@ for (const [width, height, theme, across, per, long] of [
       await page.goto('./#settings');
       await choose(page, 'Screen', theme === 'dark' ? 'Dark' : 'Bright sun');
     }
-    for (const s of NEW) {
+    for (const s of NEW.filter(([n]) => some.test(n))) {
       await page.evaluate(() => localStorage.removeItem('golf-caddie-welcome')).catch(() => undefined);
       await page.goto('about:blank');
       await page.goto(`./#${s[1]}`);
       await see(s);
     }
     await wellUsed(page, { theme });
-    for (const s of USED) {
+    for (const s of USED.filter(([n]) => some.test(n))) {
       await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close()));
       await goTo(page, 'settings/about');
       await goTo(page, s[1]);

@@ -106,7 +106,10 @@ test('high contrast on a computer still shows what is chosen, and more contrast 
   const [on, off] = await looks('dialog .keys [aria-pressed="true"]', 'dialog .keys [aria-pressed="false"]');
   expect(on).not.toBe(off);
   await page.emulateMedia({ forcedColors: 'none', contrast: 'more' });
-  const soft = () => page.evaluate(() => getComputedStyle(document.querySelector('.label, .note, small')!).color);
+  await page.goto('./#settings');
+  const label = page.locator('.label').first();
+  await expect(label).toBeVisible();
+  const soft = () => label.evaluate((el) => getComputedStyle(el).color);
   const more = await soft();
   await page.emulateMedia({ contrast: 'no-preference' });
   expect(await soft()).not.toBe(more);

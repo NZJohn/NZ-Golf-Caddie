@@ -10,7 +10,7 @@ import { FigureRow } from './charts.tsx';
 import type { StatsProps } from './props.ts';
 import './stats.css';
 
-const day = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }).replaceAll(' ', '\u00a0');
 const to = (id: string): string => `#play/${id}/summary`;
 const named = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
