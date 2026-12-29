@@ -8,6 +8,7 @@ import { isLocked, lockAgain, useCompetition } from './competition.ts';
 import { db, eventsOf, newId, unfinished } from './db.ts';
 import { outOfRoom } from './downloads.ts';
 import { asEvent, held, hold, isStuck, letGo, sameTap, stuckChanges, tidy, withStuck, type Tap } from './held.ts';
+import { makeSoon } from './stats.ts';
 
 export interface OpenRound {
   events: RoundEvent[];
@@ -67,7 +68,10 @@ async function saveTaps(roundId: string, own?: Tap): Promise<Map<string, RoundEv
     await db.rounds.update(roundId, { updatedAt: last!.at, finishedAt });
   });
   letGo([...became.keys()]);
-  if ([...became.values()].some(ends)) await lockAgain();
+  if ([...became.values()].some(ends)) {
+    await lockAgain();
+    makeSoon();
+  }
   return became;
 }
 
