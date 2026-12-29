@@ -26,12 +26,15 @@ export interface ShotFact {
   size: SwingSize | null;
   lie: Lie | null;
   after: After | null;
-  /** Metres to the flag, or to the middle of the green if nobody moved the flag, before and after. Null when no green is mapped. 0 once holed. */
+  /**
+   * Metres to the flag, or to the middle of the green if nobody moved the flag, before and after. Null when no green is mapped. 0 once holed.
+   * After a penalty, `nextM` is from where the next one was played. It is null for the last shot marked when putts that nobody marked came after.
+   */
   leftM: number | null;
   nextM: number | null;
   /** Straight from where it was hit to where the ball was found. Null when that isn't known, as with a lost ball. */
   lengthM: number | null;
-  /** How far out that length could be, from the position at both ends. Null when neither end came from the GPS. */
+  /** About two times in three the length is no further out than this, from the position at both ends. Null when neither end came from the GPS. */
   unsureM: number | null;
   /** The target the player had, and how the shot finished against it: past (+) or short, and right (+) or left. */
   target: { distanceM: number; longM: number; rightM: number } | null;
@@ -66,7 +69,10 @@ export interface HoleFact {
   gets: number;
   /** On the green with two putts left for par. Null when it can't be told. */
   gir: boolean | null;
-  /** The tee shot on a par 4 or 5. Null for a par 3, or when no fairway is mapped and the player hasn't said. */
+  /**
+   * The tee shot on a par 4 or 5. 'missed' is short, long or a lost ball. Null for a par 3, for a hole with no fairway on the map, which is
+   * most courses, or when nobody marked where the ball was found.
+   */
   fairway: 'hit' | 'left' | 'right' | 'missed' | null;
   /** Missed the green and still took no more than two from close by. Null when there was no such chance, or it can't be told. */
   upAndDown: boolean | null;
@@ -74,6 +80,16 @@ export interface HoleFact {
   sandSave: boolean | null;
   /** Every stroke on the card was marked, so the shots tell the whole story. */
   whole: boolean;
+  /** Every stroke before the putts was marked, so the shots tell the story as far as the green. Most people don't stop to mark putts. True when `whole` is. */
+  toGreen?: boolean;
+  /**
+   * Strokes on the card that nobody marked, leaving out putts. Over 0, one of the lengths here is really two shots. Under 0, there are
+   * more marks than strokes. Null when it can't be told.
+   */
+  unmarked?: number | null;
+  /** How well the flag is known: put on the map, said to be at the front, middle or back, or taken to be in the middle. */
+  flag?: 'placed' | 'part' | 'guess';
+  /** Balls that count, in the order they were hit. A provisional that wasn't needed isn't here. */
   shots: ShotFact[];
 }
 
@@ -87,14 +103,16 @@ export interface RoundFacts {
   courseName: string;
   startedAt: number;
   competition: boolean;
+  /** An Ambrose score is the team's, so it says nothing about one player. */
   format: Format;
   /** The tees: a record on the whites isn't a record on the reds. */
   tees: { cardId: string | null; name: string | null; gender: Gender; rating: number | null; slope: number | null };
   handicapIndex: number | null;
   courseHandicap: number | null;
   bagId: string | null;
-  /** Which holes were on the card that day: "18", "front", "back", "nine twice", or their numbers. */
+  /** Which holes were on the card that day: "18", "front", "back", "nine" (a course of nine, once round), "nine twice", or their numbers as "1,2,3". */
   layout: string;
+  /** In the order they were played, unplayed ones too. */
   holes: HoleFact[];
   /** Null unless every hole has a score. */
   strokes: number | null;

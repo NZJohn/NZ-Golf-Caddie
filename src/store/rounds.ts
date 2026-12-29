@@ -151,13 +151,14 @@ export interface DeletedRound {
 }
 /** Gives back what `undeleteRound` needs. A competition has to be finished first, or this would be a way round the lock. */
 export async function deleteRound(id: string): Promise<DeletedRound | null> {
-  const gone = await db.transaction('rw', db.rounds, db.roundEvents, db.deleted, async () => {
+  const gone = await db.transaction('rw', db.rounds, db.roundEvents, db.roundFacts, db.deleted, async () => {
     const round = await db.rounds.get(id);
     if (!round) return null;
     if (round.competition && round.finishedAt === null) throw new Error('Finish the competition round first, then delete it.');
     const events = await eventsOf(id);
     await db.roundEvents.bulkDelete(events.map((e) => e.id));
     await db.rounds.delete(id);
+    await db.roundFacts.delete(id);
     await db.deleted.put({ id, table: 'rounds', at: Date.now() });
     return { round, events };
   });
