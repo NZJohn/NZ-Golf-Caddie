@@ -28,7 +28,7 @@ const boxOf = (el: Element): Box => {
   return { left, top, right, bottom };
 };
 /** What the panel, the buttons and the bars leave of the map. */
-const OVER_MAP = '.hole-panel, .map-top > *, .map-tools > *, .explain-btn';
+const OVER_MAP = '.hole-panel, .map-top > *, .map-tools > *, .map-size, .explain-btn';
 
 /** The words that can be seen in it, apart from those in another thing inside it. */
 function wordsIn(el: Element, inner: Element[]): { text: string; at: { node: Text; from: number }[] } {
@@ -69,12 +69,13 @@ export function find(root: HTMLElement): Found[] {
   const scroller = root.querySelector('.hole-scroll');
   const seen = scroller && boxOf(scroller);
   const lies = root.querySelector('.advice-lies');
-  const sticky = lies && boxOf(lies);
+  /** What lies over the board: the lies, which stay put on a short screen, and the covers where a line doesn't fit. */
+  const covers = [...root.querySelectorAll('.line-cover:not([hidden])'), ...(lies ? [lies] : [])].map((c) => ({ el: c, box: boxOf(c) }));
   const clips = new Map<Element, Box | null>();
   /** What the boxes round it leave of it, the one that scrolls left out. */
   const clip = (el: Element, box: Box): Box | null => {
     let b: Box | null = box;
-    for (let p = el.parentElement; p && p !== root && b; p = p.parentElement) {
+    for (let p: Element | null = el; p && p !== root && b; p = p.parentElement) {
       if (p === scroller) continue;
       if (!clips.has(p)) clips.set(p, /visible/.test(getComputedStyle(p).overflowY) ? null : boxOf(p));
       const c = clips.get(p);
@@ -99,14 +100,9 @@ export function find(root: HTMLElement): Found[] {
       if (pin && over.some((o) => holds(o, ...middleOf(boxes[0]!)))) return;
       if (seen && scroller!.contains(el)) {
         boxes = boxes.map((b) => across(b, seen)).filter((b) => b !== null);
-        // On a short screen the lies stay put, over the end of the words.
-        if (sticky && !lies!.contains(el) && el !== lies) {
-          boxes = boxes
-            .map((b) => (across(b, sticky) ? across(b, b.top < sticky.top ? { ...b, bottom: sticky.top } : { ...b, top: sticky.bottom }) : b))
-            .filter((b) => b !== null);
-        }
+        for (const c of covers) if (!c.el.contains(el)) boxes = boxes.map((b) => (across(b, c.box) ? across(b, b.top < c.box.top ? { ...b, bottom: c.box.top } : { ...b, top: c.box.bottom }) : b)).filter((b) => b !== null);
       }
-      out.push({ key: `${thing.id}/${i}/${j}`, thing, el, text: part.text, boxes, j, rank: el.closest('.map-top') ? 0 : el.closest('.map-tools') ? 1 : el.closest('.hole-panel') ? 3 : 2 });
+      out.push({ key: `${thing.id}/${i}/${j}`, thing, el, text: part.text, boxes, j, rank: el.closest('.map-top') ? 0 : el.closest('.map-tools, .map-size') ? 1 : el.closest('.hole-panel') ? 3 : 2 });
     });
   }
   return out.sort((a, b) => a.rank - b.rank || (a.el === b.el ? a.j - b.j : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));

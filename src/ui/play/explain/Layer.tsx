@@ -15,6 +15,8 @@ import type { Now, Said } from './things.ts';
 
 /** How often to look at the screen again. */
 const LOOK_MS = 300;
+/** How tall the bar is, as in explain.css. */
+const BAR = 56;
 const TITLE = 'Tap anything to see what it means';
 
 interface Seen {
@@ -61,8 +63,17 @@ export default function Layer({ onClose }: { onClose: () => void }) {
   }, [strict]);
   useLayoutEffect(() => {
     const d = dialog.current!;
+    const { style } = document.documentElement;
+    style.setProperty('--explain-board', `${(screen()?.querySelector<HTMLElement>('.hole-panel')?.offsetHeight ?? 0) - BAR}px`);
     if (!d.open) d.showModal();
-    return () => d.close();
+    // Turned on its side or folded, the board has another height.
+    const turned = () => d.removeAttribute('data-board');
+    window.addEventListener('resize', turned);
+    return () => {
+      window.removeEventListener('resize', turned);
+      style.removeProperty('--explain-board');
+      d.close();
+    };
   }, []);
   useEffect(() => {
     look();
@@ -131,7 +142,7 @@ export default function Layer({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <dialog ref={dialog} className="explain" aria-label="What’s this?" onClose={onClose} onWheel={(e) => ((screen()?.querySelector('.hole-scroll') ?? e.currentTarget).scrollTop += e.deltaY)}>
+      <dialog ref={dialog} className="explain" data-board aria-label="What’s this?" onClose={onClose} onWheel={(e) => ((screen()?.querySelector('.hole-scroll') ?? e.currentTarget).scrollTop += e.deltaY)}>
         <div className="explain-bar">
           <p tabIndex={-1} autoFocus>
             {TITLE}

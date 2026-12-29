@@ -161,6 +161,13 @@ const TOOLS: Thing[] = [
         ? { name: 'Flag', says: ['Tells the app where the flag is on the green today: front, middle, back, or a spot you pick.', n.strict ? 'The distance to the flag goes by it.' : 'The distance and the club go by it.'], more: 'flag' }
         : { name: 'Centre', says: ['Brings the map back to what’s left of this hole, if you’ve moved it.'] },
   },
+  {
+    id: 'size', at: '.map-size .tool',
+    say: (t) =>
+      /smaller/i.test(t)
+        ? { name: 'Smaller map', says: ['Brings back the whole board, with the reasons for the club and what your ball is lying on.'] }
+        : { name: 'Bigger map', says: ['Gives the map most of the screen. The club, how far it is and the big button stay under it.'] },
+  },
 ];
 
 const MAP: Thing[] = [
@@ -215,6 +222,8 @@ const MAP: Thing[] = [
 ];
 
 const HOLE: Thing[] = [
+  { id: 'grab', at: '.grab', say: () => ({ name: 'The bar on the board', says: ['Drag it down for a bigger map, and up for the whole board. A tap on it does the same.'] }) },
+  { id: 'more-below', at: '.more-below', say: () => ({ name: 'More', says: ['There’s more of the board than fits. Drag the board up to read the rest.'] }) },
   { id: 'hole', at: '.hole-sign', say: (t) => ({ name: 'The hole you’re on', says: [`You’re on hole ${t}. Tap it to go to another hole.`], more: 'hole' }) },
   {
     id: 'par', at: '.hole-board h1',

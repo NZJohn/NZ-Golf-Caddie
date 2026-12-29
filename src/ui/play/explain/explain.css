@@ -1,8 +1,27 @@
 /* The ? button, and what goes over the round screen after a tap on it. */
 .explain-btn {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 64px);
+  top: calc(env(safe-area-inset-top) + 62px);
   left: max(10px, env(safe-area-inset-left));
+}
+/* Between Back and the button for a bigger map, which on a short phone has to make room. */
+@media (max-width: 519px) and (max-height: 700px) {
+  .explain-btn {
+    top: calc(env(safe-area-inset-top) + 60px);
+  }
+  .round:has(.explain-btn) .map-size {
+    bottom: calc(var(--panel) + 4px);
+  }
+  .round:has(.explain-btn):not([data-side]):is([data-practice], :has(.plan-card)) .map-credit {
+    left: calc(max(10px, env(safe-area-inset-left)) + 68px);
+    max-width: calc(100% - 156px);
+  }
+}
+/* Side by side, that button is up here as well. */
+@media (min-width: 700px), (min-width: 520px) and (orientation: landscape) {
+  .explain-btn {
+    top: calc(env(safe-area-inset-top) + 132px);
+  }
 }
 .explain-btn,
 .explain-off {
@@ -12,6 +31,10 @@
 /* Room for the bar, so that it covers nothing anyone might ask about. */
 :root:has(dialog.explain[open]) .round {
   top: 56px;
+}
+/* The room for it comes off the board, which scrolls, and the map keeps all of its own. */
+:root:has(dialog.explain[data-board][open]) .round:not([data-small], [data-side]) .hole-panel[data-full] {
+  height: var(--explain-board);
 }
 dialog.explain {
   position: fixed;

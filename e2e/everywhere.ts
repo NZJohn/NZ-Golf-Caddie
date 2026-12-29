@@ -59,7 +59,10 @@ export async function walk(page: Page, places: string[], tapping: boolean, look:
   };
   /** Back to an address, afresh, and into a sheet there. */
   const open = async (place: string, ...names: string[]): Promise<boolean> => {
-    await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close()));
+    await page.evaluate(() => {
+      document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close());
+      localStorage.removeItem('golf-caddie-big-map'); // or half the round's buttons would be missing from then on
+    });
     await goTo(page, 'settings/about');
     await goTo(page, place);
     for (const name of names) if (!(await tap(page, name))) return false;
