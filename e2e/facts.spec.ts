@@ -9,10 +9,15 @@ import { openAt, putSeason, season, type Season } from './season.ts';
 
 interface Kept {
   id: string;
-  madeFrom: string;
   facts: RoundFacts;
+  /** The shots of each hole, as text. */
+  shots: string;
 }
-const kept = async (page: Page): Promise<Record<string, Kept>> => Object.fromEntries((await rows<Kept>(page, 'roundFacts')).map((r) => [r.id, r]));
+const kept = async (page: Page): Promise<Record<string, Kept>> =>
+  Object.fromEntries((await rows<Kept>(page, 'roundFacts')).map((r) => {
+    const shots = JSON.parse(r.shots) as RoundFacts['holes'][number]['shots'][];
+    return [r.id, { ...r, facts: { ...r.facts, holes: r.facts.holes.map((h, i) => ({ ...h, shots: shots[i]! })) } }];
+  }));
 /** Without what the test itself changes: the bag, and all the times. */
 const bare = (f: RoundFacts) => ({ ...f, madeFrom: '', bagId: '', holes: f.holes.map((h) => ({ ...h, shots: h.shots.map((s) => ({ ...s, at: 0 })) })) });
 /** Nobody asked for these. They are made a moment after a round ends. */

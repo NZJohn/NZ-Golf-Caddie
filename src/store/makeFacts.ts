@@ -7,7 +7,7 @@ import { replay } from '../round/replay.ts';
 import type { Round } from '../round/types.ts';
 import { factsOf } from '../stats/facts.ts';
 import { FACTS_VERSION, type RoundFacts } from '../stats/types.ts';
-import { db, eventsOf, type KeptFacts } from './db.ts';
+import { db, eventsOf, pack, type KeptFacts } from './db.ts';
 
 /** What a round's facts come from. When it isn't what they were made from, they are made again. */
 export interface Source {
@@ -112,13 +112,13 @@ export async function makeFacts(list: Source[], said: (kept: string[], noRoom: K
     if (on?.id !== courseId) on = await openCourse(courseId);
     const from = on.broken ? madeFrom + NO_HEIGHTS : madeFrom;
     const events = await eventsOf(id);
-    let facts: KeptFacts['facts'] = null;
+    let facts: RoundFacts | null = null;
     try {
       facts = factsOf(replay(round, events), on.course, on.terrain);
     } catch (why) {
       console.error(why); // one odd round mustn't cost the others
     }
-    ready.push({ id, madeFrom: from, facts: facts && { ...facts, madeFrom: from } });
+    ready.push(pack(id, from, facts));
     if (ready.length >= AT_ONCE) await keep();
   }
   if (ready.length) await keep();

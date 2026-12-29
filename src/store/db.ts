@@ -9,7 +9,7 @@ import type { Round, RoundEvent } from '../round/types.ts';
 import type { Weather } from '../round/weather.ts';
 import { mergeSession } from '../range/session.ts';
 import type { RangeSession } from '../range/types.ts';
-import type { RoundFacts } from '../stats/types.ts';
+import type { RoundFacts, ShotFact } from '../stats/types.ts';
 import { BACKUP_APP, BACKUP_VERSION, mergeClub, mergeEvents, mergeMyCourse, newerOnly, type Backup } from './backup.ts';
 import { withStuck } from './held.ts';
 import { withHeld } from './heldRange.ts';
@@ -50,8 +50,23 @@ export interface KeptFacts {
   id: string;
   /** See `RoundFacts.madeFrom`. */
   madeFrom: string;
-  /** Null when nothing can be made of the round, so that it isn't tried again and again. */
+  /** Null when nothing can be made of the round, so that it isn't tried again and again. Its shots are apart, in `shots`: see `unpack`. */
   facts: RoundFacts | null;
+  /** The shots of each hole as one piece of text. Reading thousands of small records takes a phone many times longer. */
+  shots?: string;
+}
+/** As it is kept. */
+export function pack(id: string, madeFrom: string, facts: RoundFacts | null): KeptFacts {
+  if (!facts) return { id, madeFrom, facts };
+  return { id, madeFrom, facts: { ...facts, madeFrom, holes: facts.holes.map((h) => ({ ...h, shots: [] })) }, shots: JSON.stringify(facts.holes.map((h) => h.shots)) };
+}
+/** With its shots back in it. They are only read when somebody asks for one, which most screens never do. */
+export function unpack(row: KeptFacts): RoundFacts | null {
+  const { facts, shots } = row;
+  if (!facts || shots === undefined) return facts;
+  let all: ShotFact[][] | null = null;
+  const holes = facts.holes.map((h, i) => Object.defineProperty({ ...h }, 'shots', { enumerable: true, get: () => (all ??= JSON.parse(shots) as ShotFact[][])[i]! }));
+  return { ...facts, holes };
 }
 
 // 'strict' waits until the phone has really written it down, so a flat battery loses nothing that was shown as saved.

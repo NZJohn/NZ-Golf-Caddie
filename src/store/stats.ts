@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { RoundFacts } from '../stats/types.ts';
 import type { Word } from '../worker/stats.worker.ts';
 import { isLocked, useCompetition } from './competition.ts';
-import { db, type KeptFacts } from './db.ts';
+import { db, unpack, type KeptFacts } from './db.ts';
 import { makeFacts, takeStock, type Source } from './makeFacts.ts';
 
 export interface Facts {
@@ -17,10 +17,15 @@ export interface Facts {
   working: number;
 }
 
+interface Known {
+  madeFrom: string;
+  facts: RoundFacts | null;
+}
 /** What has been read, so that each is read once and not every time another is ready. */
-const read = new Map<string, KeptFacts>();
+const read = new Map<string, Known>();
 /** Made, with no room on the phone to keep them. */
-const unkept = new Map<string, KeptFacts>();
+const unkept = new Map<string, Known>();
+const known = (row: KeptFacts): Known => ({ madeFrom: row.madeFrom, facts: unpack(row) });
 /** How often each couldn't be made, or not in full. After `TRIES` it is left until the app is next opened. */
 const failed = new Map<string, number>();
 const TRIES = 3;
@@ -31,8 +36,8 @@ async function look(): Promise<Facts & { left: Source[] }> {
   // Deleted, or changed by a backup without a new time on it. What is made next can be marked just the same and say something else.
   for (const id of read.keys()) if (!have.has(id)) read.delete(id);
   const unread = rounds.filter((r) => have.has(r.id) && read.get(r.id)?.madeFrom !== have.get(r.id)).map((r) => r.id);
-  for (const row of unread.length ? await db.roundFacts.bulkGet(unread) : []) if (row) read.set(row.id, row);
-  const now = (id: string): KeptFacts | undefined => (have.has(id) ? read.get(id) : unkept.get(id));
+  for (const row of unread.length ? await db.roundFacts.bulkGet(unread) : []) if (row) read.set(row.id, known(row));
+  const now = (id: string): Known | undefined => (have.has(id) ? read.get(id) : unkept.get(id));
   const left = rounds.filter((r) => now(r.id)?.madeFrom !== r.madeFrom && (failed.get(nameOf(r)) ?? 0) < TRIES);
   return { rounds: rounds.flatMap((r) => now(r.id)?.facts ?? []), working: left.length, left };
 }
@@ -66,7 +71,7 @@ export function makeAll(): Promise<void> {
 /** Whether it went through them all. */
 function inWorker(list: Source[]): Promise<boolean> {
   const hear = (rows: KeptFacts[]): void => {
-    for (const row of rows) unkept.set(row.id, row);
+    for (const row of rows) unkept.set(row.id, known(row));
     if (rows.length) void again();
   };
   if (typeof Worker === 'undefined') return makeFacts(list, (_, noRoom) => hear(noRoom)).then(() => true);
