@@ -10,7 +10,7 @@ import { roll, runOut } from '../src/flight/roll.ts';
 import type { RangeSession } from '../src/range/types.ts';
 import { chance } from '../src/round/simulate.ts';
 import { FEW, learn, swingKey, type Learned } from '../src/stats/learn.ts';
-import { clubWords, leftOutWords, shotsWords, sidesWords, suggestionWords } from '../src/stats/learnWords.ts';
+import { asPutIn, clubWords, leftOutWords, shotsWords, sidesWords, suggestionWords } from '../src/stats/learnWords.ts';
 import { level, levelRange, swung } from '../src/stats/level.ts';
 import { middleOf } from '../src/stats/middle.ts';
 import type { RoundFacts, ShotFact } from '../src/stats/types.ts';
@@ -19,6 +19,7 @@ import { UNITS } from '../src/ui/units.ts';
 import { chooseShot } from '../src/caddie/caddie.ts';
 import { recommend, tuneBag } from '../src/caddie/calculator.ts';
 import { madeUp, mid, question, TEE, type Golfer } from './caddieHelp.ts';
+import { withDistance } from '../src/range/numbers.ts';
 import { madePlayer, madeRounds, seasonsOf } from './madeRounds.ts';
 
 const me = madePlayer(18);
@@ -211,6 +212,14 @@ describe('a change to suggest', () => {
     expect(s!.shots).toBeGreaterThan(35);
     expect(s!.fromM).toBeCloseTo(135, 1);
     expect(Math.abs(s!.toM - 125)).toBeLessThan(3);
+  });
+  it('says the number that goes in the bag, in yards as well', () => {
+    const yards = UNITS.yards;
+    for (const carry of [118, 118.5, 119, 119.5, 120, 120.5, 121, 121.5]) {
+      const [s] = ask(rounds(some(60, carry))).suggestions;
+      const after = withDistance(club('7i'), 'full', Math.round(s!.toM)); // as `takeSuggestions` does
+      expect(suggestionWords(club('7i'), asPutIn(s!), yards), `${s!.toM} m`).toContain(`averaging ${yards.show(after.carry!.metres)},`);
+    }
   });
   it('not when the change is too small to matter, however many shots', () => {
     const l = ask(rounds(some(80, 132)));

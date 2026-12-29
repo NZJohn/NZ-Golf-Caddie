@@ -4,7 +4,7 @@ import { LIE_NAMES } from '../../caddie/lies.ts';
 import { ovalOf } from '../../caddie/spread.ts';
 import { withDistance } from '../../range/numbers.ts';
 import { FEW, type ClubRecord, type Learned, type Suggestion } from '../../stats/learn.ts';
-import { clubWords, inBag, leftOutWords, lengthWords, shotsWords, sidesWords, suggestionWords } from '../../stats/learnWords.ts';
+import { asPutIn, clubWords, inBag, leftOutWords, lengthWords, shotsWords, sidesWords, suggestionWords } from '../../stats/learnWords.ts';
 import { useCompetition } from '../../store/competition.ts';
 import { announce } from '../announce.tsx';
 import { useWidth } from '../FlightChart.tsx';
@@ -26,19 +26,22 @@ export function FromShots({ club, learned, units: u, onUse }: Props) {
   const full = mine.find((r) => r.size === 'full' && r.lie === null);
   const parts = mine.filter((r) => r.size !== 'full' && r.lie === null);
   const lies = mine.filter((r) => r.size === 'full' && r.lie !== null).sort((a, b) => b.shots - a.shots);
-  const suggestions = learned?.suggestions.filter((s) => s.clubId === club.id) ?? [];
+  const suggestions = learned?.suggestions.filter((s) => s.clubId === club.id).map(asPutIn) ?? [];
   const use = (s: Suggestion) => {
-    onUse(withDistance(club, s.size, Math.round(s.toM)));
+    onUse(withDistance(club, s.size, s.toM));
     announce(`${u.say(s.toM)} put in. Save to keep it.`);
   };
   const offer = (s: Suggestion | undefined) => {
     if (!s) return null;
+    // Someone who said they usually come up short gets a little more than their usual carry, and would wonder why.
+    const allowed = s.size === 'full' && (club.miss === 'short' || club.miss === 'long');
     // As it stands on this page, which may be ahead of the bag.
-    const done = Math.abs((inBag(club, s.size)?.metres ?? 0) - Math.round(s.toM)) < 0.5;
+    const done = Math.abs((inBag(club, s.size)?.metres ?? 0) - s.toM) < 0.5;
     return (
       <div className="row stack from-shots-offer">
         <p>
           <b>{suggestionWords(club, s, u)}</b>
+          {allowed && <small>That allows for the usual miss you picked, {club.miss}.</small>}
         </p>
         {done ? <p className="from-shots-soft">{u.say(s.toM)} is put in above. Tap Save to keep it.</p> : <button className="btn" onClick={() => use(s)}>Use {u.say(s.toM)}</button>}
       </div>
@@ -101,7 +104,7 @@ function Full({ r, club, u, offer }: { r: ClubRecord; club: Club; u: Units; offe
           Usual carry
           <small>{shotsWords(r.shots, r.unsureM, u)}{r.range ? ` ${r.range} of them at the range.` : ''}</small>
         </span>
-        <b>{u.say(r.carryM)}</b>
+        <b>{u.say(Math.round(r.carryM))}</b>
       </div>
       <Fact label="Usual total" value={u.say(r.totalM)} />
       {r.points.length >= FEW && <FromAbove r={r} name={clubWords(club.name, 'full')} bagM={bag?.metres ?? null} u={u} />}
@@ -150,7 +153,7 @@ function FromAbove({ r, name, bagM, u }: { r: ClubRecord; name: string; bagM: nu
           <svg width={width} height={HEIGHT} role="img" aria-label={about}>
             <line className="aim-line" x1={x(0)} x2={x(0)} y1={4} y2={HEIGHT - 4} />
             <line className="base" x1={PAD} x2={width - PAD} y1={y(0)} y2={y(0)} />
-            <text className="tick" x={PAD} y={y(0) + (low ? -6 : 16)}>{u.say(r.carryM)}</text>
+            <text className="tick" x={PAD} y={y(0) + (low ? -6 : 16)}>{u.say(Math.round(r.carryM))}</text>
             {showBag && (
               <>
                 <line className="bag-line" x1={PAD} x2={width - PAD} y1={y(bagAt)} y2={y(bagAt)} />

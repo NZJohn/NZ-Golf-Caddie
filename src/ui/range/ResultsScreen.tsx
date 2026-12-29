@@ -105,7 +105,7 @@ export function ResultsScreen({ s, bag, clubs, units: u }: { s: RangeSession; ba
           ))}
           {useful.length > 1 && (
             <button className="row action" onClick={() => void take(useful).catch(failed)}>
-              Use all {useful.length}
+              {useful.length === 2 ? 'Use both' : `Use all ${useful.length}`}
             </button>
           )}
         </Group>

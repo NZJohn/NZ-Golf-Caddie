@@ -13,6 +13,9 @@ export function clubWords(name: string, size: SwingSize): string {
 /** What My bag says for this swing. */
 export const inBag = (club: Club, size: SwingSize): Club['carry'] => (size === 'full' ? club.carry : club[size]);
 
+/** In whole metres, as it goes in the bag. Otherwise a button could say 130 yards and the bag then 129. */
+export const asPutIn = (s: Suggestion): Suggestion => ({ ...s, toM: Math.round(s.toM) });
+
 /** "Your 7-iron is averaging 127, not 135." A number the app guessed isn't theirs to be wrong about. */
 export function suggestionWords(club: Club, s: Suggestion, u: Units): string {
   const [to, from] = [u.show(s.toM), u.show(s.fromM)];

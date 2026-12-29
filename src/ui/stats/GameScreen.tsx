@@ -16,7 +16,7 @@ export function GameScreen(p: StatsProps) {
   if (!all.length) {
     return (
       <Screen title="Your game" pushed left={<BackButton to="play" />}>
-        <p className="lead">{working ? 'Working out your rounds…' : 'This fills up as you finish rounds: fairways, greens, putts, your records, and where you lose shots. Practice rounds don’t count.'}</p>
+        <p className="lead">{working ? 'Working out your rounds…' : 'This fills up as you finish rounds: fairways, greens, putts, your records, and where you lose shots. Practice and Ambrose rounds don’t count.'}</p>
       </Screen>
     );
   }

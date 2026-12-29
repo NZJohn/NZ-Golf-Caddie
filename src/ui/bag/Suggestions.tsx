@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import type { Bag, Club } from '../../bag/model.ts';
 import { swingKey, type Learned, type Suggestion } from '../../stats/learn.ts';
-import { clubWords, inBag, shotsWords, suggestionWords } from '../../stats/learnWords.ts';
+import { asPutIn, clubWords, inBag, shotsWords, suggestionWords } from '../../stats/learnWords.ts';
 import { putBack, sayNo, takeSuggestions } from '../../store/learned.ts';
 import { announce } from '../announce.tsx';
 import { Icon } from '../controls.tsx';
@@ -18,7 +18,7 @@ interface Props {
 }
 /** The ones that still fit the bag as it is this moment, in its order. A change in the bag takes a second to be worked through. */
 function standing({ clubs, learned }: Props): { club: Club; s: Suggestion }[] {
-  return clubs.flatMap((club) => (learned?.suggestions ?? []).filter((s) => s.clubId === club.id && Math.abs((inBag(club, s.size)?.metres ?? 0) - s.fromM) < 1).map((s) => ({ club, s })));
+  return clubs.flatMap((club) => (learned?.suggestions ?? []).filter((s) => s.clubId === club.id && Math.abs((inBag(club, s.size)?.metres ?? 0) - s.fromM) < 1).map((s) => ({ club, s: asPutIn(s) })));
 }
 
 export function SuggestionsRow(props: Props) {
