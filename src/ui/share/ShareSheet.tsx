@@ -118,7 +118,7 @@ function CardPicture({ state, events, settings }: { state: RoundState; events: R
       <div className="card-picture">{made ? <img src={made.url} alt={inWords(picture)} /> : <span className="note">{said.problem ? '' : 'Drawing the card…'}</span>}</div>
       <Group>
         <label className="row">
-          <span className="row-text">Your name on it</span>
+          <span className="row-text">Your name</span>
           <input className="text" value={names.me} placeholder="Me" maxLength={24} autoComplete="off" autoCapitalize="words" enterKeyHint="done" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onChange={(e) => change({ me: e.target.value })} />
         </label>
         {others && <Switch label="Other players’ names" hint={names.others ? undefined : 'They are “Player 2” and so on'} value={names.others} onChange={(v) => change({ others: v })} />}

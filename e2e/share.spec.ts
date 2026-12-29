@@ -30,7 +30,7 @@ function events(r: Round, scores: Record<string, (number | 'x')[]>, more: EventB
     ...Object.entries(scores).flatMap(([who, list]) => list.slice(0, r.holes.length).map((v, i): EventBody => ({ kind: 'score', hole: r.holes[i]!.key, player: who, score: { strokes: v === 'x' ? null : v, putts: who === 'me' ? 2 : null, penalties: 0, pickedUp: v === 'x' } }))),
     ...more,
   ];
-  return bodies.map((b, i) => ({ ...b, id: `${r.id}-${i}`, roundId: r.id, n: i + 1, at: DAY + i }) as RoundEvent);
+  return bodies.map((b, i) => ({ ...b, id: `${r.id}-${i}`, roundId: r.id, n: i + 1, at: b.kind === 'finish' ? r.finishedAt! : DAY + i }) as RoundEvent);
 }
 const everyone = (r: Round) => events(r, Object.fromEntries(r.players.map((p, i) => [p.id, i ? THEIRS(i) : MINE])));
 
@@ -73,8 +73,9 @@ const words = (page: Page): Promise<Drawn[]> => page.evaluate(() => (window as u
 const shared = (page: Page) => page.evaluate(() => (window as unknown as { shared: { keys: string[]; name: string; type: string; size: number; head: number[] }[] }).shared);
 const picture = (page: Page) => page.getByRole('dialog', { name: 'Share or save' }).getByRole('img');
 
+let visit = 0;
 async function openSheet(page: Page, id: string): Promise<void> {
-  await page.goto(`./?${id}#play/${id}/summary`);
+  await page.goto(`./?${++visit}#play/${id}/summary`);
   await expect(heading(page, 'Round finished')).toBeVisible();
   await button(page, 'Share or save').tap();
   await expect(picture(page)).toBeVisible();
@@ -116,7 +117,7 @@ for (const [kind, r] of Object.entries(KINDS)) {
     expect(text).toContain('Mon, 28 Dec 2026');
     expect(text.includes('Played in competition mode')).toBe(r.competition);
     expect(text.includes('Practice round, not played on the course')).toBe(r.practice);
-    expect(text).not.toMatch(/\bYou\b/);
+    expect(text).not.toMatch(/\bYou\b|…/);
 
     const file = readFileSync(await (await saving(page, 'Save the picture')).path());
     const size = sizeOf(file);
@@ -131,8 +132,13 @@ for (const [kind, r] of Object.entries(KINDS)) {
       document.querySelector('dialog[open]')?.remove();
       document.body.replaceChildren(img);
     }, `data:image/png;base64,${file.toString('base64')}`);
-    await page.setViewportSize({ width: 1080, height: Math.min(size.height, 2600) });
+    // A screen this tall comes out magnified, so a long one is taken in two halves.
+    const tall = size.height > 1900;
+    await page.setViewportSize({ width: 1080, height: tall ? Math.ceil(size.height / 2) : size.height });
     await shot(page, `picture-${kind}`);
+    if (!tall) return;
+    await page.evaluate(() => window.scrollTo(0, 99_999));
+    await shot(page, `picture-${kind}-2`);
   });
 }
 
@@ -174,15 +180,13 @@ test('names: the others’ come off, yours goes on, and it is remembered', async
   expect(await text()).toContain('Bartholomew');
   await expect(picture(page)).toHaveAttribute('alt', /^Scorecard, .*Played in competition mode\. Hinemoa won by 7 points\. Me: 36 points/);
   await turn(page, 'Other players’ names', false);
-  await page.getByRole('textbox', { name: 'Your name on it' }).fill('Rangi');
+  await page.getByRole('textbox', { name: 'Your name' }).fill('Rangi');
   await expect(picture(page)).toHaveAttribute('alt', /Player 2 won by 7 points\. Rangi: 36 points, .*Player 4: 15 points/);
   await expect(button(page, 'Save the picture')).toBeEnabled();
   expect(await text()).toContain('Rangi');
   expect(await text()).not.toMatch(/Hinemoa|Bartholomew|Jo\b/);
   await openSheet(page, r.id);
-  await page.goto('./#play');
-  await openSheet(page, r.id);
-  await expect(page.getByRole('textbox', { name: 'Your name on it' })).toHaveValue('Rangi');
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveValue('Rangi');
   expect(await text()).not.toMatch(/Hinemoa|Bartholomew|Jo\b/);
   // The round itself keeps every name.
   expect((await rows<Round>(page, 'rounds'))[0]!.players.map((p) => p.name)).toEqual(FOUR.map((p) => p.name));
@@ -211,6 +215,8 @@ test('with no signal, the picture is still made', async ({ page, context }) => {
   await page.goto(`./?x#play/${r.id}/summary`);
   await expect(button(page, 'Share or save')).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // now everything comes from the phone, as it does from the second time the app is opened
+  await expect(button(page, 'Share or save')).toBeVisible();
   await context.setOffline(true);
   await button(page, 'Share or save').tap();
   await expect(picture(page)).toBeVisible();

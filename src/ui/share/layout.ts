@@ -39,7 +39,9 @@ export function layOut(p: Picture, measure: Measure): Drawing {
   const fit = (text: string, width: number, size: number, weight: Weight): { text: string; size: number; w: number } => {
     const wide = measure(text, size, weight);
     if (wide <= width) return { text, size, w: wide };
-    const small = Math.max(SMALLEST, Math.floor((size * width) / wide));
+    let small = Math.max(SMALLEST, Math.floor((size * width) / wide));
+    // Small letters are wider for their size than big ones.
+    while (small > SMALLEST && measure(text, small, weight) > width) small--;
     let short = text;
     while (measure(short, small, weight) > width && short.length > 1) short = `${[...short.replace(/…$/, '')].slice(0, -1).join('').trimEnd()}…`;
     return { text: short, size: small, w: measure(short, small, weight) };

@@ -51,7 +51,7 @@ export function paint(g: CanvasRenderingContext2D, d: Drawing): void {
 const FAILED = 'The phone couldn’t make the picture. Close the app fully, open it and try again.';
 export async function makePicture(p: Picture, name: string): Promise<File> {
   // A canvas doesn't wait for a font. It would draw in another one, with other widths.
-  await Promise.all(([400, 600, 700] as const).map((w) => document.fonts.load(font(40, w), 'aā1'))).catch(() => undefined);
+  await Promise.all(([400, 600, 700] as const).map((w) => document.fonts.load(font(40, w), JSON.stringify(p)))).catch(() => undefined);
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   if (!g) throw new Error(FAILED);
