@@ -261,7 +261,7 @@ test('the tables for one round have its scores and shots, and what was put right
   await button(page, 'Done').tap();
   await page.getByRole('button', { name: /^Hole 1\. / }).tap();
   const now = holes[0]!.Score === '4' ? '5' : '4';
-  await page.getByRole('group', { name: 'Score for You' }).getByRole('button', { name: now, exact: true }).tap();
+  await page.getByRole('group', { name: 'Score for You' }).getByRole('button', { name: new RegExp(`^${now}( par)?$`) }).tap();
   await button(page, 'Done').tap();
   await expect(page.getByRole('button', { name: new RegExp(`^Hole 1\\. .*You ${now}\\b`) })).toBeVisible();
   await button(page, 'Share or save').tap();
