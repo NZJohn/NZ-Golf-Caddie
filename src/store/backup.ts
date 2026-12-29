@@ -10,8 +10,8 @@ import { isRound, isRoundEvent } from '../round/check.ts';
 import { LIES, type Round, type RoundEvent } from '../round/types.ts';
 
 export const BACKUP_APP = 'nz-golf-caddie';
-/** 1: clubs and settings. 2: scorecards, course changes and stars as well. 3: rounds as well. 4: range sessions as well. */
-export const BACKUP_VERSION = 4;
+/** 1: clubs and settings. 2: scorecards, course changes and stars as well. 3: rounds as well. 4: range sessions as well. 5: how full the battery was, among what happened in a round. */
+export const BACKUP_VERSION = 5;
 
 export interface Backup {
   app: typeof BACKUP_APP;

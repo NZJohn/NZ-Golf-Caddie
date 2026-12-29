@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
 import { forecast } from './forecast.ts';
 import { meter, type Used } from './gps/meter.ts';
-import { button, choose, expect, test } from './golfer.ts';
+import { button, choose, expect, settled, test } from './golfer.ts';
 import { drawn, holeOf } from './on-course.ts';
 import { COURSE, eventsOf, putRounds, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
@@ -138,6 +138,7 @@ test('a browser that doesn’t say: the player types it in at the start and the 
   const sheet = page.getByRole('dialog', { name: 'Battery' });
   await expect(sheet.getByText(/This browser doesn’t say how full the battery is/)).toBeVisible();
   await sheet.getByRole('textbox', { name: /Battery now/ }).fill('90');
+  await settled(page);
   await shot(page, `battery-sheet-${test.info().project.name}`);
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet.getByText(/^90% at /)).toBeVisible();
@@ -163,6 +164,7 @@ test('Auto starts to save when the phone says that it is low', async ({ page, co
   await expect(map(page)).toHaveAttribute('data-dim', 'true');
   await page.goto('./#settings/battery');
   await expect(page.getByText('It’s on now, because the battery is low.')).toBeVisible();
+  await settled(page);
   await shot(page, `battery-settings-${test.info().project.name}`);
   await choose(page, 'Save battery', 'Off');
   await page.goto('./#play/now');

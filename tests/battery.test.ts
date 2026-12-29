@@ -3,6 +3,7 @@ import { batteryUse } from '../src/round/battery.ts';
 import { isRoundEvent } from '../src/round/check.ts';
 import { replay } from '../src/round/replay.ts';
 import type { BatteryLevel } from '../src/round/types.ts';
+import { BACKUP_VERSION } from '../src/store/backup.ts';
 import { aRound, aShot, diary, MINUTE, START } from './round.ts';
 
 const level = (min: number, percent: number, more: Partial<BatteryLevel> = {}): BatteryLevel => ({ at: START + min * MINUTE, percent, by: 'phone', charging: false, ...more });
@@ -41,6 +42,8 @@ describe('levels kept with a round', () => {
   it('are only taken from a backup when they are levels', () => {
     const e = { id: 'x', roundId: 'r1', n: 1, at: START, kind: 'battery', percent: 80, by: 'player' };
     expect(isRoundEvent(e)).toBe(true);
+    // An older app doesn't know them, and has to say that it needs an update, not that the file is damaged.
+    expect(BACKUP_VERSION).toBeGreaterThanOrEqual(5);
     for (const bad of [{ percent: 101 }, { percent: '80' }, { by: 'someone' }, { charging: 'yes' }]) expect(isRoundEvent({ ...e, ...bad })).toBe(false);
   });
 });
