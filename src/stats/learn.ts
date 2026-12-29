@@ -90,7 +90,7 @@ const FAIR = new Set<Lie | null>(['tee', 'fairway', 'lightRough', 'bare', null])
 /** Hit at something this much nearer than the club goes, it wasn't a full swing. */
 const SOFT = 0.85;
 /** A position further out than this says too little. */
-const TOO_UNSURE_M = 20;
+const TOO_UNSURE_M = 15;
 /** Needed for a suggestion: a change worth making, */
 const [MATTERS_M, MATTERS] = [4, 0.03];
 /** good shots, from different days, since a day's wind is wrong for all of its shots, */
@@ -178,9 +178,10 @@ function gather(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: RangeSessi
   };
   const full = (g: Group) => g.all.length >= NEWEST;
   for (const r of [...rounds].sort((a, b) => b.startedAt - a.startedAt))
-    for (const s of r.holes.flatMap((h) => h.shots).reverse()) {
-      // A chip isn't a swing of any size, and a bunker shot by the green or one from under trees isn't a usual one.
-      if (!s.clubId || !s.size || s.part === 'putting' || (s.part === 'short' && s.size === 'full') || s.lie === 'green' || s.lie === 'greensideBunker' || s.lie === 'trees') continue;
+    for (const { s, two } of r.holes.flatMap((h) => h.shots.map((s) => ({ s, two: (h.unmarked ?? 0) > 0 && (s.after === 'green' || s.after === 'holed') }))).reverse()) {
+      // A chip isn't a swing of any size, and a bunker shot by the green or one from under trees isn't a usual one. With a
+      // stroke nobody marked, the one that ended on the green is most likely two.
+      if (!s.clubId || !s.size || two || s.part === 'putting' || (s.part === 'short' && s.size === 'full') || s.lie === 'green' || s.lie === 'greensideBunker' || s.lie === 'trees') continue;
       const g = of(s.clubId, s.size, s.lengthM ?? s.target?.distanceM ?? 0);
       if (!g || full(g)) continue;
       const one = shotOf(s, r, g, more);
@@ -212,7 +213,7 @@ function shotOf(s: ShotFact, r: RoundFacts, g: Group, more: LearnMore): One | nu
   const { target } = s;
   const along = target && target.distanceM + target.longM;
   const wide = target && along! > 0.5 * g.swing.carryM && target.distanceM > 1
-    ? { share: target.rightM / along!, unsure: Math.hypot((s.unsureM ?? 8) / 1.5 / along!, 0.35 * WIND_SHARE * Math.abs(s.wind?.acrossKmh ?? 0)), m: target.rightM }
+    ? { share: target.rightM / along!, unsure: Math.hypot((s.unsureM ?? 5) / along!, 0.35 * WIND_SHARE * Math.abs(s.wind?.acrossKmh ?? 0)), m: target.rightM }
     : null;
   return { ...base, ...got, wide, target: target && { carryM: (target.distanceM * got.carryM) / s.lengthM!, longM: target.longM }, 
     // Trees stop a ball short, so it says which way it went and not how far it would have gone.

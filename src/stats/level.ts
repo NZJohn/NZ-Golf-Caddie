@@ -57,9 +57,6 @@ const LONG_GRASS = new Set<After | null>(['lightRough', 'heavyRough', 'fairwayBu
 const DOUBT = { wind: 0.35, noWind: 0.04, noTemp: 0.01, noHeight: 0.03, lie: 0.6, noLie: 0.03, placedM: 5 };
 /** About how much a wind along or across a shot does to it, as a share of its length for each km/h. */
 export const WIND_SHARE = 0.004;
-/** The position is within its accuracy two times in three all round, and this makes that one direction. See `RING` in ../caddie/spread.ts. */
-const RING = 1.5;
-
 /** Null when it can't be done: no length, or a hill the club can't get up. */
 export function level(s: ShotFact, k: Swung, { lies, windGrowsWithHeight = false }: { lies?: LieChanges | undefined; windGrowsWithHeight?: boolean } = {}): Levelled | null {
   const { bag } = k;
@@ -82,7 +79,7 @@ export function level(s: ShotFact, k: Swung, { lies, windGrowsWithHeight = false
     s.climbM === null ? DOUBT.noHeight : 0,
     s.lie === null ? DOUBT.noLie : DOUBT.lie * Math.abs(1 - lie.carry),
   ];
-  return { carryM: got / lie.carry, fromLieM: got, unsureM: Math.hypot((s.unsureM ?? DOUBT.placedM * RING) / RING, ...shares.map((x) => x * got)) };
+  return { carryM: got / lie.carry, fromLieM: got, unsureM: Math.hypot(s.unsureM ?? DOUBT.placedM, ...shares.map((x) => x * got)) };
 }
 
 /** How far out the share taken off for range balls could be, and the numbers on the range's flags. Estimates. */
