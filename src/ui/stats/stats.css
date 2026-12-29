@@ -1,0 +1,204 @@
+/* "Your game": the board, then rows, then small drawings */
+.sign.first {
+  display: block;
+  padding: 10px 20px 16px;
+  text-decoration: none;
+}
+.first .sign-title {
+  text-wrap: balance;
+}
+.first p {
+  line-height: 1.4;
+}
+.first + .group {
+  margin-top: -8px;
+}
+.which .change {
+  color: var(--tint);
+  font-weight: 500;
+}
+[data-theme='outdoor'] .which .change {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.row.figure {
+  min-height: 64px;
+}
+.figure .row-value {
+  flex: none;
+  max-width: 60%;
+}
+.figure .row-value b {
+  display: block;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.figure .row-value small {
+  display: block;
+  font-size: 15px;
+}
+.share-bar {
+  display: block;
+  height: 8px;
+  margin: 7px 0 3px;
+  border-radius: 4px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.share-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--mark);
+}
+[data-theme='outdoor'] .share-bar {
+  height: 12px;
+  background: #fff;
+  outline: 2px solid #000;
+  outline-offset: -2px;
+}
+.row.fact b small {
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+/* One bar in parts */
+.strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px 16px;
+}
+.strip svg {
+  display: block;
+}
+.strip ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 4px 18px;
+}
+.strip li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.strip li svg {
+  flex: none;
+}
+.strip li span {
+  flex: 1;
+}
+.strip li b {
+  font-variant-numeric: tabular-nums;
+}
+.group > .strip + .row::before,
+.group > .row + .strip::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: var(--hair);
+  background: var(--line);
+}
+.part-a {
+  fill: var(--mark);
+}
+.part-c {
+  fill: var(--cell);
+  stroke: var(--mark);
+  stroke-width: 2;
+}
+.part-d {
+  fill: var(--context);
+}
+.hatch-back {
+  fill: var(--cell);
+}
+.hatch-line {
+  fill: var(--mark);
+}
+
+/* Over time */
+.time-dot {
+  fill: var(--context);
+}
+.time-line {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.picked-line {
+  stroke: var(--soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.row.picked {
+  min-height: 72px; /* two lines, so nothing below moves as a finger slides along */
+}
+.row.stack:has(+ .chart) {
+  padding-bottom: 4px;
+}
+.group > .chart + .row::before,
+.group > .row:has(+ .chart) + .chart::before {
+  content: none;
+}
+
+/* Every hole on a course */
+.hole-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 62px 40px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 14px 4px 16px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.hole-line + .hole-line {
+  border-top: var(--hair) solid var(--line);
+}
+button.hole-line:active {
+  background: var(--press);
+}
+.hole-line > :nth-child(n + 3) {
+  text-align: right;
+  font-size: 19px;
+}
+.hole-line > :first-child b {
+  font-size: 19px;
+}
+.hole-line small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.15;
+}
+.hole-line.head {
+  min-height: 44px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.15;
+}
+.hole-line.head > :nth-child(n) {
+  font-size: 13px;
+}
+.over-bar i {
+  display: block;
+  height: 12px;
+  min-width: 2px;
+  border-radius: 0 6px 6px 0;
+  background: var(--mark);
+}
