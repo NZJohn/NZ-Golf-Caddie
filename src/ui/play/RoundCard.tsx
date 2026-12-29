@@ -1,6 +1,7 @@
 import { sayHandicap } from '../../round/handicap.ts';
+import { markOf, shared, worth } from '../../round/onCard.ts';
 import { headline, holeLabel, plural, sayHow, sayStrokes, standings } from '../../round/scoreWords.ts';
-import { halves, type HoleResult, type PlayerScore, type RoundScore, type Sum } from '../../round/scoring.ts';
+import { halves, type PlayerScore, type RoundScore, type Sum } from '../../round/scoring.ts';
 import type { RoundHole, RoundState } from '../../round/types.ts';
 import './score.css';
 
@@ -25,10 +26,6 @@ export function Standings({ state, score }: { state: RoundState; score: RoundSco
   );
 }
 
-const MARKS: Record<string, string> = { [-2]: 'under two', [-1]: 'under', 1: 'over', 2: 'over two' };
-/** As on a printed card: a ring for a birdie, a square for a bogey, and two of them for more. */
-const markOf = (r: HoleResult): string => (r.toPar === null ? '' : (MARKS[Math.max(-2, Math.min(2, r.toPar))] ?? ''));
-
 interface CardProps {
   state: RoundState;
   score: RoundScore;
@@ -39,22 +36,9 @@ interface CardProps {
 export function RoundCard({ state, score, onHole }: CardProps) {
   const { round } = state;
   const parts = halves(round.holes);
-  const shared = (hole: RoundHole, field: 'par' | 'strokeIndex'): string => {
-    const values = [...new Set(score.players.map((p) => p.holes[hole.key]![field]))];
-    return values.map((v) => v ?? '–').join('/');
-  };
-  /** Under the number: what it was worth. */
-  const worth = (p: PlayerScore, hole: RoundHole): string => {
-    const r = p.holes[hole.key]!;
-    const { skins, match } = score;
-    if (match) return match.holes[hole.key] === p.player.id ? 'won' : '';
-    if (skins) return skins.holes[hole.key]?.winner === p.player.id ? plural(skins.holes[hole.key]!.worth, 'skin') : '';
-    if (score.format === 'stableford') return r.points === null ? '' : `${r.points} pt`;
-    return r.net === null || !p.handicap ? '' : `net ${r.net}`;
-  };
   const say = (hole: RoundHole): string => {
-    const par = shared(hole, 'par');
-    const index = shared(hole, 'strokeIndex');
+    const par = shared(score, hole, 'par');
+    const index = shared(score, hole, 'strokeIndex');
     const skipped = state.skipped.includes(hole.key);
     return [
       holeLabel(round, hole),
@@ -64,7 +48,7 @@ export function RoundCard({ state, score, onHole }: CardProps) {
       ...score.players.map((p) => {
         const r = p.holes[hole.key]!;
         if (!r.score) return !skipped && `${p.name} no score`;
-        return `${p.name} ${[r.gross, sayHow(score.format, r), score.match || score.skins ? worth(p, hole) : ''].filter(Boolean).join(', ')}`;
+        return `${p.name} ${[r.gross, sayHow(score.format, r), score.match || score.skins ? worth(score, p, hole) : ''].filter(Boolean).join(', ')}`;
       }),
       score.match?.holes[hole.key] === null && 'halved',
     ].filter(Boolean).join('. ');
@@ -111,15 +95,15 @@ export function RoundCard({ state, score, onHole }: CardProps) {
             <button key={h.key} className="card-line" aria-label={say(h)} aria-current={!state.finished && h.key === state.hole ? 'step' : undefined} onClick={() => onHole(h)}>
               <b>{h.number}</b>
               <span className="card-par">
-                {shared(h, 'par')}
-                <small>{shared(h, 'strokeIndex')}</small>
+                {shared(score, h, 'par')}
+                <small>{shared(score, h, 'strokeIndex')}</small>
               </span>
               {state.skipped.includes(h.key) && score.players.every((p) => !p.holes[h.key]!.score) ? (
                 <span className="card-skipped">Skipped</span>
               ) : (
                 score.players.map((p) => {
                   const r = p.holes[h.key]!;
-                  const under = worth(p, h);
+                  const under = worth(score, p, h);
                   return (
                     <span key={p.player.id} className="card-score">
                       {!!r.strokes && (r.strokes > 0 && r.strokes < 5 ? <i className="dots" style={{ height: r.strokes * 6 }} /> : <i>{r.strokes > 0 ? r.strokes : `−${-r.strokes}`}</i>)}
