@@ -505,6 +505,15 @@ test('Update keeps every club, bag, setting and the last shot, to the last field
   await expect(page.getByRole('navigation')).toBeVisible(SLOW);
   expect(await look(page, next.steps)).toEqual(seen);
   expect(await running(page)).toBe(appFile(next));
+
+  // What this version makes of a round that was played in the last one.
+  if (seen.round) {
+    const { tables: { 'golf-caddie/roundFacts': _, ...tables }, words } = await kept(page); // looking at a course has been noted since
+    const [played] = tables['golf-caddie/rounds'] as { id: string }[];
+    await page.goto('./#play/stats');
+    await expect.poll(async () => (await kept(page)).tables['golf-caddie/roundFacts'], SLOW).toEqual([expect.objectContaining({ id: played!.id, facts: expect.objectContaining({ courseId: COURSE.id }) as unknown })]);
+    await expectAllKept(page, { tables, words });
+  }
 });
 
 test('Update works with no signal, once the new version is on the phone', async ({ page, site, versions, phone }) => {

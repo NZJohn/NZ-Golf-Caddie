@@ -1,2 +1,2 @@
-stats.spec.ts
-competition.spec.ts
+facts.spec.ts
+update.spec.ts
