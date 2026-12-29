@@ -1,1 +1,5 @@
 e2e/big-map.spec.ts
+e2e/clear-view.spec.ts
+e2e/practice.spec.ts
+e2e/plan.spec.ts
+e2e/layout.spec.ts:143

@@ -88,6 +88,7 @@ function QuietHoles() {
       const show = byHand && map.getZoom() < fitted - LOOK_ROUND;
       if (show === shown) return;
       shown = show;
+      map.getContainer().dataset.others = show ? 'shown' : 'hidden';
       for (const id of OTHERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
     };
     const start = (e: { originalEvent?: unknown }) => {

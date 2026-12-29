@@ -584,10 +584,12 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   // are up beside Back, so the hole can start just over the board. Over the small one there has to be room for a word of warning
   // as well, or the map would move each time there is one.
   const overIt = round.practice || planUp || kept.searching !== null;
+  /** Hardly any map between the two. The flag is drawn smaller then, or it wouldn't fit. */
+  const tight = !side && !small && overIt && edges.clear < 130;
   const room = useMemo(() => {
-    const top = overIt ? edges.top + 34 : small ? 84 : side ? edges.top : 68;
-    return side ? { ...edges, top, bottom: 48 } : { ...edges, top, left: 78, bottom: small ? edges.board + 86 : edges.panel + 26 };
-  }, [edges, side, small, overIt]);
+    const top = overIt ? edges.top + (tight ? 18 : 34) : small ? 84 : side ? edges.top : 68;
+    return side ? { ...edges, top, bottom: 48 } : { ...edges, top, left: 78, bottom: small ? edges.board + 86 : edges.panel + (tight ? 16 : 26) };
+  }, [edges, side, small, overIt, tight]);
 
   // The map shows what is left of the hole. It only moves when that has changed a good deal, which also saves the battery.
   const stage = useRef({ key: '', d: 0, n: 0 });
@@ -691,7 +693,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (fromLast) notes.push({ text: `${fromLast}.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   // For someone new, and only on a tee with nothing else to say. The first tee has its own.
-  const hint = useHint(!notes.length && !shots.length && rh !== round.holes[0] && !state.paused && !placing && !spot && (strict || lastWord) ? `${roundId}/${rh.key}` : null, strict ? ['why', 'change'] : shown?.smart ? undefined : ['why']);
+  const hint = useHint(!notes.length && !shots.length && rh !== round.holes[0] && !state.paused && !placing && !spot && (strict || lastWord) ? `${roundId}/${rh.key}` : null, small ? ['why', 'change', 'more'] : strict ? ['why', 'change'] : shown?.smart ? undefined : ['why']);
   if (hint) notes.push({ text: hint.text, actions: [['Got it', hint.putAway]] });
   const note = notes[0];
   // The figures in it change at every step, and nobody wants that read out. What it is about is worth a word.
@@ -727,7 +729,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   );
 
   return (
-    <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-small={small || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
+    <main className="map-screen round" data-hole={rh.key} data-side={side || undefined} data-small={small || undefined} data-tight={tight || undefined} data-practice={round.practice || undefined} data-placing={placing?.what}>
       <div className="map-area" ref={area} style={{ '--panel': `${edges.panel}px`, '--credit': `${edges.panel + (side ? 8 : 5)}px` } as React.CSSProperties}>
         {course && opened !== undefined && showMap && (
           <MapSafety
@@ -765,8 +767,13 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
           {planUp && <HolePlanCard {...glance!} onOpen={() => setOpen('plan')} onHide={() => keep((k) => ({ later: [...k.later, planKey] }))} />}
           {kept.searching !== null && <Search since={kept.searching} onDone={(lost) => (keep(() => ({ searching: null })), spare ? void save({ kind: 'provisional', hole: rh.key, use: lost ? 'keep' : 'leave' }) : lost && setOpen('penalty'))} />}
         </div>
-        <SizeTool small={small} onTap={toggle} />
+        {!side && (
+          <div className="map-size">
+            <SizeTool small={small} onTap={toggle} />
+          </div>
+        )}
         <div className="map-tools">
+          {side && <SizeTool small={small} onTap={toggle} />}
           {hole && <Tool icon="shot" text="Flag" label="Where the flag is" onClick={() => setOpen('flag')} />}
           {course && <Tool icon="here" text="Centre" label="Show what is left of the hole" onClick={() => setRecentred((n) => n + 1)} />}
         </div>

@@ -12,7 +12,7 @@ import { smartSays } from './made-up.ts';
 import { drawn, holeOf, packOf, putCourse } from './on-course.ts';
 import { COURSE, roundOf } from './play-steps.ts';
 import { shot } from './shots.ts';
-import { check, SIZES } from './sizes.ts';
+import { check, cutLines, SIZES } from './sizes.ts';
 
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
@@ -85,7 +85,7 @@ test.describe('every size', () => {
       await open(page, COURSE, 5, { practice: true });
       const card = page.getByRole('group', { name: 'Plan for this hole' });
       await expect(card).toBeVisible();
-      const PARTS = ['.map-top .back', '.practice-bar', '.plan-card', '.map-tools', '.hole-panel'];
+      const PARTS = ['.map-top .back', '.practice-bar', '.plan-card', '.map-tools', '.map-size', '.hole-panel'];
       await check(page, 'on the tee');
       expect.soft(await over(page, PARTS), 'on the tee').toEqual([]);
       await shot(page, `clear-practice-${width}x${height}`);
@@ -120,6 +120,7 @@ test.describe('every size', () => {
         expect.soft(Math.min(s.left, s.right), `${lie}, a full shot: ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(6);
         expect.soft(s.bottom, `${lie}, a full shot: ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(1);
         expect.soft(s.cut, `${lie}, a full shot`).toBe(false);
+        expect.soft(await cutLines(page), `${lie}, a full shot`).toEqual([]);
       }
       await stop();
 
@@ -133,6 +134,7 @@ test.describe('every size', () => {
         const s = await spill(page);
         expect.soft(Math.min(s.left, s.right), `${lie}, a short one: ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(6);
         expect.soft(s.cut, `${lie}, a short one`).toBe(false);
+        expect.soft(await cutLines(page), `${lie}, a short one`).toEqual([]);
       }
       await shot(page, `clear-short-${width}x${height}`);
       // And with something to say about the shot they just marked, which has a button of its own.
