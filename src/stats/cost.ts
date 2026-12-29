@@ -1,10 +1,9 @@
 /**
  * What each shot cost, by the caddie's own strokes table. Pure, and approximate like the table.
  *
- * A shot costs what it takes to finish from where it was hit, less what it takes from where it stopped, and the stroke
- * itself. Added up over a hole that is the score against the usual one, so nothing is counted twice.
+ * A shot costs the stroke itself and what it takes to finish from where it stopped, less what it takes from where it was
+ * hit. Added up over a hole that is the score against the usual one, so nothing is counted twice.
  */
-import type { StrokesTable } from '../caddie/caddie.ts';
 import { PLACE_OF, strokesAt, strokesFor, usualStrokes, type Place, type Strokes } from '../caddie/strokes.ts';
 import { LIES, type Lie } from '../round/types.ts';
 import type { HoleFact, Part, RoundFacts, ShotFact } from './types.ts';
@@ -35,7 +34,7 @@ function placeOf(shots: ShotFact[], i: number): Place | null {
 const FLAG_OUT = { placed: 2, part: 3.5, guess: 4.5 } as const;
 const BALL_OUT = 2.7;
 /** First putts are spread round the usual length by this, as a share of it, with the long ones further out (a log-normal). An estimate. */
-const SPREAD = 0.65;
+const SPREAD = 0.7;
 const memo = new WeakMap<Strokes, Map<string, number>>();
 /**
  * Strokes from a first putt that measures `m`. Neither the ball nor the flag is known to better than a few metres, and that
@@ -101,7 +100,7 @@ function wholeOf(hole: HoleFact): Whole | null {
   const before = list[first - 1];
   const from = before?.leftM ?? 60;
   const ball = before?.unsureM != null ? before.unsureM / Math.SQRT2 : BALL_OUT;
-  return { hole, shots: list, places, putts, putt: { m: shots[first]!.leftM!, out: Math.hypot(ball, FLAG_OUT[hole.flag ?? 'guess']), usual: Math.min(9, 1.5 + 0.13 * from), chip: before?.part === 'short' } };
+  return { hole, shots: list, places, putts, putt: { m: shots[first]!.leftM!, out: Math.hypot(ball, FLAG_OUT[hole.flag ?? 'guess']), usual: Math.min(9, 0.75 * Math.sqrt(from)), chip: before?.part === 'short' } };
 }
 /** As many of the player's own as this count for as much as our estimate does. */
 const TRUST = 20;
@@ -115,35 +114,57 @@ function longer(putts: Putt[]): number {
   const share = Math.sqrt(Math.max(1, Math.min(5, ours > 0 ? own / ours : 1)));
   return (share * putts.length + TRUST) / (putts.length + TRUST);
 }
-function judge({ hole, shots, places, putts, putt }: Whole, s: Strokes, long: number): Hit[] {
+
+/** From further than this most people can't get there. */
+const LONG_M = 200;
+type Kind = 'drive' | 'approach' | 'long' | 'trouble' | 'short' | 'putts';
+const kindOf = (shot: ShotFact, place: Place): Kind =>
+  shot.part === 'driving' ? 'drive' : shot.part === 'short' ? 'short' : shot.part === 'putting' ? 'putts' : place === 'recovery' ? 'trouble' : (shot.leftM ?? 0) >= LONG_M ? 'long' : 'approach';
+/**
+ * The table and the scatter are two estimates of ours and don't quite agree. This is what a shot of each kind cost by the table
+ * when the practice engine played hundreds of rounds, as a scratch player and as a 20 handicapper. It is taken off, so that
+ * someone who is no better or worse at one part than another comes out level, and isn't sent to practise our own mistake.
+ */
+const OURS: Record<Kind, [scratch: number, twenty: number]> = {
+  drive: [0.1, 0.13], approach: [0.08, -0.03], long: [0.12, 0.23], trouble: [0.32, 0.21], short: [0.07, -0.09], putts: [-0.01, -0.03],
+};
+/** Strokes to finish from each place, for one handicap, and what is taken off for each kind of shot. */
+export interface Against {
+  strokes: Strokes;
+  ours: Record<Kind, number>;
+}
+
+function judge({ hole, shots, places, putts, putt }: Whole, { strokes: s, ours }: Against, long: number): Hit[] {
   const worth = shots.map((x, i) => (putt && i === shots.length - 1 ? firstPutt(s, putt.m, putt.out, putt.usual * long) : strokesAt(s, places[i]!, x.leftM!)));
   let left = hole.strokes!;
   return shots.map((shot, i): Hit => {
     const putting = !!putt && i === shots.length - 1;
     const took = putting ? putts : 1 + shot.penalties;
-    const hit: Hit = { shot, part: putting ? 'putting' : shot.part, lost: took + (worth[i + 1] ?? 0) - worth[i]!, toGo: left };
+    const hit: Hit = { shot, part: putting ? 'putting' : shot.part, lost: took + (worth[i + 1] ?? 0) - worth[i]! - ours[putting ? 'putts' : kindOf(shot, places[i]!)], toGo: left };
     left -= took;
     return hit;
   });
 }
 
-const tables = new Map<string, Strokes>();
-/** The table for a handicap, ready to look things up in. */
-export function strokesOf(table: StrokesTable | null, target: number): Strokes {
-  if (table) return strokesFor(table);
-  const key = String(target);
-  if (!tables.has(key)) tables.set(key, strokesFor(usualStrokes(target)));
-  return tables.get(key)!;
+const known = new Map<number, Against>();
+/** What someone off this handicap takes, by our own estimate, ready to look things up in. */
+export function playerOff(handicap: number): Against {
+  const h = Math.max(-5, Math.min(54, handicap));
+  if (!known.has(h)) {
+    const ours = Object.fromEntries(Object.entries(OURS).map(([k, [a, b]]) => [k, a + ((b - a) * h) / 20])) as Against['ours'];
+    known.set(h, { strokes: strokesFor(usualStrokes(h)), ours });
+  }
+  return known.get(h)!;
 }
 /** An Ambrose is the team's best ball each time, so it says nothing about one player. */
 export const own = (rounds: RoundFacts[]): RoundFacts[] => rounds.filter((r) => r.format !== 'ambrose');
-export function toldOf(rounds: RoundFacts[], s: Strokes): Told[] {
+export function toldOf(rounds: RoundFacts[], against: Against): Told[] {
   const all = rounds.flatMap((r) => r.holes.flatMap((h) => {
     const whole = wholeOf(h);
     return whole ? [{ round: r.id, whole }] : [];
   }));
   const [chips, others] = [true, false].map((chip) => longer(all.flatMap(({ whole: { putt } }) => (putt?.chip === chip ? [putt] : []))));
-  return all.map(({ round, whole }) => ({ round, hole: whole.hole, hits: judge(whole, s, whole.putt?.chip ? chips! : others!) }));
+  return all.map(({ round, whole }) => ({ round, hole: whole.hole, hits: judge(whole, against, whole.putt?.chip ? chips! : others!) }));
 }
 
 export interface Cost {

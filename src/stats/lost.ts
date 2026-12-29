@@ -5,9 +5,8 @@
  * What luck alone would do is worked out from the player's own ups and downs, and a part of the game is only called a
  * weakness when it costs more than luck and more than our table could be out by.
  */
-import type { StrokesTable } from '../caddie/caddie.ts';
 import { UNITS, type Units } from '../ui/units.ts';
-import { costOf, own, strokesOf, toldOf, type Hit, type Told } from './cost.ts';
+import { costOf, own, playerOff, toldOf, type Hit, type Told } from './cost.ts';
 import { practise } from './practise.ts';
 import { PARTS, type Part, type RoundFacts } from './types.ts';
 
@@ -58,8 +57,8 @@ export interface WhereLost {
 
 /** Holes with every shot marked before anything is said. Three rounds: with fewer, luck alone moves a part by three shots or more. */
 export const FEWEST_HOLES = 54;
-/** For 18 holes. Our table is round figures, so a part has to cost more than this before the player hears it is weak. An estimate. */
-const TABLE_OUT = 0.5;
+/** Our figures are round ones, so a part has to cost more than this a shot, and this a round, before the player hears it is weak. An estimate. */
+const [EACH_OUT, ROUND_OUT] = [0.04, 0.5];
 /** Normal scores: one time in 20 any of the four parts would be called weak by luck, and the range that holds nine times in ten. */
 const [SURE, NINE_IN_TEN] = [2.24, 1.645];
 /** The same for a change either way in any of the four. */
@@ -70,24 +69,25 @@ const LATELY = 180;
 
 const isPart = (part: Part) => (h: Hit) => h.part === part;
 
-/**
- * `target` is the handicap to be held against, and null stands for 20, as the table has it. `table` is only for tests: what
- * another handicap takes is ours to estimate, whatever the player typed for themselves.
- */
-export function whereLost(rounds: RoundFacts[], table: StrokesTable | null, target: number | null, units: Units = UNITS.metres): WhereLost | null {
+/** `target` is the handicap to be held against. What that takes is ours to estimate, whatever strokes table the player typed for themselves. */
+export function whereLost(rounds: RoundFacts[], target: number, units: Units = UNITS.metres): WhereLost | null {
   const mine = own(rounds);
   const holesPlayed = mine.reduce((n, r) => n + r.holes.filter((h) => h.strokes !== null || h.pickedUp).length, 0);
   if (!holesPlayed) return null;
-  const against = target ?? 20;
-  const told = toldOf(mine, strokesOf(table, against));
+  const told = toldOf(mine, playerOff(target));
   const holesUsed = told.length;
   const holesNeeded = Math.max(0, FEWEST_HOLES - holesUsed);
   const costs = new Map(PARTS.map((p) => [p, costOf(told, isPart(p))]));
+  /** What a part has to cost for 18 holes to stand out. */
+  const enough = (part: Part): number => {
+    const { se, shots } = costs.get(part)!;
+    return SURE * se + Math.max(ROUND_OUT, (EACH_OUT * 18 * shots) / holesUsed);
+  };
   const lately = holesNeeded ? null : againstSelf(mine, told);
   const parts = PARTS.map((part): PartLoss => {
     const { lost, se, shots } = costs.get(part)!;
     const { by = null, changed = null } = lately?.parts.get(part) ?? {};
-    return { part, lost, luck: NINE_IN_TEN * se, stands: !holesNeeded && lost - SURE * se > TABLE_OUT, againstSelf: by, changed, shots };
+    return { part, lost, luck: NINE_IN_TEN * se, stands: !holesNeeded && lost > enough(part), againstSelf: by, changed, shots };
   });
   const standing = parts.filter((p) => p.stands).sort((a, b) => b.lost - a.lost);
   const top = standing[0];
@@ -98,7 +98,7 @@ export function whereLost(rounds: RoundFacts[], table: StrokesTable | null, targ
   };
   const worst = standing.filter((p) => p === top || !over(top!.part, p.part)).map((p) => p.part);
   const w: Omit<WhereLost, 'practise'> = {
-    target: against,
+    target,
     parts,
     worst,
     most: !!top && parts.every((p) => worst.includes(p.part) || over(top.part, p.part)),
@@ -106,7 +106,7 @@ export function whereLost(rounds: RoundFacts[], table: StrokesTable | null, targ
     holesPlayed,
     noPutt: mine.reduce((n, r) => n + r.holes.filter((h) => h.toGreen && !h.whole && !h.shots.some((x) => x.part === 'putting')).length, 0),
     holesNeeded,
-    needsToBe: TABLE_OUT + SURE * Math.max(...parts.map((p) => costs.get(p.part)!.se)),
+    needsToBe: Math.max(...PARTS.map(enough)),
     self: lately && { lately: lately.lately, before: lately.before },
   };
   return { ...w, practise: holesNeeded ? [] : practise(w, told, units) };
@@ -162,9 +162,9 @@ const FEWEST_SHOTS = 30;
 /** Less than this a shot isn't worth telling anyone. */
 const LEAST_SAVED = 0.05;
 
-/** `table` is the player's own if they typed one, or else goes by `handicap`. Null when there is no shot to go by. */
-export function caddieCheck(rounds: RoundFacts[], table: StrokesTable | null, handicap: number | null = null): CaddieCheck | null {
-  const hits = toldOf(own(rounds), strokesOf(table, handicap ?? 20)).flatMap((t) => t.hits).filter(({ shot, part }) => part !== 'putting' && shot.advised && shot.clubId);
+/** Null when there is no shot to go by. `handicap` is the player's own. */
+export function caddieCheck(rounds: RoundFacts[], handicap: number): CaddieCheck | null {
+  const hits = toldOf(own(rounds), playerOff(handicap)).flatMap((t) => t.hits).filter(({ shot, part }) => part !== 'putting' && shot.advised && shot.clubId);
   if (!hits.length) return null;
   // Another size of swing is another choice. One that wasn't noted is taken to be the one advised.
   const took = ({ shot }: Hit) => shot.clubId === shot.advised!.clubId && (shot.size === null || shot.size === shot.advised!.size);
