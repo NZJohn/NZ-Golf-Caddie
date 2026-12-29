@@ -1,3 +1,4 @@
 learn.spec.ts
 bag.spec.ts
-competition.spec.ts
+range.spec.ts
+charts.spec.ts
