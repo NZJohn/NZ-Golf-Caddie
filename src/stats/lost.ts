@@ -37,7 +37,7 @@ export interface WhereLost {
   target: number;
   /** In the order of `PARTS`. */
   parts: PartLoss[];
-  /** Those that stand out, worst first. */
+  /** Those that stand out and can't be told apart, worst first. The tee comes before the shots to the green, because it makes them harder, and so do chips before putts. */
   worst: Part[];
   /** The first of `worst` costs more than each part that isn't in `worst`, and not by luck. Only then is it "most". */
   most: boolean;
@@ -57,8 +57,13 @@ export interface WhereLost {
 
 /** Holes with every shot marked before anything is said. Three rounds: with fewer, luck alone moves a part by three shots or more. */
 export const FEWEST_HOLES = 54;
-/** Our figures are round ones, so a part has to cost more than this a shot, and this a round, before the player hears it is weak. An estimate. */
-const [EACH_OUT, ROUND_OUT] = [0.04, 0.5];
+/**
+ * How much one course differs from another in what it costs the same golfer, for 18 holes: tight fairways and small greens cost
+ * shots without anyone being weak at anything. A standard deviation, from the practice engine on 53 of our courses.
+ */
+const COURSE: Record<Part, number> = { driving: 1.1, approach: 2.6, short: 0.75, putting: 0.7 };
+/** Less than this a round isn't worth anyone's practice. */
+const LEAST = 0.5;
 /** Normal scores: one time in 20 any of the four parts would be called weak by luck, and the range that holds nine times in ten. */
 const [SURE, NINE_IN_TEN] = [2.24, 1.645];
 /** The same for a change either way in any of the four. */
@@ -66,6 +71,17 @@ const SURE_OF_CHANGE = 2.5;
 const LEAST_CHANGE = 0.75;
 /** The newest rounds held against the ones before: ten full ones at most. */
 const LATELY = 180;
+
+/**
+ * How much of that is left. 1 for holes all on one course, and less when they are shared out over several. Given two lots of holes,
+ * it is for the difference between them, and nothing when both are the same mix of courses.
+ */
+function courseShare(told: Told[], against: Told[] = []): number {
+  const share = new Map<string, number>();
+  for (const t of told) share.set(t.course, (share.get(t.course) ?? 0) + 1 / told.length);
+  for (const t of against) share.set(t.course, (share.get(t.course) ?? 0) - 1 / against.length);
+  return Math.hypot(...share.values());
+}
 
 const isPart = (part: Part) => (h: Hit) => h.part === part;
 
@@ -76,13 +92,11 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
   if (!holesPlayed) return null;
   const told = toldOf(mine, playerOff(target));
   const holesUsed = told.length;
+  const share = courseShare(told);
   const holesNeeded = Math.max(0, FEWEST_HOLES - holesUsed);
   const costs = new Map(PARTS.map((p) => [p, costOf(told, isPart(p))]));
-  /** What a part has to cost for 18 holes to stand out. */
-  const enough = (part: Part): number => {
-    const { se, shots } = costs.get(part)!;
-    return SURE * se + Math.max(ROUND_OUT, (EACH_OUT * 18 * shots) / holesUsed);
-  };
+  /** What a part has to cost for 18 holes to stand out from luck and from the courses played. */
+  const enough = (part: Part): number => Math.max(LEAST, SURE * Math.hypot(costs.get(part)!.se, COURSE[part] * share));
   const lately = holesNeeded ? null : againstSelf(mine, told);
   const parts = PARTS.map((part): PartLoss => {
     const { lost, se, shots } = costs.get(part)!;
@@ -94,14 +108,20 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
   /** What one part costs over another, hole by hole, so that luck is counted once. */
   const over = (a: Part, b: Part): boolean => {
     const d = costOf(told.map((t) => ({ ...t, hits: t.hits.map((h) => (h.part === b ? { ...h, lost: -h.lost } : h)) })), (h) => h.part === a || h.part === b);
-    return d.lost > 1.28 * d.se;
+    return d.lost > 1.28 * Math.hypot(d.se, COURSE[a] * share, COURSE[b] * share);
   };
-  const worst = standing.filter((p) => p === top || !over(top!.part, p.part)).map((p) => p.part);
+  let worst = standing.filter((p) => p === top || !over(top!.part, p.part)).map((p) => p.part);
+  // From the trees every shot to the green is harder, so with a weak tee shot the two can't be told apart, and the tee comes first.
+  const tee = standing.some((p) => p.part === 'driving') && worst.includes('approach');
+  if (tee) worst = ['driving', ...worst.filter((p) => p !== 'driving')];
+  // A poor chip leaves a longer putt, and no phone measures either to the metre. So putting only takes the blame alone when it clearly costs more.
+  const chips = top?.part === 'putting' && costs.get('short')!.lost > LEAST && !over('putting', 'short');
+  if (chips) worst = ['short', ...worst.filter((p) => p !== 'short')];
   const w: Omit<WhereLost, 'practise'> = {
     target,
     parts,
     worst,
-    most: !!top && parts.every((p) => worst.includes(p.part) || over(top.part, p.part)),
+    most: !!top && !tee && !chips && parts.every((p) => worst.includes(p.part) || over(top.part, p.part)),
     holesUsed,
     holesPlayed,
     noPutt: mine.reduce((n, r) => n + r.holes.filter((h) => h.toGreen && !h.whole && !h.shots.some((x) => x.part === 'putting')).length, 0),
@@ -109,10 +129,10 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
     needsToBe: Math.max(...PARTS.map(enough)),
     self: lately && { lately: lately.lately, before: lately.before },
   };
-  return { ...w, practise: holesNeeded ? [] : practise(w, told, units) };
+  return { ...w, practise: holesNeeded ? [] : practise(w, told, (part) => COURSE[part] * share, units) };
 }
 
-/** The newest rounds against the ones before them. Our table is out by the same for both, so only luck counts here. */
+/** The newest rounds against the ones before them. Our figures are out by the same for both, so only luck and a change of courses count here. */
 function againstSelf(rounds: RoundFacts[], told: Told[]): { lately: number; before: number; parts: Map<Part, { by: number; changed: PartLoss['changed'] }> } | null {
   const order = [...rounds].sort((a, b) => b.startedAt - a.startedAt).map((r) => r.id);
   const wanted = Math.min(LATELY, told.length / 2);
@@ -125,6 +145,7 @@ function againstSelf(rounds: RoundFacts[], told: Told[]): { lately: number; befo
   }
   const [now, then] = [told.filter((t) => recent.has(t.round)), told.filter((t) => !recent.has(t.round))];
   if (Math.min(now.length, then.length) < FEWEST_HOLES) return null;
+  const share = courseShare(now, then);
   const count = (list: Told[]) => new Set(list.map((t) => t.round)).size;
   return {
     lately: count(now),
@@ -132,7 +153,7 @@ function againstSelf(rounds: RoundFacts[], told: Told[]): { lately: number; befo
     parts: new Map(PARTS.map((p) => {
       const [a, b] = [costOf(now, isPart(p)), costOf(then, isPart(p))];
       const by = a.lost - b.lost;
-      const sure = Math.abs(by) > Math.max(LEAST_CHANGE, SURE_OF_CHANGE * Math.hypot(a.se, b.se));
+      const sure = Math.abs(by) > Math.max(LEAST_CHANGE, SURE_OF_CHANGE * Math.hypot(a.se, b.se, COURSE[p] * share));
       return [p, { by, changed: sure ? (by > 0 ? 'worse' : 'better') : null }];
     })),
   };

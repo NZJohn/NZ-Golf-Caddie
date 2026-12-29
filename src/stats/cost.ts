@@ -19,6 +19,7 @@ export interface Hit {
 /** A hole whose every shot is known. */
 export interface Told {
   round: string;
+  course: string;
   hole: HoleFact;
   hits: Hit[];
 }
@@ -110,7 +111,8 @@ const TRUST = 20;
  * only mean that phones or flags are better placed than we take them to be, and would blame the putting for it.
  */
 function longer(putts: Putt[]): number {
-  const [own, ours] = putts.reduce(([a, b], p) => [a + Math.min(p.m, 30) ** 2 - 2 * p.out ** 2, b + p.usual ** 2 * Math.exp(2 * SPREAD ** 2)], [0, 0]);
+  // Squares, because that is where a phone being out can be taken off. Twice the square of the usual length is about what lengths spread like ours come to.
+  const [own, ours] = putts.reduce(([a, b], p) => [a + Math.min(p.m, 30) ** 2 - 2 * p.out ** 2, b + 2 * p.usual ** 2], [0, 0]);
   const share = Math.sqrt(Math.max(1, Math.min(5, ours > 0 ? own / ours : 1)));
   return (share * putts.length + TRUST) / (putts.length + TRUST);
 }
@@ -122,11 +124,11 @@ const kindOf = (shot: ShotFact, place: Place): Kind =>
   shot.part === 'driving' ? 'drive' : shot.part === 'short' ? 'short' : shot.part === 'putting' ? 'putts' : place === 'recovery' ? 'trouble' : (shot.leftM ?? 0) >= LONG_M ? 'long' : 'approach';
 /**
  * The table and the scatter are two estimates of ours and don't quite agree. This is what a shot of each kind cost by the table
- * when the practice engine played hundreds of rounds, as a scratch player and as a 20 handicapper. It is taken off, so that
- * someone who is no better or worse at one part than another comes out level, and isn't sent to practise our own mistake.
+ * when the practice engine played 400 rounds over 53 of our courses, for a scratch player and a 20 handicapper. It is taken off,
+ * so that someone who is no better at one part than at another comes out level, and isn't sent to practise our own mistake.
  */
 const OURS: Record<Kind, [scratch: number, twenty: number]> = {
-  drive: [0.1, 0.13], approach: [0.08, -0.03], long: [0.12, 0.23], trouble: [0.32, 0.21], short: [0.07, -0.09], putts: [-0.01, -0.03],
+  drive: [0.08, 0.1], approach: [0.085, 0], long: [0.1, 0.15], trouble: [0.265, 0.17], short: [0.11, -0.045], putts: [-0.01, -0.035],
 };
 /** Strokes to finish from each place, for one handicap, and what is taken off for each kind of shot. */
 export interface Against {
@@ -161,10 +163,10 @@ export const own = (rounds: RoundFacts[]): RoundFacts[] => rounds.filter((r) => 
 export function toldOf(rounds: RoundFacts[], against: Against): Told[] {
   const all = rounds.flatMap((r) => r.holes.flatMap((h) => {
     const whole = wholeOf(h);
-    return whole ? [{ round: r.id, whole }] : [];
+    return whole ? [{ round: r.id, course: r.courseId, whole }] : [];
   }));
   const [chips, others] = [true, false].map((chip) => longer(all.flatMap(({ whole: { putt } }) => (putt?.chip === chip ? [putt] : []))));
-  return all.map(({ round, whole }) => ({ round, hole: whole.hole, hits: judge(whole, against, whole.putt?.chip ? chips! : others!) }));
+  return all.map(({ round, course, whole }) => ({ round, course, hole: whole.hole, hits: judge(whole, against, whole.putt?.chip ? chips! : others!) }));
 }
 
 export interface Cost {

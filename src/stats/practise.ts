@@ -11,10 +11,10 @@ const FEWEST = 20;
 const [SHARE, LIKELY] = [0.6, 1.645];
 /**
  * In a part that doesn't stand out, a kind has to do it alone, and seven are looked at. So it has to be surer than a whole part,
- * and to cost more than our table could be out by: a tenth of a stroke each, and half a shot a round at least. An estimate.
+ * and to cost a tenth of a stroke each, and half a shot a round, to be worth anyone's practice.
  */
 const SURE = 2.75;
-const [EACH_OUT, TABLE_OUT] = [0.1, 0.5];
+const [LEAST_EACH, LEAST] = [0.1, 0.5];
 
 /** A kind of shot, and what to say and do about it. */
 interface Kind {
@@ -123,7 +123,7 @@ const KINDS: Record<string, Kind> = {
     how: () => 'Putt ten balls from two steps away and ten from four. Write down how many go in, and try to beat it next time.',
   },
 };
-/** For a part that stands out while no one kind of shot in it does. */
+/** For a part that is named while no one kind of shot in it stands out. */
 const WHOLE: Record<Part, Kind> = {
   driving: KINDS.tee!,
   approach: {
@@ -160,16 +160,20 @@ export function sayShots(n: number): string {
   return half === 0 ? 'next to nothing' : half === 0.5 ? 'half a shot' : `${half} ${half === 1 ? 'shot' : 'shots'}`;
 }
 
-export function practise(w: Omit<WhereLost, 'practise'>, told: Told[], u: Units): Practise[] {
+/** `courseOut` is how much the courses alone could move a part, for 18 holes. */
+export function practise(w: Omit<WhereLost, 'practise'>, told: Told[], courseOut: (part: Part) => number, u: Units): Practise[] {
   const kinds = Object.values(KINDS).map((kind) => ({ kind, ...costOf(told, kind.is) })).filter((k) => k.shots >= FEWEST);
+  /** The parts named first on the screen come first here too. */
+  const rank = (part: Part) => (w.worst.includes(part) ? w.worst.indexOf(part) : w.worst.length);
   const list = w.parts.flatMap((p) => {
     const here = kinds.filter((k) => k.kind.part === p.part);
-    if (p.stands) {
+    if (p.stands || w.worst.includes(p.part)) {
       const does = here.filter((k) => k.lost > SHARE * p.lost && k.lost > LIKELY * k.se).sort((a, b) => b.lost - a.lost)[0];
       return [does ?? { kind: WHOLE[p.part], lost: p.lost }];
     }
-    return p.lost > 0 ? here.filter((k) => k.lost - SURE * k.se > Math.max(TABLE_OUT, (EACH_OUT * 18 * k.shots) / told.length)) : [];
-  }).sort((a, b) => b.lost - a.lost);
+    const out = (shots: number) => courseOut(p.part) * Math.sqrt(shots / p.shots);
+    return p.lost > 0 ? here.filter((k) => k.lost > Math.max(LEAST, (LEAST_EACH * 18 * k.shots) / told.length, SURE * Math.hypot(k.se, out(k.shots)))) : [];
+  }).sort((a, b) => rank(a.kind.part) - rank(b.kind.part) || b.lost - a.lost);
   const out = list.slice(0, MOST).map(({ kind, lost }): Practise => {
     const hits = told.flatMap((t) => t.hits).filter(kind.is);
     const cost = `That costs about ${sayShots(lost)} a round more than it costs ${sayPlayer(w.target)}.`;

@@ -73,6 +73,7 @@ function readSettings(v: unknown): Settings {
     ...(oneOf(s.strategy, STRATEGIES) && { strategy: s.strategy }),
     ...(isStrokes(s.strokes) && { strokes: s.strokes }),
     ...(isNumber(s.favouriteM, 1, 500) && { favouriteM: s.favouriteM }),
+    ...(isNumber(s.targetHandicap, 0, 54) && { targetHandicap: s.targetHandicap }),
     ...(isObject(s.onPicture) && typeof s.onPicture.me === 'string' && typeof s.onPicture.others === 'boolean' && { onPicture: { me: s.onPicture.me.slice(0, 24), others: s.onPicture.others } }),
   };
 }

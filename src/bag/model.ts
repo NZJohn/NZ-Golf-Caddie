@@ -75,6 +75,8 @@ export interface Settings {
   strokes?: StrokesTable | null;
   /** What the player likes to have left after a lay-up, metres. */
   favouriteM?: number | null;
+  /** The handicap that "Where you lose shots" is held against. Their own if they haven't said. */
+  targetHandicap?: number | null;
   /** The names on a picture of a scorecard: what they call themselves, and whether the others' are shown. */
   onPicture?: { me: string; others: boolean };
 }

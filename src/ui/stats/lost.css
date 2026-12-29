@@ -1,0 +1,77 @@
+/* "Where you lose shots": a bar each way from level, and how far luck could move it */
+.lost-ends {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 16px 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+.row.lost {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.lost .row-text > b {
+  font-weight: 500;
+}
+.lost .row-value {
+  flex: none;
+  max-width: 55%;
+}
+.lost .row-value b {
+  display: block;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.lost.stands .row-text > b,
+.lost.stands .row-value b {
+  font-weight: 800;
+}
+.lost .row-value small {
+  display: block;
+  font-size: 14px;
+}
+.lost-bar {
+  flex: 0 0 100%;
+  display: block;
+}
+.lost-bar svg {
+  display: block;
+}
+.lost-level {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.lost-luck {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 1.5;
+}
+.lost-ends + .row::before {
+  content: none;
+}
+
+.row.practise {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.practise h3 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.practise p {
+  line-height: 1.4;
+}
+.row.fact b .icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  vertical-align: -4px;
+}
