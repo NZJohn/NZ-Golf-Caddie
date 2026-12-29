@@ -5,8 +5,9 @@
 import { useEffect } from 'react';
 import { noteHint, useProgress, type Progress } from './progress.ts';
 
-export type HintId = 'measure' | 'why' | 'change' | 'more';
+export type HintId = 'explain' | 'measure' | 'why' | 'change' | 'more';
 const HINTS: [HintId, string][] = [
+  ['explain', 'Not sure what something means? Tap ?, then tap it.'],
   ['measure', 'Tap any spot on the map to see how far it is.'],
   ['why', 'Why this club? Tap the line with the %.'],
   ['change', 'Wind not right? Change it with the button beside the club.'],

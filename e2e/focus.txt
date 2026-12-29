@@ -1,1 +1,2 @@
-e2e/explain.spec.ts
+welcome.spec.ts
+update.spec.ts

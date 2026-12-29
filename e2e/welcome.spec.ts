@@ -277,29 +277,38 @@ test('someone new gets one hint a hole on their first few tees, each of them onc
   await button(page, 'Start practising').tap();
   const strip = page.locator('.round-strip');
   const sign = page.locator('.hole-sign');
-  const toHole = async (n: number) => {
+  const toHole = async (n: number, small = false) => {
     await sign.tap();
     await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^Hole ${n},`) }).tap();
     await expect(sign).toHaveText(String(n));
-    await expect(page.locator('button.advice-chance')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('button.advice-chance'))[small ? 'toBeAttached' : 'toBeVisible']({ timeout: 15_000 });
   };
   await expect(sign).toHaveText('1');
   await expect(button(page, 'Got it')).toHaveCount(0);
 
   await toHole(2);
-  await expect(strip).toContainText('Tap any spot on the map');
-  // The club is all there to read, with the hint up.
+  await expect(strip).toContainText('Tap ?, then tap it');
+  // The club is all there to read, with the hint up, and so is the button it is about.
   await expect(page.locator('.sign.advice .sign-club')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.explain-btn')).toBeInViewport({ ratio: 1 });
   await picture(page, 'hint');
   await page.reload();
-  await expect(strip).toContainText('Tap any spot on the map'); // not read yet, and the same one
+  await expect(strip).toContainText('Tap ?, then tap it'); // not read yet, and the same one
   await button(page, 'Got it').tap();
   await expect(button(page, 'Got it')).toHaveCount(0);
 
+  await toHole(3);
+  await expect(strip).toContainText('Tap any spot on the map');
   await toHole(4);
   await expect(strip).toContainText('Why this club?');
-  await toHole(5); // walked past without a tap
-  await expect(strip).toContainText('Wind not right?');
+  // The small panel has none of what the next ones are about.
+  await button(page, 'Bigger map').tap();
+  await expect(button(page, 'Got it')).toHaveCount(0);
+  await toHole(5, true);
+  await expect(button(page, 'Got it')).toHaveCount(0);
+  await page.waitForTimeout(600); // a second tap on one spot is a bounce
+  await button(page, 'Smaller map').tap();
+  await expect(strip).toContainText('Wind not right?'); // and walked past without a tap
   await toHole(2);
   await expect(button(page, 'Got it')).toHaveCount(0);
   await toHole(7);

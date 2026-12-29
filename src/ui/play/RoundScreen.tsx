@@ -692,7 +692,8 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   if (fromLast) notes.push({ text: `${fromLast}.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
   // For someone new, and only on a tee with nothing else to say. The first tee has its own.
-  const hint = useHint(!notes.length && !shots.length && rh !== round.holes[0] && !state.paused && !placing && !spot && (strict || lastWord) ? `${roundId}/${rh.key}` : null, strict ? ['why', 'change'] : shown?.smart ? undefined : ['why']);
+  // Only what is on the screen: the small panel has no chance line, wind button or three dots.
+  const hint = useHint(!notes.length && !shots.length && rh !== round.holes[0] && !state.paused && !placing && !spot && (strict || lastWord) ? `${roundId}/${rh.key}` : null, small ? ['why', 'change', 'more'] : strict ? ['why', 'change'] : shown?.smart ? undefined : ['why']);
   if (hint) notes.push({ text: hint.text, actions: [['Got it', hint.putAway]] });
   const note = notes[0];
   // The figures in it change at every step, and nobody wants that read out. What it is about is worth a word.
