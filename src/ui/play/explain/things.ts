@@ -165,8 +165,8 @@ const TOOLS: Thing[] = [
     id: 'size', at: '.map-size .tool',
     say: (t) =>
       /smaller/i.test(t)
-        ? { name: 'Smaller map', says: ['Brings back the whole board, with the reasons for the club and what your ball is lying on.'] }
-        : { name: 'Bigger map', says: ['Gives the map most of the screen. The club, how far it is and the big button stay under it.'] },
+        ? { name: 'Smaller map', says: ['Brings back the whole board, with the reasons for the club and what your ball is lying on.'], more: 'map' }
+        : { name: 'Bigger map', says: ['Gives the map most of the screen. The club, how far it is and the big button stay under it.'], more: 'map' },
   },
 ];
 
@@ -222,7 +222,7 @@ const MAP: Thing[] = [
 ];
 
 const HOLE: Thing[] = [
-  { id: 'grab', at: '.grab', say: () => ({ name: 'The bar on the board', says: ['Drag it down for a bigger map, and up for the whole board. A tap on it does the same.'] }) },
+  { id: 'grab', at: '.grab', say: () => ({ name: 'The bar on the board', says: ['Drag it down for a bigger map, and up for the whole board. A tap on it does the same.'], more: 'map' }) },
   { id: 'more-below', at: '.more-below', say: () => ({ name: 'More', says: ['There’s more of the board than fits. Drag the board up to read the rest.'] }) },
   { id: 'hole', at: '.hole-sign', say: (t) => ({ name: 'The hole you’re on', says: [`You’re on hole ${t}. Tap it to go to another hole.`], more: 'hole' }) },
   {
@@ -393,7 +393,7 @@ const CLUB: Thing[] = [
   { id: 'side', at: '.short-side', say: () => ({ name: 'The shot from the side', says: ['The solid line is the ball in the air, and the dots are it running along the ground.', 'The small ring is where to land it, and the thick line under it is the green.'] }) },
   {
     id: 'say-it', at: '.say-it',
-    say: (t, n) => (/stop/i.test(t) ? { name: 'Stop', says: ['Stops the voice.'] } : { name: 'Say it', says: [n.strict ? 'Reads the distance out loud.' : 'Reads the club and the distance out loud, so you needn’t look.'] }),
+    say: (t, n) => (/stop/i.test(t) ? { name: 'Stop', says: ['Stops the voice.'] } : { name: 'Say it', says: [n.strict ? 'Reads the distance out loud.' : 'Reads the club and the distance out loud, so you needn’t look.'], more: 'voice' }),
   },
   {
     id: 'change', at: '.advice-top .round-btn:not(.say-it)',

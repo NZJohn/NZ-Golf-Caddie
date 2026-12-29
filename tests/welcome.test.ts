@@ -35,6 +35,7 @@ describe('help', () => {
     ['mark', 'mark'], ['marking shots', 'mark'], ['move the flag', 'flag'], ['pin', 'flag'], ['competition', 'competition'], ['offline', 'signal'], ['no signal', 'signal'],
     ['gps', 'gps'], ['backup', 'backup'], ['new phone', 'backup'], ['estimate', 'estimate'], ['what leaves', 'leaves'], ['privacy', 'leaves'], ['lost ball', 'lost'], ['wrong hole', 'hole'],
     ['battery', 'battery'], ['install', 'install'], ['left handed', 'left'], ['how do i undo', 'undo'], ['wānaka', ''], ['the', 'flag'],
+    ['bigger map', 'map'], ['full screen', 'map'], ['?', 'explain'], ['question mark', 'explain'], ['what does this mean', 'explain'], ['voice', 'voice'], ['vibrate', 'voice'],
   ])('“%s”', (text, id) => expect(findAnswers(text)[0]?.id ?? '').toBe(id));
   it('says nothing for nothing', () => expect(findAnswers(' … ')).toEqual([]));
   it('each answer has its own name, and says something', () => {
