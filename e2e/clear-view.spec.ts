@@ -1,10 +1,12 @@
 /** Nothing on the round screen lies over anything else, and the lies are where a thumb can find them, however long the words get. */
 import type { Locator, Page } from '@playwright/test';
 import { localFrame, type LngLat } from '../src/geo/geo.ts';
+import { daylight } from '../src/round/sun.ts';
 import type { Round } from '../src/round/types.ts';
 import { courseBag } from './bag.ts';
 import { forecast } from './forecast.ts';
 import { button, expect, settled, test } from './golfer.ts';
+import { Outing } from './gps/outing.ts';
 import { standAt } from './gps/stand.ts';
 import { smartSays } from './made-up.ts';
 import { drawn, holeOf, packOf, putCourse } from './on-course.ts';
@@ -14,6 +16,7 @@ import { check, SIZES } from './sizes.ts';
 
 test.beforeEach(({ watch }) => void watch.expected.push(/GPU stall due to ReadPixels/));
 
+const HOUR = 3_600_000;
 const EVERY = [...SIZES, [390, 664, 'an ordinary iPhone in Safari'], [412, 839, 'a big Android phone']] as const;
 /** One column: the map above the board. Side by side there is room for everything. */
 const UPRIGHT = EVERY.filter(([w, h]) => w < 700 && h > w);
@@ -170,15 +173,21 @@ test('the lies and the other clubs stay put when the smart answer lands', async 
   await stop();
 });
 
-test('the first tee: the club, why and the clubs either side all show, with a word about the screen as well', async ({ page, context, watch }) => {
-  await forecast(context, watch, { kmh: 0 });
-  const stop = await standAt(context, holeOf(COURSE, 5).line[0]!, 4);
-  await open(page, COURSE, 5);
-  await expect(page.locator('.round-strip')).toContainText(/screen may turn off/i);
-  await expect(board(page).locator('button.advice-chance')).toBeVisible();
-  await settled(page);
-  const under = await page.evaluate(() => Math.round(document.querySelector('.advice-near li')!.getBoundingClientRect().bottom - document.querySelector('.hole-scroll')!.getBoundingClientRect().bottom));
-  await shot(page, `clear-tee-${test.info().project.name}`);
-  expect(under).toBeLessThanOrEqual(0);
-  await stop();
-});
+// Which of the two there is goes by the time of day, so the phone's clock is set for each. A round begun in the evening is told when the sun goes down.
+for (const [when, words] of [['in the morning', /screen may turn off/i], ['an hour before sunset', /The sun sets at/]] as const) {
+  test(`the first tee ${when}: the club, why and the clubs either side all show, with a word of warning as well`, async ({ page, context, watch }) => {
+    await forecast(context, watch, { kmh: 0 });
+    const tee = holeOf(COURSE, 5).line[0]!;
+    const { sunrise, sunset } = daylight(tee, Date.now())!;
+    const time = when === 'in the morning' ? sunrise + 3 * HOUR : sunset - HOUR;
+    const now = time > Date.now() ? time - 24 * HOUR : time;
+    await Outing.begin(page, tee, now, { accuracyM: 4 });
+    await open(page, COURSE, 5, { startedAt: now - HOUR / 6, updatedAt: now - HOUR / 6 });
+    await expect(page.locator('.round-strip')).toContainText(words);
+    await expect(board(page).locator('button.advice-chance')).toBeVisible();
+    await settled(page);
+    const under = await page.evaluate(() => Math.round(document.querySelector('.advice-near li')!.getBoundingClientRect().bottom - document.querySelector('.hole-scroll')!.getBoundingClientRect().bottom));
+    await shot(page, `clear-tee-${when === 'in the morning' ? '' : 'late-'}${test.info().project.name}`);
+    expect(under).toBeLessThanOrEqual(0);
+  });
+}
