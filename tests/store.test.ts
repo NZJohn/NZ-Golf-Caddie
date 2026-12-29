@@ -119,6 +119,7 @@ describe('clubs kept on the phone', () => {
     await db.bags.put(bag);
     await saveClubs('b', [on('7i', sure(130)), on('8i')]);
     const start = await bagClubs('b');
+    while (Date.now() <= start[0]!.updatedAt); // both saves can fall in the same millisecond here, and never do in anyone's hand
     await saveClubs('b', [{ ...start[0]!, carry: sure(140) }]); // the other copy, later
     const other = { app: BACKUP_APP, version: 1, exportedAt: '', bags: [bag], clubs: await bagClubs('b'), settings: DEFAULT_SETTINGS } satisfies Backup;
     await db.clubs.bulkPut([start[0]!, { ...start[1]!, carry: sure(118), updatedAt: start[1]!.updatedAt }]);
