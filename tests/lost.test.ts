@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { strokesAt } from '../src/caddie/strokes.ts';
 import { chance } from '../src/round/simulate.ts';
-import { costOf, playerOff, toldOf } from '../src/stats/cost.ts';
+import { partCost, playerOff, toldOf } from '../src/stats/cost.ts';
 import { caddieCheck, FEWEST_HOLES, whereLost, type WhereLost } from '../src/stats/lost.ts';
 import { PARTS, type HoleFact, type Part, type RoundFacts, type ShotFact } from '../src/stats/types.ts';
 import { UNITS } from '../src/ui/units.ts';
@@ -108,9 +108,9 @@ describe('what each shot cost', () => {
   });
   it('is no surer of holes that all came from few rounds', () => {
     const rounds = [0, 1, 0, 1, 0, 1, 0, 1].map((bad, n) => round(n, () => ({ strokes: 5 + bad, putts: 2 + bad })));
-    const { se } = costOf(toldOf(rounds, playerOff(18)), (h) => h.part === 'putting');
+    const { se } = partCost(toldOf(rounds, playerOff(18)), 'putting');
     const apart = rounds.map((r, n) => roundFact(n, r.holes.map((h, i) => ({ ...h, strokes: 5 + ((i + n) % 2), putts: 2 + ((i + n) % 2) }))));
-    expect(se).toBeGreaterThan(2 * costOf(toldOf(apart, playerOff(18)), (h) => h.part === 'putting').se);
+    expect(se).toBeGreaterThan(2 * partCost(toldOf(apart, playerOff(18)), 'putting').se);
   });
 });
 

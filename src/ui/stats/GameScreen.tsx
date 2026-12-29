@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import { sayFirst } from '../../stats/first.ts';
 import { count, HOW, KINDS, scoreKinds, summarise, type Measure } from '../../stats/summary.ts';
 import { AVERAGES, NAMES, sayCount } from '../../stats/statWords.ts';
@@ -40,10 +40,16 @@ export function GameScreen(p: StatsProps) {
 
 const where = (m: Measure): string => `#play/stats/trends/${m}`;
 
+const NONE: StatsProps['rounds'] = [];
+/** More than most people play in a year. */
+const MANY = 60;
 function First(p: StatsProps) {
   const { rounds, units } = p;
   const target = targetHandicap(p);
-  const { title, text, lost } = useMemo(() => sayFirst(rounds, target, units), [rounds, target, units]);
+  // Where shots go takes a slow phone a moment for hundreds of rounds, so the screen doesn't wait for it then.
+  const later = useDeferredValue(rounds, NONE);
+  const looked = rounds.length > MANY ? later : rounds;
+  const { title, text, lost } = useMemo(() => sayFirst(rounds, target, units, looked), [rounds, target, units, looked]);
   const said = (
     <>
       <h2 className="sign-title">{title}</h2>
