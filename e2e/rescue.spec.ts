@@ -195,7 +195,7 @@ test('an app that opens slowly takes the screen away again', async ({ page }) =>
     await new Promise((done) => setTimeout(done, 14_000));
     await route.continue();
   });
-  await page.goto('./#play');
+  await page.goto('./#play', { waitUntil: 'commit' });
   await expect(heading(page, 'This is taking a while')).toBeVisible({ timeout: 14_000 });
   await expect(page.locator('a.row.past')).toHaveCount(1, { timeout: 15_000 });
   await expect(page.locator('#rescue')).toHaveCount(0);
@@ -217,7 +217,8 @@ test('on an iPhone the file is ready before the tap, even with 200 rounds', asyn
   });
   const shared = () => page.evaluate(() => (window as unknown as { shared: { name: string; ms: number; rounds: number; active: boolean }[] }).shared);
   await putRounds(page, many, many.map((r, i) => ({ kind: 'finish', id: `f${i}`, roundId: r.id, n: 1, at: r.finishedAt! })));
-  await openSettings(page, 'Backup');
+  await page.goto('about:blank');
+  await page.goto('./#settings/backup');
   for (const [i, name] of ['Save a backup', 'Save all rounds to a file'].entries()) {
     await page.waitForTimeout(2500);
     await button(page, name).tap();
@@ -241,7 +242,8 @@ test('Settings says whether the phone will keep what is saved', async ({ page })
     navigator.storage.persist = async () => (kept = await ask());
   });
   await phoneWithRounds(page);
-  await openSettings(page, 'Backup');
+  await page.goto('about:blank');
+  await page.goto('./#settings/backup');
   await expect(page.getByText('The phone may clear it if space runs short')).toBeVisible();
   await button(page, 'Ask the phone to keep it').tap();
   await expect(page.getByText('Not this time. The phone decides.')).toBeVisible();
