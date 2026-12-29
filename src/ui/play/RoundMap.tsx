@@ -1,5 +1,5 @@
 /** The map in the round, and what is drawn on it. Loaded by itself, after the distances and the club are already up. */
-import { useMemo, type ComponentProps } from 'react';
+import { useLayoutEffect, useMemo, type ComponentProps } from 'react';
 import type { Feature, FeatureCollection } from 'geojson';
 import type { Choice } from '../../caddie/caddie.ts';
 import type { HolePlan } from '../../caddie/plan.ts';
@@ -9,7 +9,7 @@ import { finishOf } from '../../round/holes.ts';
 import type { RoundState, Shot } from '../../round/types.ts';
 import { Icon } from '../controls.tsx';
 import type { Gps } from '../gps.ts';
-import CourseMap, { type CourseMapProps } from '../map/CourseMap.tsx';
+import CourseMap, { useMap, type CourseMapProps } from '../map/CourseMap.tsx';
 import { Pin, Shapes } from '../map/overlays.tsx';
 import { WhereAmI } from '../map/WhereAmI.tsx';
 import type { Units } from '../units.ts';
@@ -49,6 +49,7 @@ export default function RoundMap({ state, shots, placing, from, aim, flag, smart
   const left = aim && flag ? distanceM(aim.at, flag) : 0;
   return (
     <CourseMap {...map} brief onTap={onTap}>
+      <QuietHoles />
       <Trail state={state} shots={shots} skip={placing?.what === 'shot' ? placing.id : undefined} />
       {smart && from && aim && !placing && <Finishes {...smart.lands} />}
       {plan && !placing && <PlanOnMap plan={plan} units={units} />}
@@ -67,6 +68,52 @@ export default function RoundMap({ state, shots, placing, from, aim, flag, smart
       )}
     </CourseMap>
   );
+}
+
+const OTHERS = ['holes-under', 'holes', 'number-spot', 'number'];
+/** Levels of zoom out from where the hole fills the map: a bit under two thirds of the size. */
+const LOOK_ROUND = 0.7;
+/**
+ * The other holes' numbers and lines would crowd the one being played, and a number beside this green isn't this green's. Someone
+ * who zooms out is looking for another hole, or for the way to it, and then they are all there.
+ */
+function QuietHoles() {
+  const map = useMap();
+  useLayoutEffect(() => {
+    let byHand = false;
+    let fitted = map.getZoom();
+    let last = fitted;
+    let shown: boolean | null = null;
+    const look = () => {
+      const show = byHand && map.getZoom() < fitted - LOOK_ROUND;
+      if (show === shown) return;
+      shown = show;
+      for (const id of OTHERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
+    };
+    const start = (e: { originalEvent?: unknown }) => {
+      if (e.originalEvent) byHand = true;
+    };
+    const end = (e: { originalEvent?: unknown }) => {
+      const zoom = map.getZoom();
+      // The app has fitted the hole again. A change in the size of the page alone leaves the zoom as it was.
+      if (!e.originalEvent && Math.abs(zoom - last) > 0.01) {
+        byHand = false;
+        fitted = zoom;
+      }
+      last = zoom;
+      look();
+    };
+    look();
+    map.on('movestart', start);
+    map.on('zoom', look);
+    map.on('moveend', end);
+    return () => {
+      map.off('movestart', start);
+      map.off('zoom', look);
+      map.off('moveend', end);
+    };
+  }, [map]);
+  return null;
 }
 
 type Layers = ComponentProps<typeof Shapes>['layers'];

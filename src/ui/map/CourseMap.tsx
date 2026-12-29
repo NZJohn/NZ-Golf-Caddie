@@ -53,6 +53,7 @@ export interface CourseMapProps {
 
 const CLEAR: Edges = { top: 40, right: 40, bottom: 40, left: 40 };
 const FADE = 220;
+const MUCH_PX = 90;
 
 export default function CourseMap(props: CourseMapProps) {
   const { course, photo, look, hole, padding = CLEAR, close = false, fit = null, sharper = null, brief = false, label = 'Course map', children } = props;
@@ -188,8 +189,12 @@ export default function CourseMap(props: CourseMapProps) {
     showing.current = want;
     show(map, calm() ? 0 : 650);
   }, [map, want]);
+  const room = useRef(padding);
   useEffect(() => {
-    if (map && !moved.current) show(map, 0);
+    // Much more room or much less is the player's doing, and then the map goes along with what they moved.
+    const much = Math.abs(room.current.bottom - padding.bottom) > MUCH_PX;
+    room.current = padding;
+    if (map && !moved.current) show(map, much && !calm() ? 300 : 0);
   }, [map, padding.top, padding.right, padding.bottom, padding.left]);
 
   useEffect(() => {
