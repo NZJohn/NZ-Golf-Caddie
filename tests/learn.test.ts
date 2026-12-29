@@ -247,6 +247,9 @@ describe('a change to suggest', () => {
     it('ground that was soft or firm all season, for a club that runs a long way', () => {
       const drives = (share: number) => some(60, 200 * share, { id: 'driver', scatterM: 9 }).map((s) => ({ ...s, target: null, lie: 'tee' as const, part: 'driving' as const }));
       expect([says(drives(0.95)), says(drives(1.05))]).toEqual([[], []]);
+      // And its page says how little is known.
+      expect(all(ask(rounds(drives(0.95))), 'driver')!.unsureM).toBeGreaterThan(6);
+      expect(all(ask(rounds(drives(1))), 'driver')!.unsureM).toBeLessThan(4);
       expect(says(drives(0.9))).toEqual(['driver']);
     });
   });

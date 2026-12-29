@@ -181,9 +181,11 @@ export function learn(bag: Bag, clubs: Club[], rounds: RoundFacts[], range: Rang
     const changeFrom = (list: One[], m: Middle | null) => suggest(g, list, m, from, guess);
     const since = (at: number) => ((newer) => changeFrom(newer, fit(newer, guess)))(known.filter((x) => x.at > at));
     const change = no === undefined && set === undefined ? changeFrom(known, middle) : since(Math.max(no ?? 0, set ?? 0));
-    if (change !== null && typeof change === 'object' && holds(g, known.filter((x) => x.at > Math.max(no ?? -1, set ?? -1)), change, from, guess, more)) out.suggestions.push(change);
+    const could = change !== null && typeof change === 'object' ? explained(g, known.filter((x) => x.at > Math.max(no ?? -1, set ?? -1)), change, from, guess, more) : null;
+    if (change !== null && typeof change === 'object' && could === null) out.suggestions.push(change);
     const hint = no === undefined || set !== undefined ? change : changeFrom(known, middle);
-    out.records.push(recordOf(g, known, middle, sides, null, typeof hint === 'number' ? hint : null));
+    const record = recordOf(g, known, middle, sides, null, typeof hint === 'number' ? hint : null);
+    out.records.push(could === null ? record : { ...record, unsureM: Math.max(record.unsureM, could) });
     for (const lie of new Set(g.all.map((x) => x.lie))) {
       const from = g.all.filter((x) => x.lie === lie && x.clear && !x.range);
       if (lie === null || !from.length) continue;
@@ -393,18 +395,20 @@ function doubted(s: ShotFact, d: Doubt): ShotFact {
   if (d.noClimb && s.climbM === null) return { ...s, climbM: d.noClimb, ...(green && { green: { ...green, climbM: green.climbM ?? d.noClimb } }) };
   return s;
 }
-/** Whether it would still be a change worth making, and the same way, whichever of those was so. */
-function holds(g: Group, known: One[], { fromM, toM }: Suggestion, shift: number, usual: Usual, more: LearnMore): boolean {
+/** How far one of those could move the middle, when it would leave no change worth making the same way. Null when the change stands whichever was so. */
+function explained(g: Group, known: One[], { fromM, toM }: Suggestion, shift: number, usual: Usual, more: LearnMore): number | null {
   const way = Math.sign(toM - fromM);
-  return DOUBTS.every((d) => {
+  const by = DOUBTS.map((d) => {
     const swing = d.ground ? { ...g.swing, run: g.swing.run * FIRMNESS[d.ground] } : g.swing;
     const then = known.map((x): One => {
       const s = x.fact && doubted(x.fact, d);
       return s && (s !== x.fact || d.ground) ? { ...x, ...level(s, swing, more) } : x;
     });
-    if (then.every((x, i) => x === known[i])) return true;
-    return way * ((fit(then, usual)?.m ?? 0) - shift - fromM) >= Math.max(MATTERS_M, MATTERS * fromM);
+    const m = then.every((x, i) => x === known[i]) ? null : fit(then, usual)?.m;
+    return m ? way * (fromM + shift - m) + Math.abs(toM - fromM) : 0;
   });
+  const most = Math.max(...by);
+  return Math.abs(toM - fromM) - most >= Math.max(MATTERS_M, MATTERS * fromM) ? null : most;
 }
 
 // ---- In words ----
