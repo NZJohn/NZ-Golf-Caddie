@@ -13,7 +13,7 @@ import { Estimate, Icon } from '../controls.tsx';
 import type { Units } from '../units.ts';
 import './short.css';
 
-const KIND_WORDS: Record<ShortKind, string> = { chip: 'Chip', pitch: 'Pitch', bump: 'Bump and run', sand: 'Bunker shot', putt: 'Putt from here' };
+export const KIND_WORDS: Record<ShortKind, string> = { chip: 'Chip', pitch: 'Pitch', bump: 'Bump and run', sand: 'Bunker shot', putt: 'Putt from here' };
 
 /** "Land it 3 m onto the green, 2 m left". From the edge, because the player can see that and the GPS is a few metres out. */
 export function landWords(s: ShortShot, u: Units): string {

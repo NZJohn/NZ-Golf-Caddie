@@ -34,7 +34,7 @@ const barOf = (el: Element): Box => {
   return { left: x - 30, right: x + 30, top: y - 6, bottom: y + 11 };
 };
 /** What the panel, the buttons and the bars leave of the map. */
-const OVER_MAP = '.hole-panel, .map-top > *, .map-tools > *, .map-size';
+const OVER_MAP = '.hole-panel, .map-top > *, .map-tools > *, .map-menu';
 
 /** The words that can be seen in it, apart from those in another thing inside it. */
 function wordsIn(el: Element, inner: Element[]): { text: string; at: { node: Text; from: number }[] } {
@@ -74,7 +74,7 @@ export function find(root: HTMLElement): Found[] {
   const all = THINGS.flatMap((thing) => [...root.querySelectorAll(thing.at)].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el, i) => ({ thing, el, i })));
   const scroller = root.querySelector('.hole-scroll');
   const seen = scroller && boxOf(scroller);
-  const lies = root.querySelector('.advice-lies');
+  const lies = root.querySelector('.lie-now');
   /** What lies over the board: the lies, which stay put on a short screen, and the covers where a line doesn't fit. */
   const covers = [...root.querySelectorAll('.line-cover:not([hidden])'), ...(lies ? [lies] : [])].map((c) => ({ el: c, box: boxOf(c) }));
   const clips = new Map<Element, Box | null>();
@@ -111,7 +111,7 @@ export function find(root: HTMLElement): Found[] {
         boxes = boxes.map((b) => across(b, seen)).filter((b) => b !== null);
         for (const c of covers) if (!c.el.contains(el)) boxes = boxes.map((b) => (across(b, c.box) ? across(b, b.top < c.box.top ? { ...b, bottom: c.box.top } : { ...b, top: c.box.bottom }) : b)).filter((b) => b !== null);
       }
-      out.push({ key: `${thing.id}/${i}/${j}`, thing, el, text: part.text, boxes, j, rank: el.closest('.map-top') ? 0 : el.closest('.map-tools, .map-size') ? 1 : el.closest('.hole-panel') ? 3 : 2 });
+      out.push({ key: `${thing.id}/${i}/${j}`, thing, el, text: part.text, boxes, j, rank: el.closest('.map-top') ? 0 : el.closest('.map-tools, .map-menu') ? 1 : el.closest('.hole-panel') ? 3 : 2 });
     });
   }
   return out.sort((a, b) => a.rank - b.rank || (a.el === b.el ? a.j - b.j : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));

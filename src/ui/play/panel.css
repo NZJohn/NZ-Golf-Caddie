@@ -1,13 +1,13 @@
 /* The panel's two sizes. What the small one shows is the same board with less of it: the club, how far, the aim and the middle
    of the green. Its height is the same whatever the club, so that neither the map nor a button moves. */
-.map-size {
+.map-menu {
   position: absolute;
   left: max(10px, env(safe-area-inset-left));
   bottom: calc(var(--panel) + 12px);
 }
 /* Over the credit, where that is down here. */
-.round[data-practice] .map-size,
-.round:has(.plan-card) .map-size {
+.round[data-practice] .map-menu,
+.round:has(.plan-card) .map-menu {
   bottom: calc(var(--panel) + 28px);
 }
 
@@ -16,35 +16,51 @@
   transform-origin: 23% 100%;
 }
 
-/* 44 px to catch a thumb, half of it over the map. */
+/* A tab on the top edge of the board, with a word on it. 44 px to catch a thumb, and most of it over the map. */
 .grab {
   position: absolute;
   z-index: 1;
-  top: -14px;
-  left: calc(50% - 66px);
-  width: 132px;
+  top: -30px;
+  left: calc(50% - 74px);
+  width: 148px;
   height: 44px;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding-top: 4px;
   touch-action: none;
 }
-.grab::before {
-  content: '';
-  position: absolute;
-  top: 18px;
-  left: calc(50% - 24px);
-  width: 48px;
-  height: 5px;
-  border-radius: 3px;
-  background: #fff;
-  opacity: 0.75;
+.grab > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 2px 14px 0 16px;
+  border-radius: 14px 14px 0 0;
+  background: var(--board);
+  color: var(--board-text);
+  font-size: calc(15 * var(--px));
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
 }
-.grab:active::before,
-[data-theme='outdoor'] .grab::before {
-  opacity: 1;
+.grab .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--letter);
+  stroke-width: 3;
+}
+[data-theme='outdoor'] .grab > span {
+  border: 2px solid #fff;
+  border-bottom: 0;
 }
 /* The panel can be dragged by these as well, and the page mustn't go with it. */
 .round:not([data-side]) .hole-board > header,
 .round[data-small]:not([data-side]) .hole-scroll {
   touch-action: none;
+}
+.round .hole-panel {
+  padding-top: 6px;
 }
 /* There is nothing to see at the sides, and a phone would draw a bar for it over the last line. */
 .round .hole-scroll {
@@ -91,68 +107,135 @@
   transform: rotate(45deg);
 }
 
-/* ---- Small ---- */
-.round[data-small] {
-  --top-row: 46px;
+/* ---- The small board, and what else is said in the same few words: paused, something being put on the map, a hole that is done ---- */
+.brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: 10px;
 }
+.round .brief.sign {
+  padding: 0;
+  border: 0;
+}
+.round .brief .sign-club {
+  align-self: center;
+  font-size: min(38px, calc((100cqw - 60px - 116px) / (var(--chars, 6) * 0.56)));
+  line-height: 46px;
+  white-space: nowrap;
+}
+.round .brief:not(:has(.brief-far)) .sign-club {
+  grid-column: 1 / -1;
+  font-size: min(38px, calc((100cqw - 60px) / (var(--chars, 6) * 0.56)));
+}
+.brief-far {
+  align-self: center;
+  text-align: right;
+}
+.brief-far > span {
+  display: block;
+  font-size: calc(14 * var(--px));
+  line-height: calc(16 * var(--px));
+}
+.brief-far > b {
+  display: block;
+  max-width: 116px;
+  color: var(--letter);
+  font-size: min(31px, calc(116px / (var(--chars, 5) * 0.53)));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.round .brief .sign-swing {
+  grid-column: 1 / -1;
+  font-size: calc(17 * var(--px));
+  line-height: calc(22 * var(--px));
+}
+.brief .sign-swing:empty {
+  display: none;
+}
+.brief .not-sure {
+  display: inline;
+}
+.brief-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: calc(26 * var(--px));
+}
+.brief-plays {
+  margin-left: auto;
+  font-size: calc(16 * var(--px));
+  white-space: nowrap;
+}
+/* What the ball is on. As tall as a thumb, and drawn no taller than its line. */
+.lie-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block: calc((26 * var(--px) - 44px) / 2);
+  font-size: calc(16 * var(--px));
+  text-align: left;
+}
+.lie-now b {
+  color: var(--letter);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.round .sign.advice:not(.brief) .lie-now {
+  margin-block: 0;
+}
+
+/* ---- Small ---- */
 .round[data-small] .hole-panel,
 .round[data-small] .hole-panel[data-full] {
   height: auto;
   max-height: 80%;
-  padding-top: 14px;
-}
-.round[data-small] .grab {
-  top: -28px;
-}
-.round[data-small] .grab::before {
-  top: 33px;
+  padding-top: 8px;
 }
 .round[data-small] .hole-scroll {
   overflow: hidden;
 }
-/* Over the figures, so that they and the buttons stay where they are when it comes and goes. */
-.round[data-small] .round-strip {
-  order: -1;
-  border-top: 0;
-  margin-bottom: 6px;
-  border-bottom: var(--hair) solid var(--board-line);
-}
-.round[data-small] .round-strip[data-idle] {
-  display: none;
-}
-.round[data-small] .round-do {
-  padding-top: 6px;
-}
-.round[data-small] .round-do button {
-  min-height: 62px;
-}
-
-.round[data-small] [data-glance] .hole-board {
-  position: relative;
-  min-height: calc(var(--top-row) + 24 * var(--px) + 23 * var(--px));
+/* The hole on the left, and the shot beside it. As tall as the most it says in a round, so that neither the map nor a button moves. */
+.round[data-small] .hole-board {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 10px;
+  min-height: calc(46px + 48 * var(--px));
   padding: 0 2px;
 }
-.round[data-small] [data-glance] header {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 2px;
+.round[data-small] .hole-board header {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
   padding: 0;
 }
-.round[data-small] [data-glance] .hole-sign {
-  min-width: var(--top-row);
-  height: var(--top-row);
+.round[data-small] .hole-sign {
+  min-width: 50px;
+  height: 46px;
   border-radius: 13px;
-  font-size: 27px;
+  font-size: 28px;
 }
-.round[data-small] [data-glance] header .round-btn,
-.round[data-small] .advice-top .round-btn:not(.say-it) {
-  display: none;
+.round[data-small] .hole-board header > div {
+  display: block;
+  max-height: none;
+  overflow: visible;
+  text-align: center;
+}
+.round[data-small] .hole-board h1 {
+  font-size: calc(15 * var(--px));
+  line-height: calc(18 * var(--px));
+  white-space: normal;
 }
 /* Still there to be heard. */
-.round[data-small] [data-glance] header > div,
-.round[data-small]:not([data-placing]) .reading h2,
-.round[data-small] .advice-missing span {
+.round[data-small] .hole-facts {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -160,136 +243,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-
-/* The middle of the green, on the right. */
-.round[data-small] .reading {
-  position: absolute;
-  top: 0;
-  right: 2px;
-  width: 96px;
-  padding: 0;
-  border: 0;
-  text-align: right;
-}
-.round[data-small] .reading dt {
-  font-size: calc(14 * var(--px));
-  line-height: calc(15 * var(--px));
-}
-.round[data-small] .reading dd {
-  font-size: 31px;
-  line-height: 30px;
-}
-.round[data-small]:not([data-placing]) .reading dl > div:not(:only-child):not(:nth-child(2)) {
-  display: none;
-}
-/* Two figures to a spot on the map, or all three to the green while something is being put there. */
-.round[data-small] .reading:has(+ .reading) {
-  display: none;
-}
-.round[data-small] .reading + .reading,
-.round[data-small][data-placing] .reading {
-  position: static;
-  width: auto;
-  padding-left: calc(var(--top-row) + 10px);
-  text-align: left;
-}
-.round[data-small] .reading + .reading dl > div:not(:only-child):not(:nth-child(2)) {
-  display: block;
-}
-.round[data-small] .reading + .reading dt,
-.round[data-small][data-placing] .reading dt {
-  line-height: calc(18 * var(--px));
-}
-
-.round[data-small] .sign.advice {
-  padding: 0;
-  border: 0;
-}
-.round[data-small] .sign.advice .advice-top,
-.round[data-small] .sign.advice > .sign-club {
-  height: var(--top-row);
-  padding: 0 100px 0 calc(var(--top-row) + 10px);
-}
-.round[data-small] .sign.advice .advice-top .sign-club,
-.round[data-small] .sign.advice > .sign-club {
-  font-size: min(38px, calc((100cqw - var(--top-row) - 114px) / (var(--chars, 6) * 0.57)));
-  line-height: var(--top-row);
-  white-space: nowrap;
-}
-.round[data-small] .sign.advice .sign-plays {
-  min-height: 0;
-  margin: 0;
-  line-height: calc(24 * var(--px));
-}
-.round[data-small] .sign.advice .sign-plays b,
-.round[data-small] .short-run b {
-  display: block; /* or the line would grow by the difference between its letters and these */
-  font-size: calc(22px + var(--more));
-  line-height: calc(24 * var(--px));
-}
-.round[data-small] .sign.advice .sign-swing {
-  order: 1;
-  font-size: calc(17 * var(--px));
-  line-height: calc(23 * var(--px));
-}
-.round[data-small] .sign-swing .est {
-  text-indent: 0;
-}
-/* Nobody is sure of this one, and that mustn't take a tap to find out. */
-.round[data-small] .not-sure {
-  display: inline;
-}
-.round[data-small] .sign.advice .sign-plays span,
-.round[data-small] .advice-chance,
-.round[data-small] .advice-near,
-.round[data-small] .advice-past,
-.round[data-small] .advice-lies,
-.round[data-small] .advice-why,
-.round[data-small] .advice-missing ~ .advice-missing,
-.round[data-small] .short-side {
-  display: none;
-}
-/* Something the answer went without. Its words are a tap away. */
-.round[data-small] .advice-missing {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  padding: 0;
-}
-.round[data-small] .sign.advice:has(.advice-missing) .sign-swing {
-  padding-right: 26px;
-}
-/* Around the green: how far, and then where to land it, which can take two lines. */
-.round[data-small] .short-run {
-  position: absolute;
-  top: var(--top-row);
-  left: 2px;
-  padding: 0;
-  font-size: 0;
-}
-.round[data-small] .sign.advice:has(.short-run) .sign-swing {
-  text-indent: calc(66 * var(--px));
-}
-
 @media (max-height: 620px) {
-  .round[data-small] {
-    --top-row: 44px;
-  }
   .round[data-small] .hole-panel,
   .round[data-small] .hole-panel[data-full] {
-    padding-top: 12px;
     padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
-  }
-  .round[data-small] .round-do {
-    padding-top: 4px;
-  }
-  .round[data-small] .round-do button {
-    min-height: 58px;
-  }
-}
-@media (max-width: 340px) {
-  .round[data-small] .sign.advice .sign-swing {
-    font-size: calc(16 * var(--px));
   }
 }
 
@@ -327,8 +284,5 @@
   }
   .round[data-small] .hole-board {
     border-radius: 0;
-  }
-  .round[data-small] .round-strip {
-    border-bottom: var(--hair) solid var(--board-line);
   }
 }

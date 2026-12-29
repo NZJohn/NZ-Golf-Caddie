@@ -107,25 +107,32 @@ button.hole-sign {
   font-size: calc(22px + var(--more));
 }
 
+/* What to do now, right over the button that does it. Two lines tall whatever it says, so that nothing moves. */
 .round-strip {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 54px;
-  padding: 4px 4px;
+  min-height: calc(4px + 46 * var(--px));
+  padding: 3px 4px;
   border-top: var(--hair) solid var(--board-line);
-  font-size: calc(16 * var(--px));
   line-height: 1.2;
 }
-.round-strip:not(:has(.btn)) {
-  min-height: 40px;
-}
-.round-strip > span {
+.round-strip > div {
   flex: 1;
   min-width: 0;
 }
-.round-strip[data-warn] > span {
+.to-do {
+  font-size: calc(17.5 * var(--px));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.strip-note {
+  margin-top: 1px;
+  font-size: calc(15 * var(--px));
+}
+.round-strip[data-warn] .strip-note {
   color: var(--letter);
   font-weight: 600;
 }
@@ -155,6 +162,23 @@ button.hole-sign {
   grid-template-columns: 70px minmax(0, 1fr) 70px;
   gap: 8px;
   padding-top: 4px;
+}
+/* A putt, or the hole finished: as easy to hit as each other, and each about where it was a moment ago. */
+.round-do.two-ways {
+  grid-template-columns: 70px minmax(0, 1fr) minmax(0, 1fr);
+}
+.round-do.two-ways .mark {
+  padding: 0 4px;
+  font-size: min(calc(22px + var(--more)), 5.6vw);
+}
+.round-do.two-ways .mark:not(.holed) {
+  background: #fff;
+}
+/* Nothing to tap yet. It still works, for a ball hit again from the same place. */
+.round-do .mark[data-quiet] {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 2px var(--letter);
+  color: var(--letter);
 }
 .round-do.placing {
   grid-template-columns: 100px minmax(0, 1fr);
@@ -411,11 +435,7 @@ button.hole-sign {
     font-size: calc(20px + var(--more));
     line-height: 1;
   }
-  .round-strip {
-    min-height: 50px;
-    font-size: calc(15 * var(--px));
-  }
-  .round-strip[data-quiet] {
+  .round:not([data-small]) .strip-note[data-quiet] {
     display: none;
   }
   .round-do button {
@@ -497,13 +517,13 @@ button.hole-sign {
   .round .hole-board {
     padding: 4px 14px 8px;
   }
-  .round-strip {
+  .round:not([data-small]) .round-strip {
     border-top: 0;
   }
   .map-area > .map-broken {
     inset: 70px 16px 70px 84px;
   }
-  .round:not([data-small]) .round-strip[data-warn] > span {
+  .round:not([data-small]) .round-strip[data-warn] .strip-note {
     color: var(--warn-ink);
     background: var(--warn-bg);
     padding: 6px 10px;

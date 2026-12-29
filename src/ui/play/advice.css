@@ -9,7 +9,7 @@
   min-width: 0;
 }
 .round .sign.advice .sign-club {
-  font-size: min(48px, calc((100cqw - 62px) / (var(--chars, 6) * 0.58)));
+  font-size: min(48px, calc((100cqw - 86px) / (var(--chars, 6) * 0.58)));
 }
 .advice-top .round-btn {
   margin: 2px 0 0;
@@ -117,33 +117,23 @@ p.advice-chance {
   height: 20px;
   color: var(--letter);
 }
-.advice-lies {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding: 4px 0 5px;
-}
-.advice-lies button {
-  min-height: 46px;
-  padding: 2px 4px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.14);
-  font-size: calc(15 * var(--px));
+/* A button with a word under its picture. */
+.round-btn.worded {
+  width: auto;
+  min-width: 62px;
+  height: 52px;
+  padding: 0 9px;
+  align-content: center;
+  gap: 1px;
+  border-radius: 18px;
+  font-size: calc(12.5 * var(--px));
   font-weight: 600;
   line-height: 1.1;
+  white-space: nowrap;
 }
-.advice-lies button[aria-pressed='true'] {
-  background: #fff;
-  color: #000;
-  font-weight: 700;
-}
-[data-theme='outdoor'] .advice-lies button {
-  background: #000;
-  border: 2px solid #fff;
-}
-[data-theme='outdoor'] .advice-lies button[aria-pressed='true'] {
-  background: var(--letter);
-  border-color: var(--letter);
+.round-btn.worded .icon {
+  width: 24px;
+  height: 24px;
 }
 
 @container (max-width: 310px) {
@@ -151,34 +141,19 @@ p.advice-chance {
   .advice-near .on {
     display: none;
   }
-  .advice-lies button {
-    padding: 2px 0;
-    font-size: calc(14 * var(--px));
-  }
 }
 @media (max-width: 519px) and (max-height: 700px), (max-height: 420px) {
   .round .sign.advice .sign-club {
-    font-size: min(38px, calc((100cqw - 58px) / (var(--chars, 6) * 0.58)));
+    font-size: min(38px, calc((100cqw - 86px) / (var(--chars, 6) * 0.58)));
   }
   .advice-top .round-btn {
-    width: 46px;
     height: 46px;
+  }
+  .advice-top .round-btn:not(.worded) {
+    width: 46px;
   }
   .advice-near {
     font-size: calc(15 * var(--px));
-  }
-  /* Where the words run too long, these stay at the bottom of the board, over the end of them, until it is scrolled. With a
-     background that is solid all over, Chromium at times leaves a piece of the map undrawn. */
-  .advice-lies {
-    position: sticky;
-    bottom: 0;
-    background: linear-gradient(transparent, var(--board) 5px);
-  }
-}
-/* With a word about the last shot below as well, there is only room on the smallest phone for the club and how far. Those come first. */
-@media (max-width: 340px) and (max-height: 600px) {
-  .hole-panel:has(.round-strip .btn) .advice-lies {
-    position: static;
   }
 }
 @media (max-width: 519px) and (max-height: 700px), (max-height: 420px) {
@@ -217,8 +192,8 @@ p.advice-chance {
   .round .sign.advice .sign-plays span {
     display: inline;
   }
-  /* And the strip gives up its place when it only has something nice to know. */
-  .hole-panel:has(.advice-chance, .short-run) .round-strip[data-quiet] {
+  /* Something nice to know gives up its place, and the next step stays. */
+  .round:not([data-small]) .hole-panel:has(.advice-chance, .short-run) .strip-note[data-quiet] {
     display: none;
   }
 }

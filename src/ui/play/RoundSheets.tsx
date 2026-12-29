@@ -30,7 +30,7 @@ import type { Next } from './kept.ts';
 import { PENALTIES, sayShot, sayStrokes, whose } from './say.ts';
 import { ScoreEntry } from './ScoreEntry.tsx';
 
-export type Open = 'holes' | 'more' | 'battery' | 'plan' | 'shots' | 'score' | 'penalty' | 'flag' | 'note' | 'hole' | 'finish' | { shot: string };
+export type Open = 'holes' | 'more' | 'battery' | 'plan' | 'shots' | 'score' | 'wentIn' | 'penalty' | 'flag' | 'note' | 'hole' | 'finish' | { shot: string };
 export type Place = 'flag' | 'ball' | 'forgotten' | { shot: Shot };
 
 export interface SheetsProps {
@@ -64,6 +64,8 @@ export interface SheetsProps {
   search: () => void;
   /** The note for this hole, from this round or an earlier one. */
   wrote: string;
+  /** The ball may have been hit again since the last shot marked here. */
+  moved: boolean;
   /** Why the phone won't keep the screen on. */
   screenOff: string | null;
   /** The time, how long it has taken and when it will get dark. */
@@ -81,9 +83,10 @@ export function RoundSheets(p: SheetsProps) {
   };
   const shot = typeof open === 'object' && open ? (p.shots.find((s) => s.id === open.shot) ?? null) : null;
   const title = `Hole ${rh.number}`;
-  if (open === 'score') {
+  if (open === 'score' || open === 'wentIn') {
     return (
       <ScoreEntry
+        last={{ moved: p.moved, wentIn: open === 'wentIn' }}
         state={state}
         hole={rh}
         units={p.units}
@@ -189,11 +192,15 @@ function Holes({ state, me, rh, goTo }: SheetsProps) {
   );
 }
 
-function More({ state, course, hole, glance, shots, next, setNext, setOpen, place, search, save, look, changeLook, screenOff, time, wrote }: SheetsProps) {
+function More({ state, course, hole, glance, rh, shots, next, setNext, setOpen, place, search, save, look, changeLook, screenOff, time, wrote }: SheetsProps) {
   const { round } = state;
+  const last = shots.findLast((s) => !s.dead && !s.provisional);
   return (
     <>
       <Group>
+        {last && !round.practice && !isDone(state, rh.key) && (
+          <Action icon="check" colour="#c9101a" label="It went in" hint={`Shot ${shots.indexOf(last) + 1}${last.clubName ? `, ${last.clubName},` : ''} finished the hole`} onClick={() => setOpen('wentIn')} />
+        )}
         <Action icon="shot" label="Shots on this hole" value={String(shots.length)} onClick={() => setOpen('shots')} />
         <Action icon="card" colour="#b0561c" label="Scorecard" onClick={() => go(`play/${round.id}/card`)} />
         {glance && <Action icon="map" colour="#0a5bd8" label="Plan for this hole" hint={glance.plan ? planLine(glance.plan) : undefined} onClick={() => setOpen('plan')} />}

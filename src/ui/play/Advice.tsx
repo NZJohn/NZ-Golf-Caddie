@@ -5,7 +5,6 @@ import type { Option } from '../../caddie/calculator.ts';
 import type { CaddieAnswer, CaddieQuestion, Choice } from '../../caddie/caddie.ts';
 import type { SwingSize } from '../../caddie/calibrate.ts';
 import { eitherSide, goesTo, sameSetup, stillHolds, withSmart } from '../../caddie/joined.ts';
-import { LIE_NAMES } from '../../caddie/lies.ts';
 import type { Scene } from '../../caddie/scene.ts';
 import { lineOf, shotQuestion, type ShotAdvice, type ShotSetup } from '../../caddie/shot.ts';
 import type { ShortShot } from '../../caddie/short.ts';
@@ -26,7 +25,8 @@ import { Sheet } from '../layout.tsx';
 import type { Units } from '../units.ts';
 import './advice.css';
 import { SayIt, type Moment } from './SayIt.tsx';
-import { ShortGame, useShortGame } from './ShortGame.tsx';
+import { Brief, LieButton, LieKeys, sayFar } from './Brief.tsx';
+import { KIND_WORDS, landWords, ShortGame, useShortGame } from './ShortGame.tsx';
 import { ShotSheet } from './ShotSheet.tsx';
 import { useSmart, type SceneNow } from './smart.ts';
 import { clubSaid, farWords, greenSides, shortSaid, type Spoken } from './spoken.ts';
@@ -52,6 +52,8 @@ export interface AdviceProps {
   /** The target is a spot on the way, because the flag is out of reach or round a corner. */
   onTheWay?: boolean;
   lie: Lie;
+  /** False when nobody knows what the ball is on, and `lie` is only what the club was worked out for. */
+  lieKnown?: boolean;
   onLie: (lie: Lie) => void;
   /** The forecast for now, and how long ago it was fetched. */
   weather: WeatherHour | null;
@@ -66,6 +68,10 @@ export interface AdviceProps {
   club?: PickedClub | null;
   onClub?: (club: PickedClub | null) => void;
   competition: boolean;
+  /** The small board, with only what someone new needs. */
+  small?: boolean;
+  /** On the green: how far to the flag, and nothing else. */
+  putting?: boolean;
   /** The ground round the hole, for the smart caddie. Null, and only the plain advice shows. */
   scene?: SceneNow;
   /** Metres to go before the smart caddie is asked again, while they walk. */
@@ -136,7 +142,8 @@ export function Advice(p: AdviceProps) {
     ],
   );
   const [tries, setTries] = useState(0);
-  const ask = competition || !bag || terrain === undefined ? null : ({ kind: 'shot', bag, clubs, question, tries } as const);
+  const putting = !!p.putting;
+  const ask = competition || !bag || putting || terrain === undefined ? null : ({ kind: 'shot', bag, clubs, question, tries } as const);
   const { reply, asked, failed } = useAsk<'shot'>(ask);
   // Nobody should have to do anything about a background worker the phone has shut down.
   useEffect(() => {
@@ -144,18 +151,20 @@ export function Advice(p: AdviceProps) {
     const t = window.setTimeout(() => setTries(tries + 1), 400 * (tries + 1));
     return () => window.clearTimeout(t);
   }, [failed, tries]);
-  const latest: ShotAdvice | null = ask ? reply : competition || !bag ? { kind: 'distance', distanceM: question.distanceM } : null;
-  useEffect(() => p.onAdvice?.(latest), [latest?.kind, reply]);
+  // A putt needs no working out, so it is there at once, and stays when they come back to it.
+  const putt = useMemo(() => (putting && !competition ? ({ kind: 'short', distanceM: question.distanceM, climbM: null, where: 'green' } as const) : null), [putting, competition, question.distanceM]);
+  const latest: ShotAdvice | null = putt ?? (ask ? reply : competition || !bag ? { kind: 'distance', distanceM: question.distanceM } : null);
+  useEffect(() => p.onAdvice?.(latest), [latest?.kind, reply, putt]);
   const passed = useRef(new Set<ShotAdvice>());
   const settled = useRef(false);
   if (latest && !settled.current) {
     settled.current = passed.current.size >= MOST_MOVES || (!p.moves?.(latest) && Math.abs(latest.distanceM - question.distanceM) < 3);
     if (!settled.current) passed.current.add(latest);
   }
-  const advice = settled.current ? latest : null;
+  const advice = putt ?? (settled.current ? latest : null);
 
   // Close in, it is where to land it that matters, and the shorter swings have no say.
-  const short = useShortGame({ ...p, wind });
+  const short = useShortGame({ ...p, wind, competition: competition || putting });
   useEffect(() => p.onShort?.(short?.shot ?? null), [short?.shot]);
 
   // The plain club is worked out first, and the smart caddie is only asked after it.
@@ -201,7 +210,7 @@ export function Advice(p: AdviceProps) {
     return stance && stanceReason(stance);
   }, [!joined, smartAsked, p.scene]);
 
-  const [open, setOpen] = useState<'shot' | 'why' | null>(null);
+  const [open, setOpen] = useState<'shot' | 'why' | 'lie' | null>(null);
   const setup = asked?.question.setup ?? question.setup;
   // A laser gives how far the flag is, and not the spot the shot is going to instead. That can be another way to the wind as well.
   const s = joined && goes ? { ...setup, target: goes, laserM: null } : setup;
@@ -221,21 +230,42 @@ export function Advice(p: AdviceProps) {
   const words = useMemo(() => (talks ? toSay({ ...p, onTheWay }, short?.shot ?? null, shown, joined && smart, s, question.distanceM) : null), [talks, short?.shot, shown, s, u, onTheWay, p.flag, question.distanceM]);
   const spoken = words && { ...words, settled: !coming };
 
+  const sayIt = talks && <SayIt settings={settings.voice!} spoken={spoken} accuracyM={p.accuracyM ?? null} moment={p.moment!} />;
+  const lieNow = !competition && advice && !holding && lie !== 'tee' && <LieButton lie={p.lieKnown === false ? null : lie} open={open === 'lie'} onTap={() => setOpen(open === 'lie' ? null : 'lie')} />;
+  const pickLie = (l: Lie) => (setOpen(null), p.onLie(l));
   return (
-    <section className="sign advice" aria-busy={!advice || holding || undefined} aria-label={competition ? 'Distance' : 'Club'}>
-      <div className="advice-top">
-        <Head advice={shown} name={short?.shot.clubName} units={u} distanceM={question.distanceM} />
-        {talks && <SayIt settings={settings.voice!} spoken={spoken} accuracyM={p.accuracyM ?? null} moment={p.moment!} />}
-        <button className="round-btn" aria-label={competition ? 'Club and laser distance' : 'Change this shot, or see the working'} onClick={(e) => (e.currentTarget.focus(), setOpen('shot'))}>
-          <Icon name="tune" />
-        </button>
-      </div>
-      {short && <ShortGame now={short} distanceM={question.distanceM} units={u} />}
-      {shown && <Body {...p} onTheWay={onTheWay} advice={shown} s={s} forecast={wind} smart={joined && smart} past={past} slope={slope} coming={coming} onWhy={() => setOpen('why')} />}
-      {!competition && advice && !holding && lie !== 'tee' && <Lies {...p} />}
+    <>
+      {p.small ? (
+        <Small {...p} advice={shown} short={short?.shot ?? null} smart={joined && smart} onTheWay={onTheWay} distanceM={question.distanceM} busy={!advice || holding} lieNow={lieNow} sayIt={sayIt} />
+      ) : (
+        <section className="sign advice" aria-busy={!advice || holding || undefined} aria-label={competition ? 'Distance' : 'Club'}>
+          <div className="advice-top">
+            <Head advice={shown} name={short?.shot.clubName} units={u} distanceM={question.distanceM} putting={putting} />
+            {sayIt}
+            <button className="round-btn worded" aria-label={competition ? 'Club, laser: change them for this shot' : 'Club, wind: change this shot, or see the working'} onClick={(e) => (e.currentTarget.focus(), setOpen('shot'))}>
+              <Icon name="tune" />
+              {competition ? 'Club, laser' : 'Club, wind'}
+            </button>
+          </div>
+          {putting ? (
+            <p className="sign-plays">
+              <b>{sayFar(question.distanceM, u)}</b> <span>To the flag.</span>
+            </p>
+          ) : (
+            <>
+              {short && <ShortGame now={short} distanceM={question.distanceM} units={u} />}
+              {shown && <Body {...p} onTheWay={onTheWay} advice={shown} s={s} forecast={wind} smart={joined && smart} past={past} slope={slope} coming={coming} onWhy={() => setOpen('why')} />}
+            </>
+          )}
+          {lieNow}
+        </section>
+      )}
       {/* Out of the board, or its white letters would come along. */}
       {createPortal(
         <>
+          <Sheet open={open === 'lie' && !competition} onClose={() => setOpen((was) => (was === 'lie' ? null : was))} title="What is your ball on?">
+            <LieKeys lie={p.lieKnown === false ? null : lie} near={distanceM(from, p.flag ?? target) < 45} onLie={pickLie} />
+          </Sheet>
           <Sheet open={open === 'shot'} onClose={() => setOpen(null)} title="This shot">
             <ShotSheet {...p} advice={shown} asked={s} windNow={wind} />
           </Sheet>
@@ -245,7 +275,70 @@ export function Advice(p: AdviceProps) {
         </>,
         document.body,
       )}
-    </section>
+    </>
+  );
+}
+
+interface SmallProps extends AdviceProps {
+  advice: ShotAdvice | null;
+  short: ShortShot | null;
+  smart: CaddieAnswer | null;
+  /** To the target. The flag can be further. */
+  distanceM: number;
+  busy: boolean;
+  lieNow: React.ReactNode;
+  sayIt: React.ReactNode;
+}
+/** A club that has to do this much more or less than the distance says has it said, or the club would look wrong. */
+const WORTH_M = 5;
+function Small({ advice, short, smart, onTheWay, distanceM: there, busy, lieNow, sayIt, units: u, flag, from, picked, laserM, competition, putting }: SmallProps) {
+  // One figure, and it is to the flag, unless they picked somewhere else to hit it.
+  const ring = !!picked && !!onTheWay;
+  const farM = ring || !flag || laserM ? there : distanceM(from, flag);
+  const to = ring ? 'To the ring' : 'To the flag';
+  const far = sayFar(farM, u);
+  const foot = (lieNow || sayIt) && (
+    <>
+      {lieNow}
+      {sayIt}
+    </>
+  );
+  if (competition || advice?.kind === 'distance') return <Brief big={far} label="Distance" foot={foot || undefined}>{to}</Brief>;
+  const it = { to, far, label: 'Club', busy };
+  if (putting) return <Brief {...it} big="Putt" foot={foot || undefined} />;
+  if (short)
+    return (
+      <Brief {...it} big={short.clubName} foot={foot || undefined}>
+        {KIND_WORDS[short.kind]}. {short.kind !== 'putt' && <b>{landWords(short, u)}.</b>} <Estimate />
+      </Brief>
+    );
+  if (!advice) return <Brief {...it} big="…" foot={foot || undefined} />;
+  if (advice.kind !== 'advice') return <Brief {...it} big={advice.kind === 'short' ? CLOSE[advice.where] : 'No club'} foot={foot || undefined}>{advice.kind === 'short' ? 'Shorter than any swing in your bag.' : PROBLEMS[advice.problem]}</Brief>;
+  const { best, verdict, playsLike } = advice.answer;
+  const plays = verdict === 'ok' && !onTheWay && playsLike && Math.abs(playsLike.total - advice.distanceM) >= WORTH_M ? playsLike.total : null;
+  const at = onTheWay ? 'the ring' : 'the flag';
+  const off = u.show(Math.abs(best.drift));
+  return (
+    <Brief
+      {...it}
+      big={best.name}
+      foot={
+        <>
+          {lieNow}
+          {plays !== null && <span className="brief-plays">Plays like {u.say(plays)}</span>}
+          {sayIt}
+        </>
+      }
+    >
+      {best.size !== 'full' && `${SWING_WORDS[best.size]}. `}
+      <b>{off < 1 ? `Aim at ${at}` : `Aim ${u.say(Math.abs(best.drift))} ${best.drift > 0 ? 'left' : 'right'} of ${at}`}.</b>
+      {smart?.confidence === 'low' && (
+        <span className="not-sure">
+          {' '}
+          <Estimate>Not sure</Estimate>
+        </span>
+      )}
+    </Brief>
   );
 }
 
@@ -254,8 +347,8 @@ const to = (a: Advised, there: ShotAdvice): Advised =>
   there.kind === 'advice' ? there : { ...a, distanceM: there.distanceM, climbM: there.kind === 'distance' ? null : there.climbM, answer: { ...a.answer, verdict: 'ok', playsLike: null } };
 
 /** The biggest words on the screen: the club, or how far when there is no club to give. */
-function Head({ advice, name, units: u, distanceM: d }: { advice: ShotAdvice | null; name?: string | undefined; units: Units; distanceM: number }) {
-  const text = name ?? (advice?.kind === 'advice' ? advice.answer.best.name : u.say(advice?.distanceM ?? d));
+function Head({ advice, name, units: u, distanceM: d, putting }: { advice: ShotAdvice | null; name?: string | undefined; units: Units; distanceM: number; putting: boolean }) {
+  const text = putting ? 'Putt' : name ?? (advice?.kind === 'advice' ? advice.answer.best.name : u.say(advice?.distanceM ?? d));
   return (
     <p className="sign-club" style={{ '--chars': text.length } as React.CSSProperties}>
       {text}
@@ -412,20 +505,3 @@ const Finish = ({ o, on, risk, units }: { o: Option; on: boolean; risk: string |
 /** "About 60% hit the green. Front bunker in play. High confidence." */
 const likely = ({ best, confidence }: CaddieAnswer, { known }: Scene, toFlag: boolean, s: ShotSetup): string =>
   [chanceWords(best.chances, known, toFlag), best.risk?.replace(/\.$/, ''), confidenceWords(confidence, s)].filter(Boolean).join('. ') + '.';
-
-/** The likely ones, a tap each. The rest are behind the button. */
-function Lies({ lie, onLie, from, target }: AdviceProps) {
-  // Which bunker it is depends on how far there is to go, and the player just knows they are in sand. One beside another hole's
-  // green can still be a long way from this one.
-  const usual: Lie[] = ['fairway', 'lightRough', 'heavyRough', distanceM(from, target) < 45 ? 'greensideBunker' : 'fairwayBunker'];
-  const four = usual.includes(lie) ? usual : [lie, ...usual.filter((l) => l !== (lie === 'green' ? 'heavyRough' : 'fairwayBunker'))].slice(0, 4);
-  return (
-    <div className="advice-lies" role="group" aria-label="Your ball is on">
-      {four.map((l) => (
-        <button key={l} aria-pressed={l === lie} onClick={() => onLie(l)}>
-          {l === 'fairwayBunker' || l === 'greensideBunker' ? 'Bunker' : LIE_NAMES[l]}
-        </button>
-      ))}
-    </div>
-  );
-}

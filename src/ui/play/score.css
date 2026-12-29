@@ -111,6 +111,47 @@
     font-size: calc(15 * var(--px));
   }
 }
+/* What was counted, in the words of the score, and the one question the marks leave open. */
+.score header .score-count {
+  color: var(--ink);
+  font-size: calc(18 * var(--px));
+  font-weight: 700;
+  line-height: 1.25;
+}
+.how-many h4 {
+  margin: 0 0 6px;
+  font-size: calc(24px + var(--more));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.how-many .keys button {
+  min-height: 66px;
+  font-size: calc(32px + var(--more));
+}
+.how-many p,
+.score-or,
+.score-note {
+  color: var(--soft);
+  font-size: calc(15 * var(--px));
+  line-height: 1.25;
+}
+.how-many p {
+  padding-top: 6px;
+}
+.score-or {
+  padding-top: 7px;
+  border-top: var(--hair) solid var(--line);
+}
+/* The number for everyone who marked their shots is worked out, so these are only for putting it right. */
+.how-many ~ .keys button {
+  min-height: 50px;
+  font-size: calc(23px + var(--more));
+}
+.scores-foot .btn:disabled {
+  opacity: 1;
+  background: var(--fill);
+  color: var(--soft);
+}
 [data-theme='outdoor'] .score {
   border: 2px solid #000;
 }

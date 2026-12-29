@@ -74,7 +74,7 @@
 
 /* The picture is the first thing to go where the board is short, or has something to say about the last shot. */
 @media (max-width: 519px) and (max-height: 880px) {
-  .hole-panel:has(.round-strip:not([data-quiet])) .short-side {
+  .hole-panel:has(.strip-note:not([data-quiet])) .short-side {
     display: none;
   }
 }

@@ -1,9 +1,10 @@
 /**
- * The green panel of the round screen. It has two sizes, and the map gets the rest: all of it, or small, with the club, how far
- * and the big button only. On a wide screen the small one is a card in the corner of a map that covers both halves.
+ * The green panel of the round screen. It has two sizes, and the map gets the rest: small, with the club, how far, what to do next
+ * and the big button only, which is what everyone starts with, or all of it. On a wide screen the small one is a card in the corner of a map that covers both halves.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { announce } from '../announce.tsx';
+import { Icon } from '../controls.tsx';
 import { Tool, useEdges } from '../courses/board.tsx';
 
 type Ref = RefObject<HTMLElement | null>;
@@ -11,9 +12,9 @@ type Ref = RefObject<HTMLElement | null>;
 const KEY = 'golf-caddie-big-map';
 const isSmall = (): boolean => {
   try {
-    return localStorage.getItem(KEY) === '1';
+    return localStorage.getItem(KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 };
 const remember = (small: boolean): void => {
@@ -31,7 +32,7 @@ const DRAG_PX = 9;
 const FLICK = 0.35;
 const SLIDE_MS = 240;
 /** About how tall the small panel is, until it has been seen. */
-const SMALL_PX = 190;
+const SMALL_PX = 235;
 
 interface Drag {
   id: number;
@@ -87,7 +88,7 @@ export function usePanel(area: Ref, panel: Ref, side: boolean) {
       setTurns((n) => n + 1);
       if (to === was) return;
       remember(to);
-      announce(to ? 'Bigger map. The club and the distance are under it.' : 'Smaller map.');
+      announce(to ? 'Bigger map. The club and the distance are under it.' : 'The whole board.');
     },
     [side],
   );
@@ -155,17 +156,24 @@ export function usePanel(area: Ref, panel: Ref, side: boolean) {
   return { small, edges, toggle, turns, moving, on: { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onClickCapture: click } };
 }
 
-/** The bar at the top of the panel, to tap or to drag. */
-export const Grab = ({ small, onTap }: { small: boolean; onTap: () => void }) => <button className="grab" aria-label="Hole details" aria-expanded={!small} onClick={onTap} />;
+/** The tab at the top of the panel, to tap or to drag. */
+export const Grab = ({ small, onTap }: { small: boolean; onTap: () => void }) => (
+  <button className="grab" onClick={onTap}>
+    <span>
+      {small ? 'More' : 'Bigger map'}
+      <Icon name={small ? 'up' : 'down'} />
+    </span>
+  </button>
+);
 
 export const SizeTool = ({ small, onTap }: { small: boolean; onTap: () => void }) => (
-  <Tool icon={small ? 'smaller' : 'bigger'} text={small ? 'Smaller' : 'Bigger'} label={small ? 'Smaller map' : 'Bigger map'} open={small} onClick={onTap} />
+  <Tool icon={small ? 'smaller' : 'bigger'} text={small ? 'More' : 'Bigger'} label={small ? 'More: a smaller map and the whole board' : 'Bigger map'} onClick={onTap} />
 );
 
 /** Room for the word that says there is more. */
 const SIGN_PX = 22;
 /** What a golfer needs most. The word gives up its place for these, and then only the bar at the side says so. */
-const NEEDED = '.sign-club, .sign-swing, .sign-plays b, .short-run b, .advice-lies, .reading dd';
+const NEEDED = '.sign-club, .sign-swing, .sign-plays b, .short-run b, .lie-now, .reading dd';
 
 /**
  * No line of the board is ever cut across its letters. One that doesn't fit is left out whole. A word in its place says that
@@ -183,7 +191,7 @@ export function WholeLines({ scroller, moving, turns }: { scroller: RefObject<HT
       top.current!.hidden = bottom.current!.hidden = bar.current!.hidden = true;
       if (el.scrollHeight <= el.clientHeight + 1) return;
       const box = el.getBoundingClientRect();
-      const lies = el.querySelector('.advice-lies');
+      const lies = el.querySelector('.lie-now');
       const at = lies?.getBoundingClientRect();
       // On a short phone the lies stay at the bottom, over the end of the words. Their own edge is a soft one, a few pixels deep.
       const held = !!at && getComputedStyle(lies!).position === 'sticky' && at.bottom > box.bottom - 2;

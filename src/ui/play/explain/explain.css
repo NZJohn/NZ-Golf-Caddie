@@ -22,7 +22,7 @@
   }
 }
 @media (max-width: 519px) and (max-height: 620px) {
-  .round:not([data-practice]) .map-size {
+  .round:not([data-practice]) .map-menu {
     bottom: calc(var(--panel) + 4px);
   }
   /* So the credit goes beside it. */
