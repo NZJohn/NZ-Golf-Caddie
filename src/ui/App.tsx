@@ -4,6 +4,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import type { Club } from '../bag/model.ts';
 import { useCompetition, useCompetitionKnown } from '../store/competition.ts';
 import { bagClubs, db, getSettings, unfinished } from '../store/db.ts';
+import { loadTerrain } from '../store/courses.ts';
 import { useRangeWaiting } from '../store/heldRange.ts';
 import { askQuietly } from '../store/keep.ts';
 import { useLearned, useWithScatter } from '../store/learned.ts';
@@ -15,7 +16,7 @@ import { Icon } from './controls.tsx';
 import { CoursesArea, coversTabs, keepsPlace } from './courses/CoursesArea.tsx';
 import { Announcer } from './announce.tsx';
 import { LockedScreen } from './play/Competition.tsx';
-import { PlayArea } from './play/PlayArea.tsx';
+import { fetchRound, PlayArea } from './play/PlayArea.tsx';
 import { Panes, useWide } from './layout.tsx';
 import { isIPhone, isInstalled } from './phone.ts';
 import { QuickSetup } from './QuickSetup.tsx';
@@ -48,7 +49,11 @@ const FORGOTTEN_MS = 12 * 3_600_000;
 async function openOnRound(): Promise<void> {
   if (!/^#?\/?(play\/?)?$/.test(location.hash)) return;
   const going = (await unfinished()).sort((a, b) => b.startedAt - a.startedAt).find((r) => !r.practice);
-  if (going) swap(Date.now() - going.updatedAt < FORGOTTEN_MS ? `play/${going.id}` : 'play');
+  if (!going) return;
+  const now = Date.now() - going.updatedAt < FORGOTTEN_MS;
+  // The club waits for the heights, so they are unpacked while the screen is being put together. If either fails, the screen asks again.
+  if (now) for (const early of [fetchRound(), loadTerrain(going.courseId)]) early.catch(() => undefined);
+  swap(now ? `play/${going.id}` : 'play');
 }
 
 export function App() {

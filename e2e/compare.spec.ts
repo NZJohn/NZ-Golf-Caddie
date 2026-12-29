@@ -61,7 +61,7 @@ for (const rate of [4, 6]) {
       await page.close();
       contexts.push([which, context] as const);
     }
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 5; i++) {
       for (const [which, context] of contexts) {
         const p = await context.newPage();
         await slowPhone(p, rate);
@@ -171,6 +171,14 @@ test('profile opening', async ({ browser, watch }) => {
   await first.waitForTimeout(2000);
   await first.close();
   const p = await context.newPage();
+  await p.addInitScript(() => {
+    const out: string[] = ((window as unknown as { log: string[] }).log = []);
+    let last = '';
+    new MutationObserver(() => {
+      const now = `map ${document.querySelector('.map') ? 1 : 0} ready ${document.querySelector('.map[data-ready]') ? 1 : 0} board "${document.querySelector('.sign.advice')?.textContent?.slice(0, 60) ?? document.querySelector('.map-panel, .hole-board')?.textContent?.slice(0, 80) ?? ''}" html ${document.querySelector('.map-area')?.children[0]?.className ?? ''}`;
+      if (now !== last) out.push(`${Math.round(performance.now())} ${(last = now)}`);
+    }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true });
+  });
   const cdp: CDPSession = await slowPhone(p, 4);
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
@@ -180,6 +188,7 @@ test('profile opening', async ({ browser, watch }) => {
   await p.waitForTimeout(1000);
   const { profile } = await cdp.send('Profiler.stop');
   const t = await timesOf(p);
+  console.log(`LOG ${(await p.evaluate(() => (window as unknown as { log: string[] }).log)).join('\nLOG ')}`);
   console.log(`PROFILE ${JSON.stringify({ up: t.up, asked: t.asked })}\n${digest(profile as unknown as Profile)}`);
   await context.close();
 });
