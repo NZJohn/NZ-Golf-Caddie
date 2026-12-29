@@ -82,7 +82,7 @@ export function level(s: ShotFact, k: Swung, { lies, windGrowsWithHeight = false
   const ground: Ground = (x) => (x < near ? (there(near) * Math.max(0, x)) / near : there(x));
   const grip = LONG_GRASS.has(s.after) ? GRIPPED : 1;
   const run = (l: Landing): number =>
-    l.hitWhileRising ? 0 : runOut(ground, l.carry, 0, grip * roll({ base: k.run * k.carryM, baseLandingDeg: k.landingDeg, landingDeg: l.landingDeg, firmness: 'normal', slope }));
+    l.hitWhileRising ? 0 : runOut(ground, l.carry, 0, grip * roll({ base: k.run * l.carry, baseLandingDeg: k.landingDeg, landingDeg: l.landingDeg, firmness: 'normal', slope }));
   const got = back(swing, (v) => onSlope(swing(v), stance), k, air, ground, longM, run);
   if (got === null) return null;
   const level = stance.upPct || stance.rightPct ? back(swing, swing, k, air, ground, longM, run) : got;

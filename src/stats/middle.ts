@@ -29,6 +29,8 @@ export interface Middle {
   unsureM: number;
   /** For each shot, whether it was most likely a good one. */
   good: boolean[];
+  /** How well these figures explain the shots: the log of how likely they make them. */
+  fits: number;
 }
 
 /** What a badly caught shot keeps of its distance, in steps as likely as each other. The caddie's own figures. */
@@ -46,7 +48,14 @@ export function middleOf(shots: Seen[], usual: Usual): Middle | null {
   return from[1]!.fits > from[0]!.fits + 1e-6 ? from[1]! : from[0]!;
 }
 
-function fit(shots: Seen[], usual: Usual, start: number): Middle & { fits: number } {
+/**
+ * How many times over two in three (1, 2, 3 "sigmas") the shots speak against the middle being at `m`. The scatter and the share of
+ * bad ones may be whatever suits `m` best, so a run of bad luck isn't taken for a shorter club.
+ */
+export const against = (shots: Seen[], usual: Usual, found: Middle, m: number): number => Math.sqrt(2 * Math.max(0, found.fits - fit(shots, usual, m, true).fits));
+
+/** `held` keeps the middle where it starts. */
+function fit(shots: Seen[], usual: Usual, start: number, held = false): Middle {
   let [m, spread, bad] = [start, usual.scatterM ** 2, usual.bad];
   const good = new Float64Array(shots.length);
   let [known, fits] = [0, 0];
@@ -81,7 +90,7 @@ function fit(shots: Seen[], usual: Usual, start: number): Middle & { fits: numbe
       known += pull2 - pull * pull;
     });
     known = under - known;
-    const next = top / under;
+    const next = held ? m : top / under;
     const wider = (gap + KNOWN * usual.scatterM ** 2) / (sure + KNOWN);
     const worse = (poor + KNOWN_BAD * usual.bad) / (all + KNOWN_BAD);
     const moved = Math.abs(next - m) + Math.abs(Math.sqrt(wider) - Math.sqrt(spread)) + 10 * Math.abs(worse - bad);
