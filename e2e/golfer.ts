@@ -158,7 +158,7 @@ export const bestClub = (page: Page): Locator => answerLine(page, CLUB_NAME).fir
 /** "Full swing. Aim 4 m left." */
 export const swingLine = (page: Page): Locator => answerLine(page, /swing\. Aim /);
 /** "128 m, plays 141 Uphill 6 m and into the wind." */
-export const playsLine = (page: Page): Locator => answerLine(page, /^\d+ (m|yd)/);
+export const playsLine = (page: Page): Locator => answerLine(page, /^\d+\s(m|yd)/);
 /** The recommended club and the ones either side, with where each would finish. */
 export const optionRow = (page: Page, club: string): Locator =>
   page.getByRole('main').getByRole('listitem').filter({ hasText: new RegExp(`^${escape(club)}.*(past|short|right on it)$`, 's') });

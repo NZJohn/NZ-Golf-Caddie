@@ -127,29 +127,35 @@ test('a backup skips the rest: that is someone who knows the app', async ({ page
   }
 });
 
-test('someone with things on the phone but no bag is asked for their clubs and nothing more', async ({ page }) => {
-  await page.goto('./');
-  await expect(firstScreen(page)).toBeVisible();
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        const open = indexedDB.open('golf-caddie');
-        open.onsuccess = () => {
-          const t = open.result.transaction('myCourses', 'readwrite');
-          t.objectStore('myCourses').put({ id: 'wanaka-golf-club', favourite: true, openedAt: 1, updatedAt: 1 });
-          t.oncomplete = () => (open.result.close(), done());
-        };
-      }),
-  );
-  await openAgain(page);
-  await expect(heading(page, 'What’s in your bag?')).toBeVisible();
-  await expect(next(page)).toHaveCount(0);
-  await button(page, 'Next').tap();
-  for (const [club, metres] of Object.entries(KNOWN)) await page.getByRole('textbox', { name: `${club} carry` }).fill(String(metres));
-  await button(page, 'Done').tap();
-  await expect(heading(page, 'My bag')).toBeVisible();
-  expect(await kept(page)).toBeNull();
-});
+for (const [what, table, record] of [
+  ['a favourite course', 'myCourses', { id: 'wanaka-golf-club', favourite: true, openedAt: 1, updatedAt: 1 }],
+  ['an old round', 'rounds', roundOf('old', { bagId: null, finishedAt: Date.now() - 1000 })],
+] as const) {
+  test(`someone with ${what} on the phone but no bag is asked for their clubs and nothing more`, async ({ page }) => {
+    await page.goto('./');
+    await expect(firstScreen(page)).toBeVisible();
+    await page.evaluate(
+      ([to, row]) =>
+        new Promise<void>((done) => {
+          const open = indexedDB.open('golf-caddie');
+          open.onsuccess = () => {
+            const t = open.result.transaction(to, 'readwrite');
+            t.objectStore(to).put(row);
+            t.oncomplete = () => (open.result.close(), done());
+          };
+        }),
+      [table, record] as [string, object],
+    );
+    await openAgain(page, '#shot');
+    await expect(heading(page, 'What’s in your bag?')).toBeVisible();
+    await expect(next(page)).toHaveCount(0);
+    await button(page, 'Next').tap();
+    for (const [club, metres] of Object.entries(KNOWN)) await page.getByRole('textbox', { name: `${club} carry` }).fill(String(metres));
+    await button(page, 'Done').tap();
+    await expect(heading(page, 'My bag')).toBeVisible();
+    expect(await kept(page)).toBeNull();
+  });
+}
 
 test('someone who had to start clean is not new, and is shown the way back to what they had', async ({ page }) => {
   await page.goto('./');

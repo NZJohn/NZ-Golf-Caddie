@@ -30,7 +30,7 @@ export default function Help({ id }: { id?: string | undefined }) {
           <input
             type="search"
             aria-label="Search help"
-            placeholder="A word or two, such as flag"
+            placeholder="A word, such as flag"
             autoComplete="off"
             enterKeyHint="search"
             value={text}

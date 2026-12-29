@@ -38,8 +38,8 @@ export const ANSWERS: [title: string, answers: Answer[]][] = [
         id: 'map',
         question: 'Can I make the map bigger?',
         says: [
-          'Yes. Tap *Bigger map* beside it, or drag the green panel down. The panel shrinks to the main figures and the map takes the rest.',
-          'Tap *Smaller map*, or drag the panel up, to bring it all back. It stays the way you leave it.',
+          'Yes. Tap *Bigger* beside it, or drag the green panel down. The panel shrinks to the main figures and the map takes the rest.',
+          'Tap *Smaller*, or drag the panel up, to bring it all back. The app remembers which one you like.',
         ],
         also: 'larger big full screen small panel board size zoom hide shrink normal',
       },
