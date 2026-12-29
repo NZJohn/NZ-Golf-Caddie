@@ -95,4 +95,3 @@ test('with no GPS, a hole that has a score gets no more shots: the big button go
   await mark.tap();
   await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'shot', shot: { hole: second.key, lie: 'tee' } });
 });
-});
