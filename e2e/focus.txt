@@ -1,3 +1,0 @@
-e2e/range.spec.ts
-e2e/lost.spec.ts
-e2e/units-and-screen.spec.ts
