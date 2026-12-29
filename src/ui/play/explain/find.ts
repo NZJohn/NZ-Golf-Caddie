@@ -101,6 +101,9 @@ export function find(root: HTMLElement): Found[] {
       : [{ text: label.replace(/[ \n]+/g, ' ').trim(), boxes: el.matches('.grab') ? [barOf(el)] : pin || el.matches('button, div, svg') ? [boxOf(el)] : linesOf(at, 0, text.length) }];
     parts.forEach((part, j) => {
       let boxes = part.boxes.map((b) => clip(el, b)).filter((b) => b !== null);
+      // On the small board only the sign of it is left, with its words still there to be heard.
+      const sign = !boxes.length && !j && el.querySelector('svg');
+      if (sign) boxes = [clip(sign, boxOf(sign))].filter((b) => b !== null);
       if (!boxes.length) return;
       // Under the board, or under a button, it isn't there to be seen.
       if (pin && over.some((o) => holds(o, ...middleOf(boxes[0]!)))) return;
@@ -115,9 +118,13 @@ export function find(root: HTMLElement): Found[] {
 }
 /** The smallest thing under a finger, or the nearest one within `reach` of it. */
 export function under(all: Found[], x: number, y: number, reach: number): Found | null {
-  const size = (f: Found) => f.boxes.reduce((s, b) => s + (b.right - b.left) * (b.bottom - b.top), 0);
+  const area = (b: Box) => (b.right - b.left) * (b.bottom - b.top);
+  const size = (f: Found) => f.boxes.reduce((s, b) => s + area(b), 0);
   const hit = all.filter((f) => f.boxes.some((b) => holds(b, x, y)));
   if (hit.length) return hit.reduce((a, b) => (size(b) < size(a) ? b : a));
+  // Beside the words, in the block they are in.
+  const block = all.filter((f) => f.boxes.length && !f.el.closest('.map') && holds(boxOf(f.el), x, y));
+  if (block.length) return block.reduce((a, b) => (area(boxOf(b.el)) < area(boxOf(a.el)) ? b : a));
   const off = (b: Box) => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
   const near = all.map((f) => ({ f, d: Math.min(...f.boxes.map(off)) })).filter((n) => n.d <= reach);
   return near.length ? near.reduce((a, b) => (b.d < a.d ? b : a)).f : null;

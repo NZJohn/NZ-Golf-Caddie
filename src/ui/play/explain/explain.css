@@ -4,32 +4,33 @@
   top: calc(env(safe-area-inset-top) + 62px);
   left: max(10px, env(safe-area-inset-left));
 }
+.explain-btn,
+.explain-off {
+  padding: 0;
+}
 /* The plan is under the practice bar, and not beside Back. */
 .round[data-practice] .plan-card {
   margin-left: 58px;
 }
-/* Between Back and the button for a bigger map, which on a short phone has to make room. */
+/* Between Back and the button for a bigger map. On a short phone all three only just fit. */
 @media (max-width: 519px) and (max-height: 700px) {
-  .explain-btn {
-    top: calc(env(safe-area-inset-top) + 60px);
+  .explain-btn,
+  .explain-off {
+    top: calc(env(safe-area-inset-top) + 59px);
+    left: calc(max(10px, env(safe-area-inset-left)) + 2px);
+    min-width: 44px;
+    min-height: 44px;
   }
-  .round:has(.explain-btn) .map-size {
+}
+@media (max-width: 519px) and (max-height: 620px) {
+  .round:not([data-practice]) .map-size {
     bottom: calc(var(--panel) + 4px);
   }
-  .round:has(.explain-btn):not([data-side]):is([data-practice], :has(.plan-card)) .map-credit {
+  /* So the credit goes beside it. */
+  .round:has(.plan-card):not([data-practice]) .map-credit {
     left: calc(max(10px, env(safe-area-inset-left)) + 68px);
     max-width: calc(100% - 156px);
   }
-}
-/* Side by side, that button is up here as well. */
-@media (min-width: 700px), (min-width: 520px) and (orientation: landscape) {
-  .explain-btn {
-    top: calc(env(safe-area-inset-top) + 132px);
-  }
-}
-.explain-btn,
-.explain-off {
-  padding: 0;
 }
 
 /* Room for the bar, so that it covers nothing anyone might ask about. */

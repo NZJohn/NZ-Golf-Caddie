@@ -61,8 +61,11 @@ export function because(board: string): string {
     /into the wind/.test(t) && 'the wind is against you',
     /\bdownwind/.test(t) && 'the wind helps',
     /across from the/.test(t) && 'there’s a wind from the side',
-    /(?:from (?:light|heavy) rough|out of sand|off bare ground|under trees)/.test(t) && 'of where your ball is lying',
-    /off an? (?:uphill|downhill|side) (?:lie|slope)/.test(t) && 'of the slope you’re standing on',
+    /from (?:light|heavy) rough/.test(t) && 'you’re in the rough',
+    /out of sand/.test(t) && 'you’re in sand',
+    /off bare ground/.test(t) && 'you’re on bare ground',
+    /under trees/.test(t) && 'you’re under trees',
+    /off an? (?:uphill|downhill|side) (?:lie|slope)/.test(t) && 'you’re on a slope',
     /heavy, cold air/.test(t) && 'cold air slows the ball',
     /warm or thin air/.test(t) && 'the ball flies further in this air',
   ].filter((x) => x !== false);
@@ -161,18 +164,15 @@ const TOP: Thing[] = [
 
 const TOOLS: Thing[] = [
   {
-    id: 'tool', at: '.map-tools .tool',
+    id: 'tool', at: '.map-tools .tool, .map-size .tool',
     say: (t, n) =>
       /flag/i.test(t)
         ? { name: 'Flag', says: ['Tells the app where the flag is on the green today: front, middle, back, or a spot you pick.', n.strict ? 'The distance to the flag goes by it.' : 'The distance and the club go by it.'], more: 'flag' }
-        : { name: 'Centre', says: ['Brings the map back to what’s left of this hole, if you’ve moved it.'] },
-  },
-  {
-    id: 'size', at: '.map-size .tool',
-    say: (t) =>
-      /smaller/i.test(t)
-        ? { name: 'Smaller map', says: ['Brings back the whole board, with the reasons for the club and what your ball is lying on.'], more: 'map' }
-        : { name: 'Bigger map', says: ['Gives the map most of the screen. The club, how far it is and the big button stay under it.'], more: 'map' },
+        : /smaller/i.test(t)
+          ? { name: 'Smaller map', says: [n.strict ? 'Brings back the whole board.' : 'Brings back the whole board, with the reasons for the club and what your ball is lying on.'], more: 'map' }
+          : /bigger/i.test(t)
+            ? { name: 'Bigger map', says: [`Gives the map most of the screen. ${n.strict ? 'How' : 'The club, how'} far it is and the big button stay under it.`], more: 'map' }
+            : { name: 'Centre', says: ['Brings the map back to what’s left of this hole, if you’ve moved it.'] },
   },
 ];
 

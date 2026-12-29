@@ -13,7 +13,7 @@ describe('what is on the board', () => {
   const board = '3-wood Full swing. Aim 5\u00a0m right. 263\u00a0m, plays 249 To the ring. Short of trouble, leaves about 56\u00a0m. Downhill 1\u00a0m and downwind from the right. About 35% hit the fairway. Trees in the way. Medium confidence in the club.';
   it('says how far it is, what it plays like and why', () => {
     expect(all(say('plays', '263\u00a0m, plays 249', { board }))).toBe('263\u00a0m is how far it is to the yellow ring. It plays like 249 because it’s downhill and the wind helps. That’s the number to pick a club for.');
-    expect(all(say('plays', '128\u00a0m, plays 141', { board: 'To the flag Uphill 6\u00a0m, into the wind and from heavy rough.' }))).toContain('It plays like 141 because it’s uphill, the wind is against you and of where your ball is lying.');
+    expect(all(say('plays', '128\u00a0m, plays 141', { board: 'To the flag Uphill 6\u00a0m, into the wind and from heavy rough.' }))).toContain('It plays like 141 because it’s uphill, the wind is against you and you’re in the rough.');
     expect(all(say('plays', '128\u00a0m', { board: '' }))).toBe('128\u00a0m is how far it is to the flag.');
     expect(all(say('plays', '128\u00a0m, plays 128', { board: 'Level.' }))).toContain('It plays the same');
   });

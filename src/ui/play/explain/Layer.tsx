@@ -25,8 +25,11 @@ interface Seen {
   map: Box | null;
   /** The ? itself, which ends this as well as Done. */
   button: Box | null;
+  /** Two halves, the map and the board. */
+  side: boolean;
 }
-type Picked = { key: string } | { x: number; y: number; drawn: Drawn | null; also: Drawn[] };
+/** Something on the screen, or a spot on the map and what is drawn there. `also` is what else is under the finger. */
+type Picked = { x: number; y: number; also: Drawn[] } & ({ key: string } | { drawn: Drawn | null });
 
 /** What each is called. Two with the same name say what is written on them as well, and two that still match get a number. */
 function namesOf(things: Found[], now: Now): string[] {
@@ -53,8 +56,8 @@ export default function Layer({ onClose }: { onClose: () => void }) {
     const root = screen();
     if (!root) return null;
     const ask = root.querySelector('.explain-btn')?.getBoundingClientRect();
-    const next: Seen = { things: find(root), now: nowOf(root, strict), map: mapBox(root), button: ask ? { left: ask.left, top: ask.top, right: ask.right, bottom: ask.bottom } : null };
-    const said = JSON.stringify([next.things.map((t) => [t.key, t.text, t.boxes]), next.now, next.map, next.button]);
+    const next: Seen = { things: find(root), now: nowOf(root, strict), map: mapBox(root), button: ask ? { left: ask.left, top: ask.top, right: ask.right, bottom: ask.bottom } : null, side: root.dataset.side !== undefined };
+    const said = JSON.stringify([next.things.map((t) => [t.key, t.text, t.boxes]), next.now, next.map, next.button, next.side]);
     if (said !== last.current) {
       last.current = said;
       setSeen(next);
@@ -79,9 +82,11 @@ export default function Layer({ onClose }: { onClose: () => void }) {
     look();
     const t = window.setInterval(look, LOOK_MS);
     window.addEventListener('resize', look);
+    window.addEventListener('scroll', look, true);
     return () => {
       window.clearInterval(t);
       window.removeEventListener('resize', look);
+      window.removeEventListener('scroll', look, true);
     };
   }, [look]);
   // Taken out of a pocket at the next shot, the phone has to be ready to mark it.
@@ -101,14 +106,14 @@ export default function Layer({ onClose }: { onClose: () => void }) {
   const boxes: Box[] = !picked ? [] : 'key' in picked ? (thing?.boxes ?? []) : [{ left: picked.x - 22, top: picked.y - 22, right: picked.x + 22, bottom: picked.y + 22 }];
 
   const tell = (s: Said) => setRead(`${s.name}. ${s.says.join(' ')}`);
-  const pick = (f: Found, now: Now) => {
-    setPicked({ key: f.key });
-    tell(f.thing.say(f.text, now));
+  const andAlso = (s: Said, also: Drawn[], now: Now, near = false): Said => (also.length ? { ...s, says: [...s.says, `${near ? 'Close by' : 'Also here'}: ${also.map((d) => sayDrawn(d, now).name).join(', ')}.`] } : s);
+  const pick = (f: Found, now: Now, x = 0, y = 0, also: Drawn[] = []) => {
+    setPicked({ key: f.key, x, y, also });
+    tell(andAlso(f.thing.say(f.text, now), also, now));
   };
   const pickDrawn = (x: number, y: number, drawn: Drawn | null, also: Drawn[], now: Now) => {
     setPicked({ x, y, drawn, also });
-    const said = drawn ? sayDrawn(drawn, now) : nothing(now);
-    tell(also.length ? { ...said, says: [...said.says, `${drawn ? 'Also here' : 'Close by'}: ${also.map((d) => sayDrawn(d, now).name).join(', ')}.`] } : said);
+    tell(andAlso(drawn ? sayDrawn(drawn, now) : nothing(now), also, now, !drawn));
   };
   const tapped = (x: number, y: number) => {
     const at = look();
@@ -117,9 +122,10 @@ export default function Layer({ onClose }: { onClose: () => void }) {
     const onMap = !!at.map && holds(at.map, x, y);
     // On the map, a little way off something is likely to be the ground. On the board it's a near miss.
     const hit = under(at.things, x, y, onMap ? 10 : 90);
-    if (hit) return pick(hit, at.now);
+    const { here, near } = onMap ? drawnAt(x, y, holeNow()) : { here: [], near: [] };
+    // What stands on the map hides what is under it, such as the flag on its green.
+    if (hit) return pick(hit, at.now, x, y, hit.el.closest('.maplibregl-marker') ? here.filter((d) => d.sort !== 'edge' && d.sort !== 'centre').slice(0, 3) : []);
     if (!onMap) return setPicked(null);
-    const { here, near } = drawnAt(x, y, holeNow());
     // Ground nobody has drawn on is nothing, whatever is round it.
     if (!here.length || here[0]!.sort === 'edge') return pickDrawn(x, y, null, near, at.now);
     pickDrawn(x, y, here[0]!, here.slice(1, 4).filter((d) => d.sort !== 'edge'), at.now);
@@ -188,7 +194,7 @@ export default function Layer({ onClose }: { onClose: () => void }) {
               </button>
             );
           })}
-          {picked && !('key' in picked) && <i className="explain-spot" style={place(boxes[0]!)} />}
+          {picked && 'drawn' in picked && <i className="explain-spot" style={place(boxes[0]!)} />}
         </div>
         {seen?.button && (
           <button className="nav-btn explain-off" aria-label="Stop explaining" style={{ left: seen.button.left, top: seen.button.top }} onClick={onClose}>
@@ -199,8 +205,9 @@ export default function Layer({ onClose }: { onClose: () => void }) {
           <Card
             said={said}
             boxes={boxes}
-            also={picked && !('key' in picked) ? picked.also.map((d) => [sayDrawn(d, now).name, () => pickDrawn(picked.x, picked.y, d, [picked.drawn, ...picked.also].filter((x) => x !== null && x !== d) as Drawn[], now)]) : []}
-            near={!!picked && !('key' in picked) && !picked.drawn}
+            side={seen.side}
+            also={picked!.also.map((d) => [sayDrawn(d, now).name, () => pickDrawn(picked!.x, picked!.y, d, [picked && 'drawn' in picked ? picked.drawn : null, ...picked!.also].filter((x) => x !== null && x !== d) as Drawn[], now)])}
+            near={!!picked && 'drawn' in picked && !picked.drawn}
             onHide={() => setPicked(null)}
             onMore={() => (onClose(), go(`settings/help/${said.more}`))}
           />
@@ -221,6 +228,7 @@ interface CardProps {
   said: Said;
   /** What it explains, which it mustn't cover. */
   boxes: Box[];
+  side: boolean;
   /** Other things drawn at the same spot. */
   also: [name: string, pick: () => void][];
   /** They are only close by. */
@@ -228,7 +236,7 @@ interface CardProps {
   onHide: () => void;
   onMore: () => void;
 }
-function Card({ said, boxes, also, near, onHide, onMore }: CardProps) {
+function Card({ said, boxes, side, also, near, onHide, onMore }: CardProps) {
   const ref = useRef<HTMLElement>(null);
   const [at, setAt] = useState<CSSProperties>({ visibility: 'hidden' });
   const all = boxes.length ? around(boxes) : null;
@@ -236,23 +244,26 @@ function Card({ said, boxes, also, near, onHide, onMore }: CardProps) {
     const el = ref.current!;
     const bar = document.querySelector('.explain-bar')!.getBoundingClientRect().bottom + 8;
     const end = innerHeight - 10;
-    // Two halves on a wide screen, and nothing to tap goes over the fold between them.
-    const wide = innerWidth >= 700;
-    const half = wide && (!all || (all.left + all.right) / 2 > innerWidth / 2) ? innerWidth / 2 : 0;
-    const room = (wide ? innerWidth / 2 : innerWidth) - 20;
+    // Side by side it goes in the other half, clear of the fold between them.
+    const from = side && (!all || (all.left + all.right) / 2 < innerWidth / 2) ? innerWidth / 2 : 0;
+    const room = (side ? innerWidth / 2 : innerWidth) - 20;
     const width = Math.min(400, room);
-    const middle = all ? (all.left + all.right) / 2 : half + 10 + room / 2;
-    const left = Math.min(Math.max(middle - width / 2, half + 10), half + 10 + room - width);
+    const middle = all && !side ? (all.left + all.right) / 2 : from + 10 + room / 2;
+    const left = Math.min(Math.max(middle - width / 2, from + 10), from + 10 + room - width);
     el.style.width = `${width}px`;
     el.style.maxHeight = '';
     const height = el.scrollHeight + 2;
-    const over = all ? all.top - GAP - bar : 0;
-    const below = all ? end - all.bottom - GAP : end - bar;
-    // Under it if there is room, so that a finger isn't in the way of the words for long, and over it if not.
-    const up = below < height && (over >= height || over > below);
-    const space = Math.max(up ? over : below, 90);
-    const top = up ? Math.max(bar, all!.top - GAP - Math.min(height, space)) : Math.min(all ? all.bottom + GAP : end - height, end - Math.min(height, space));
-    const next = { left, top, width, maxHeight: Math.min(height, space) };
+    let space = end - bar;
+    let top = all ? all.top - GAP : end - height;
+    if (!side && all) {
+      const over = all.top - GAP - bar;
+      const below = end - all.bottom - GAP;
+      // Under it if there is room, and over it if not.
+      const up = below < height && (over >= height || over > below);
+      space = Math.max(up ? over : below, 90);
+      top = up ? all.top - GAP - Math.min(height, space) : all.bottom + GAP;
+    }
+    const next = { left, top: Math.max(bar, Math.min(top, end - Math.min(height, space))), width, maxHeight: Math.min(height, space) };
     setAt((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
   });
   return (

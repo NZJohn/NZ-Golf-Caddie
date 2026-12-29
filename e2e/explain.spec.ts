@@ -38,9 +38,9 @@ const startingOn = (number: number, more: Partial<Round> = {}): Round => {
   const r = roundOf('now', more);
   return { ...r, holes: [...r.holes.slice(number - 1), ...r.holes.slice(0, number - 1)] };
 };
-const drive = (number: number): RoundEvent =>
+const drive = (number: number, n = 1): RoundEvent =>
   ({
-    id: 'e1', roundId: 'now', n: 1, at: Date.now() - 60_000, kind: 'shot',
+    id: 'e1', roundId: 'now', n, at: Date.now() - 60_000, kind: 'shot',
     shot: { id: 's1', hole: holeOf(COURSE, number).id, from: holeOf(COURSE, number).line[0]!, accuracyM: 5, lie: 'tee', clubId: 'driver', clubName: 'Driver', size: 'full', target: null, advised: null, wind: null, tempC: null, end: null, provisional: false, dead: false, at: Date.now() - 60_000 },
   }) as RoundEvent;
 async function open(page: Page, round: Round, events: RoundEvent[] = [], settings: object = {}, records: Record<string, object[]> = {}): Promise<void> {
@@ -57,7 +57,7 @@ const unexplained = (page: Page): Promise<string[]> =>
     (known) => {
       const root = document.querySelector('main.round')!;
       const out: string[] = [];
-      const seen = (el: Element, r: DOMRect) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.width > 1 && r.height > 1 && !el.closest('.sr, .explain-btn') && !hidden(el);
+      const seen = (el: Element, r: DOMRect) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.width > 1 && r.height > 1 && !el.closest('.sr, .explain-btn, dialog') && !hidden(el);
       // Only there to be heard: what the small board leaves out.
       const hidden = (el: Element | null): boolean => !!el && el !== root && (getComputedStyle(el).clipPath !== 'none' || hidden(el.parentElement));
       const say = (el: Element, words: string) => `${words.trim().slice(0, 50)} <${el.tagName.toLowerCase()} class="${el.getAttribute('class') ?? ''}"> in <${el.parentElement?.getAttribute('class') ?? ''}>`;
@@ -117,11 +117,20 @@ const cards = (page: Page): Promise<string[]> =>
   page.evaluate(async () => {
     const out: string[] = [];
     const wide = innerWidth >= 700;
+    // A board that had to be scrolled to it takes a moment to come to rest.
+    const rest = async () => {
+      for (let was = '', i = 0; i < 12; i++) {
+        await new Promise((r) => setTimeout(r, was ? 90 : 20));
+        const now = [...document.querySelectorAll('.explain-card, .explain-things [aria-pressed="true"] i')].map((x) => JSON.stringify(x.getBoundingClientRect())).join();
+        if (now === was && (i > 4 || document.querySelector('.explain-things [aria-pressed="true"] i'))) return;
+        was = now;
+      }
+    };
     for (const key of [...document.querySelectorAll<HTMLElement>('.explain-things [data-key]')].map((b) => b.dataset.key!)) {
       const b = document.querySelector<HTMLElement>(`[data-key="${key}"]`);
       if (!b) continue; // it has gone, such as the word that there is more, once that is reached
       b.click();
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await rest();
       const c = document.querySelector<HTMLElement>('.explain-card');
       if (!c) {
         out.push(`${key} has no card`);
@@ -150,6 +159,7 @@ for (const [width, height] of SIZES) {
     await open(page, startingOn(3), [drive(3)]);
     await smart(page);
     await check(page, 'the round, with the ? on it');
+    await page.evaluate(() => document.querySelector('.hole-scroll')!.scrollTo(0, 0));
     expect.soft(await over(page), 'under the ?').toEqual([]);
 
     await ask(page).tap();
@@ -157,6 +167,9 @@ for (const [width, height] of SIZES) {
     await shot(page, `explain-${width}x${height}-on`);
     expect.soft(await cards(page)).toEqual([]);
     // The one the owner asked about first: how far, and what it plays like.
+    await button(page, 'Close this').tap();
+    await page.evaluate(() => document.querySelector('.hole-scroll')!.scrollTo(0, 0));
+    await page.waitForTimeout(500);
     const plays = (await page.locator('.sign-plays > b').boundingBox())!;
     await page.touchscreen.tap(plays.x + 20, plays.y + plays.height / 2);
     await expect(card(page)).toContainText(/\d+\s?m is how far it is to/);
@@ -195,6 +208,8 @@ test('a tap on anything explains it and does nothing, and each way out works', a
   for (const [at, says] of [['.round-do .mark', 'Mark shot'], ['.round-do .side-btn:first-child', 'Undo'], ['.round-do .side-btn:last-child', 'Score'], ['.hole-sign', 'The hole you’re on'], ['.map-tools .tool', 'Flag'], ['.sign-club', 'The club to hit'], ['.advice-lies button:nth-child(2)', 'Light rough'], ['.map-top .back', 'Back'], ['.flag-pin', 'The flag']] as const) {
     await page.touchscreen.tap(...(await centre(at)));
     await expect(card(page).getByRole('heading'), at).toHaveText(says);
+    await button(page, 'Close this').tap();
+    await expect(card(page)).toHaveCount(0);
   }
   expect(JSON.stringify(await eventsOf(page))).toBe(before);
   await expect(page.locator('dialog[open]')).toHaveCount(1);
@@ -309,7 +324,7 @@ test('a real round: everything has words, from the tee to the green', async ({ p
   await stop();
   for (const [metres, accuracy] of [[150, 30], [60, 5], [22, 4], [5, 3]] as const) {
     stop = await standAt(context, back(5, metres), accuracy);
-    await open(page, startingOn(5, mine), [drive(5)], VOICE);
+    await open(page, startingOn(5, mine), [drive(5, 50)], VOICE);
     await page.waitForTimeout(metres > 40 ? 2500 : 4000);
     if (metres === 22) await shot(page, 'explain-short');
     const said = await askAll(page, `${metres} m from the flag, to ${accuracy} m`);
@@ -353,6 +368,7 @@ test('a real round: everything has words when something has gone wrong', async (
   await page.waitForTimeout(1500);
   await askAll(page, 'a provisional ball');
   await more(/^Pause/);
+  await expect(page.locator('.paused-words')).toBeVisible();
   await askAll(page, 'paused');
   await stop();
 });
@@ -371,6 +387,8 @@ for (const [width, height] of [[393, 700], [320, 568], [360, 640], [382, 600], [
       const what = practice ? 'practice' : 'tee';
       expect.soft(await over(page), what).toEqual([]);
       await check(page, what);
+      await page.evaluate(() => document.querySelector('.hole-scroll')!.scrollTo(0, 0));
+      await page.waitForTimeout(300);
       await shot(page, `explain-${what}-${width}x${height}`);
       await ask(page).tap();
       await page.waitForTimeout(400);
@@ -388,6 +406,13 @@ test('with no forecast, no clubs or no GPS it still has words', async ({ page, c
   await open(page, startingOn(3), [drive(3)]);
   await smart(page);
   await askAll(page, 'no forecast');
+  // On the small board only the warning sign is left of it.
+  await button(page, 'Bigger map').tap();
+  await page.waitForTimeout(600);
+  const small = await askAll(page, 'no forecast, the big map');
+  expect(small.get('What isn’t counted')).toContain('allow for the wind yourself');
+  await page.waitForTimeout(600);
+  await button(page, 'Smaller map').tap();
   await open(page, startingOn(3), [drive(3)], {}, { clubs: [] });
   await page.waitForTimeout(2000);
   await askAll(page, 'no clubs');

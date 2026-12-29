@@ -3,7 +3,14 @@ import {
   addClubLink, bestClub, button, cancelEdit, choose, closeSheet, distanceBox, editClub, expect, fact, fillSetup, firstScreen, heading, KNOWN, more, openGroundAndAir,
   openSettings, openTab, openTable, openWorking, pastFirst, playsLine, press, setUp, showView, startMoving, stopMoving, swingLine, tapRing, test, typeDistance,
 } from './golfer.ts';
-import { check, SIZES, WIDE } from './sizes.ts';
+import { localFrame } from '../src/geo/geo.ts';
+import { courseBag } from './bag.ts';
+import { forecast } from './forecast.ts';
+import { standAt as standOn } from './gps/stand.ts';
+import { smartSays } from './made-up.ts';
+import { drawn, holeOf } from './on-course.ts';
+import { COURSE, putRounds, roundOf } from './play-steps.ts';
+import { check, cutLines, SIZES, WIDE } from './sizes.ts';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -124,6 +131,54 @@ for (const [width, height, what] of SIZES) {
         await page.getByRole('button', { name: /^Remove from this phone/ }).tap();
         await check(page, 'Remove from this phone');
       });
+    }
+  });
+}
+
+/**
+ * The checks above look at boxes, and a box that scrolls may be longer than what shows of it. So a line of the round's board
+ * could be cut through the middle of its letters, as it was on the owner's phone, and nothing here noticed.
+ */
+for (const [width, height, what] of SIZES) {
+  test(`${width}x${height}, ${what}: no line on the round’s board is cut across its letters`, async ({ page, context, watch }) => {
+    test.skip(test.info().project.name !== 'pixel', 'The size is what counts here');
+    test.setTimeout(90_000);
+    watch.expected.push(/GPU stall due to ReadPixels/);
+    await page.setViewportSize({ width, height });
+    await forecast(context, watch, { kmh: 25, from: 200 });
+    const long = 'Grandad’s old seven iron';
+    await smartSays(page, { club: '7i', name: long, aimM: 14 });
+    const clubs = courseBag().map((c) => (c.id === '7i' ? { ...c, name: long } : c));
+    const hole = holeOf(COURSE, 1);
+    const f = localFrame(hole.green.centre);
+    const [x, y] = f.toXY(hole.line[0]!);
+    const back = (m: number) => f.toLngLat([(x / Math.hypot(x, y)) * m, (y / Math.hypot(x, y)) * m]);
+    for (const [where, from] of [['the tee', hole.line[0]!], ['the fairway', back(130)], ['by the green', back(27)]] as const) {
+      const stop = await standOn(context, from, 5);
+      await putRounds(page, [roundOf('now', { practice: false })], [], { clubs });
+      await page.goto('./#play/now');
+      await page.reload();
+      await drawn(page);
+      await expect(page.locator('.advice-chance, .short-run').first()).toBeVisible();
+      await page.waitForTimeout(400);
+      for (const size of ['normal', 'small']) {
+        if (size === 'small') await button(page, 'Bigger map').tap();
+        await page.waitForTimeout(300);
+        expect.soft(await cutLines(page), `${where}, ${size}`).toEqual([]);
+        await check(page, `${where}, ${size}`);
+        await page.locator('.hole-scroll').evaluate((el) => el.scrollTo(0, 0));
+        await page.waitForTimeout(250);
+        expect.soft(await cutLines(page), `${where}, ${size}, scrolled back`).toEqual([]);
+      }
+      await button(page, 'Smaller map').tap();
+      await page.locator('.round-do .mark').tap();
+      await expect(page.locator('.round-strip')).toContainText('saved');
+      for (const to of [0, 40, 90]) {
+        await page.locator('.hole-scroll').evaluate((el, top) => el.scrollTo(0, top), to);
+        await page.waitForTimeout(300);
+        expect.soft(await cutLines(page), `${where}, just marked, scrolled to ${to}`).toEqual([]);
+      }
+      await stop();
     }
   });
 }
