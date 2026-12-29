@@ -52,6 +52,12 @@ describe('saving what happens in a round', () => {
     await Promise.all([1, 2].map(() => record('r', { kind: 'undo', event: a!.id })));
     expect((await kept()).map((e) => e.kind)).toEqual(['shot', 'penalty', 'undo']);
   });
+  it('and still as one with the battery’s level saved in between', async () => {
+    await startRound(round());
+    const from: Shot['from'] = [169.1, -44.7];
+    await Promise.all([record('r', hit({ from })), record('r', { kind: 'battery', percent: 80, by: 'phone', charging: false }), record('r', hit({ from }))]);
+    expect((await kept()).map((e) => e.kind)).toEqual(['shot', 'battery']);
+  });
   it('but a second penalty, or a shot from the same place a moment later, counts', async () => {
     await startRound(round());
     const from: Shot['from'] = [169.1, -44.7];
