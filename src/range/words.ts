@@ -33,17 +33,18 @@ export function soFar(n: ClubNumbers | null, u: Units): string {
   if (!n) return 'No balls yet with this one.';
   if (n.middleM === null) {
     const most = n.good > 1 ? `, ${range(n, u)}` : '';
-    return n.good ? `${count(n.good, 'good ball')}${most}. ${FOR_MIDDLE - n.good} more for a middle.` : `${count(n.mishits, 'mishit')} so far.`;
+    return n.good ? `${count(n.good, 'good ball')}${most}. ${sayMore(n)}` : `${count(n.mishits, 'mishit')} so far.`;
   }
   return `Middle ${u.say(n.middleM)} from ${n.good} good balls.${n.scatterM === null ? '' : ` Two in three within ${u.say(n.scatterM)}.`}`;
 }
+const sayMore = (n: ClubNumbers): string => `${FOR_MIDDLE - n.good} more to show the middle one.`;
 const range = (n: ClubNumbers, u: Units): string => (u.show(n.shortestM!) === u.show(n.longestM!) ? `both ${u.say(n.shortestM!)}` : `${u.show(n.shortestM!)} to ${u.say(n.longestM!)}`);
 
 /** All of it, for beside the drawing and for a screen reader. */
 export function clubStory(n: ClubNumbers, u: Units): string {
   const out: string[] = [];
   if (n.good === 0) out.push('No good balls yet.');
-  else if (n.middleM === null) out.push(n.good === 1 ? `1 good ball, ${u.say(n.longestM!)}. ${FOR_MIDDLE - 1} more for a middle.` : `${n.good} good balls, ${u.show(n.shortestM!)} to ${u.say(n.longestM!)}. ${FOR_MIDDLE - n.good} more for a middle.`);
+  else if (n.middleM === null) out.push(n.good === 1 ? `1 good ball, ${u.say(n.longestM!)}. ${sayMore(n)}` : `${n.good} good balls, ${u.show(n.shortestM!)} to ${u.say(n.longestM!)}. ${sayMore(n)}`);
   else {
     out.push(`The middle one of ${n.good} good balls landed at ${u.say(n.middleM)}.`);
     out.push(n.scatterM === null ? `${count(FOR_BAG - n.good, 'more ball')} to see how they scatter.` : `About two in three landed within ${u.say(n.scatterM)} of that.`);

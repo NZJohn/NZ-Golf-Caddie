@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { sayFirst } from '../../stats/first.ts';
-import { count, HOW, KINDS, scoreKinds, summarise, type Measure } from '../../stats/summary.ts';
+import { count, HOW, KINDS, scoreKinds, summarise, valueOf, type Measure } from '../../stats/summary.ts';
 import { AVERAGES, NAMES, sayCount } from '../../stats/statWords.ts';
 import { BackButton, Group, LinkRow, Screen } from '../layout.tsx';
 import { ShareAll } from '../share/ShareSheet.tsx';
@@ -87,8 +87,9 @@ function Scoring({ rounds }: { rounds: StatsProps['rounds'] }) {
   const pars = (['par3', 'par4', 'par5'] as const).filter((m) => count(m, rounds).of);
   const { pickedUp } = summarise(rounds);
   const par = kinds.some((n) => n);
+  const averaged = valueOf('score', count('score', rounds)) !== null;
   return (
-    <Group title="Scoring" note={[par && pickedUp > 0 && `Not counting ${pickedUp === 1 ? 'a hole' : `${pickedUp} holes`} you picked up on.`, par && AVERAGES].filter(Boolean).join(' ')}>
+    <Group title="Scoring" note={[par && pickedUp > 0 && `Not counting ${pickedUp === 1 ? 'a hole' : `${pickedUp} holes`} you picked up on.`, averaged && AVERAGES].filter(Boolean).join(' ')}>
       <Figure measure="score" rounds={rounds} />
       {par && <Strip title="Holes by score" parts={KINDS.map((name, i) => ({ name, n: kinds[i]! }))} />}
       {pars.map((m) => (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sayChange, sayCount, sayFigure, sayHistory, sayHistoryShort, sayLayout, sayLeftOut, sayOver, sayTees } from '../src/stats/statWords.ts';
+import { sayChange, sayCount, sayFigure, sayHistory, sayHistoryShort, sayLayout, sayLeftOut, sayOver, sayRound, sayTees } from '../src/stats/statWords.ts';
 import type { HoleHistory } from '../src/stats/summary.ts';
 import { AT_FIRST, EVERYTHING, pick, since } from '../src/ui/stats/filter.ts';
 import { ticksFor } from '../src/ui/stats/charts.tsx';
@@ -20,6 +20,15 @@ describe('numbers in words', () => {
     expect(sayCount('par3', { sum: 10, of: 16 })).toEqual({ big: '3.6', small: '16 holes' });
     expect(sayOver(-1.26)).toBe('1.3 under par');
     expect(sayOver(0.04)).toBe('level par');
+  });
+  it('says what one round really was, and what its dot stands for when it wasn’t 18 holes', () => {
+    expect(sayRound('score', { sum: 6, of: 9 })).toEqual({ was: '6 over par on 9 holes', drawn: '12 for 18' });
+    expect(sayRound('score', { sum: -1, of: 9 })).toEqual({ was: '1 under par on 9 holes', drawn: '−2 for 18' });
+    expect(sayRound('putts', { sum: 17, of: 9 })).toEqual({ was: '17 on 9 holes', drawn: '34 for 18' });
+    expect(sayRound('score', { sum: 15, of: 18 })).toEqual({ was: '15 over par', drawn: null });
+    expect(sayRound('putts', { sum: 33, of: 18 })).toEqual({ was: '33', drawn: null });
+    expect(sayRound('greens', { sum: 4, of: 9 })).toEqual({ was: '4 of 9', drawn: null });
+    expect(sayRound('par3', { sum: 2, of: 4 })).toEqual({ was: '3.5', drawn: null });
   });
   it('says how far to believe a change', () => {
     const [now, before] = [{ sum: 90, of: 90, rounds: 5 }, { sum: 180, of: 90, rounds: 5 }];

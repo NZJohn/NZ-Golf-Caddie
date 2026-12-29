@@ -66,6 +66,7 @@
   line-height: 1.25;
 }
 .range-story {
+  min-height: calc(2.5em + 5px); /* two lines, so the keys stay put when the words get longer */
   padding-top: 5px;
   border-top: var(--hair) solid var(--board-line);
 }

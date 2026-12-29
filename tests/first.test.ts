@@ -22,4 +22,12 @@ describe('the first thing said', () => {
     const none = [1, 2].map((n) => roundFact(n, eighteen([1], () => ({ par: null }))));
     expect(say(none)).toMatchObject({ lost: false, title: '2 rounds', text: expect.stringContaining('no par') });
   });
+  it('doesn’t blame the card when it has a par and there are too few scores', () => {
+    const some = (n: number, holes: number) => roundFact(n, eighteen([1]).map((h, i) => (i < holes ? h : { ...h, strokes: null })));
+    expect(say([some(1, 3), some(2, 2)])).toEqual({ lost: false, title: '5 over par on 5 holes', text: 'It takes 9 holes with a score before there is an average to give.' });
+    const none = say([some(1, 0), some(2, 0)]);
+    expect(none.title).toBe('2 rounds');
+    expect(none.text).not.toContain('no par');
+    expect(none.text).toContain('score');
+  });
 });

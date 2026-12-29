@@ -52,9 +52,9 @@ describe('what is said first', () => {
 describe('while they hit', () => {
   it.each<[RangeShot[], string]>([
     [[ball(0, { mishit: true })], '1 mishit so far.'],
-    [[ball(120)], '1 good ball. 4 more for a middle.'],
-    [[ball(120), ball(120)], '2 good balls, both 120 m. 3 more for a middle.'],
-    [around(120, 4), '4 good balls, 113 to 119 m. 1 more for a middle.'],
+    [[ball(120)], '1 good ball. 4 more to show the middle one.'],
+    [[ball(120), ball(120)], '2 good balls, both 120 m. 3 more to show the middle one.'],
+    [around(120, 4), '4 good balls, 113 to 119 m. 1 more to show the middle one.'],
     [around(120, 5), 'Middle 118 m from 5 good balls.'],
   ])('%#', (balls, want) => expect(soFar(numbersFor(balls), m)).toBe(want));
   it('one ball, however it was given', () => {

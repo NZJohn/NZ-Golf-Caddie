@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { addUp, changeIn, count, eachMonth, eachRound, HOW, isMeasure, KINDS, lastRounds, missedFairways, puttKinds, running, RUN, scoreKinds, valueOf, type Count, type Measure, type Point } from '../../stats/summary.ts';
-import { NAMES, sayChange, sayCount, sayFigure, sayLeftOut, sayOver } from '../../stats/statWords.ts';
+import { NAMES, sayChange, sayCount, sayFigure, sayLeftOut, sayOver, sayRound } from '../../stats/statWords.ts';
 import type { RoundFacts } from '../../stats/types.ts';
 import { Choice, Icon } from '../controls.tsx';
 import { BackButton, Group, Screen } from '../layout.tsx';
@@ -66,9 +66,10 @@ function OverTime({ measure, rounds, points }: { measure: Measure; rounds: Round
   const chosen = list.find((q) => q.id === picked);
   const say = (v: number): string => (per === 'share' ? `${Math.round(v * 100)}%` : measure === 'score' ? (v > 0 ? `+${v}` : String(v).replace('-', '−')) : String(v));
   const better = HOW[measure].better === 'more' ? 'Higher is better.' : 'Lower is better.';
+  const one = chosen && by === 'round' ? sayRound(measure, chosen) : null;
   const course = chosen && by === 'round' ? rounds.find((r) => r.id === chosen.id)?.courseName : null;
   return (
-    <Group title="Over time" note={`${better}${line.length > 1 ? ` The line goes by ${RUN} rounds at a time.` : ''}`}>
+    <Group title="Over time" note={`${better}${line.length > 1 ? ` The line averages ${RUN} rounds at a time.` : ''}`}>
       <div className="row stack">
         <Choice label="A dot for each" hideLabel value={by} options={[['round', 'By round'], ['month', 'By month']]} onChange={(v) => (setBy(v), pick(null))} />
       </div>
@@ -90,7 +91,7 @@ function OverTime({ measure, rounds, points }: { measure: Measure; rounds: Round
         <p className="row prose picked" aria-live="polite">
           {chosen ? (
             <>
-              <b>{sayFigure(measure, chosen)}</b> {by === 'round' ? `on ${day(chosen.at)}, ${course}` : `in ${month(chosen.at)}, over ${chosen.rounds} ${chosen.rounds === 1 ? 'round' : 'rounds'}`}
+              <b>{one ? one.was : sayFigure(measure, chosen)}</b> {one ? `on ${day(chosen.at)}, ${course}${one.drawn ? `. Drawn as ${one.drawn}.` : ''}` : `in ${month(chosen.at)}, over ${chosen.rounds} ${chosen.rounds === 1 ? 'round' : 'rounds'}`}
             </>
           ) : (
             `Tap the drawing to read a ${by}.`

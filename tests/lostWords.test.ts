@@ -22,7 +22,7 @@ describe('where shots are lost, in words', () => {
     expect(sayWhereLost(where([4, 6.2, 0, 0], { worst: ['driving', 'approach'], target: 5 }))).toEqual({
       title: 'You lose shots off the tee and on the way to the green', text: 'About 4 shots and 6 shots a round more than a 5 handicapper. A poor tee shot makes the next one harder, so start with the tee.',
     });
-    expect(sayWhereLost(where([0, 0, 2, 2.1], { worst: ['short', 'putting'] })).text).toBe('About 2 shots each a round more than an 18 handicapper. A poor chip leaves a longer putt, so work on both.');
+    expect(sayWhereLost(where([0, 0, 2, 2.1], { worst: ['short', 'putting'] })).text).toBe('Each costs you about 2 shots a round more than an 18 handicapper. A poor chip leaves a longer putt, so work on both.');
     expect(sayWhereLost(where([2, 0, 0, 2.1], { worst: ['putting', 'driving'] })).text).toContain('too close to say which is worse');
     const all = sayWhereLost(where([4, 6, 3, 3], { worst: ['driving', 'approach', 'short', 'putting'], target: 0 }));
     expect(all).toEqual({ title: 'You lose shots in most parts', text: 'Off the tee, on the way to the green, round the green and with the putter, it takes you clearly more shots than a scratch player. No one of them is clearly the worst.' });

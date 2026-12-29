@@ -38,7 +38,8 @@ export function ticksFor(values: number[], least: number, { min = -Infinity, max
   const from = Math.floor(lo / step + 1e-9);
   return Array.from({ length: Math.ceil(hi / step - 1e-9) - from + 1 }, (_, i) => Number(((from + i) * step).toFixed(4)));
 }
-const monthOf = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { month: 'short', year: '2-digit' });
+/** With all of the year, or "Dec 26" would be a day. */
+const monthOf = (t: number): string => new Date(t).toLocaleDateString('en-NZ', { month: 'short', year: 'numeric' });
 
 /** Rounds or months from left to right, evenly apart, so a winter without golf leaves no hole. */
 export function TimeChart({ dots, line, say, limits, least, picked, onPick, title }: TimeProps) {

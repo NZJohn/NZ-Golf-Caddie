@@ -24,7 +24,7 @@ test('from My bag to a distance in the bag: pick a club, hit eight, finish, use 
   for (const [i, m] of eight.entries()) {
     if (i === 3) await hit(page, 0, 'Mishit');
     await hit(page, m, i % 3 === 0 ? 'Right' : i % 3 === 1 ? 'Straight' : 'Left');
-    if (i === 2) await expect(page.getByText('3 good balls, 110 to 115 m. 2 more for a middle.').first()).toBeVisible();
+    if (i === 2) await expect(page.getByText('3 good balls, 110 to 115 m. 2 more to show the middle one.').first()).toBeVisible();
   }
   await expect(page.locator('.range-story')).toHaveText(/^Middle 112 m from 8 good balls\. Two in three within \d m\.$/);
   await expect(page.locator('.range-last')).toHaveText('Last ball 112 m, straight.');

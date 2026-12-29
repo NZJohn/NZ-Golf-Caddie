@@ -33,7 +33,7 @@ export function sayWhereLost(w: WhereLost): Said {
     return { title: 'No part stands out', text: `${COSTS[biggest.part]} about ${sayShots(biggest.lost)} a round more than ${them}’s, the most of the four. That could still be luck, or our figures being out.` };
   }
   if (w.worst.length > 2) return { title: 'You lose shots in most parts', text: `${capital(list(w.worst.map((p) => WHERE[p])))}, it takes you clearly more shots than ${them}. No one of them is clearly the worst.` };
-  if (w.worst.length === 2) return { title: `You lose shots ${list(w.worst.map((p) => WHERE[p]))}`, text: `About ${sayAmounts(w.worst.map((p) => of(p).lost))} a round more than ${them}. ${WHY_BOTH[w.worst.join()] ?? 'That’s too close to say which is worse.'}` };
+  if (w.worst.length === 2) return { title: `You lose shots ${list(w.worst.map((p) => WHERE[p]))}`, text: `${sayBoth(w.worst.map((p) => of(p).lost))} a round more than ${them}. ${WHY_BOTH[w.worst.join()] ?? 'That’s too close to say which is worse.'}` };
   const about = `About ${sayShots(of(first).lost)} a round more than ${them}.`;
   if (w.most) return { title: `You lose most shots ${WHERE[first]}`, text: about };
   const rival = w.parts.filter((p) => p.part !== first && p.lost > of(first).lost * 0.6).sort((a, b) => b.lost - a.lost)[0];
@@ -44,8 +44,8 @@ const WHY_BOTH: Record<string, string> = {
   'short,putting': 'A poor chip leaves a longer putt, so work on both.',
 };
 const half = (n: number): number => Math.round(n * 2) / 2 || 0;
-/** "2 shots and 1.5 shots", or "2 shots each" */
-const sayAmounts = (n: number[]): string => (n.every((v) => half(v) === half(n[0]!)) ? `${sayShots(n[0]!)} each` : list(n.map(sayShots)));
+/** "About 2 shots and 1.5 shots", or "Each costs you about 2 shots" */
+const sayBoth = (n: number[]): string => (n.every((v) => half(v) === half(n[0]!)) ? `Each costs you about ${sayShots(n[0]!)}` : `About ${list(n.map(sayShots))}`);
 
 /** "1.5 more", "half a shot fewer", "Level" */
 export function sayLoss(lost: number): string {

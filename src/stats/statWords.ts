@@ -1,5 +1,5 @@
 /** The words for the statistics. Pure. */
-import { HOLES_FOR_AVERAGE, HOW, ROUNDS_TO_COMPARE, valueOf, type Change, type Count, type HoleHistory, type Measure } from './summary.ts';
+import { HOW, ROUNDS_TO_COMPARE, valueOf, type Change, type Count, type HoleHistory, type Measure } from './summary.ts';
 import type { RoundFacts } from './types.ts';
 
 export const NAMES: Record<Measure, { title: string; row: string; what: string; needs: string }> = {
@@ -42,6 +42,15 @@ export const sayFigure = (measure: Measure, c: Pick<Count, 'sum' | 'of'>): strin
   return HOW[measure].per === 'share' ? (small ? `${big} (${small})` : big) : HOW[measure].per === 'round' && small ? `${big} ${small}` : big;
 };
 
+/** One round as it was. A dot in the drawing stands for 18 holes, so for nine it is said what the dot stands for as well. */
+export function sayRound(measure: Measure, c: Pick<Count, 'sum' | 'of'>): { was: string; drawn: string | null } {
+  if (HOW[measure].per !== 'round') return { was: sayFigure(measure, c), drawn: null };
+  const was = measure === 'score' ? sayOver(c.sum) : String(c.sum);
+  if (c.of === 18) return { was, drawn: null };
+  const v = valueOf(measure, c);
+  return { was: `${was} on ${plural(c.of, 'hole')}`, drawn: v === null ? null : `${fixed(v).replace('-', '−')} for 18` };
+}
+
 /** Whether it is changing, and how far to believe it. */
 export function sayChange(measure: Measure, change: Change | null, rounds: number): string {
   if (!change) {
@@ -62,7 +71,7 @@ export function sayLeftOut(measure: Measure, c: Count, rounds: number): string |
   if (c.rounds === 0) return `${rounds === 1 ? 'Your round doesn’t have this' : `None of your ${rounds} rounds has this`}. It needs ${NAMES[measure].needs}.`;
   return `${plural(out, 'round')} of ${rounds} ${out === 1 ? 'isn’t' : 'aren’t'} in this. It needs ${NAMES[measure].needs}.`;
 }
-export const AVERAGES = `Averages are for 18 holes, once there are ${HOLES_FOR_AVERAGE} to go by.`;
+export const AVERAGES = 'Your score is an average for 18 holes.';
 
 const LAYOUTS: Record<string, string> = { '18': '18 holes', nine: 'Nine holes', front: 'Front nine', back: 'Back nine', 'nine twice': 'Nine holes twice' };
 export function sayLayout(layout: string): string {

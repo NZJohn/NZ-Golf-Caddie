@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { FEWEST_HOLES, whereLost, type PartLoss, type WhereLost } from '../../stats/lost.ts';
 import { COUNTS, PART_NAMES, PART_WHAT, plural, sayAgainstSelf, sayLoss, sayLuck, sayMoreHoles, sayWhereLost } from '../../stats/lostWords.ts';
-import { sayPlayer } from '../../stats/practise.ts';
+import { sayPlayer, sayShots } from '../../stats/practise.ts';
 import { saveSettings } from '../../store/db.ts';
 import { Estimate, Icon, Stepper } from '../controls.tsx';
 import { useWidth } from '../FlightChart.tsx';
@@ -20,6 +20,7 @@ export default function LostScreen(p: StatsProps) {
   const target = targetHandicap(p);
   const w = useMemo(() => whereLost(rounds, target, units), [rounds, target, units]);
   const said = w && sayWhereLost(w);
+  const home = new Set(rounds.map((r) => r.courseId)).size === 1;
   return (
     <Screen title="Where you lose shots" pushed split left={<BackButton to="play/stats" />}>
       {said ? (
@@ -35,10 +36,10 @@ export default function LostScreen(p: StatsProps) {
         <p className="lead">{working ? 'Working out your rounds…' : `This compares your tee shots, shots to the green, short shots and putts, once you have finished a few rounds. ${COUNTS} Practice rounds don’t count.`}</p>
       )}
       {all.length > 0 && <Which {...p} />}
-      {w && !w.holesNeeded && <Parts w={w} home={new Set(rounds.map((r) => r.courseId)).size === 1} />}
+      {w && !w.holesNeeded && <Parts w={w} home={home} />}
       {all.length > 0 && <Target target={target} mine={mine} picked={settings.targetHandicap != null} />}
       <div className="far">
-        {w && !w.holesNeeded && <ToPractise w={w} />}
+        {w && !w.holesNeeded && <ToPractise w={w} home={home} />}
         {w && !w.holesNeeded && <Lately w={w} />}
         {w && <Holes w={w} />}
       </div>
@@ -97,12 +98,12 @@ function Bar({ part: { lost, luck }, most }: { part: PartLoss; most: number }) {
 }
 
 const upHalf = (n: number): number => Math.ceil(n * 2) / 2;
-function ToPractise({ w }: { w: WhereLost }) {
+function ToPractise({ w, home }: { w: WhereLost; home: boolean }) {
   if (!w.practise.length) {
     return (
       <Group title="What to practise">
         <p className="row prose">
-          Nothing in your numbers asks for it yet, so practise what you enjoy. Over {plural(w.holesUsed, 'hole')}, a part has to cost {upHalf(w.needsToBe.least)} to {upHalf(w.needsToBe.most)} shots a round more before it stands out from luck, depending on the part. More rounds bring that down.
+          Nothing in your numbers asks for it yet, so practise what you enjoy. Over {plural(w.holesUsed, 'hole')}, anything under {sayShots(upHalf(w.needsToBe.least))} a round could be luck{home ? ' or the course' : ''}. More rounds{home ? ' and other courses' : ''} make this surer.
         </p>
       </Group>
     );

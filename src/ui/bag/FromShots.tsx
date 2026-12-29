@@ -105,8 +105,8 @@ function Full({ r, club, u, offer }: { r: ClubRecord; club: Club; u: Units; offe
       </div>
       <Fact label="Usual total" value={u.say(r.totalM)} />
       {r.points.length >= FEW && <FromAbove r={r} name={clubWords(club.name, 'full')} bagM={bag?.metres ?? null} u={u} />}
-      <Fact label="Two in three, long or short" value={`±${u.say(r.depthM)}`} />
-      {r.tally.sides >= FEW && <Fact label="Two in three, to the side" value={`±${u.say(r.sideM)}`} />}
+      <Fact label="Usual scatter, long or short" value={`±${u.say(r.depthM)}`} />
+      {r.tally.sides >= FEW && <Fact label="Usual scatter, sideways" value={`±${u.say(r.sideM)}`} />}
       {r.tally.sides >= FEW && (
         <div className="row">
           <span className="row-text">
