@@ -69,17 +69,17 @@
 }
 
 /* Questions and answers */
-.ask + .ask {
+.qa + .qa {
   position: relative;
 }
-.ask + .ask::before {
+.qa + .qa::before {
   content: '';
   position: absolute;
   inset: 0 16px auto;
   height: var(--hair);
   background: var(--line);
 }
-.ask[open] > summary {
+.qa[open] > summary {
   font-weight: 600;
 }
 .says {

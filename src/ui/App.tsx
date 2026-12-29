@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import type { Club } from '../bag/model.ts';
+import { putAside } from '../store/aside.ts';
 import { useCompetition, useCompetitionKnown } from '../store/competition.ts';
 import { bagClubs, db, getSettings, unfinished } from '../store/db.ts';
 import { useRangeWaiting } from '../store/heldRange.ts';
@@ -142,7 +143,8 @@ export function App() {
     const right = sub ?? (wide ? usual : null);
     screen = <Panes wide={wide} left={wide || !sub ? root : null} right={right && page(right)} />;
   } else if (!bag) {
-    screen = data.empty && !progress ? <First /> : <QuickSetup first units={units} />;
+    // Someone who had to start clean has used the app before.
+    screen = data.empty && !progress && !putAside().length ? <First /> : <QuickSetup first units={units} />;
     full = true;
   } else if (tab === 'bag' && sub === 'range') {
     screen = competition ? (
