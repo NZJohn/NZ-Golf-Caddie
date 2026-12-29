@@ -25,7 +25,7 @@ const say = (shots: RangeShot[], clubs: Club[], more: Partial<RangeSession> = {}
 describe('what is said first', () => {
   it('the club furthest from what the bag says', () => {
     const got = say([...around(128), ...around(100, 8, { clubId: 'pw', clubName: 'Pitching wedge' })], [club('7i', 135), club('pw', 80)]);
-    expect(got).toMatchObject({ title: 'Your pitching wedge carries 100, not 80', offer: { toM: 100 }, rows: ['Your bag says 135.', 'Your bag says 80.'] });
+    expect(got).toMatchObject({ title: 'Your pitching wedge carries 100, not\u00a080', offer: { toM: 100 }, rows: ['Your bag says 135.', 'Your bag says 80.'] });
     expect(got.text).toMatch(/^From 8 good balls, give or take \d m\.$/);
   });
   it('a distance the bag only guessed at, or never had', () => {
@@ -41,7 +41,7 @@ describe('what is said first', () => {
     expect(say([], [])).toMatchObject({ title: '0 balls, 0 clubs', text: '', offer: null });
   });
   it('a name of the player’s own keeps its capital, and a club that has gone gets nothing', () => {
-    expect(say(around(128, 8, { clubName: 'Old Faithful' }), [club('7i', 135, false, 'Old Faithful')]).title).toBe('Your Old Faithful carries 128, not 135');
+    expect(say(around(128, 8, { clubName: 'Old Faithful' }), [club('7i', 135, false, 'Old Faithful')]).title).toBe('Your Old Faithful carries 128, not\u00a0135');
     expect(say(around(128), [])).toMatchObject({ offer: null, rows: ['It isn’t in your bag any more.'] });
   });
   it('never says it knows a distance to nothing', () => {

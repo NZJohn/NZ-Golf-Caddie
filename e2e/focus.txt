@@ -1,7 +1,1 @@
 range.spec.ts
-bag.spec.ts
-backup.spec.ts
-layout.spec.ts
-second-bag.spec.ts
-full-phone.spec.ts
-two-tabs.spec.ts
