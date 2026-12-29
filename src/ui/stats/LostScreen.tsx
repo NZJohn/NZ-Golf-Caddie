@@ -73,7 +73,7 @@ function Parts({ w, home }: { w: WhereLost; home: boolean }) {
           </div>
         ))}
       </div>
-      <p className="note">The thin line under each bar shows how far luck could move it. All of this goes by our own estimate of what {sayPlayer(w.target)} takes from each place, so it is approximate.{home && ' These rounds are all on one course, so some of it may be the course and not you.'}</p>
+      <p className="note">The thin line under each bar shows how far luck, or GPS that is out, could move it. All of this goes by our own estimate of what {sayPlayer(w.target)} takes from each place, so it is approximate.{home && ' These rounds are all on one course, so some of it may be the course and not you.'}</p>
     </section>
   );
 }

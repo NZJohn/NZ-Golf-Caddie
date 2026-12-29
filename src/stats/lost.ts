@@ -119,9 +119,11 @@ export function whereLost(rounds: RoundFacts[], target: number, units: Units = U
   const enough = (part: Part): number => Math.max(LEAST, SURE * Math.hypot(costs.get(part)!.se, COURSE[part] * share));
   /**
    * What a chip costs and what the putt after it saves both go by how long that putt was, and a phone that is further out than it says makes
-   * short putts look long. So where chips look poor and putts look good, that much of both could be the phone and not the player.
+   * short putts look long. So where chips look poor and putts look better than luck makes them, that much of both could be the phone and
+   * not the player.
    */
-  const phone = Math.max(0, Math.min(costs.get('short')!.lost, -costs.get('putting')!.lost));
+  const putts = costs.get('putting')!;
+  const phone = Math.max(0, Math.min(costs.get('short')!.lost, -putts.lost - NINE_IN_TEN * putts.se));
   const blurred = (part: Part): number => (part === 'short' || part === 'putting' ? phone : 0);
   const unlike = holesNeeded ? 0 : unlikeRest(mine, told);
   const silent = holesNeeded > 0 || unlike !== 0;
