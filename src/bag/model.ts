@@ -54,6 +54,15 @@ export interface Bag {
   updatedAt: number;
 }
 
+/** Reading out what the board says. */
+export interface VoiceSettings {
+  on: boolean;
+  /** Speaks without a tap, once they have stopped at the ball. */
+  itself: boolean;
+  /** The voice picked, as `voiceId` in ../ui/speaker.ts names it. Null for the best of the phone's own. */
+  pick: string | null;
+  speed: 'slow' | 'normal' | 'fast';
+}
 export interface Settings {
   id: 'app';
   activeBagId: string | null;
@@ -84,6 +93,10 @@ export interface Settings {
   onPicture?: { me: string; others: boolean };
   /** When they said no to a change that their shots suggested, by club and swing: see `swingKey` in ../stats/learn.ts. */
   noChange?: Record<string, number>;
+  /** Off if they haven't said. */
+  voice?: VoiceSettings;
+  /** Whether the phone shakes when a shot is marked. It does if they haven't said. */
+  buzz?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

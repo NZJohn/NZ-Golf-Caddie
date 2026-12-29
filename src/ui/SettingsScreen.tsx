@@ -16,10 +16,11 @@ import { Credits } from './settings/Credits.tsx';
 import { LiesPage, liesNote } from './settings/LiesPage.tsx';
 import { keyNote, PhotosPage } from './settings/PhotosPage.tsx';
 import { SubPage } from './settings/SubPage.tsx';
+import { VoicePage } from './settings/VoicePage.tsx';
 import { toast } from './toast.tsx';
 import type { Units } from './units.ts';
 
-const COLOURS = { bag: '#2a9d4e', caddie: '#14763b', wind: '#1c93a8', lies: '#6b7a1f', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', info: '#7a7a80' };
+const COLOURS = { bag: '#2a9d4e', caddie: '#14763b', wind: '#1c93a8', lies: '#6b7a1f', voice: '#b03a6e', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', info: '#7a7a80' };
 
 export function SettingsPage({ settings, bag, bags, units, page }: { settings: Settings; bag: Bag; bags: Bag[]; units: Units; page: string }) {
   switch (page) {
@@ -29,6 +30,8 @@ export function SettingsPage({ settings, bag, bags, units, page }: { settings: S
       return <CaddiePage settings={settings} bag={bag} units={units} />;
     case 'lies':
       return <LiesPage settings={settings} />;
+    case 'voice':
+      return <VoicePage settings={settings} units={units} />;
     case 'courses':
       return <CoursesPage />;
     case 'photos':
@@ -70,6 +73,7 @@ export function SettingsScreen({ settings, bag, page }: { settings: Settings; ba
         <LinkRow href="#settings/caddie" current={page === 'caddie'} icon="shot" colour={COLOURS.caddie} label="Caddie" value={caddieNote(settings)} />
         <LinkRow href="#settings/wind" current={page === 'wind'} icon="wind" colour={COLOURS.wind} label="Wind" value={settings.windGrowsWithHeight ? 'Stronger up high' : 'Steady'} />
         <LinkRow href="#settings/lies" current={page === 'lies'} icon="slope" colour={COLOURS.lies} label="Lies" value={liesNote(settings)} />
+        <LinkRow href="#settings/voice" current={page === 'voice'} icon="voice" colour={COLOURS.voice} label="Voice and vibration" value={settings.voice?.on ? 'Voice on' : 'Voice off'} />
       </Group>
       <Group>
         <LinkRow href="#settings/courses" current={page === 'courses'} icon="courses" colour={COLOURS.courses} label="Courses on this phone" value={courses ? String(courses.length || 'None') : ''} />

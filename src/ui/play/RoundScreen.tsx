@@ -31,6 +31,7 @@ import { BackButton, Sheet } from '../layout.tsx';
 import { sayClimb } from '../map/HoleDetails.tsx';
 import { coursePath, go, swap } from '../route.ts';
 import { toast } from '../toast.tsx';
+import { buzz } from '../voice.ts';
 import { Advice, type Shown } from './Advice.tsx';
 import { LockedScreen } from './Competition.tsx';
 import { HolePlanCard, usePlan, type HoleGlance } from './HolePlan.tsx';
@@ -385,6 +386,12 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
 
   const practice = usePractice({ state, course, terrain: heights, hole, bag, clubs, settings, scene });
 
+  /** Standing at a shot to hit, with nothing else going on. Not on the green, nor where the last one was marked: that ball has gone. */
+  const lastFrom = shots.at(-1)?.from;
+  const ready =
+    !!from && (from.how === 'gps' || from.how === 'placed') && (!round.practice || gps.still) && !(lastFrom && distanceM(from.at, lastFrom) < 15) &&
+    lie !== 'green' && !done && !waiting && !open && !placing && !spot && !which && !practice?.instead && !practice?.holed;
+
   // ---- What the buttons do ----
 
   const tapped = useRef(0);
@@ -412,7 +419,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     // It is safe from the moment of the tap and shows at once. A slow phone can take a while longer to put it with the round.
     setSaid({ shot: shot.id });
     if (!(await save({ kind: 'shot', shot }))) return;
-    navigator.vibrate?.(60);
+    buzz();
     announce(`Shot ${shots.length + 1} marked. ${sayShot(shot)}.`);
   };
   /** Where a tap on Mark shot would put it. Null when the GPS has to catch up first, or only the player can say. */
@@ -466,7 +473,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
     await goTo(key, why);
     const shot: Shot = { ...plain(key, at, accuracyM), lie: shotsOn(state, key).length ? null : 'tee', at: time };
     if (!(await save({ kind: 'shot', shot }))) return;
-    navigator.vibrate?.(60);
+    buzz();
     setSaid({ shot: shot.id });
   };
   const answer = ({ shot }: NonNullable<typeof which>, key: string) => {
@@ -810,6 +817,7 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
                   onShown={setShown}
                   hole={hole}
                   onShort={setShort}
+                  moment={{ round: roundId, shot: shotKey, ready, walks: on && !round.practice && !!here }}
                 />
               )
             )}
@@ -966,7 +974,7 @@ function Search({ since, onDone }: { since: number; onDone: (lost: boolean) => v
   const up = left <= 0;
   useEffect(() => {
     if (up) {
-      navigator.vibrate?.([200, 100, 200]);
+      buzz([200, 100, 200]);
       announce('Three minutes are up. The ball is lost.');
     }
   }, [up]);
