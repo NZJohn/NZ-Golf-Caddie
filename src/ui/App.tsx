@@ -19,11 +19,16 @@ import { Panes, useWide } from './layout.tsx';
 import { QuickSetup } from './QuickSetup.tsx';
 import { swap, useRoute } from './route.ts';
 import { SettingsPage, SettingsScreen } from './SettingsScreen.tsx';
+import { isInstalled, isIPhone } from './phone.ts';
 import { ShotScreen } from './ShotScreen.tsx';
 import { Toaster } from './toast.tsx';
 import { UNITS } from './units.ts';
+import { begin, useProgress } from './welcome/progress.ts';
 
 const RangeArea = lazy(() => import('./range/RangeArea.tsx'));
+// Only ever asked for by someone new.
+const Welcome = lazy(() => import('./welcome/Welcome.tsx'));
+const WelcomeArea = lazy(() => import('./welcome/WelcomeArea.tsx'));
 
 const NO_CLUBS: Club[] = [];
 const TABS = [
@@ -64,8 +69,10 @@ export function App() {
       bag,
       bags: await db.bags.toArray(),
       clubs: bag ? await bagClubs(bag.id) : [],
+      empty: !bag && !(await db.rounds.count()) && !(await db.downloads.count()) && !(await db.myCourses.count()),
     };
   }, []);
+  const progress = useProgress();
   const route = useRoute();
   const [tab = 'shot', sub, id] = route;
   const wide = useWide();
@@ -111,14 +118,22 @@ export function App() {
   } else if (tab === 'play') {
     screen = <PlayArea route={route} settings={settings} units={units} wide={wide} bag={bag ?? null} clubs={played} />;
     full = !!sub;
-  } else if (!bag) {
-    screen = <QuickSetup first units={units} />;
+  } else if (tab === 'welcome') {
+    screen = (
+      <Suspense fallback={null}>
+        <WelcomeArea page={sub} id={id} bag={bag ?? null} clubs={clubs} />
+      </Suspense>
+    );
     full = true;
   } else if (tab === 'settings') {
-    const root = <SettingsScreen settings={settings} bag={bag} page={wide ? (sub ?? 'bag') : undefined} />;
-    const page = (name: string) => <SettingsPage key={name} page={name} settings={settings} bag={bag} bags={bags} units={units} />;
-    const right = sub ?? (wide ? 'bag' : null);
+    const usual = bag ? 'bag' : 'help';
+    const root = <SettingsScreen settings={settings} bag={bag ?? null} page={wide ? (sub ?? usual) : undefined} />;
+    const page = (name: string) => <SettingsPage key={name} page={name} id={id} settings={settings} bag={bag ?? null} bags={bags} units={units} />;
+    const right = sub ?? (wide ? usual : null);
     screen = <Panes wide={wide} left={wide || !sub ? root : null} right={right && page(right)} />;
+  } else if (!bag) {
+    screen = data.empty && !progress ? <First /> : <QuickSetup first units={units} />;
+    full = true;
   } else if (tab === 'bag' && sub === 'range') {
     screen = competition ? (
       <LockedScreen title="Range" what="The range" />
@@ -171,6 +186,19 @@ export function App() {
         </nav>
       )}
     </>
+  );
+}
+
+/** The first screen for someone new. An iPhone keeps an app on the Home Screen apart from Safari, so there they have only just read all this. */
+function First() {
+  const read = isIPhone() && isInstalled();
+  useEffect(() => {
+    if (read) begin();
+  }, []);
+  return read ? null : (
+    <Suspense fallback={null}>
+      <Welcome />
+    </Suspense>
   );
 }
 

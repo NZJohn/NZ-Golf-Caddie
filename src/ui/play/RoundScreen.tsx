@@ -44,6 +44,7 @@ import { clock, sayEvent, sayShot, sayStrokes, whose } from './say.ts';
 import './round.css';
 import { useScene } from './smart.ts';
 import { useWakeLock } from './wakelock.ts';
+import { useHint } from '../welcome/hints.ts';
 
 /** Browsers remember a file that didn't arrive and won't ask for it again, so only opening the app again helps. The round is all saved. */
 let missing = false;
@@ -670,6 +671,9 @@ function Playing({ state, course, photo: opened, settings, units, clubs, bag, ro
   const fromLast = here && lastShot && !lastShot.end && !next.ball && distanceM(here.at, lastShot.from) > 15 ? `${units.say(distanceM(here.at, lastShot.from))} from your last shot` : null;
   if (fromLast) notes.push({ text: `${fromLast}.`, quiet: true });
   if (next.ball && here) notes.push({ text: 'Your ball was put on the map by hand.', actions: [['Use GPS', () => setNext({ ball: null, ballGps: null })]] });
+  // For someone new, and only on a tee with nothing else to say. The first tee has its own.
+  const hint = useHint(!notes.length && !shots.length && rh !== round.holes[0] && !state.paused && !placing && !spot && (strict || lastWord) ? `${roundId}/${rh.key}` : null, strict ? ['why', 'change'] : shown?.smart ? undefined : ['why']);
+  if (hint) notes.push({ text: hint.text, actions: [['Got it', hint.putAway]] });
   const note = notes[0];
   // The figures in it change at every step, and nobody wants that read out. What it is about is worth a word.
   const about = note && note !== saidNote && (note.warn || note.actions?.length) ? note.text.replace(/\d+/g, '') : '';

@@ -7,7 +7,7 @@ import type { Round } from '../../round/types.ts';
 import { provider, useSavedCourses } from '../../store/courses.ts';
 import { announce } from '../announce.tsx';
 import { Icon } from '../controls.tsx';
-import { useMyCourses, useWhere } from '../courses/CoursesScreen.tsx';
+import { useMyCourses, useWhere, WhyWhere } from '../courses/CoursesScreen.tsx';
 import '../courses/list.css';
 import { Group } from '../layout.tsx';
 
@@ -20,7 +20,7 @@ export function PickCourse({ rounds, href }: { rounds: Round[]; href: (id: strin
   const [text, setText] = useState('');
   const saved = useSavedCourses();
   const mine = useMyCourses();
-  const { at, finding, problem, ask } = useWhere();
+  const { at, finding, problem, ask, first } = useWhere();
   const near = useMemo(() => (at ? nearest(ALL, at) : []), [at]);
   const found = useMemo(() => (text.trim() ? search(ALL, text, at ? near.map((x) => x.course) : SORTED) : null), [text, near]);
   const count = found && found.matches.length + (found.region?.courses.length ?? 0);
@@ -89,10 +89,13 @@ export function PickCourse({ rounds, href }: { rounds: Round[]; href: (id: strin
           {problem}
         </p>
       ) : (
-        <button className="btn grey" disabled={finding} onClick={ask}>
-          <Icon name="here" />
-          {finding ? 'Finding where you are' : 'Find courses near me'}
-        </button>
+        <section className="section">
+          <button className="btn grey" disabled={finding} onClick={ask}>
+            <Icon name="here" />
+            {finding ? 'Finding where you are' : 'Find courses near me'}
+          </button>
+          {first && <WhyWhere />}
+        </section>
       )}
       {!found && (
         <div className="far">

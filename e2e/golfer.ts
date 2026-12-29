@@ -106,16 +106,39 @@ export async function scrollFrom(page: Page, target: Locator): Promise<void> {
 // ---- Getting started ----
 
 export const carryBox = (page: Page, club: string): Locator => page.getByRole('textbox', { name: `${club} carry` });
+/** The very first screen, on a phone with nothing in it. */
+export const firstScreen = (page: Page): Locator => heading(page, 'NZ Golf Caddie');
+/** On to the clubs, from there or from anywhere later on. */
+export async function pastFirst(page: Page): Promise<void> {
+  const begin = page.getByRole('button', { name: /^Set up my bag/ });
+  await expect(begin.or(button(page, 'Next'))).toBeVisible();
+  if (await begin.isVisible()) await begin.tap();
+  await expect(button(page, 'Next')).toBeVisible();
+}
+/** After Done, someone new is asked where they play and shown what is next. Past all that, to the bag. */
+export async function pastRest(page: Page): Promise<void> {
+  const here = page.getByRole('heading', { level: 1, name: /^(My bag|Where do you play most\?)$/ });
+  await expect(here.first()).toBeVisible();
+  if ((await here.first().innerText()) !== 'My bag') {
+    await page.getByRole('link', { name: 'Skip', exact: true }).tap();
+    await expect(heading(page, 'You’re ready')).toBeVisible();
+    await button(page, 'Done').tap();
+    await expect(heading(page, 'Play')).toBeVisible();
+    await openTab(page, 'My bag');
+  }
+  await expect(heading(page, 'My bag')).toBeVisible();
+}
 /** First run, as a golfer would do it: keep the usual clubs, type three distances, Done. */
 export async function setUp(page: Page): Promise<void> {
   await page.goto('./');
   await fillSetup(page, KNOWN);
 }
 export async function fillSetup(page: Page, known: Record<string, number>): Promise<void> {
+  await pastFirst(page);
   await button(page, 'Next').tap();
   for (const [club, metres] of Object.entries(known)) await carryBox(page, club).fill(String(metres));
   await button(page, 'Done').tap();
-  await expect(heading(page, 'My bag')).toBeVisible();
+  await pastRest(page);
   await expect(clubRow(page, 'Sand wedge')).toContainText('Estimate');
 }
 
@@ -266,7 +289,7 @@ export const notSaved = (page: Page, club: string): Locator => page.getByText(`$
 
 // ---- Settings ----
 
-export type SettingsPage = 'Player and bag' | 'Wind' | 'Backup' | 'Phone check' | 'About the numbers';
+export type SettingsPage = 'Player and bag' | 'Wind' | 'Backup' | 'Help' | 'Phone check' | 'About the numbers';
 export async function openSettings(page: Page, part?: SettingsPage): Promise<void> {
   await openTab(page, 'Settings');
   await expect(heading(page, 'Settings')).toBeVisible();
@@ -310,7 +333,7 @@ export async function wipePhone(page: Page): Promise<void> {
   await cdp.detach();
   await page.goto('about:blank');
   await page.goto('./');
-  await expect(heading(page, 'What’s in your bag?')).toBeVisible();
+  await expect(firstScreen(page)).toBeVisible();
 }
 
 // ---- Unfolded phones and phones on their side ----

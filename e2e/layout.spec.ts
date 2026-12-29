@@ -1,7 +1,7 @@
 import { courseLinks, download, groupOf, searchBox, standAt, star, startWithBag, WANAKA } from './course-steps.ts';
 import {
-  addClubLink, bestClub, button, cancelEdit, choose, closeSheet, distanceBox, editClub, expect, fact, fillSetup, heading, KNOWN, more, openGroundAndAir,
-  openSettings, openTab, openTable, openWorking, playsLine, press, setUp, showView, startMoving, stopMoving, swingLine, tapRing, test, typeDistance,
+  addClubLink, bestClub, button, cancelEdit, choose, closeSheet, distanceBox, editClub, expect, fact, fillSetup, firstScreen, heading, KNOWN, more, openGroundAndAir,
+  openSettings, openTab, openTable, openWorking, pastFirst, playsLine, press, setUp, showView, startMoving, stopMoving, swingLine, tapRing, test, typeDistance,
 } from './golfer.ts';
 import { check, SIZES, WIDE } from './sizes.ts';
 
@@ -34,8 +34,11 @@ for (const [width, height, what] of SIZES) {
         test.setTimeout(60_000);
         await page.emulateMedia({ colorScheme: screen === 'Dark' ? 'dark' : 'light' });
         await page.goto('./');
-        await expect(heading(page, 'What’s in your bag?')).toBeVisible();
+        await expect(firstScreen(page)).toBeVisible();
         await check(page, 'First screen');
+        await pastFirst(page);
+        await expect(heading(page, 'What’s in your bag?')).toBeVisible();
+        await check(page, 'First clubs');
         await button(page, 'Next').tap();
         await check(page, 'First distances');
         await button(page, 'Back').tap();

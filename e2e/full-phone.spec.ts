@@ -1,6 +1,6 @@
 /** A phone with no room left. */
 import type { CDPSession, Page } from '@playwright/test';
-import { button, carryBox, choose, clubRow, editClub, editorCarry, expect, heading, KNOWN, openSettings, readBag, save, setUp, test } from './golfer.ts';
+import { button, carryBox, choose, clubRow, editClub, editorCarry, expect, KNOWN, openSettings, pastFirst, pastRest, readBag, save, setUp, test } from './golfer.ts';
 import { PORT } from './site.ts';
 
 // What the app keeps for offline use comes out of the same room, and would make it a matter of luck which save fails.
@@ -22,6 +22,7 @@ test('setting up on a full phone says so and keeps what was typed, then Done mak
   const room = await limit(page);
   await room(2000);
   await page.goto('./');
+  await pastFirst(page);
   await button(page, 'Next').tap();
   for (const [club, metres] of Object.entries(KNOWN)) await carryBox(page, club).fill(String(metres));
   await button(page, 'Done').tap();
@@ -29,7 +30,7 @@ test('setting up on a full phone says so and keeps what was typed, then Done mak
   await expect(carryBox(page, 'Driver')).toHaveValue('200');
   await room(50e6);
   await button(page, 'Done').tap();
-  await expect(heading(page, 'My bag')).toBeVisible();
+  await pastRest(page);
   expect(await readBag(page)).toHaveLength(12);
   await expect(page.getByRole('combobox', { name: 'Bag in use' })).toHaveCount(0);
 });
@@ -78,6 +79,7 @@ const fill = (page: Page, full: boolean | string): Promise<void> =>
 
 test('running out of room between the bag and its clubs keeps what was typed, not an empty bag', async ({ page }) => {
   await page.goto('./');
+  await pastFirst(page);
   await button(page, 'Next').tap();
   for (const [club, metres] of Object.entries(KNOWN)) await carryBox(page, club).fill(String(metres));
   await fill(page, 'clubs');
@@ -86,7 +88,7 @@ test('running out of room between the bag and its clubs keeps what was typed, no
   await expect(carryBox(page, 'Driver')).toHaveValue('200');
   await fill(page, false);
   await button(page, 'Done').tap();
-  await expect(heading(page, 'My bag')).toBeVisible();
+  await pastRest(page);
   expect(await readBag(page)).toHaveLength(12);
 });
 

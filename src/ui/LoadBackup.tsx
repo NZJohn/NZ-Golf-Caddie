@@ -4,7 +4,7 @@ import { loadBackup } from '../store/db.ts';
 import { toast } from './toast.tsx';
 
 /** A row that opens the phone's file picker and loads what is chosen. */
-export function LoadBackup({ label = 'Load a backup' }: { label?: string }) {
+export function LoadBackup({ label = 'Load a backup', onLoaded }: { label?: string; onLoaded?: () => void }) {
   const file = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState('');
   const load = async (f: File) => {
@@ -18,6 +18,7 @@ export function LoadBackup({ label = 'Load a backup' }: { label?: string }) {
     }
     try {
       const count = await loadBackup(backup);
+      onLoaded?.();
       toast(count ? 'Backup loaded.' : 'You already have everything in that backup.');
     } catch {
       setProblem('The phone couldn’t save that backup, so nothing was imported. Free some space, then try again.');

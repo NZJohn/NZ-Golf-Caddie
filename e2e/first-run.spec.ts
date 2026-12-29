@@ -1,4 +1,11 @@
-import { button, carryBox, clubRow, expect, heading, HITTERS, KNOWN, readBag, save, setUp, test, turn, USUAL } from './golfer.ts';
+import type { Page } from '@playwright/test';
+import { button, carryBox, clubRow, expect, firstScreen, HITTERS, KNOWN, pastFirst, pastRest, readBag, save, setUp, test, turn, USUAL } from './golfer.ts';
+
+/** The app on an empty phone, as far as the clubs. */
+async function open(page: Page): Promise<void> {
+  await page.goto('./');
+  await pastFirst(page);
+}
 
 test('three known distances are kept and every other club is an estimate', async ({ page }) => {
   await setUp(page);
@@ -17,7 +24,7 @@ test('three known distances are kept and every other club is an estimate', async
 });
 
 test('it guesses the others while you type, and waits for two distances', async ({ page }) => {
-  await page.goto('./');
+  await open(page);
   await button(page, 'Next').tap();
   await expect(button(page, 'Done')).toBeDisabled();
   await carryBox(page, 'Driver').fill('200');
@@ -29,7 +36,7 @@ test('it guesses the others while you type, and waits for two distances', async 
 });
 
 test('going back to change clubs keeps the distances typed so far', async ({ page }) => {
-  await page.goto('./');
+  await open(page);
   await button(page, 'Next').tap();
   await carryBox(page, 'Driver').fill('200');
   await button(page, 'Back').tap();
@@ -40,7 +47,7 @@ test('going back to change clubs keeps the distances typed so far', async ({ pag
 });
 
 test('more than 14 clubs warns, but does not stop you', async ({ page }) => {
-  await page.goto('./');
+  await open(page);
   const count = page.getByRole('status').filter({ hasText: /clubs\./ });
   await expect(count).toHaveText('12 clubs.');
   await button(page, '5-wood').tap();
@@ -52,6 +59,7 @@ test('more than 14 clubs warns, but does not stop you', async ({ page }) => {
   await carryBox(page, 'Driver').fill('200');
   await carryBox(page, '7-iron').fill('130');
   await button(page, 'Done').tap();
+  await pastRest(page);
   await expect(page.getByRole('alert')).toContainText('15 clubs in the bag');
   await expect(page.getByRole('alert')).toContainText('Turn off 1');
   // Turning one off clears the warning.
@@ -63,19 +71,19 @@ test('more than 14 clubs warns, but does not stop you', async ({ page }) => {
 });
 
 test('one club is not enough to go on', async ({ page }) => {
-  await page.goto('./');
+  await open(page);
   for (const club of HITTERS.slice(1)) await page.getByRole('button', { name: club }).tap();
   await expect(button(page, 'Next')).toBeDisabled();
 });
 
 test('only an iPhone is told to add the app to the Home Screen first', async ({ page }, info) => {
   await page.goto('./');
-  await expect(heading(page, 'What’s in your bag?')).toBeVisible();
+  await expect(firstScreen(page)).toBeVisible();
   await expect(page.getByText('Add this to your Home Screen first')).toHaveCount(info.project.name.startsWith('iphone') ? 1 : 0);
 });
 
 test('a distance no club could reach is questioned before you can go on', async ({ page }) => {
-  await page.goto('./');
+  await open(page);
   await button(page, 'Next').tap();
   await carryBox(page, 'Driver').fill('200');
   await carryBox(page, 'Sand wedge').fill('300');

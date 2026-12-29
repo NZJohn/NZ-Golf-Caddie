@@ -211,6 +211,7 @@ function More({ state, course, hole, glance, shots, next, setNext, setOpen, plac
         <Action icon="edit" colour="#5a5a60" label="Note" hint={wrote || undefined} onClick={() => setOpen('note')} />
         {look && <Action icon="layers" colour="#5a5a60" label={look === 'photo' ? 'Show the drawn map' : 'Show the aerial photo'} onClick={() => (changeLook(), setOpen(null))} />}
         <Action icon="pause" colour="#5a5a60" label="Pause the round" hint="Turns off the GPS and stops the clock" onClick={() => void save({ kind: 'pause' }).then(() => setOpen(null))} />
+        <Action icon="help" colour="#5a5a60" label="Help" onClick={() => go('settings/help')} />
         <Action icon="check" colour="#5a5a60" label="Finish the round" onClick={() => setOpen('finish')} />
       </Group>
       {time}

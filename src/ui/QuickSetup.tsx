@@ -10,11 +10,15 @@ import { LoadBackup } from './LoadBackup.tsx';
 import { isInstalled, isIPhone } from './phone.ts';
 import { go } from './route.ts';
 import type { Units } from './units.ts';
+import { forget, useProgress } from './welcome/progress.ts';
 
 const NEEDED = 2;
 
 /** Pick your clubs, type two or three distances, and the rest are estimated. */
 export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolean; units: Units }) {
+  const progress = useProgress();
+  /** Someone new, on their way through the first few screens. */
+  const onWay = !!first && !!progress && !progress.over;
   const [step, setStep] = useState<'pick' | 'distances'>('pick');
   const [have, setHave] = useState(() => new Set(CATALOGUE.filter((c) => c.common).map((c) => c.key)));
   const [typed, setTyped] = useState<Record<string, number>>({});
@@ -49,7 +53,9 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
       await saveSettings({ activeBagId: target.id });
     });
     void navigator.storage?.persist?.(); // ask the phone not to clear the clubs when it runs short of space
-    go('bag');
+    // They may have got a course already, by looking at those first.
+    const [course] = onWay ? await db.downloads.limit(1).primaryKeys() : [];
+    go(!onWay ? 'bag' : course ? `welcome/ready/${encodeURIComponent(course)}` : 'welcome/course');
   };
 
   const picking = step === 'pick';
@@ -60,7 +66,13 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
       title={picking ? (first ? 'What’s in your bag?' : 'Quick setup') : 'How far do you hit them?'}
       left={
         picking ? (
-          first ? null : <BackButton to="bag">My bag</BackButton>
+          onWay ? (
+            <a className="nav-btn" href="#welcome/course">
+              Skip
+            </a>
+          ) : first ? null : (
+            <BackButton to="bag">My bag</BackButton>
+          )
         ) : (
           <button className="nav-btn back" onClick={() => setStep('pick')}>
             <Icon name="back" />
@@ -85,7 +97,7 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
           {first && (
             <p className="lead">Tap the clubs you carry. The caddie then works out which one to hit for the distance, height and wind.</p>
           )}
-          {first && isIPhone() && !isInstalled() && (
+          {first && !progress && isIPhone() && !isInstalled() && (
             <p className="warn">
               <b>Add this to your Home Screen first.</b> In Safari, tap Share (it may be under •••), then Add to Home Screen, and open it from there. iPhones keep
               the installed app’s clubs separate from the ones you enter here.
@@ -106,10 +118,10 @@ export function QuickSetup({ bag, first, units: u }: { bag?: Bag; first?: boolea
           </div>
           {first && (
             <Group title="Used this app before?">
-              <LoadBackup />
+              <LoadBackup onLoaded={forget} />
             </Group>
           )}
-          {first && (
+          {first && !onWay && (
             <Group>
               <a className="row action" href="#courses">
                 Look at the courses first

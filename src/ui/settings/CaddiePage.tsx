@@ -14,10 +14,10 @@ import { SubPage } from './SubPage.tsx';
 type Place = keyof StrokesTable;
 const PLACES: [Place, string][] = [['tee', 'Tee'], ['fairway', 'Fairway'], ['rough', 'Rough'], ['sand', 'Sand'], ['recovery', 'Trees'], ['green', 'Green']];
 
-export function CaddiePage({ settings, bag, units }: { settings: Settings; bag: Bag; units: Units }) {
+export function CaddiePage({ settings, bag, units }: { settings: Settings; bag: Bag | null; units: Units }) {
   const strategy = settings.strategy ?? 'normal';
   const [place, setPlace] = useState<Place>('fairway');
-  const table = settings.strokes ?? usualStrokes(bag.handicap);
+  const table = settings.strokes ?? usualStrokes(bag?.handicap ?? null);
   const row = table[place];
   const wrong = row.findIndex(([, strokes], i) => i > 0 && strokes < row[i - 1]![1]);
   const set = (at: number, strokes: number) =>

@@ -1,1 +1,2 @@
-bag.spec.ts
+first-run.spec.ts
+welcome.spec.ts

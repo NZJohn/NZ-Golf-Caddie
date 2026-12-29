@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react';
 import type { Bag, Settings } from '../bag/model.ts';
 import { useSavedCourses } from '../store/courses.ts';
 import { db, deleteBag, newBag, saveBag, saveSettings } from '../store/db.ts';
@@ -20,9 +20,12 @@ import { SubPage } from './settings/SubPage.tsx';
 import { toast } from './toast.tsx';
 import type { Units } from './units.ts';
 
-const COLOURS = { bag: '#2a9d4e', caddie: '#14763b', wind: '#1c93a8', lies: '#6b7a1f', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', info: '#7a7a80' };
+const Help = lazy(() => import('./welcome/Help.tsx'));
 
-export function SettingsPage({ settings, bag, bags, units, page }: { settings: Settings; bag: Bag; bags: Bag[]; units: Units; page: string }) {
+const COLOURS = { bag: '#2a9d4e', caddie: '#14763b', wind: '#1c93a8', lies: '#6b7a1f', courses: '#2c7be5', photos: '#a2632a', backup: '#0a6fe0', phone: '#5856d6', help: '#b0561c', info: '#7a7a80' };
+
+/** `id` is the answer to open in Help. Without a bag the rest still works. */
+export function SettingsPage({ settings, bag, bags, units, page, id }: { settings: Settings; bag: Bag | null; bags: Bag[]; units: Units; page: string; id?: string | undefined }) {
   switch (page) {
     case 'wind':
       return <WindSettings settings={settings} />;
@@ -40,19 +43,26 @@ export function SettingsPage({ settings, bag, bags, units, page }: { settings: S
       return <PhoneCheck />;
     case 'about':
       return <About />;
+    case 'help':
+      return (
+        <Suspense fallback={null}>
+          <Help id={id} />
+        </Suspense>
+      );
     default:
+      if (!bag) return null;
       return <BagSettings key={bag.id} bag={bag} bags={bags} />;
   }
 }
 
 /** `page` is the one open alongside, when there is room for both. */
-export function SettingsScreen({ settings, bag, page }: { settings: Settings; bag: Bag; page?: string }) {
+export function SettingsScreen({ settings, bag, page }: { settings: Settings; bag: Bag | null; page?: string }) {
   const courses = useSavedCourses();
   return (
     <Screen title="Settings">
       <Install />
       <Group>
-        <LinkRow href="#settings/bag" current={page === 'bag'} icon="bag" colour={COLOURS.bag} label="Player and bag" value={bag.name} />
+        <LinkRow href={bag ? '#settings/bag' : '#bag'} current={page === 'bag'} icon="bag" colour={COLOURS.bag} label="Player and bag" value={bag?.name ?? 'None yet'} />
       </Group>
       <Group>
         <div className="row stack">
@@ -84,6 +94,7 @@ export function SettingsScreen({ settings, bag, page }: { settings: Settings; ba
           label="Backup"
           value={settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' }) : 'None yet'}
         />
+        <LinkRow href="#settings/help" current={page === 'help'} icon="help" colour={COLOURS.help} label="Help" />
         <LinkRow href="#settings/phone" current={page === 'phone'} icon="phone" colour={COLOURS.phone} label="Phone check" />
         <LinkRow href="#settings/about" current={page === 'about'} icon="info" colour={COLOURS.info} label="About the numbers" />
       </Group>
@@ -136,10 +147,14 @@ function Install() {
               : 'Open your browser’s menu and choose Install app, or Add to Home screen.'}
         </p>
       </div>
-      {prompt && (
+      {prompt ? (
         <button className="btn" onClick={() => void installPrompt.show()}>
           Install
         </button>
+      ) : (
+        <a className="btn grey" href="#settings/help/install">
+          Show me how
+        </a>
       )}
     </section>
   );

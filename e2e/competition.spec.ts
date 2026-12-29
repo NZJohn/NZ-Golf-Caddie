@@ -115,7 +115,7 @@ const PLACES = {
   play: ['play', 'play/new', `play/new/${COURSE}`, 'play/practice', `play/practice/${COURSE}`, 'play/now', 'play/now/card', `play/now/card/${enc(holeOf(COURSE, 1).id)}`, 'play/now/summary'],
   before: ['play/old', 'play/old/card', `play/old/card/${enc(holeOf(COURSE, 1).id)}`, 'play/old/summary', 'play/chair'],
   courses: ['courses', `courses/${COURSE}`, `courses/${COURSE}/map`, `courses/${COURSE}/map/${enc(map)}`, `courses/${COURSE}/cards`, `courses/${COURSE}/cards/new`, `courses/${COURSE}/edit`, `courses/${COURSE}/edit/${enc(map)}`],
-  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'bag/range', 'bag/range/now', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about',
+  rest: ['shot', '', 'bag', 'bag/club/7i', 'bag/new', 'bag/range', 'bag/range/now', 'settings', 'settings/bag', 'settings/caddie', 'settings/wind', 'settings/lies', 'settings/courses', 'settings/photos', 'settings/backup', 'settings/phone', 'settings/about', 'settings/help', 'settings/help/plays',
     // "Your game", which is one locked screen until the round is over.
     'play/stats', 'play/stats/trends/score', 'play/stats/trends/fairways', 'play/stats/records', `play/stats/records/${COURSE}`, 'play/stats/lost', 'play/stats/caddie'],
 };

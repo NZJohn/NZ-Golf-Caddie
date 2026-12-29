@@ -1,0 +1,90 @@
+/* What the app does, on its own green board. */
+.sign.does {
+  padding: 16px 20px 18px;
+}
+.does ul {
+  display: grid;
+  gap: 14px;
+}
+.does li {
+  display: flex;
+  gap: 14px;
+  line-height: 1.3;
+}
+.does b {
+  color: var(--letter);
+}
+.does .icon {
+  width: 30px;
+  height: 30px;
+  margin-top: 1px;
+  color: var(--letter);
+}
+.section + .btn,
+.group + .btn {
+  margin-top: 0;
+}
+
+/* What to tap, in order. */
+.taps {
+  counter-reset: tap;
+  list-style: none;
+  padding: 0;
+}
+.taps li {
+  counter-increment: tap;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 9px 16px;
+  line-height: 1.3;
+}
+.taps li::before {
+  content: counter(tap);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--fill);
+  font-weight: 700;
+}
+.taps li + li::after,
+.taps + .row::before {
+  content: '';
+  position: absolute;
+  inset: 0 16px auto;
+  height: var(--hair);
+  background: var(--line);
+}
+.taps li + li::after {
+  left: 58px;
+}
+.taps span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Questions and answers */
+.ask + .ask {
+  position: relative;
+}
+.ask + .ask::before {
+  content: '';
+  position: absolute;
+  inset: 0 16px auto;
+  height: var(--hair);
+  background: var(--line);
+}
+.ask[open] > summary {
+  font-weight: 600;
+}
+.says {
+  display: grid;
+  gap: 10px;
+  padding: 0 16px 16px;
+  line-height: 1.4;
+}

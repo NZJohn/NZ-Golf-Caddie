@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { Scorecard } from '../src/course/mine.ts';
-import { button, choose, expect, heading, settled, test } from './golfer.ts';
+import { button, choose, expect, firstScreen, heading, settled, test } from './golfer.ts';
 import { shot } from './shots.ts';
 
 // Made-up numbers. Nothing here is copied from a real card.
@@ -23,7 +23,7 @@ const made = (over: Partial<Scorecard> = {}): Scorecard => ({
 /** A phone with a bag, the course downloaded and perhaps a card or two, without going through those screens. */
 async function open(page: Page, course: string, where: string, { cards = [], theme = 'light' }: { cards?: Scorecard[]; theme?: string } = {}): Promise<void> {
   await page.goto('./');
-  await expect(heading(page, 'What’s in your bag?')).toBeVisible();
+  await expect(firstScreen(page)).toBeVisible();
   await page.evaluate(
     async ({ course: id, cards: rows, theme: look }) => {
       const pack: unknown = await (await fetch(`courses/${id}.json`)).json();

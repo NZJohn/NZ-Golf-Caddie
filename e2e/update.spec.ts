@@ -122,8 +122,10 @@ const kept = (page: Page): Promise<Kept> =>
 /** Boxes, switches and choices with what is in them, as a screen reader finds them. */
 async function values(area: Locator): Promise<string[]> {
   await area.evaluate((el) => el.querySelectorAll('details').forEach((d) => (d.open = true)));
-  return (await area.ariaSnapshot()).split('\n').map((l) => l.trim()).filter((l) => /^- (textbox|combobox|option|radio|switch|slider|status)\b/.test(l));
+  return (await area.ariaSnapshot()).split('\n').map((l) => l.trim()).filter((l) => /^- (textbox|combobox|option|radio|switch|slider|status)\b/.test(l) && !NEW.test(l));
 }
+/** Asked for the first time in Phase 6, and off for everyone who already had a bag. */
+const NEW = /^- switch "I play left-handed[^\]]*"$/;
 /**
  * The clubs it names and what was typed in, but not its metres: each version works those out afresh from the same clubs, and a
  * better calculation is allowed to move them. The distances the player put in are compared to the last digit, under My bag.
@@ -388,10 +390,12 @@ const appFile = (v: Built): string => /assets\/index-[\w-]+\.js/.exec(readFileSy
 /** Which of the two is on the screen. */
 const running = (page: Page): Promise<string> => page.evaluate(() => /assets\/index-[\w-]+\.js/.exec(document.querySelector<HTMLScriptElement>('script[type="module"]')!.src)![0]);
 
+/** The first screen on an empty phone. Until Phase 6 that was the clubs. */
+const nothingYet = (page: Page, s: Partial<Steps>): Locator => s.firstScreen?.(page) ?? page.getByRole('heading', { name: 'What’s in your bag?', exact: true, level: 1 });
 /** The live version, stored on the phone and in use, with the golfer's things in it. */
 async function hasLiveVersion(page: Page, { live }: Versions, phone: Phone): Promise<void> {
   await page.goto('./');
-  await expect(live.steps.heading(page, 'What’s in your bag?')).toBeVisible();
+  await expect(nothingYet(page, live.steps)).toBeVisible();
   await page.evaluate(async ({ tables, words }) => {
     for (const [where, records] of Object.entries(tables)) {
       const [name, table] = where.split('/') as [string, string];
@@ -625,6 +629,51 @@ test('with the app open twice, Update in one brings the other along', async ({ p
   }
 });
 
+test('someone who already has the app sees nothing of the first screens or the hints, ever', async ({ page, site, versions, phone, watch }) => {
+  test.slow();
+  watch.expected.push(/GPU stall due to ReadPixels/);
+  await hasLiveVersion(page, versions, phone);
+  const known = await page.evaluate(() => localStorage.getItem('golf-caddie-welcome'));
+  site.publish(versions.next);
+  await comeBack(page);
+  await expect(ready(page)).toBeVisible(SLOW);
+  await versions.live.steps.button(page, 'Update').tap();
+  await expect.poll(() => running(page).catch(() => ''), SLOW).toBe(appFile(versions.next));
+  await expectRunning(page, versions, 'next');
+
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+  const none = async (where: string) => {
+    const words = await page.evaluate(() => document.body.innerText);
+    expect(words, where).not.toMatch(/Set up my bag|Where do you play most|You’re ready|Home Screen first|Got it|What’s in your bag/i);
+  };
+  // Opened afresh, on every tab, and at the first screens' own addresses.
+  for (const at of ['', '#play', '#shot', '#courses', '#bag', '#settings', '#welcome', '#welcome/course', '#welcome/ready', `#welcome/ready/${COURSE.id}`]) {
+    await page.goto('about:blank');
+    await page.goto(`./${at}`);
+    await expect(page.getByRole('navigation')).toBeVisible(SLOW);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    if (at.startsWith('#welcome')) await expect(page).toHaveURL(/#play$/);
+    await page.waitForTimeout(300);
+    await none(at || 'opening the app');
+  }
+  // On the first few tees of a round, where someone new gets a hint.
+  await page.goto(`./#play/practice/${COURSE.id}`);
+  await versions.next.steps.button(page, 'Start practising').tap();
+  for (const hole of [1, 2, 4, 5]) {
+    if (hole > 1) {
+      await page.getByRole('button', { name: /Choose another hole$/ }).tap();
+      await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^Hole ${hole},`) }).tap();
+    }
+    await expect(page.locator('.hole-sign')).toHaveText(String(hole));
+    await expect(page.locator('button.advice-chance')).toBeVisible(SLOW);
+    await page.waitForTimeout(500);
+    await none(`hole ${hole}`);
+  }
+  expect(asked.filter((f) => /Welcome/i.test(f)), 'files only someone new needs').toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('golf-caddie-welcome'))).toEqual(known);
+});
+
 test('if the new version has to be withdrawn, going back to the old one keeps everything', async ({ page, site, versions, phone, watch }) => {
   test.slow();
   await hasLiveVersion(page, versions, phone);
@@ -658,7 +707,7 @@ test('a backup saved by the live version loads in this one, and all of it comes 
   const s = next.steps;
   site.publish(next);
   await page.goto('./');
-  await expect(s.heading(page, 'What’s in your bag?')).toBeVisible();
+  await expect(nothingYet(page, s)).toBeVisible();
   await s.loadBackup(page, backupFile(phone.backup));
   await s.openTab(page, 'My bag');
   await expect(s.clubRow(page, 'Wānaka special')).toBeVisible();
@@ -691,7 +740,7 @@ test('a backup saved by this version is taken by the live one, or turned away wi
   test.slow();
   site.publish(next);
   await page.goto('./');
-  await expect(next.steps.heading(page, 'What’s in your bag?')).toBeVisible();
+  await expect(nothingYet(page, next.steps)).toBeVisible();
   await next.steps.loadBackup(page, backupFile(phone.backup));
   await put(page, { ranges: [session('s')] });
   const { path } = await next.steps.saveBackup(page);

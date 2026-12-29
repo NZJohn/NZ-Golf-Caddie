@@ -31,7 +31,10 @@ export const lastPosition = (): Fix | null => kept.at;
 
 export const useMyCourses = (): MyCourse[] | undefined => (kept.mine = useLiveQuery(() => db.myCourses.toArray(), []) ?? kept.mine);
 
-/** Where the player is, near enough to sort courses. Asks the phone's permission question only after a tap. */
+/** Beside the button that brings up the phone's question, so that they know why before it asks. */
+export const WhyWhere = () => <p className="note">Your phone will ask if this app may use your location. It puts the nearest courses first, and stays on your phone.</p>;
+
+/** Where the player is, near enough to sort courses. Asks the phone's permission question only after a tap. `first` is when it hasn't yet. */
 export function useWhere() {
   const allowed = useLocationAllowed();
   const [at, setAt] = useState(kept.at);
@@ -41,7 +44,7 @@ export function useWhere() {
   useEffect(() => {
     if (gps.fix) setAt((kept.at = gps.fix));
   }, [gps.fix]);
-  return { at: at?.at ?? null, finding: gps.finding && !gps.problem, problem: gps.problem, ask: () => setAsked(true) };
+  return { at: at?.at ?? null, finding: gps.finding && !gps.problem, problem: gps.problem, ask: () => setAsked(true), first: allowed === 'ask' && !asked };
 }
 
 export function CoursesScreen({ current, wide }: AreaProps & { current?: string | undefined }) {
@@ -50,7 +53,7 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
   const saved = (kept.saved = useSavedCourses() ?? kept.saved);
   const mine = useMyCourses();
   const running = useRunning();
-  const { at, finding, problem, ask } = useWhere();
+  const { at, finding, problem, ask, first } = useWhere();
   const ready = !!saved && !!mine;
   const box = usePlace<HTMLInputElement>('courses', ready, wide, () => true);
   useLayoutEffect(() => {
@@ -173,10 +176,13 @@ export function CoursesScreen({ current, wide }: AreaProps & { current?: string 
               Finding where you are…
             </p>
           ) : (
-            <button className="btn grey" onClick={ask}>
-              <Icon name="here" />
-              Find courses near me
-            </button>
+            <section className="section">
+              <button className="btn grey" onClick={ask}>
+                <Icon name="here" />
+                Find courses near me
+              </button>
+              {first && <WhyWhere />}
+            </section>
           )}
           {favourites.length > 0 && (
             <Group title="Favourites">

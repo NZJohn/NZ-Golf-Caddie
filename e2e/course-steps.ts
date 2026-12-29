@@ -1,13 +1,13 @@
 /** The steps a golfer takes on the course screens. */
 import type { BrowserContext, Locator, Page } from '@playwright/test';
-import { button, expect, heading } from './golfer.ts';
+import { button, expect, firstScreen } from './golfer.ts';
 
 export const WANAKA = { latitude: -44.69, longitude: 169.14, accuracy: 12 };
 
 /** Opens the app somewhere with a bag already saved, to skip the first-run screens. */
 export async function startWithBag(page: Page, hash: string, settings: Record<string, unknown> = {}): Promise<void> {
   await page.goto('./');
-  await expect(heading(page, 'What’s in your bag?')).toBeVisible();
+  await expect(firstScreen(page)).toBeVisible();
   await page.evaluate(
     (more) =>
       new Promise<void>((resolve, reject) => {
