@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Announcer } from './announce.tsx';
 import { bounced } from './bounce.ts';
 import { Estimate, Icon, type IconName } from './controls.tsx';
 import { back } from './route.ts';
@@ -155,6 +156,7 @@ export function Sheet({ open, onClose, title, close, children }: { open: boolean
           </button>
         </header>
         {open && children}
+        {open && <Announcer />}
       </div>
     </dialog>
   );

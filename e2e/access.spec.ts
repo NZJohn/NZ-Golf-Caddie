@@ -90,3 +90,27 @@ for (const [area, places] of Object.entries(PLACES)) {
     log(`large ${area}`, found);
   });
 }
+
+test('what a sheet has to say is said inside it, since everything behind it is silent', async ({ page }) => {
+  await wellUsed(page);
+  await page.getByRole('button', { name: 'Score', exact: true }).tap();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('group', { name: 'Score for Hana' }).getByRole('button', { name: '5', exact: true }).tap();
+  await expect(sheet.getByRole('status').filter({ hasText: 'Hana 5' })).toBeAttached();
+  await expect(page.getByRole('status').filter({ hasText: 'Hana 5' })).toHaveCount(1);
+});
+test('high contrast on a computer still shows what is chosen, and more contrast on a phone darkens the greys', async ({ page }) => {
+  await wellUsed(page);
+  const looks = (chosen: string, other: string) =>
+    page.evaluate(([a, b]) => [a, b].map((s) => getComputedStyle(document.querySelector(s!)!).backgroundColor), [chosen, other] as const);
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.getByRole('button', { name: 'Score', exact: true }).tap();
+  await page.getByRole('dialog').getByRole('group', { name: 'Score for Hana' }).getByRole('button', { name: '5', exact: true }).tap();
+  const [on, off] = await looks('dialog .keys [aria-pressed="true"]', 'dialog .keys [aria-pressed="false"]');
+  expect(on).not.toBe(off);
+  await page.emulateMedia({ forcedColors: 'none', contrast: 'more' });
+  const soft = () => page.evaluate(() => getComputedStyle(document.querySelector('.label, .note, small')!).color);
+  const more = await soft();
+  await page.emulateMedia({ contrast: 'no-preference' });
+  expect(await soft()).not.toBe(more);
+});
