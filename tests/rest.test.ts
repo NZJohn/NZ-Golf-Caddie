@@ -5,7 +5,7 @@ import { holeSets } from '../src/round/holes.ts';
 import type { RoundHole } from '../src/round/types.ts';
 import { readPack } from './packs.ts';
 import { PHONES, phoneRound, type Walked } from './phoneGps.ts';
-import { follow, markAll, walk } from './walk.ts';
+import { follow, markAll, walk, type Trouble } from './walk.ts';
 
 const COURSES = ['wanaka-golf-club', 'te-anau-golf-club', 'tokarahi-golf-club', '12-oaks-golf-club', 'jacks-point-golf-course', 'otago-golf-club'];
 const open = (id: string): { course: Course; holes: RoundHole[] } => {
@@ -31,16 +31,16 @@ interface Sum {
   /** Shots saved on a wrong hole, and questions about it that weren't needed. */
   saved: { shots: number; wrong: number; needless: number; strayed: number };
 }
-async function rounds(name: keyof typeof PHONES, rests: boolean, cold = false): Promise<Sum> {
+async function rounds(name: keyof typeof PHONES, rests: boolean, cold = false, trouble: Record<number, Trouble> = {}): Promise<Sum> {
   const all: Walked[] = [];
   const holes = { tees: 0, right: 0, wrong: 0, strayed: 0 };
   const saved = { shots: 0, wrong: 0, needless: 0, strayed: 0 };
   for (const [i, id] of COURSES.entries()) {
     const { course, holes: list } = open(id);
-    const moments = walk(course, list, 900 + i);
+    const moments = walk(course, list, 900 + i, trouble);
     const w = await phoneRound(course, list, moments, 40 + i, PHONES[name], rests, cold);
     all.push(w);
-    const f = follow(course, list, moments, w.seen);
+    const f = follow(course, list, moments, w.seen, trouble);
     for (const k of ['tees', 'right', 'strayed'] as const) holes[k] += f[k];
     holes.wrong += f.wrong.length;
     const m = markAll(course, list, moments, w.seen, 5 + i);
@@ -55,7 +55,7 @@ async function rounds(name: keyof typeof PHONES, rests: boolean, cold = false): 
     quick: caught.filter((s) => s <= 2).length / caught.length, slowest: Math.max(...caught), old: total((w) => w.old), holes, saved,
   };
   console.log(
-    `${name}${rests ? ', resting' : ''}${cold ? ', first touched to mark' : ''}: GPS on ${(total((w) => w.on) / all.length / 60).toFixed(0)} of ${(total((w) => w.seconds) / all.length / 60).toFixed(0)} min a round, ${sum.readings.toFixed(0)} readings. ` +
+    `${name}${rests ? ', resting' : ''}${cold ? ', first touched to mark' : ''}${Object.keys(trouble).length ? ', with things going wrong' : ''}: GPS on ${(total((w) => w.on) / all.length / 60).toFixed(0)} of ${(total((w) => w.seconds) / all.length / 60).toFixed(0)} min a round, ${sum.readings.toFixed(0)} readings. ` +
       `Marks ${sum.marks.map((x) => x.toFixed(1)).join(', 19 in 20 within ')} m out. 3 s after stopping ${sum.arrived.map((x) => x.toFixed(1)).join(', ')} m. ` +
       `New within 2 s of ${(sum.quick * 100).toFixed(1)}% of touches, slowest ${sum.slowest} s. Right hole at ${holes.right} of ${holes.tees} tee shots, ${saved.wrong} of ${saved.shots} shots on a wrong hole`,
   );
@@ -93,6 +93,15 @@ describe('the GPS resting between shots', { timeout: 180_000 }, () => {
     expect(wild.onShare).toBeGreaterThan(0.93);
     expect(wild.marks[0]).toBeLessThan(now.marks[0] * 1.1);
     expect(wild.holes).toEqual(now.holes);
+  });
+  it('follows them as well as before when they look for a ball next door, walk off the wrong way, go back for a club or miss out holes', async () => {
+    const trouble: Record<number, Trouble> = { 1: 'search', 4: 'wrongWay', 7: 'club', 10: 'cut', 14: 'search', 15: 'wrongWay' };
+    const [now, r] = [await rounds('usual', false, false, trouble), await rounds('usual', true, true, trouble)];
+    expect(r.onShare).toBeLessThan(0.92);
+    expect(r.holes).toEqual(now.holes);
+    expect(r.saved).toEqual(now.saved);
+    expect(r.marks[0]).toBeLessThan(now.marks[0] * 1.05);
+    expect(r.slowest).toBeLessThanOrEqual(3);
   });
   it('never rests with a poor signal', async () => {
     expect((await rounds('rough', true)).onShare).toBe(1);
