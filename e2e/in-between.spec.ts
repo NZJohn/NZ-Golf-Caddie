@@ -264,14 +264,17 @@ test('how long the smart club takes to come', async ({ page, context, watch }) =
     };
     const up: { club: string; at: number }[] = ((window as unknown as { up: object }).up = []) as never;
     new MutationObserver(() => {
-      const smart = document.querySelector('button.advice-chance') ? 'smart' : document.querySelector('.sign.advice .sign-club')?.textContent?.match(/[a-z]{3}/) ? 'plain' : '';
-      if (smart && up.at(-1)?.club !== smart) up.push({ club: smart, at: performance.now() });
+      const smart = document.querySelector('button.advice-chance') ? 'smart' : document.querySelector('.sign.advice .sign-club')?.textContent?.match(/[a-z]{3}/) ? 'plain' : 'none';
+      if (up.at(-1)?.club !== smart) up.push({ club: smart, at: performance.now() });
     }).observe(document, { childList: true, subtree: true });
   });
   const times = () =>
     page.evaluate(() => {
       const w = window as unknown as { log: { kind: string; from: number; to: number }[]; up: { club: string; at: number }[] };
-      const out = { up: w.up.map((x) => `${x.club} ${Math.round(x.at)}`).join(', '), log: w.log.map((x) => `${x.kind} ${Math.round(x.from)}+${Math.round(x.to - x.from)}`).join(', ') };
+      // From the first question about the shot. The plain club often doesn't come up at all, because it gives the smart one half a second.
+      const asked = Math.min(...w.log.filter((x) => x.kind === 'shot').map((x) => x.from));
+      const wait = w.up.find((x) => x.club === 'smart' && x.at > asked)!.at - asked;
+      const out = { wait: Math.round(wait), up: w.up.map((x) => `${x.club} ${Math.round(x.at)}`).join(', '), log: w.log.map((x) => `${x.kind} ${Math.round(x.from)}+${Math.round(x.to - x.from)}`).join(', ') };
       w.log.length = 0;
       w.up.length = 0;
       return out;
@@ -282,9 +285,8 @@ test('how long the smart club takes to come', async ({ page, context, watch }) =
     else await open(page, 9, { first: true });
     await expect(chance(page)).toBeVisible();
     await page.waitForTimeout(1200);
-    const { up, log } = await times();
-    const [, plain, smart] = /plain (\d+), smart (\d+)/.exec(up) ?? [];
-    waits.push(Number(smart) - Number(plain));
+    const { wait, up, log } = await times();
+    waits.push(wait);
     console.log(`Opened again on the tee, ms: ${up}. Asked and answered: ${log}`);
   }
   const next: number[] = [];
@@ -295,12 +297,11 @@ test('how long the smart club takes to come', async ({ page, context, watch }) =
     await expect(page.locator('.map-screen.round')).toHaveAttribute('data-hole', holeOf(COURSE, number).id);
     await expect(chance(page)).toBeVisible();
     await page.waitForTimeout(1500);
-    const { up, log } = await times();
-    const [, plain, smart] = /plain (\d+), smart (\d+)/.exec(up) ?? [];
-    next.push(Number(smart) - Number(plain));
+    const { wait, up, log } = await times();
+    next.push(wait);
     console.log(`On to hole ${number}, ms: ${up}. Asked and answered: ${log}`);
   }
-  console.log(`From the plain club to the smart one, ms. Opened again: ${waits.join(', ')}. The next holes: ${next.join(', ')}`);
+  console.log(`From asking to the smart club, ms. Opened again: ${waits.join(', ')}. The next holes: ${next.join(', ')}`);
   // The club on a browser with no graphics chip to help it. Slower than this and people would have put the phone away.
   expect(Math.min(...waits)).toBeLessThan(2000);
   expect(Math.min(...next)).toBeLessThan(1500);

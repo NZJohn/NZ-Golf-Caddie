@@ -239,6 +239,8 @@ async function playARound(page: Page): Promise<void> {
   await page.goto(`./#play/new/${COURSE.id}`);
   await page.getByRole('button', { name: /^Start round/ }).tap();
   await expect(page.locator('[data-hole]')).toBeVisible(SLOW);
+  // With no GPS a shot is marked from the tee, and until its club is up the app doesn't know the tee yet: it would ask for the place on the map.
+  await expect(page.locator('.sign-club')).toHaveText(/\w{3}/, SLOW);
   await page.getByRole('button', { name: /^Mark shot/ }).tap();
   const events = async () => ((await kept(page)).tables['golf-caddie/roundEvents'] as { kind: string }[]).map((e) => e.kind);
   await expect.poll(events).toContain('shot');

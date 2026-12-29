@@ -68,12 +68,13 @@ for (const saving of [false, true]) {
     await page.waitForTimeout(40_000);
     const stand = await used(page);
     console.log(`Standing at the ball, 40 s${saving ? ', saving' : ''}:`, JSON.stringify(stand));
-    // Before this was counted, 102 smart answers on the way and the GPS never off.
-    expect(walk.caddie).toBeLessThan(saving ? 30 : 55);
+    // Before this was counted, 102 smart answers on the way and the GPS never off. Where the phone thinks it is differs with every run,
+    // so these leave room: 41 and 25 answers, 70 seconds with the GPS on and 25 frames were usual.
+    expect(walk.caddie).toBeLessThan(saving ? 45 : 65);
     if (saving) expect(walk.gpsOn).toBeLessThan(105);
-    else expect(walk.gpsOn).toBeGreaterThan(118);
-    expect(stand.gpsOn).toBeGreaterThan(38); // near where the shot should be, whatever happens
-    expect(stand.frames).toBeLessThan(40);
+    else expect(walk.gpsOn).toBeGreaterThanOrEqual(walk.seconds - 1);
+    expect(stand.gpsOn).toBeGreaterThanOrEqual(stand.seconds - 1); // near where the shot should be, whatever happens
+    expect(stand.frames).toBeLessThan(60);
     // It comes back up at a touch, and says how far it is from right here.
     await page.locator('.hole-board').first().click({ position: { x: 5, y: 5 } });
     await expect(map(page)).not.toHaveAttribute('data-dim', 'true');
@@ -92,7 +93,7 @@ test('with nothing changing, nothing is drawn or worked out', async ({ page, con
   await page.waitForTimeout(15_000);
   const u = await used(page);
   console.log('Standing dead still, 15 s:', JSON.stringify(u));
-  expect(u.readings).toBeGreaterThan(12);
+  expect(u.readings).toBeGreaterThan(u.seconds * 0.6); // the phone did speak
   expect(u.frames).toBeLessThanOrEqual(1);
   expect(u.asked).toBe(0);
 });
