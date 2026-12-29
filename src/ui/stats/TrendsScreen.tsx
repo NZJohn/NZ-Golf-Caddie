@@ -88,7 +88,7 @@ function OverTime({ measure, rounds, points }: { measure: Measure; rounds: Round
         <p className="row prose">{by === 'month' ? 'Only one month so far.' : 'Too few chances in each round to draw. The rows below add them up.'}</p>
       )}
       {dots.length > 1 && (
-        <p className="row prose picked" aria-live="polite">
+        <p className={by === 'round' && points.some((q) => sayRound(measure, q).drawn) ? 'row prose picked tall' : 'row prose picked'} aria-live="polite">
           {chosen ? (
             <>
               <b>{one ? one.was : sayFigure(measure, chosen)}</b> {one ? `on ${day(chosen.at)}, ${course}${one.drawn ? `. Drawn as ${one.drawn}.` : ''}` : `in ${month(chosen.at)}, over ${chosen.rounds} ${chosen.rounds === 1 ? 'round' : 'rounds'}`}

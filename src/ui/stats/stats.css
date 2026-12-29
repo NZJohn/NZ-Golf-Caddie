@@ -146,6 +146,9 @@
 .row.picked {
   min-height: 72px; /* two lines, so nothing below moves as a finger slides along */
 }
+.row.picked.tall {
+  min-height: 96px; /* and three for a round that wasn't 18 holes */
+}
 .row.stack:has(+ .chart) {
   padding-bottom: 4px;
 }

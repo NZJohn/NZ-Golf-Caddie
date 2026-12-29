@@ -1,2 +1,4 @@
 e2e/range.spec.ts
 e2e/stats.spec.ts
+e2e/learn.spec.ts
+e2e/clear-view.spec.ts:178
