@@ -89,7 +89,7 @@ test('on the green it says putt, and nothing about where to hit it', async ({ pa
   await forecast(context, watch);
   const stop = await standAt(context, near(COURSE, 16, 3), 3);
   await open(page, COURSE, 16);
-  await expect(board(page)).toContainText('Putt.');
+  await expect(club(page)).toHaveText('Putt');
   await expect(board(page)).not.toContainText(/Land|falls|hill|left|right|along the ground/);
   await expect(spot(page)).toHaveCount(0);
   await stop();
@@ -100,7 +100,7 @@ test('a long putt up a steep green: how far, and not how much it climbs, on the 
   // The flag is more than a metre above this corner of the green.
   const stop = await standAt(context, near(COURSE, 16, 16, 30), 3);
   await open(page, COURSE, 16);
-  await expect(board(page)).toContainText('Putt.');
+  await expect(club(page)).toHaveText('Putt');
   await expect(board(page)).toContainText('To the flag.');
   const map = (await page.locator('.map-gl').boundingBox())!;
   await page.touchscreen.tap(map.x + map.width / 2 - 20, map.y + 170);

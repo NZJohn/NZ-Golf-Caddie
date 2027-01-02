@@ -73,7 +73,7 @@ test('the club, what changes it, and the working', async ({ page, context, watch
   await expect(board(page)).toContainText('from heavy rough');
   await expect(board(page).locator('.est')).toHaveText('est.');
   await expect.poll(() => plays(page)).toBeGreaterThan(before + 15);
-  await expect(button(page, 'Heavy rough')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.lie-now')).toContainText('In heavy rough');
   await shot(page, `advice-rough-${test.info().project.name}`);
   await page.reload();
   await drawn(page);
@@ -126,9 +126,12 @@ test('on the green, beside it and in the sand there is no full swing', async ({ 
   await forecast(context, watch);
   let stop = await standAt(context, holeOf(COURSE, 7).green.centre, 3);
   await open(page, COURSE, 7);
-  await expect(board(page)).toContainText('Putt.');
-  await expect(page.getByRole('button', { name: /^Mark shot/ })).toContainText('Putter');
+  await expect(club(page)).toHaveText('Putt');
+  // Right by the flag, and "0 m" would look like a mistake.
+  await expect(board(page)).toContainText(/(Under 1|[12])\sm To the flag\./);
   await shot(page, `advice-green-${test.info().project.name}`);
+  await page.getByRole('button', { name: /^Mark putt/ }).tap();
+  await expect.poll(async () => (await eventsOf(page)).at(-1)).toMatchObject({ kind: 'shot', shot: { lie: 'green', clubName: 'Putter' } });
   await stop();
   stop = await standAt(context, short(COURSE, 7, 30), 3);
   await expect(board(page)).toContainText(/(Chip|Pitch|Bump and run)\. Land it /, { timeout: 20_000 });
@@ -219,7 +222,7 @@ test('in a competition: how far, the forecast, and a club to write down', async 
   await expect(club(page)).toHaveText(/^1[23]\d\sm$/);
   await expect(board(page)).toContainText('Forecast wind 24 km/h from the south-west, just now.');
   await expect(board(page)).not.toContainText(/plays|Aim|hill|swing/i);
-  await expect(button(page, 'Heavy rough')).toHaveCount(0);
+  await expect(page.locator('.lie-now')).toHaveCount(0);
   await shot(page, `advice-competition-${test.info().project.name}`);
   const sheet = await openSheet(page);
   await expect(sheet).not.toContainText(/plays|Aim|hill|rough/i);
